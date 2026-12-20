@@ -400,31 +400,19 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       ) : (
         <div tabIndex={0} role="region" aria-labelledby="models-ledger-caption" className="ledger-table-region">
-          <table
-            className="ledger-table ledger-table-stacked"
-            style={
-              {
-                '--label-1': '"종합 점수"',
-                '--label-2': '"성능"',
-                '--label-3': '"컨텍스트"',
-                '--label-4': '"공식 단가"',
-                '--label-5': '"작업당 비용"',
-                '--label-6': '"플랜"',
-              } as React.CSSProperties
-            }
-          >
+          <table className="ledger-table">
             <caption id="models-ledger-caption" className="sr-only">
               가성비 AI 모델 제조사 공식 단가 및 작업당 비용 비교표
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label">모델 / 제조사</th>
-                <th className="px-4 py-3 ledger-label text-right">종합 점수</th>
-                <th className="px-4 py-3 ledger-label text-right">성능</th>
-                <th className="px-4 py-3 ledger-label">컨텍스트</th>
-                <th className="px-4 py-3 ledger-label">제조사 공식 단가 (입/캐시/출)</th>
-                <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
-                <th className="px-4 py-3 ledger-label">제공 플랜</th>
+                <th scope="col" className="px-4 py-3 ledger-label">모델 / 제조사</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">종합 점수</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능</th>
+                <th scope="col" className="px-4 py-3 ledger-label whitespace-nowrap">컨텍스트</th>
+                <th scope="col" className="px-4 py-3 ledger-label whitespace-nowrap">제조사 공식 단가 (입/캐시/출)</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
+                <th scope="col" className="px-4 py-3 ledger-label whitespace-nowrap">제공 플랜</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -434,27 +422,27 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 const plansForModel = planByModel.get(model.id) ?? [];
                 return (
                   <tr key={model.id} className="vr-row">
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <div className="flex items-center gap-2.5">
+                    <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <ModelLogo model={model} size="sm" boxed />
-                        <div>
-                          <div className="font-semibold text-carbon">{model.name}</div>
-                          <div className="tnum text-xs font-normal text-ink-variant">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-carbon truncate">{model.name}</div>
+                          <div className="tnum text-xs font-normal text-ink-variant truncate">
                             {model.provider} · {MODEL_MODALITY_LABELS[model.modality]}
                           </div>
                         </div>
                       </div>
                     </th>
-                    <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
                       {b.valueScore !== null ? `${b.valueScore.toFixed(1)}` : <span className="text-ink-variant font-normal">미집계</span>}
                     </td>
-                    <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                       {b.performanceScore !== null ? `${b.performanceScore.toFixed(1)}` : <span className="text-ink-variant">미집계</span>}
                     </td>
-                    <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon">
+                    <td className="px-4 py-3.5 tnum text-xs text-carbon whitespace-nowrap">
                       {formatContextTokens(model.contextWindow)}
                     </td>
-                    <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
+                    <td className="px-4 py-3.5 tnum text-xs font-semibold text-carbon whitespace-nowrap">
                       {hasOfficialRate(model) ? (
                         formatTriple(
                           model.officialPricing.inputPer1M,
@@ -467,10 +455,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                         </span>
                       )}
                     </td>
-                    <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
+                    <td className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon whitespace-nowrap">
                       {cost === null ? '—' : formatUsdRate(cost)}
                     </td>
-                    <td data-col="6" className="px-4 py-3.5 text-xs">
+                    <td className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-1">
                         {plansForModel.slice(0, 4).map((plan) => (
                           <a

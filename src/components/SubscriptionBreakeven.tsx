@@ -234,29 +234,18 @@ export function SubscriptionBreakeven({
         </div>
 
         <div tabIndex={0} role="region" aria-labelledby="breakeven-caption" className="ledger-table-region">
-          <table
-            className="ledger-table ledger-table-stacked"
-            style={
-              {
-                '--label-1': '"작업당 비용"',
-                '--label-2': '"월 API 예상액"',
-                '--label-3': '"손익분기 월 횟수"',
-                '--label-4': '"구독 대비 차액"',
-                '--label-5': '"판정"',
-              } as React.CSSProperties
-            }
-          >
+          <table className="ledger-table">
             <caption id="breakeven-caption" className="sr-only">
               모델별 월간 API 종량제 예상액과 구독 플랜 손익분기 비교표
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label">모델 · 제공사</th>
-                <th className="px-4 py-3 ledger-label text-right">1회당 비용</th>
-                <th className="px-4 py-3 ledger-label text-right">월 API 예상액</th>
-                <th className="px-4 py-3 ledger-label text-right">손익분기점 (월)</th>
-                <th className="px-4 py-3 ledger-label text-right">구독 대비 차액</th>
-                <th className="px-4 py-3 ledger-label text-right">판정</th>
+                <th scope="col" className="px-4 py-3 ledger-label">모델 · 제공사</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">월 API 예상액</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">손익분기점 (월)</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">구독 대비 차액</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">판정</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -271,30 +260,29 @@ export function SubscriptionBreakeven({
 
                 return (
                   <tr key={row.modelId} className="vr-row">
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon">
+                    <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
                       <span className="font-semibold text-carbon">{row.modelName}</span>
                       <span className="ml-1.5 tnum text-xs font-normal text-ink-variant">
                         · {row.provider}
                       </span>
                     </th>
-                    <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
+                    <td className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                       {row.costPerTask === null ? (
                         <span className="text-caution-ink">미공개</span>
                       ) : (
                         formatUsdRate(row.costPerTask)
                       )}
                     </td>
-                    <td data-col="2" className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon">
+                    <td className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
                       {row.monthlyApiUsd === null ? '—' : formatMonthlyUsd(row.monthlyApiUsd)}
                     </td>
-                    <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
+                    <td className="px-4 py-3.5 text-right tnum text-xs text-ink-variant whitespace-nowrap">
                       {cmp.breakevenRunsPerMonth === null
                         ? '—'
                         : `${Math.round(cmp.breakevenRunsPerMonth).toLocaleString()}회/월`}
                     </td>
                     <td
-                      data-col="4"
-                      className={`px-4 py-3.5 text-right tnum text-xs font-medium ${
+                      className={`px-4 py-3.5 text-right tnum text-xs font-medium whitespace-nowrap ${
                         diff === null
                           ? 'text-ink-variant'
                           : diff <= 0
@@ -306,7 +294,7 @@ export function SubscriptionBreakeven({
                         ? '—'
                         : `${diff <= 0 ? '-' : '+'}${formatMonthlyUsd(Math.abs(diff))}`}
                     </td>
-                    <td data-col="5" className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
                       {row.monthlyApiUsd === null ? (
                         <span className="vr-badge vr-badge--caution">미공개</span>
                       ) : cmp.subscriptionCheaper ? (
