@@ -403,7 +403,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                     onClick={(e) => toggleCompare(plan.id, e)}
                     aria-pressed={inCompare}
                     title="최대 4개 비교함에 추가"
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex cursor-pointer items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] rounded-[8px] px-3 py-2 sm:py-1.5 text-xs font-semibold transition-colors ${
                       inCompare
                         ? 'bg-signal-tint text-carbon border border-caution-border'
                         : 'bg-stone-low text-carbon hover:bg-stone-hover border border-transparent'
@@ -416,7 +416,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   <button
                     type="button"
                     onClick={() => setSelectedPlan(plan)}
-                    className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-carbon transition-colors"
+                    className="cursor-pointer inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] rounded-[8px] px-3 py-2 sm:py-1.5 text-xs font-semibold text-primary hover:text-carbon hover:bg-stone-low transition-colors"
                   >
                     <span>요금 원장</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

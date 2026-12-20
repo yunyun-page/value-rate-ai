@@ -119,10 +119,14 @@ export function SubscriptionBreakeven({
               className="ramp-slider"
               aria-label="하루 작업 횟수 슬라이더"
             />
-            <div className="flex justify-between tnum text-xs text-ink-variant">
-              <span>1회/일 (월 30회)</span>
-              <span>프리셋: {preset.label}</span>
-              <span>200회/일 (월 6,000회)</span>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 tnum text-xs text-ink-variant">
+                <span className="whitespace-nowrap">1회/일 (월 30회)</span>
+                <span className="whitespace-nowrap">200회/일 (월 6,000회)</span>
+              </div>
+              <p className="tnum text-xs text-ink-variant">
+                프리셋: {preset.label}
+              </p>
             </div>
           </div>
 
@@ -134,7 +138,7 @@ export function SubscriptionBreakeven({
               id="breakeven-plan"
               value={comparePlanId || defaultPlan.id}
               onChange={(e) => setComparePlanId(e.target.value)}
-              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
+              className="w-full min-h-[44px] sm:min-h-0 rounded-[8px] border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
             >
               {paidPlans.map((plan) => (
                 <option key={plan.id} value={plan.id}>

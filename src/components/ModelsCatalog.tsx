@@ -279,11 +279,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="tnum text-[11px] text-ink-variant block">종합 가성비</span>
+                      <span className="tnum text-xs text-ink-variant block">종합 가성비</span>
                       {b.valueScore !== null ? (
                         <span className="tnum text-base font-semibold text-accent">
                           {b.valueScore.toFixed(1)}
-                          <span className="text-[11px] font-normal text-ink-variant">/100</span>
+                          <span className="text-xs font-normal text-ink-variant">/100</span>
                         </span>
                       ) : (
                         <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
@@ -298,7 +298,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       <strong className="text-carbon">
                         {b.performanceScore !== null ? b.performanceScore.toFixed(1) : '미집계'}
                       </strong>
-                      {b.usedGeneralFallback && <span className="text-[10px] text-ink-variant ml-1">(종합 대체)</span>}
+                      {b.usedGeneralFallback && <span className="text-xs text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
                       작업당:{' '}
@@ -326,11 +326,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   {/* Pricing Ledger Row (single tonal well, no nested borders) */}
                   <div className="rounded-[8px] bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant block">
+                      <span className="tnum text-xs uppercase tracking-wider text-ink-variant block">
                         1M 공식 단가 (입력 / 캐시 / 출력)
                       </span>
                       {model.officialPricing.unitNote && (
-                        <span className="text-[11px] text-ink-variant">{model.officialPricing.unitNote}</span>
+                        <span className="text-xs text-ink-variant">{model.officialPricing.unitNote}</span>
                       )}
                     </div>
                     {priced ? (
@@ -347,13 +347,13 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   </div>
 
                   {/* Included Plans */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-1.5 text-xs">
                     <span className="tnum text-ink-variant mr-1">제공 플랜:</span>
                     {plansForModel.slice(0, 4).map((plan) => (
                       <a
                         key={plan.id}
                         href={`/plans?open=${encodeURIComponent(plan.id)}`}
-                        className="rounded-[4px] border border-hairline bg-paper px-2 py-0.5 text-xs text-carbon hover:border-primary transition-colors"
+                        className="inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded-[6px] border border-hairline bg-paper px-3 py-2 sm:px-2 sm:py-1 text-xs text-carbon hover:border-primary transition-colors"
                       >
                         {plan.name}
                       </a>
@@ -471,12 +471,12 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       {cost === null ? '—' : formatUsdRate(cost)}
                     </td>
                     <td data-col="6" className="px-4 py-3.5 text-xs">
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-2 sm:gap-1.5 justify-end sm:justify-start">
                         {plansForModel.slice(0, 4).map((plan) => (
                           <a
                             key={plan.id}
                             href={`/plans?open=${encodeURIComponent(plan.id)}`}
-                            className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 tnum text-xs text-carbon hover:border-primary"
+                            className="inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded-[6px] border border-hairline bg-paper px-3 py-2 sm:px-2 sm:py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
                           >
                             {plan.name}
                           </a>

@@ -312,20 +312,20 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 <th className="px-4 py-3 ledger-label text-left min-w-[230px]">순위 · 모델 · 제공사</th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap min-w-[120px]">
                   <div>종합 점수</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     (0–100 · 가성비)
                   </div>
                 </th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
                   <div>성능 점수</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     (Epoch AI)
                   </div>
                 </th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
                   <div>1M 토큰 단가</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     (입력 / 캐시 / 출력)
                   </div>
                 </th>
@@ -393,16 +393,16 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-semibold text-carbon truncate">{m.name}</span>
                             {hasOfficialRate ? (
-                              <span className={`${tierBadge} uppercase text-[10px] py-0 px-1.5`}>
+                              <span className={`${tierBadge} uppercase text-xs py-0 px-1.5`}>
                                 {m.performanceTier}
                               </span>
                             ) : (
-                              <span className="vr-badge vr-badge--caution text-[10px] py-0 px-1.5">
+                              <span className="vr-badge vr-badge--caution text-xs py-0 px-1.5">
                                 단가 미공개
                               </span>
                             )}
                             {isPareto && (
-                              <span className="vr-badge vr-badge--accent-solid text-[10px] py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
+                              <span className="vr-badge vr-badge--accent-solid text-xs py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
                                 PARETO
                               </span>
                             )}
@@ -416,7 +416,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td data-col={valueCol} className="px-4 py-3.5 text-right tnum vr-num whitespace-nowrap" title={scoreTooltip}>
                       {row.value === null ? (
-                        <span className="vr-badge vr-badge--soft text-[11px] font-normal text-ink-variant">
+                        <span className="vr-badge vr-badge--soft text-xs font-normal text-ink-variant">
                           {pendingReason}
                         </span>
                       ) : (
@@ -425,7 +425,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             <span className={`text-sm font-semibold ${rank === 1 ? 'text-accent' : 'text-carbon'}`}>
                               {row.value.toFixed(1)}
                             </span>
-                            <span className="text-[10px] text-ink-variant">/100</span>
+                            <span className="text-xs text-ink-variant">/100</span>
                           </div>
                           <div className="relative h-1.5 w-20 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
                             <div
@@ -443,7 +443,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       ) : (
                         <div className="inline-flex flex-col items-end">
                           <span className="font-semibold text-carbon">{row.intelligence.toFixed(1)}</span>
-                          <span className="text-[10px] text-ink-variant">
+                          <span className="text-xs text-ink-variant">
                             {row.usedGeneralFallback
                               ? '종합 대체'
                               : row.metric
@@ -498,12 +498,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     {showPlansColumn && (
                       <td data-col={plansCol} className="px-4 py-3.5 text-xs">
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-1.5 justify-end sm:justify-start">
                           {row.plans.slice(0, 2).map((plan) => (
                             <a
                               key={plan.id}
                               href={`/plans?open=${encodeURIComponent(plan.id)}`}
-                              className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 tnum text-xs text-carbon hover:border-primary"
+                              className="inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded-[6px] border border-hairline bg-paper px-3 py-2 sm:px-2 sm:py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
                             >
                               {plan.name}
                             </a>
