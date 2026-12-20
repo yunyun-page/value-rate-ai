@@ -694,3 +694,171 @@ describe('dynamic 1st-party model ingestion rules', () => {
     }
   });
 });
+
+describe('Tier 1 source-URL ownership enforcement', () => {
+  it('rejects cross-vendor modelId and apiModelId overwrites from an unowned URL while logging a diagnostic note', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-sync-ownership-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const zaiModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+      const openaiModel = clone(models).find((m: Model) => m.id === 'openai-gpt-6-3-astra')!;
+      const originalOpenAiInput = openaiModel.officialPricing.inputPer1M;
+      assert.equal(originalOpenAiInput, 8);
+
+      const testModels = [zaiModel, openaiModel];
+      const testPlans = [clone(plans)[0]];
+      const testBriefings = clone(briefings);
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(testModels, null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(testPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(testBriefings, null, 2));
+
+      const SYNC_MARKER = 'MARKER_VENDOR_A_PRICING_TEXT_FOR_VERIFICATION';
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://docs.z.ai')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'openai-gpt-6-3-astra',
+                  inputPer1M: 6,
+                  cachedInputPer1M: null,
+                  outputPer1M: null,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: SYNC_MARKER,
+                },
+                {
+                  modelId: openaiModel.apiModelId,
+                  inputPer1M: 5,
+                  cachedInputPer1M: null,
+                  outputPer1M: null,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: SYNC_MARKER,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://docs.z.ai') {
+          return new Response(`<html><body>${SYNC_MARKER}</body></html>`, { status: 200 });
+        }
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>unchanged</body></html>', { status: 200 });
+      };
+
+      const { report, models: outModels } = await runSync({
+        dryRun: false,
+        offline: false,
+        rootDir: tempDir,
+        models: testModels,
+        plans: testPlans,
+        briefings: testBriefings,
+        fingerprints: {},
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      const outOpenAi = outModels.find((m) => m.id === 'openai-gpt-6-3-astra')!;
+      assert.equal(outOpenAi.officialPricing.inputPer1M, 8);
+      assert.equal(report.updatedModelIds.includes('openai-gpt-6-3-astra'), false);
+      assert.ok(
+        report.tier2Notes.some(
+          (n) =>
+            n.includes('Tier1 출처 미소유 모델 무시') &&
+            n.includes('openai-gpt-6-3-astra') &&
+            n.includes('https://docs.z.ai')
+        )
+      );
+      assert.ok(
+        report.tier2Notes.some(
+          (n) =>
+            n.includes('Tier1 출처 미소유 모델 무시') &&
+            n.includes(openaiModel.apiModelId) &&
+            n.includes('https://docs.z.ai')
+        )
+      );
+
+      const persistedModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      assert.equal(
+        persistedModels.find((m) => m.id === 'openai-gpt-6-3-astra')!.officialPricing.inputPer1M,
+        8
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('still allows legitimate first-party Tier 1 updates for a model owned by the fetched URL', async () => {
+    const zaiModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+    const originalInput = zaiModel.officialPricing.inputPer1M ?? 0.1;
+    const updatedInput = Number((originalInput * 1.1).toFixed(4));
+    const QUOTE = `GLM-5.3-Flash input $${updatedInput} per 1M tokens`;
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('Document URL: https://docs.z.ai')) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'glm-5.3-flash',
+                inputPer1M: updatedInput,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: QUOTE,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://docs.z.ai') {
+        return new Response(`<html><body>${QUOTE}</body></html>`, { status: 200 });
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>no data</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      offline: false,
+      models: [zaiModel],
+      plans: [clone(plans)[0]],
+      briefings: [],
+      fingerprints: {},
+      fetchFn: mockFetch,
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outModels[0].officialPricing.inputPer1M, updatedInput);
+    assert.ok(report.updatedModelIds.includes('glm-5.3-flash'));
+  });
+});

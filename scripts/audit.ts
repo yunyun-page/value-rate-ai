@@ -14,6 +14,7 @@ import {
   type Model,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
 import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -30,6 +31,7 @@ export interface DocCoverageEntry {
   url: string;
   ok: boolean;
   error?: string;
+  ignoredUnownedModelIds?: string[];
   checked: {
     modelId: string;
     verdict: 'ok' | 'mismatch' | 'not-in-doc' | 'unverified';
@@ -133,6 +135,12 @@ export async function runDocAudit(
       continue;
     }
 
+    const ownedModels = filterOwnedModelsForUrl(models, url, 'host');
+    if (ownedModels.length === 0) {
+      out.push({ url, ok: true, checked: empty });
+      continue;
+    }
+
     let text = '';
     try {
       const controller = new AbortController();
@@ -167,7 +175,7 @@ export async function runDocAudit(
     }
 
     try {
-      const list = models
+      const list = ownedModels
         .map((m) => {
           return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
         })
@@ -187,8 +195,21 @@ export async function runDocAudit(
         out.push({ url, ok: false, error: parsed.error, checked: empty });
         continue;
       }
-      const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
-      const checked = models.map((m) => {
+      const ownedModelIds = new Set(ownedModels.map((m) => m.id));
+      const ignoredUnownedModelIds: string[] = [];
+      const byModel = new Map<string, (typeof parsed.data.results)[number]>();
+      for (const r of parsed.data.results) {
+        if (!ownedModelIds.has(r.modelId)) {
+          if (!ignoredUnownedModelIds.includes(r.modelId)) {
+            ignoredUnownedModelIds.push(r.modelId);
+          }
+          continue;
+        }
+        if (!byModel.has(r.modelId)) {
+          byModel.set(r.modelId, r);
+        }
+      }
+      const checked = ownedModels.map((m) => {
         const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
         const doc = byModel.get(m.id);
         if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
@@ -217,7 +238,12 @@ export async function runDocAudit(
           (doc.cachedInputPer1M !== null && (m.officialPricing.cachedInputPer1M === null || Math.abs(m.officialPricing.cachedInputPer1M - doc.cachedInputPer1M) > 0.001));
         return { modelId: m.id, verdict: mismatch ? ('mismatch' as const) : ('ok' as const), ours, doc: docStr };
       });
-      out.push({ url, ok: true, checked });
+      out.push({
+        url,
+        ok: true,
+        ...(ignoredUnownedModelIds.length > 0 ? { ignoredUnownedModelIds } : {}),
+        checked,
+      });
     } catch (err) {
       out.push({
         url,
@@ -273,7 +299,9 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
 
   let fixedAny = false;
   for (const model of models) {
-    const verifiedList = verifiedByModel.get(model.id) ?? [];
+    const verifiedList = (verifiedByModel.get(model.id) ?? []).filter((v) =>
+      isModelOwnedByUrl(model, v.url, 'host')
+    );
     const mismatches: ModelAuditResult['mismatches'] = [];
     if (verifiedList.length === 0) {
       results.push({

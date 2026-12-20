@@ -27,6 +27,7 @@ import {
   type Plan,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { filterOwnedModelsForUrl } from '../shared/ownership';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
 export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
@@ -1750,7 +1751,7 @@ async function runTier1Models(
       notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
       continue;
     }
-    const urlModels = models.filter((m) => m.sourceUrls.includes(url));
+    const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
     const prompt = [
       'You extract per-1M-token USD pricing facts from an official model pricing document.',
       'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
@@ -1779,12 +1780,15 @@ async function runTier1Models(
       if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
       anyVerified = true;
       const entryKey = normalizeBenchmarkKey(entry.modelId);
-      const exactTarget = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
+      const exactTarget = urlModels.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
       const nameMatches = !exactTarget && entryKey
         ? urlModels.filter((m) => normalizeBenchmarkKey(m.name) === entryKey)
         : [];
       const target = exactTarget ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
-      if (!target) continue;
+      if (!target) {
+        notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
+        continue;
+      }
       const p = target.officialPricing;
       let changed = false;
       let priceChanged = false;
