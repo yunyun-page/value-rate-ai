@@ -118,7 +118,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                   value="cancel"
                   autoFocus
                   aria-label="상세 드로어 닫기"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-hairline bg-paper text-carbon hover:bg-stone-hover transition-colors"
+                  className="vr-icon-btn h-8 w-8 rounded-[8px] text-carbon hover:bg-stone-hover"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

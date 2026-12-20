@@ -312,7 +312,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="비교할 플랜·모델명 검색..."
                 aria-label="비교할 항목 검색"
-                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+                className="vr-input w-full rounded-[8px] pl-9 pr-3 py-1.5 text-sm focus:border-primary"
               />
             </div>
             <span className="tnum text-xs text-ink-variant">
@@ -385,7 +385,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                         type="button"
                         aria-label={`${item.name} 비교에서 제거`}
                         onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] border border-hairline bg-paper text-ink-variant hover:text-carbon hover:bg-stone-low"
+                        className="vr-icon-btn h-6 w-6 rounded-[6px] text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>

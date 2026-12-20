@@ -347,13 +347,13 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                   relative !== null && relative <= 1.5
                     ? 'bg-accent'
                     : relative !== null && relative <= 8
-                      ? 'bg-signal'
+                      ? 'bg-signal-bar'
                       : 'bg-primary';
                 const scoreBarClass =
                   row.value !== null && row.value >= 75
                     ? 'bg-accent'
                     : row.value !== null && row.value >= 65
-                      ? 'bg-signal'
+                      ? 'bg-signal-bar'
                       : 'bg-outline-strong';
                 const tierBadge = TIER_BADGE_CLASS[m.performanceTier] ?? 'vr-badge vr-badge--soft';
                 const pendingReason =
@@ -483,7 +483,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-2 w-full justify-end">
-                          <div className="relative h-2 w-16 overflow-hidden rounded-full bg-stone-low">
+                          <div className="relative h-2 w-16 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
                             <div
                               className={`absolute inset-y-0 left-0 rounded-full ${barColorClass}`}
                               style={{ width: `${Math.max(6, Math.min(100, Math.round(relative * 16)))}%` }}

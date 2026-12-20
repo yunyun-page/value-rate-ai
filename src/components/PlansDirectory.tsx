@@ -241,7 +241,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="플랜명, 벤더, 용도 검색..."
               aria-label="구독 플랜 검색"
-              className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+              className="vr-input w-full rounded-[8px] pl-9 pr-3 py-1.5 text-sm focus:border-primary"
             />
           </div>
         </div>

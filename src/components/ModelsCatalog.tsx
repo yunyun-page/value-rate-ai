@@ -160,10 +160,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="모델명, 제조사 검색..."
                 aria-label="모델 카탈로그 검색"
-                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+                className="vr-input w-full rounded-[8px] pl-9 pr-3 py-1.5 text-sm focus:border-primary"
               />
             </div>
-            <div className="inline-flex self-start sm:self-auto rounded-[8px] border border-hairline bg-stone-low p-0.5 shrink-0">
+            <div className="inline-flex self-start sm:self-auto rounded-[8px] border border-control-border bg-stone-low p-0.5 shrink-0">
               <button
                 type="button"
                 aria-pressed={viewMode === 'cards'}
@@ -197,7 +197,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               id="min-context-select"
               value={minContext}
               onChange={(e) => setMinContext(Number(e.target.value))}
-              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 tnum text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-[8px] px-3 py-1.5 tnum text-xs focus:border-primary"
             >
               <option value={0}>제한 없음 (전체)</option>
               <option value={131072}>128K 토큰 이상</option>
@@ -211,7 +211,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               id="preset-select"
               value={presetId}
               onChange={(e) => setPresetId(e.target.value)}
-              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-[8px] px-3 py-1.5 text-xs focus:border-primary"
             >
               {presets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -229,7 +229,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               id="model-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-[8px] px-3 py-1.5 text-xs focus:border-primary"
             >
               <option value="value-desc">종합 가성비 높은순 (0–100)</option>
               <option value="intelligence-desc">성능 점수 높은순 (Epoch AI)</option>
