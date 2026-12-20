@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
@@ -8,6 +9,8 @@ import {
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import { formatUsdRate } from '../lib/format';
+import { MAX_COMPARE_ITEMS } from '../lib/url-state';
+import { CompareDock } from './CompareDock';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -76,6 +79,23 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+
+  const toggleCompare = (modelId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(modelId)) return prev.filter((id) => id !== modelId);
+      if (prev.length >= MAX_COMPARE_ITEMS) return prev;
+      return [...prev, modelId];
+    });
+  };
+
+  const selectedCompareLabels = useMemo(
+    () =>
+      compareIds
+        .map((id) => models.find((m) => m.id === id)?.name)
+        .filter((name): name is string => Boolean(name)),
+    [compareIds, models]
+  );
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -331,7 +351,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 </th>
                 <th className="px-4 py-3 ledger-label text-right min-w-[130px]">상대 비용</th>
                 {showPlansColumn && <th className="px-4 py-3 ledger-label">포함 플랜</th>}
-                <th className="px-4 py-3 ledger-label text-right w-20">비교</th>
+                <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">비교</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -519,14 +539,36 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     )}
 
                     <td data-col={compareCol} className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <a
-                        href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        aria-label={`${m.name} 모델 비교에서 보기`}
-                        className="inline-flex items-center gap-1 rounded-[6px] border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
-                      >
-                        <span>비교</span>
-                        <span aria-hidden="true">+</span>
-                      </a>
+                      {(() => {
+                        const inCompare = compareIds.includes(m.id);
+                        const atLimit = !inCompare && compareIds.length >= MAX_COMPARE_ITEMS;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(m.id)}
+                            aria-pressed={inCompare}
+                            disabled={atLimit}
+                            aria-label={
+                              inCompare
+                                ? `${m.name} 비교함에서 제거`
+                                : `${m.name} 비교함에 담기`
+                            }
+                            title={
+                              atLimit
+                                ? `최대 ${MAX_COMPARE_ITEMS}개까지 비교할 수 있습니다`
+                                : '최대 4개 비교함에 추가'
+                            }
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                              inCompare
+                                ? 'bg-signal-tint text-carbon border-caution-border'
+                                : 'border-hairline bg-stone-low text-carbon hover:bg-stone-hover'
+                            }`}
+                          >
+                            {inCompare && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                            <span>{inCompare ? '비교 담김' : '비교 담기'}</span>
+                          </button>
+                        );
+                      })()}
                     </td>
                   </tr>
                 );
@@ -550,6 +592,14 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
           전체 {rows.length}개 중 종합 산정 {completeCount}개 · 미집계/미공개 항목은 추측 없이 표기
         </span>
       </div>
+
+      <CompareDock
+        ids={compareIds}
+        labels={selectedCompareLabels}
+        type="models"
+        presetId={preset.id}
+        onClear={() => setCompareIds([])}
+      />
     </section>
   );
 }

@@ -100,7 +100,7 @@ const severityLabel: Record<string, string> = {
                   </a>
                 ))}
                 {b.relatedModelIds.map((id) => (
-                  <a href="/models" class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
+                  <a href={`/models?model=${encodeURIComponent(id)}`} class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
                     {modelName.get(id) ?? id}
                   </a>
                 ))}

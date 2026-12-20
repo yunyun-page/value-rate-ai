@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowUpDown, Check, LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
@@ -10,6 +10,12 @@ import {
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../shared/pricing';
+import {
+  buildCalculatorUrl,
+  MAX_COMPARE_ITEMS,
+  parseModelsSearch,
+} from '../lib/url-state';
+import { CompareDock } from './CompareDock';
 import { ModelLogo } from './ModelLogo';
 
 interface ModelsCatalogProps {
@@ -36,6 +42,37 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [highlightedModelId, setHighlightedModelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const hydrated = parseModelsSearch(window.location.search, models, presets);
+    if (hydrated.highlightedModelId) {
+      setHighlightedModelId(hydrated.highlightedModelId);
+    }
+    if (hydrated.searchQuery) {
+      setSearchQuery(hydrated.searchQuery);
+    }
+    if (hydrated.presetId) {
+      setPresetId(hydrated.presetId);
+    }
+  }, [models, presets]);
+
+  const toggleCompare = (modelId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(modelId)) return prev.filter((id) => id !== modelId);
+      if (prev.length >= MAX_COMPARE_ITEMS) return prev;
+      return [...prev, modelId];
+    });
+  };
+
+  const selectedCompareLabels = useMemo(
+    () =>
+      compareIds
+        .map((id) => models.find((m) => m.id === id)?.name)
+        .filter((name): name is string => Boolean(name)),
+    [compareIds, models]
+  );
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -61,7 +98,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         if (modality !== 'all' && m.modality !== modality) return false;
         if (minContext > 0 && (m.contextWindow ?? 0) < minContext) return false;
         if (q) {
-          const text = [m.name, m.provider, m.apiModelId, m.summary, ...m.highlights]
+          const text = [m.id, m.name, m.provider, m.apiModelId, m.summary, ...m.highlights]
             .join(' ')
             .toLowerCase();
           if (!text.includes(q)) return false;
@@ -69,6 +106,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         return true;
       })
       .sort((a, b) => {
+        if (highlightedModelId) {
+          if (a.id === highlightedModelId && b.id !== highlightedModelId) return -1;
+          if (b.id === highlightedModelId && a.id !== highlightedModelId) return 1;
+        }
         if (sortBy === 'value-desc') {
           const va = breakdownOf(a).valueScore;
           const vb = breakdownOf(b).valueScore;
@@ -105,7 +146,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         }
         return a.name.localeCompare(b.name);
       });
-  }, [models, modality, minContext, sortBy, searchQuery, preset]);
+  }, [models, modality, minContext, sortBy, searchQuery, preset, highlightedModelId]);
 
   const formatTriple = (inRate: number | null, cacheRate: number | null, outRate: number | null) => {
     if (inRate === null && outRate === null) return '미공개';
@@ -157,7 +198,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSearchQuery(next);
+                  if (!next.trim()) setHighlightedModelId(null);
+                }}
                 placeholder="모델명, 제조사 검색..."
                 aria-label="모델 카탈로그 검색"
                 className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
@@ -255,9 +300,22 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
             const priced = hasOfficialRate(model);
+            const inCompare = compareIds.includes(model.id);
+            const atLimit = !inCompare && compareIds.length >= MAX_COMPARE_ITEMS;
+            const isHighlighted = highlightedModelId === model.id;
+            const calcPlan = plansForModel.find((p) => p.monthlyPriceUsd > 0) ?? plansForModel[0];
+            const calcHref = buildCalculatorUrl({
+              planId: calcPlan?.id,
+              presetId: preset.id,
+            });
 
             return (
-              <article key={model.id} className="ledger-card p-5 flex flex-col justify-between gap-4 h-full">
+              <article
+                key={model.id}
+                className={`ledger-card p-5 flex flex-col justify-between gap-4 h-full ${
+                  isHighlighted ? 'border-primary ring-1 ring-primary' : ''
+                }`}
+              >
                 <div className="space-y-3">
                   {/* Header: Logo + Name + Composite Score */}
                   <div className="flex items-start justify-between gap-3">
@@ -372,22 +430,37 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                     {model.isReasoning ? ' · 추론' : ''}
                   </span>
                   <div className="flex items-center gap-2 ml-auto">
-                    <a
-                      href={model.sourceUrls[0]}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                    {model.sourceUrls[0] && (
+                      <a
+                        href={model.sourceUrls[0]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                      >
+                        출처
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleCompare(model.id)}
+                      aria-pressed={inCompare}
+                      disabled={atLimit}
+                      title={
+                        atLimit
+                          ? `최대 ${MAX_COMPARE_ITEMS}개까지 비교할 수 있습니다`
+                          : '최대 4개 비교함에 추가'
+                      }
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        inCompare
+                          ? 'bg-signal-tint text-carbon border-caution-border'
+                          : 'bg-stone-low text-carbon hover:bg-stone-hover border-transparent'
+                      }`}
                     >
-                      출처
-                    </a>
+                      {inCompare && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <span>{inCompare ? '비교 담김' : '비교 담기'}</span>
+                    </button>
                     <a
-                      href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`}
-                      className="rounded-[6px] bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
-                    >
-                      비교
-                    </a>
-                    <a
-                      href="/calculator"
+                      href={calcHref}
                       className="rounded-[6px] bg-primary px-2.5 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
                     >
                       손익분기
@@ -410,6 +483,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 '--label-4': '"공식 단가"',
                 '--label-5': '"작업당 비용"',
                 '--label-6': '"플랜"',
+                '--label-7': '"작업"',
               } as React.CSSProperties
             }
           >
@@ -425,6 +499,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 <th className="px-4 py-3 ledger-label">제조사 공식 단가 (입/캐시/출)</th>
                 <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label">제공 플랜</th>
+                <th className="px-4 py-3 ledger-label text-right">작업</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -432,8 +507,19 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
+                const inCompare = compareIds.includes(model.id);
+                const atLimit = !inCompare && compareIds.length >= MAX_COMPARE_ITEMS;
+                const isHighlighted = highlightedModelId === model.id;
+                const calcPlan = plansForModel.find((p) => p.monthlyPriceUsd > 0) ?? plansForModel[0];
+                const calcHref = buildCalculatorUrl({
+                  planId: calcPlan?.id,
+                  presetId: preset.id,
+                });
                 return (
-                  <tr key={model.id} className="vr-row">
+                  <tr
+                    key={model.id}
+                    className={isHighlighted ? 'ledger-row-highlight vr-row' : 'vr-row'}
+                  >
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
                       <div className="flex items-center gap-2.5">
                         <ModelLogo model={model} size="sm" boxed />
@@ -483,6 +569,45 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                         ))}
                       </div>
                     </td>
+                    <td data-col="7" className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {model.sourceUrls[0] && (
+                          <a
+                            href={model.sourceUrls[0]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-[6px] border border-hairline bg-paper px-2 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                          >
+                            출처
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(model.id)}
+                          aria-pressed={inCompare}
+                          disabled={atLimit}
+                          title={
+                            atLimit
+                              ? `최대 ${MAX_COMPARE_ITEMS}개까지 비교할 수 있습니다`
+                              : '최대 4개 비교함에 추가'
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                            inCompare
+                              ? 'bg-signal-tint text-carbon border-caution-border'
+                              : 'bg-stone-low text-carbon hover:bg-stone-hover border-transparent'
+                          }`}
+                        >
+                          {inCompare && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          <span>{inCompare ? '비교 담김' : '비교 담기'}</span>
+                        </button>
+                        <a
+                          href={calcHref}
+                          className="rounded-[6px] bg-primary px-2 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
+                        >
+                          손익분기
+                        </a>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -509,6 +634,14 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
           </button>
         </div>
       )}
+
+      <CompareDock
+        ids={compareIds}
+        labels={selectedCompareLabels}
+        type="models"
+        presetId={preset.id}
+        onClear={() => setCompareIds([])}
+      />
     </div>
   );
 }

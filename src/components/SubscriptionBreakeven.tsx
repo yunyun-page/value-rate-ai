@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Info } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
@@ -7,6 +7,15 @@ import {
   type BreakevenInput,
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import {
+  buildCalculatorSearchParams,
+  buildCalculatorUrl,
+  DEFAULT_DAILY_RUNS,
+  MAX_DAILY_RUNS,
+  MIN_DAILY_RUNS,
+  parseCalculatorSearch,
+  replaceUrlSearch,
+} from '../lib/url-state';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -22,8 +31,26 @@ export function SubscriptionBreakeven({
   compactPreview = false,
 }: SubscriptionBreakevenProps) {
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
-  const [dailyRuns, setDailyRuns] = useState<number>(10);
+  const [dailyRuns, setDailyRuns] = useState<number>(DEFAULT_DAILY_RUNS);
   const [comparePlanId, setComparePlanId] = useState<string>('');
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const paidPlans = useMemo(
+    () => plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0),
+    [plans]
+  );
+  const defaultPlan =
+    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
+
+  useEffect(() => {
+    if (compactPreview) return;
+    const initial = parseCalculatorSearch(window.location.search, plans, presets);
+    setPresetId(initial.presetId);
+    setDailyRuns(initial.dailyRuns);
+    setComparePlanId(initial.planId);
+    setHydrated(true);
+  }, [compactPreview, plans, presets]);
+
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const monthlyRuns = dailyRuns * 30;
 
@@ -33,11 +60,18 @@ export function SubscriptionBreakeven({
   );
 
   const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
-  const paidPlans = plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
-  const defaultPlan =
-    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
   const comparePlan =
-    plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan;
+    paidPlans.find((p) => p.id === comparePlanId) ?? defaultPlan;
+
+  useEffect(() => {
+    if (compactPreview || !hydrated) return;
+    const params = buildCalculatorSearchParams({
+      planId: comparePlan?.id,
+      presetId: preset?.id,
+      dailyRuns,
+    });
+    replaceUrlSearch(params);
+  }, [compactPreview, hydrated, comparePlan?.id, preset?.id, dailyRuns]);
 
   const verdict = useMemo(() => {
     const priced = rows.filter((r) => r.monthlyApiUsd !== null);
@@ -111,8 +145,8 @@ export function SubscriptionBreakeven({
             <input
               id="breakeven-daily"
               type="range"
-              min={1}
-              max={200}
+              min={MIN_DAILY_RUNS}
+              max={MAX_DAILY_RUNS}
               step={1}
               value={dailyRuns}
               onChange={(e) => setDailyRuns(Number(e.target.value))}
@@ -330,7 +364,14 @@ export function SubscriptionBreakeven({
 
       {compactPreview && rows.length > 6 && (
         <div className="flex justify-end">
-          <a href="/calculator" className="vr-btn-primary text-xs px-4 py-2">
+          <a
+            href={buildCalculatorUrl({
+              planId: comparePlan?.id,
+              presetId: preset?.id,
+              dailyRuns,
+            })}
+            className="vr-btn-primary text-xs px-4 py-2"
+          >
             <span>전체 {rows.length}개 모델 계산기 열기 →</span>
           </a>
         </div>

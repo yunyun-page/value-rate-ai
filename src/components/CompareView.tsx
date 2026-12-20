@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, Minus, Scale, Search, X } from 'lucide-react';
-import type { Model, Plan } from '../../shared/schema';
-import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Copy, Minus, Scale, Search, X } from 'lucide-react';
+import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import { valueRateBreakdownForPreset } from '../../shared/pricing';
 import {
   formatContextTokens,
   formatMonthlyUsd,
@@ -13,17 +13,20 @@ import {
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import {
+  buildCompareSearchParams,
+  getDefaultCompareModelIds,
+  getDefaultComparePlanIds,
+  MAX_COMPARE_ITEMS,
+  parseCompareSearch,
+  replaceUrlSearch,
+  type CompareType,
+} from '../lib/url-state';
 
 interface CompareViewProps {
   plans: Plan[];
   models: Model[];
-}
-
-type CompareType = 'plans' | 'models';
-
-function parseIds(raw: string | null): string[] {
-  if (!raw) return [];
-  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 4);
+  presets: TaskPreset[];
 }
 
 function BoolCell({ value }: { value: boolean | null }) {
@@ -45,30 +48,50 @@ function BoolCell({ value }: { value: boolean | null }) {
   );
 }
 
-export function CompareView({ plans, models }: CompareViewProps) {
+export function CompareView({ plans, models, presets }: CompareViewProps) {
+  const defaultPreset = presets[0];
   const [type, setType] = useState<CompareType>('plans');
-  const [planIds, setPlanIds] = useState<string[]>([]);
-  const [modelIds, setModelIds] = useState<string[]>([]);
+  const [presetId, setPresetId] = useState<string>(defaultPreset?.id ?? 'coding');
+  const [planIds, setPlanIds] = useState<string[]>(() => getDefaultComparePlanIds(plans, 3));
+  const [modelIds, setModelIds] = useState<string[]>(() =>
+    getDefaultCompareModelIds(models, defaultPreset, 3)
+  );
   const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get('type');
-    const ids = parseIds(params.get('ids'));
-    const validPlanIds = ids.filter((id) => plans.some((p) => p.id === id));
-    const validModelIds = ids.filter((id) => models.some((m) => m.id === id));
-    if (t === 'models') {
-      setType('models');
-      setModelIds(validModelIds);
-    } else {
-      setType('plans');
-      setPlanIds(validPlanIds.length ? validPlanIds : planIds);
-    }
-    const modelIdsParam = parseIds(params.get('modelIds')).filter((id) =>
-      models.some((m) => m.id === id)
-    );
-    if (modelIdsParam.length) setModelIds(modelIdsParam);
-  }, [plans, models]);
+    const initial = parseCompareSearch(window.location.search, plans, models, presets);
+    setType(initial.type);
+    setPresetId(initial.presetId);
+    setPlanIds(initial.planIds);
+    setModelIds(initial.modelIds);
+    setHydrated(true);
+  }, [plans, models, presets]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const params = buildCompareSearchParams({
+      type,
+      ids: type === 'plans' ? planIds : modelIds,
+      presetId: type === 'models' ? presetId : undefined,
+    });
+    replaceUrlSearch(params);
+  }, [hydrated, type, planIds, modelIds, presetId]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === presetId) ?? presets[0],
+    [presets, presetId]
+  );
 
   const selectedPlans = useMemo(
     () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as Plan[],
@@ -81,12 +104,52 @@ export function CompareView({ plans, models }: CompareViewProps) {
 
   const togglePlan = (id: string) =>
     setPlanIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? prev : [...prev, id]
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length >= MAX_COMPARE_ITEMS
+          ? prev
+          : [...prev, id]
     );
   const toggleModel = (id: string) =>
     setModelIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? prev : [...prev, id]
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length >= MAX_COMPARE_ITEMS
+          ? prev
+          : [...prev, id]
     );
+
+  const handleCopyLink = async () => {
+    if (typeof window === 'undefined') return;
+    const params = buildCompareSearchParams({
+      type,
+      ids: type === 'plans' ? planIds : modelIds,
+      presetId: type === 'models' ? presetId : undefined,
+    });
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const cheapestPlanMonthly = useMemo(() => {
     const vals = selectedPlans.map((p) => p.monthlyPriceUsd);
@@ -100,17 +163,19 @@ export function CompareView({ plans, models }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedModels]);
 
-  const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
-  const CODING_COMPARE_TOTAL = 15200;
-  const codingScoreOf = (m: Model): number | null => {
-    const perf = intelligenceForPreset(m, 'coding');
-    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
-    return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
+  const presetScoreOf = (m: Model): number | null => {
+    if (!activePreset) return null;
+    return valueRateBreakdownForPreset(m, activePreset).valueScore;
   };
-  const bestCodingValue = useMemo(() => {
-    const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
+
+  const bestPresetValue = useMemo(() => {
+    if (!activePreset) return null;
+    const vals = selectedModels
+      .map((m) => valueRateBreakdownForPreset(m, activePreset).valueScore)
+      .filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
-  }, [selectedModels]);
+  }, [selectedModels, activePreset]);
+
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -196,11 +261,11 @@ export function CompareView({ plans, models }: CompareViewProps) {
     { label: '성능 티어', render: (m) => m.performanceTier },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
     {
-      label: '에이전트 코딩 가성비 점수 (0–100)',
+      label: `${activePreset?.label ?? '에이전트 코딩'} 가성비 점수 (0–100)`,
       render: (m) => {
-        const score = codingScoreOf(m);
+        const score = presetScoreOf(m);
         if (score === null) return <span className="text-ink-variant">미집계</span>;
-        const isBest = bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+        const isBest = bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
         return (
           <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
             {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
@@ -247,14 +312,15 @@ export function CompareView({ plans, models }: CompareViewProps) {
     const q = pickerQuery.trim().toLowerCase();
     if (!q) return allItems;
     return allItems.filter((item) => {
-      const vendor = 'vendor' in item ? item.vendor : '';
-      return `${item.name} ${item.id} ${vendor}`.toLowerCase().includes(q);
+      const org = 'vendor' in item ? item.vendor : item.provider;
+      return `${item.name} ${item.id} ${org}`.toLowerCase().includes(q);
     });
   }, [allItems, pickerQuery]);
 
   return (
     <div className="space-y-6">
       <section aria-label="비교 대상 선택" className="surface-frame p-4 sm:p-5 space-y-4">
+        {/* Top Row: Mode Switcher + Selection Count & Copy Link */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="pill-scroller" role="group" aria-label="비교 유형 선택">
             <button
@@ -280,50 +346,103 @@ export function CompareView({ plans, models }: CompareViewProps) {
               AI 모델 비교
             </button>
           </div>
-          <span className="tnum text-xs text-ink-variant">
-            선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="tnum text-xs text-ink-variant">
+              선택됨 <strong className="text-carbon">{activeIds.length}</strong> / {MAX_COMPARE_ITEMS}
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs font-medium text-carbon hover:bg-stone-low hover:border-outline-strong transition-colors"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                  <span className="text-accent-ink font-semibold">복사됨</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-ink-variant" aria-hidden="true" />
+                  <span>링크 복사</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
-        {activeItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-hairline">
-            <span className="ledger-label mr-1">선택됨:</span>
-            {activeItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                className="vr-pill vr-pill--sm vr-pill--selected"
-              >
-                <span>{item.name.split(' (')[0]}</span>
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            ))}
+        {/* Task Preset Switcher (Model Mode) */}
+        {type === 'models' && presets.length > 0 && (
+          <div
+            role="group"
+            aria-label="작업 프리셋 선택"
+            className="flex flex-wrap items-center gap-2 pt-3 border-t border-hairline"
+          >
+            <span className="ledger-label mr-1">작업 프리셋</span>
+            {presets.map((p) => {
+              const active = p.id === activePreset?.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPresetId(p.id)}
+                  className={`vr-pill vr-pill--sm ${
+                    active
+                      ? 'border-primary bg-signal-tint/70 text-primary'
+                      : 'vr-pill--outline'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {allItems.length > 20 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
+        {/* Always-Visible Search Input & Active Removable Selection Pills */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-hairline">
+          <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant" aria-hidden="true" />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="비교할 플랜·모델명 검색..."
-                aria-label="비교할 항목 검색"
-                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+                aria-label="비교할 플랜·모델명 검색"
+                className="w-full rounded-[8px] border border-hairline bg-stone/50 pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary focus:bg-paper"
               />
             </div>
-            <span className="tnum text-xs text-ink-variant">
-              표시 중 <strong className="text-carbon">{filteredPickerItems.length}</strong> / 전체 {allItems.length}
+            <span className="tnum text-xs text-ink-variant whitespace-nowrap shrink-0">
+              <strong className="text-carbon">{filteredPickerItems.length}</strong> / {allItems.length}
             </span>
           </div>
-        )}
 
+          {activeItems.length > 0 && (
+            <div aria-label="선택된 항목" className="flex flex-wrap items-center gap-1.5">
+              {activeItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`${item.name} 제거`}
+                  onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
+                  className="vr-pill vr-pill--sm border-primary/40 bg-signal-tint/70 text-primary hover:bg-signal-tint"
+                >
+                  <span>{item.name.split(' (')[0]}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Compact Picker Chips */}
         <div
           className={`flex flex-wrap gap-1.5 ${
-            allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-2' : 'pt-3 border-t border-hairline'
+            allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-1' : 'pt-1'
           }`}
         >
           {filteredPickerItems.map((item) => {
@@ -362,7 +481,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
               : '비교할 모델을 위에서 선택하세요 (최대 4개).'}
           </p>
           <p className="text-sm text-ink-variant">
-            디렉토리 카드의 &lsquo;비교&rsquo; 버튼으로 선택하면 이 페이지로 바로 연결됩니다.
+            디렉토리 카드의 &lsquo;비교 담기&rsquo; 버튼으로 선택하면 이 페이지로 바로 연결됩니다.
           </p>
           <a href={type === 'plans' ? '/plans' : '/models'} className="vr-btn-primary text-xs px-4 py-2">
             <span>{type === 'plans' ? '플랜 원장으로 이동' : '모델 카탈로그로 이동'}</span>

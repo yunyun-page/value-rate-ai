@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
 } from '../lib/format';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
+import { CompareDock } from './CompareDock';
 
 type TabFilter =
   | 'all'
@@ -150,12 +151,11 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
     },
   ];
 
-  const selectedCompareNames = useMemo(
+  const selectedCompareLabels = useMemo(
     () =>
       compareIds
         .map((id) => plans.find((p) => p.id === id)?.name)
-        .filter(Boolean)
-        .join(', '),
+        .filter((name): name is string => Boolean(name)),
     [compareIds, plans]
   );
 
@@ -429,36 +429,12 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       )}
 
       {/* High-Contrast Floating Compare Dock */}
-      {compareIds.length > 0 && (
-        <div
-          className="sticky bottom-5 z-20 mx-auto max-w-2xl rounded-full bg-carbon text-paper px-5 py-3 border border-outline-strong flex flex-wrap items-center justify-between gap-3"
-          style={{ boxShadow: 'var(--shadow-overlay)' }}
-        >
-          <div className="flex items-center gap-2.5 text-xs min-w-0">
-            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-signal tnum font-bold text-carbon">
-              {compareIds.length}
-            </span>
-            <span className="truncate font-semibold">
-              비교함: {selectedCompareNames}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setCompareIds([])}
-              className="cursor-pointer rounded-full px-2.5 py-1 text-xs text-paper/80 hover:text-paper transition-colors"
-            >
-              해제
-            </button>
-            <a
-              href={`/compare?type=plans&ids=${encodeURIComponent(compareIds.join(','))}`}
-              className="inline-flex items-center gap-1 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-paper hover:bg-accent-hover transition-colors"
-            >
-              <span>플랜 비교하기 →</span>
-            </a>
-          </div>
-        </div>
-      )}
+      <CompareDock
+        ids={compareIds}
+        labels={selectedCompareLabels}
+        type="plans"
+        onClear={() => setCompareIds([])}
+      />
 
       <PlanDetailDrawer plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
     </div>
