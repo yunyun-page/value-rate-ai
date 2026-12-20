@@ -90,7 +90,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly shared ChatGPT·Codex allowance, no 5-hour limit · Ultrafast not included",
+    "quotaSummary": "Lowest of the three tiers",
     "overagePolicy": "topup-credits",
     "includedModelIds": [
       "openai-gpt-6-3-astra",
@@ -108,7 +108,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -119,7 +119,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly allowance higher than Pro 100 · Ultrafast GPT-6.2 Sol Work",
+    "quotaSummary": "More than Pro 100",
     "overagePolicy": "topup-credits",
     "includedModelIds": [
       "openai-gpt-6-3-astra",
@@ -135,7 +135,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -146,7 +146,7 @@
     "monthlyPriceUsd": 500,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Highest weekly allowance · Ultrafast on up to 4 models · Skydive Fastest included",
+    "quotaSummary": "Highest of the three tiers",
     "overagePolicy": "topup-credits",
     "includedModelIds": [
       "openai-gpt-6-3-astra",
@@ -163,7 +163,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "claude-free",
@@ -400,7 +400,7 @@
     "monthlyPriceUsd": 0,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Limited chat requests · limited Grok Build agent requests",
+    "quotaSummary": "Limited Chat requests",
     "overagePolicy": "hard-cap",
     "includedModelIds": [
       "x-ai-grok-4-7"
@@ -413,7 +413,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "grok-plus",
@@ -424,7 +424,7 @@
     "monthlyPriceUsd": 8,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "Shared AI usage pool · Grok Chat · Grok Build · Grok API access · Premium checkmark",
+    "quotaSummary": "Shared AI usage pool",
     "overagePolicy": "unknown",
     "includedModelIds": [
       "x-ai-grok-4-7"
@@ -438,7 +438,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "grok-premium",
@@ -449,7 +449,7 @@
     "monthlyPriceUsd": 30,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "4x usage vs Plus · Grok Bot · latest Grok models · image/video generation · code & app hosting",
+    "quotaSummary": "4x more usage compared to Plus",
     "overagePolicy": "unknown",
     "includedModelIds": [
       "x-ai-grok-4-7"
@@ -464,7 +464,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "grok-super",
@@ -475,7 +475,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "15x usage vs Plus · higher usage limits · early access · faster responses at peak",
+    "quotaSummary": "15x more usage compared to Plus",
     "overagePolicy": "unknown",
     "includedModelIds": [
       "x-ai-grok-4-7"
@@ -489,7 +489,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "grok-ultra",
@@ -500,7 +500,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "50x usage vs Plus · highest usage limits · ad-free X · team of experts",
+    "quotaSummary": "50x more usage compared to Plus",
     "overagePolicy": "unknown",
     "includedModelIds": [
       "x-ai-grok-4-7"
@@ -514,6 +514,6 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-19T00:00:00Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   }
 ]

@@ -206,10 +206,10 @@
     "officialPricing": {
       "inputPer1M": 0.8,
       "outputPer1M": 3.1,
-      "cachedInputPer1M": 0.16,
+      "cachedInputPer1M": 0.05,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "자동 실측 정정 (audit 2026-12-09): 복수 0% 카탈로그 교차합치 단가"
+      "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -221,7 +221,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-09T16:17:57Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "gemini-3.5-flash-lite",
@@ -809,15 +809,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "적응형 추론 및 조절 가능한 노력 수준",
+      "100만 토큰 컨텍스트 윈도우",
+      "12만 8천 토큰 최대 출력"
     ],
-    "summary": "Anthropic: Claude Haiku 5.5 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "앤스로픽의 Claude Haiku 5.5는 일상적인 작업과 도구 사용, 대규모 서브 에이전트 배포를 위해 적응형 추론 기능을 제공하는 저비용 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "anthropic-claude-opus-5-5",
@@ -845,15 +846,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "100만 토큰 컨텍스트",
+      "에이전트 코딩 및 추론 강화",
+      "토큰 효율성 향상"
     ],
-    "summary": "Anthropic: Claude Opus 5.5 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "Anthropic의 Claude Opus 5.5는 100만 토큰의 컨텍스트 윈도우를 지원하며 에이전트 코딩, 장기 작업, 지식 노동에서 향상된 성능을 제공하는 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "anthropic-claude-fable-5-2",
@@ -881,15 +883,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "100만 토큰 컨텍스트",
+      "조절 가능한 추론 기능",
+      "에이전트 코딩 및 연구 지원"
     ],
-    "summary": "Anthropic: Claude Fable 5.2 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "Anthropic의 Claude Fable 5.2는 100만 토큰의 컨텍스트 윈도우와 조절 가능한 추론 기능을 제공하는 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "anthropic-claude-mythos-5-2",
@@ -917,15 +920,16 @@
       "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "100만 토큰 컨텍스트",
+      "12만 8천 토큰 최대 출력",
+      "추론형 텍스트 모델"
     ],
-    "summary": "Anthropic: Claude Mythos 5.2 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "Anthropic의 Claude Mythos 5.2는 100만 토큰의 컨텍스트 윈도우와 12만 8천 토큰의 최대 출력 토큰을 지원하는 추론형 텍스트 AI 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "x-ai-grok-4-7",
@@ -953,15 +957,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 모델",
+      "50만 토큰 컨텍스트",
+      "x-ai 제공"
     ],
-    "summary": "SpaceXSI: Grok 4.7 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "x-ai에서 개발한 텍스트 전용 추론 AI 모델로, 50만 토큰의 컨텍스트 윈도우와 출력 토큰 한도를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://docs.grok.com"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "google-gemini-4-neon",
@@ -989,17 +994,17 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "Epoch ECI 170.5",
-      "코딩 벤치 79.0",
-      "1049K Context"
+      "추론 기능 탑재",
+      "100만 토큰 컨텍스트 윈도우",
+      "텍스트·이미지·비디오 지원"
     ],
-    "summary": "Gemini 4 Neon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "구글의 Gemini 4 Neon은 코딩과 복잡한 작업에 특화된 추론 모델로, 100만 토큰의 컨텍스트 윈도우와 저지연의 고품질 멀티모달 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "google-gemini-4-carbon",
@@ -1027,17 +1032,17 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "Epoch ECI 169.1",
-      "코딩 벤치 89.1",
-      "1049K Context"
+      "추론 모델",
+      "1백만 컨텍스트",
+      "복잡한 소프트웨어 엔지니어링"
     ],
-    "summary": "Gemini 4 Carbon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "구글의 Gemini 4 Carbon은 복잡한 소프트웨어 엔지니어링, 에이전트 워크플로우, 사이버 보안 방어를 위해 설계된 추론 모델입니다. 1백만 토큰의 컨텍스트 윈도우와 멀티모달 이해 능력을 결합하여 대규모 코드베이스와 문서를 다루는 데 특화되어 있습니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "google-gemini-4-hydrogen",
@@ -1065,17 +1070,17 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "Epoch ECI 165.8",
-      "코딩 벤치 80.1",
-      "1049K Context"
+      "추론 및 코딩 최적화",
+      "104만 토큰 컨텍스트",
+      "멀티모달 지원"
     ],
-    "summary": "Gemini 4 Hydrogen. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Google의 Gemini 4 Hydrogen은 추론, 코딩, 에이전트 워크플로우에 특화된 고속 멀티모달 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "google-gemini-4-argon",
@@ -1103,17 +1108,17 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "Epoch ECI 166.5",
-      "코딩 벤치 76.7",
-      "1049K Context"
+      "추론형 멀티모달 모델",
+      "약 100만 토큰 컨텍스트 윈도우",
+      "구글 검색 및 지도 그라운딩"
     ],
-    "summary": "Gemini 4 Argon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "구글의 추론형 멀티모달 텍스트 모델인 Gemini 4 Argon은 약 100만 토큰의 컨텍스트 윈도우와 웹 검색 및 지도 그라운딩 기능을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "mistralai-mistral-5-flash",
@@ -1141,17 +1146,17 @@
       "unitNote": "models.dev 공식 스펙 동기화 단가"
     },
     "highlights": [
-      "Epoch ECI 160.4",
-      "종합 성능 검증",
-      "1049K Context"
+      "1M 토큰 컨텍스트 윈도우",
+      "상시 추론 지원 (Mixture-of-Experts)",
+      "이미지 및 PDF 입력 지원"
     ],
-    "summary": "Mistral 5 Flash Preview. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Mistral 5 Flash Preview는 1M 토큰의 컨텍스트 윈도우와 다양한 추론 모드를 지원하는 혼합 전문가(MoE) 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+    "lastVerifiedAt": "2026-12-20T23:09:05Z"
   },
   {
     "id": "meta-muse-wonder",
