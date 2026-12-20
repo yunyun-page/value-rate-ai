@@ -123,16 +123,48 @@ export function intelligenceForPreset(
 }
 
 /**
- * 가성비 지수 (ValueRate Score)
- * valueScore = Math.pow(intelligence, 1.8) / Math.log10(costPerTask * 10000 + 10)
+ * 프리셋 총 토큰 수 (입력 + 캐시 입력 + 출력)
+ */
+export function presetTotalTokens(
+  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'>
+): number {
+  return preset.inputTokens + preset.cachedInputTokens + preset.outputTokens;
+}
+
+/**
+ * 비용 효율 점수 (0–100)
+ * 프리셋 기준 1M 토큰당 가중 평균 단가(effectiveRatePer1M)를 로그 스케일로 환산한다.
+ * 기준점: $0.05/1M 이하 = 100점, 단가 10배 상승마다 -30점.
+ */
+export function computeCostEfficiencyScore(
+  costPerTask: number | null,
+  totalTokens = 15200
+): number | null {
+  if (costPerTask === null || costPerTask < 0) return null;
+  if (costPerTask === 0) return 100;
+  const denom = totalTokens > 0 ? totalTokens : 15200;
+  const effectiveRatePer1M = (costPerTask / denom) * 1_000_000;
+  const raw = 100 - 30 * Math.log10(Math.max(effectiveRatePer1M, 0.05) / 0.05);
+  return Math.round(Math.max(0, Math.min(100, raw)) * 10) / 10;
+}
+
+/**
+ * 종합 가성비 지수 (ValueRate Score, 0–100)
+ * 성능(65%) × 비용 효율(35%) 가중 기하평균.
+ * 한쪽 축이 현저히 낮으면 종합 점수가 내려가도록 설계한다.
  */
 export function computeValueRateScore(
   intelligence: number | null,
-  costPerTask: number | null
+  costPerTask: number | null,
+  totalTokens = 15200
 ): number | null {
   if (intelligence === null || costPerTask === null) return null;
   if (intelligence <= 0 || costPerTask < 0) return null;
-  return Math.pow(intelligence, 1.8) / Math.log10(costPerTask * 10000 + 10);
+  const costScore = computeCostEfficiencyScore(costPerTask, totalTokens);
+  if (costScore === null) return null;
+  const perfScore = Math.max(0, Math.min(100, intelligence));
+  const composite = Math.pow(perfScore, 0.65) * Math.pow(Math.max(costScore, 1), 0.35);
+  return Math.round(composite * 10) / 10;
 }
 
 export function valueRateScoreForPreset(
@@ -141,7 +173,43 @@ export function valueRateScoreForPreset(
 ): number | null {
   const intelligence = intelligenceForPreset(model, preset.id);
   const cost = costPerTaskFromPreset(model, preset);
-  return computeValueRateScore(intelligence, cost);
+  return computeValueRateScore(intelligence, cost, presetTotalTokens(preset));
+}
+
+export interface ValueRateBreakdown {
+  valueScore: number | null;
+  performanceScore: number | null;
+  costScore: number | null;
+  costPerTask: number | null;
+  effectiveRatePer1M: number | null;
+  metric: 'coding' | 'reasoning' | 'general' | null;
+  usedGeneralFallback: boolean;
+}
+
+export function valueRateBreakdownForPreset(
+  model: ModelT,
+  preset: TaskPreset
+): ValueRateBreakdown {
+  const detail = intelligenceDetailForPreset(model, preset.id);
+  const costPerTask = costPerTaskFromPreset(model, preset);
+  const totalTokens = presetTotalTokens(preset);
+  const effectiveRatePer1M =
+    costPerTask !== null && totalTokens > 0
+      ? (costPerTask / totalTokens) * 1_000_000
+      : null;
+  const costScore = computeCostEfficiencyScore(costPerTask, totalTokens);
+  const performanceScore = detail?.score ?? null;
+  const valueScore = computeValueRateScore(performanceScore, costPerTask, totalTokens);
+
+  return {
+    valueScore,
+    performanceScore,
+    costScore,
+    costPerTask,
+    effectiveRatePer1M,
+    metric: detail?.metric ?? null,
+    usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+  };
 }
 
 /**

@@ -2,16 +2,21 @@ import React from 'react';
 import type { Model } from '../../shared/schema';
 
 const providerLogos = new Map([
+  ['alibaba', 'qwen-color'],
   ['anthropic', 'anthropic'],
   ['cohere', 'cohere-color'],
   ['deepseek', 'deepseek-color'],
+  ['google', 'google-color'],
   ['google deepmind', 'google-color'],
+  ['meta', 'meta-color'],
   ['meta ai', 'meta-color'],
   ['minimax', 'minimax-color'],
   ['openai', 'openai'],
   ['qwen', 'qwen-color'],
   ['x-ai', 'xai'],
+  ['xai', 'xai'],
   ['z.ai', 'zai'],
+  ['z-ai', 'zai'],
 ]);
 
 interface ModelLogoProps {

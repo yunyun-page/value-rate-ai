@@ -11,8 +11,7 @@ import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } 
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
-  intelligenceForPreset,
-  valueRateScoreForPreset,
+  valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
@@ -31,10 +30,14 @@ const valueRows = codingPreset
   ? activeModels
       .filter((m) => allowedModalitiesForPreset(codingPreset).includes(m.modality))
       .map((m) => {
-        const cost = costPerTaskFromPreset(m, codingPreset);
-        const intelligence = intelligenceForPreset(m, codingPreset.id);
-        const value = valueRateScoreForPreset(m, codingPreset);
-        return { model: m, cost, intelligence, value };
+        const b = valueRateBreakdownForPreset(m, codingPreset);
+        return {
+          model: m,
+          cost: b.costPerTask,
+          costScore: b.costScore,
+          intelligence: b.performanceScore,
+          value: b.valueScore,
+        };
       })
       .filter((r) => r.value !== null && r.cost !== null && r.intelligence !== null)
       .sort(
@@ -59,12 +62,13 @@ const topCostModel = costRows[0] ?? null;
 
 const heroPick = topValueModel
   ? {
-      badge: '가성비 1위 추천',
+      badge: '종합 가성비 1위',
       context: `${codingPreset?.label ?? '에이전트 코딩'} 기준`,
       name: topValueModel.model.name,
-      rateLine: `1M 입력 ${formatUsdRate(topValueModel.model.officialPricing.inputPer1M)} · 출력 ${formatUsdRate(topValueModel.model.officialPricing.outputPer1M)}`,
-      metricLabel: '작업당 비용',
-      metricValue: formatUsdRate(topValueModel.cost),
+      rateLine: `성능 ${(topValueModel.intelligence ?? 0).toFixed(1)} · 1회 ${formatUsdRate(topValueModel.cost)} · 1M 입력 ${formatUsdRate(topValueModel.model.officialPricing.inputPer1M)} / 출력 ${formatUsdRate(topValueModel.model.officialPricing.outputPer1M)}`,
+      metricLabel: '종합 점수',
+      metricValue: `${(topValueModel.value ?? 0).toFixed(1)}`,
+      metricSuffix: '/100',
     }
   : topCostModel
     ? {
@@ -74,14 +78,16 @@ const heroPick = topValueModel
         rateLine: `1M 입력 ${formatUsdRate(topCostModel.model.officialPricing.inputPer1M)} · 출력 ${formatUsdRate(topCostModel.model.officialPricing.outputPer1M)}`,
         metricLabel: '작업당 비용',
         metricValue: formatUsdRate(topCostModel.cost),
+        metricSuffix: '',
       }
     : {
         badge: '프리셋 추천',
         context: '검증 데이터 대기',
         name: '—',
         rateLine: '공식 단가 미공개',
-        metricLabel: '작업당 비용',
+        metricLabel: '종합 점수',
         metricValue: '—',
+        metricSuffix: '',
       };
 
 const latestVerifiedAt =
@@ -119,11 +125,11 @@ const tierBands = [
           id="hero-title"
           class="display-h1 text-3xl sm:text-[40px] text-carbon"
         >
-          작업별 실제 토큰 비용과 구독 손익분기를 한눈에 검증하세요
+          작업별 비용과 성능을 종합한 가성비 점수로 AI 모델을 비교하세요
         </h1>
         <p class="text-base text-ink-variant max-w-2xl leading-relaxed">
-          제공사 1차 공식 요금표만 수집해 실제 작업 단위로 환산합니다. 미공개 요금과 한도는 임의로 추정하지 않고{' '}
-          <span class="tnum font-medium text-carbon">미공개</span>로 투명하게 표시합니다.
+          제공사 API 단가와 Epoch AI 성능 벤치마크를 결합해 100점 만점 가성비 점수를 계산합니다. 미집계·미공개 수치는 숨기거나 추정하지 않고{' '}
+          <span class="tnum font-medium text-carbon">미공개 · 미집계</span>로 투명하게 표시합니다.
         </p>
         <div class="flex flex-wrap items-center gap-3 pt-1">
           <a href="#leaderboard" class="vr-btn-primary">
@@ -174,7 +180,12 @@ const tierBands = [
           </div>
           <div class="text-right shrink-0">
             <span class="ledger-label block">{heroPick.metricLabel}</span>
-            <span class="tnum text-xl font-semibold text-accent">{heroPick.metricValue}</span>
+            <span class="tnum text-xl font-semibold text-accent">
+              {heroPick.metricValue}
+              {heroPick.metricSuffix && (
+                <span class="text-xs font-normal text-ink-variant ml-0.5">{heroPick.metricSuffix}</span>
+              )}
+            </span>
           </div>
         </div>
       </div>

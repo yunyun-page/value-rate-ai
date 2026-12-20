@@ -11,10 +11,12 @@ import {
 } from '../shared/schema.ts';
 import {
   allowedModalitiesForPreset,
+  computeCostEfficiencyScore,
   computeValueRateScore,
   costPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
+  valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
 import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
 
@@ -30,6 +32,7 @@ describe('1st-party whitelist', () => {
     assert.equal(isFirstPartyUrl('https://openai.com/chatgpt/pricing'), true);
     assert.equal(isFirstPartyUrl('https://www.anthropic.com/pricing'), true);
     assert.equal(isFirstPartyUrl('https://github.com/features/copilot/plans'), true);
+    assert.equal(isFirstPartyUrl('https://epoch.ai/data/eci'), true);
   });
 
   it('rejects secondary blog/community and http', () => {
@@ -64,7 +67,10 @@ describe('cost per task formula', () => {
   });
 
   it('returns null when official pricing is undisclosed', () => {
-    const model = models.find((m) => m.officialPricing.inputPer1M === null)!;
+    const model = JSON.parse(JSON.stringify(models[0]));
+    model.officialPricing.inputPer1M = null;
+    model.officialPricing.outputPer1M = null;
+    model.officialPricing.cachedInputPer1M = null;
     assert.equal(
       costPerTaskUsd(model, { inputTokens: 100, cachedInputTokens: 50, outputTokens: 100 }),
       null
@@ -105,11 +111,43 @@ describe('preset intelligence & value score', () => {
     assert.equal(intelligenceDetailForPreset(model, 'coding'), null);
   });
 
-  it('value score is null without inputs and finite at zero cost', () => {
+  it('cost efficiency score is bounded 0..100, free=100, decreases with cost', () => {
+    assert.equal(computeCostEfficiencyScore(null), null);
+    assert.equal(computeCostEfficiencyScore(0, 15200), 100);
+    const cheap = computeCostEfficiencyScore(0.001, 15200)!;
+    const mid = computeCostEfficiencyScore(0.01, 15200)!;
+    const expensive = computeCostEfficiencyScore(0.1, 15200)!;
+    assert.ok(cheap > mid && mid > expensive);
+    assert.ok(cheap <= 100 && expensive >= 0);
+  });
+
+  it('value score is null without inputs, bounded 0..100, and reacts to both axes', () => {
     assert.equal(computeValueRateScore(null, 0.5), null);
     assert.equal(computeValueRateScore(60, null), null);
-    const free = computeValueRateScore(60, 0);
-    assert.ok(free !== null && Number.isFinite(free) && free > 0);
+    const free = computeValueRateScore(60, 0, 15200);
+    assert.ok(free !== null && Number.isFinite(free) && free > 0 && free <= 100);
+    const higherPerf = computeValueRateScore(90, 0.01, 15200)!;
+    const lowerPerf = computeValueRateScore(60, 0.01, 15200)!;
+    assert.ok(higherPerf > lowerPerf);
+    const cheaper = computeValueRateScore(80, 0.002, 15200)!;
+    const pricier = computeValueRateScore(80, 0.05, 15200)!;
+    assert.ok(cheaper > pricier);
+  });
+
+  it('valueRateBreakdownForPreset returns aligned composite breakdown and active text models have data', () => {
+    const presets = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+    const coding = presets.find((p: { id: string }) => p.id === 'coding')!;
+    const activeText = models.filter((m) => m.status === 'active' && m.modality === 'text');
+    const scored = activeText
+      .map((m) => valueRateBreakdownForPreset(m, coding))
+      .filter((b) => b.valueScore !== null);
+    assert.ok(scored.length >= 15, `expected >=15 scored active text models, got ${scored.length}`);
+    for (const b of scored) {
+      assert.ok(b.valueScore! >= 0 && b.valueScore! <= 100);
+      assert.ok(b.performanceScore !== null && b.costScore !== null);
+    }
   });
 
   it('multimodal presets exclude text-only models', () => {

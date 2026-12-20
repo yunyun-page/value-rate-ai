@@ -12,6 +12,9 @@ import {
   detectPriceJumps,
   detectPlanPriceJumps,
   evaluateReviewGate,
+  lookupBenchmarkEntry,
+  normalizeBenchmarkKey,
+  parseEpochBenchmarkData,
   runSync,
   verifyEvidenceQuote,
   normalizeEvidenceText,
@@ -142,5 +145,73 @@ describe('evidence quote verification', () => {
     );
     assert.equal(verifyEvidenceQuote(source, 'input is completely free for all users forever'), false);
     assert.equal(normalizeEvidenceText('A&amp;B&#160;C'), 'a b c');
+  });
+});
+
+describe('Epoch AI benchmark parsing & strict matching', () => {
+  it('parses ECI and per-benchmark CSVs into 0..100 scores', () => {
+    const eciCsv = [
+      'Model,Display name,eci,eci_ci_low,eci_ci_high,date,Organization',
+      'GPT-6.3 Astra,GPT-6.3 Astra,174.7,171.0,178.8,2026-12-11,OpenAI',
+      'GLM-5.3-Flash,GLM-5.3-Flash,153.66,152.0,155.4,2026-08-20,Z.ai',
+    ].join('\n');
+    const procCsv = [
+      'model_id,benchmark_id,performance,benchmark,benchmark_release_date,model,model_version,Model,date,source',
+      'm1,b1,0.80,APEX-Agents,2026-01-01,GPT-6.3 Astra,v1,GPT-6.3 Astra,2026-12-11,',
+      'm1,b2,0.95,GPQA diamond,2023-11-20,GPT-6.3 Astra,v1,GPT-6.3 Astra,2026-12-11,',
+      'm2,b1,0.40,APEX-Agents,2026-01-01,GLM-5.3-Flash,v1,GLM-5.3-Flash,2026-08-20,',
+    ].join('\n');
+    const idx = parseEpochBenchmarkData(eciCsv, procCsv);
+    const astra = idx.get(normalizeBenchmarkKey('OpenAI: GPT-6.3 Astra'));
+    assert.ok(astra);
+    assert.ok(astra.general !== null && astra.general >= 90 && astra.general <= 100);
+    assert.equal(astra.coding, 95);
+    assert.equal(astra.reasoning, 95);
+
+    const flash = idx.get(normalizeBenchmarkKey('GLM 5.3 Flash'));
+    assert.ok(flash);
+    assert.equal(flash.coding, 47.5);
+    assert.equal(flash.reasoning, null);
+
+    // Strict matching must NOT match a -pro variant to the base model
+    const proMiss = lookupBenchmarkEntry(idx, {
+      id: 'openai-gpt-6-3-astra-pro',
+      apiModelId: 'openai/gpt-6.3-astra-pro',
+      name: 'OpenAI: GPT-6.3 Astra Pro',
+    });
+    assert.equal(proMiss, null);
+  });
+
+  it('skips Artificial Analysis cleanly without 401 failure when key is unset', async () => {
+    const prevKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const requested: string[] = [];
+      const mockFetch: FetchFn = async (url) => {
+        requested.push(url);
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: clone(plans),
+        models: clone(models),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      assert.equal(
+        requested.some((u) => u.includes('artificialanalysis.ai')),
+        false
+      );
+      assert.equal(
+        report.failures.some((f) => f.source === 'tier1-artificialanalysis'),
+        false
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Artificial Analysis API 키 미설정'))
+      );
+    } finally {
+      if (prevKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
+    }
   });
 });

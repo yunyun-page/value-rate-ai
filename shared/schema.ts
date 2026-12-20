@@ -54,8 +54,9 @@ export const FIRST_PARTY_DOMAINS = [
   'replit.com',
   'perplexity.ai',
 
-  // 공식 벤치마크 출처 (Artificial Analysis Data API)
+  // 공식 벤치마크 출처 (Artificial Analysis Data API, Epoch AI Benchmarking Hub)
   'artificialanalysis.ai',
+  'epoch.ai',
 ] as const;
 
 export const BLOCKED_SECOND_PARTY_DOMAINS = [

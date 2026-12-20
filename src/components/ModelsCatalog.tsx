@@ -6,7 +6,10 @@ import {
   formatUsdRate,
   MODEL_MODALITY_LABELS,
 } from '../lib/format';
-import { costPerTaskFromPreset } from '../../shared/pricing';
+import {
+  valueRateBreakdownForPreset,
+  type ValueRateBreakdown,
+} from '../../shared/pricing';
 import { ModelLogo } from './ModelLogo';
 
 interface ModelsCatalogProps {
@@ -16,7 +19,7 @@ interface ModelsCatalogProps {
 }
 
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
-type SortKey = 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
+type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 
 const PAGE_SIZE = 50;
 
@@ -29,7 +32,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [modality, setModality] = useState<ModalityTab>('all');
   const [minContext, setMinContext] = useState<number>(0);
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
-  const [sortBy, setSortBy] = useState<SortKey>('cost-asc');
+  const [sortBy, setSortBy] = useState<SortKey>('value-desc');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
@@ -48,7 +51,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
     return map;
   }, [plans]);
 
-  const costOf = (m: Model): number | null => costPerTaskFromPreset(m, preset);
+  const breakdownOf = (m: Model): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -66,9 +69,26 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         return true;
       })
       .sort((a, b) => {
+        if (sortBy === 'value-desc') {
+          const va = breakdownOf(a).valueScore;
+          const vb = breakdownOf(b).valueScore;
+          if (va !== null && vb !== null && va !== vb) return vb - va;
+          if ((va === null) !== (vb === null)) return va === null ? 1 : -1;
+          const ca = breakdownOf(a).costPerTask;
+          const cb = breakdownOf(b).costPerTask;
+          if (ca !== null && cb !== null && ca !== cb) return ca - cb;
+          return a.name.localeCompare(b.name);
+        }
+        if (sortBy === 'intelligence-desc') {
+          const ia = breakdownOf(a).performanceScore;
+          const ib = breakdownOf(b).performanceScore;
+          if (ia !== null && ib !== null && ia !== ib) return ib - ia;
+          if ((ia === null) !== (ib === null)) return ia === null ? 1 : -1;
+          return a.name.localeCompare(b.name);
+        }
         if (sortBy === 'cost-asc') {
-          const ca = costOf(a);
-          const cb = costOf(b);
+          const ca = breakdownOf(a).costPerTask;
+          const cb = breakdownOf(b).costPerTask;
           if (ca === null && cb === null) return 0;
           if (ca === null) return 1;
           if (cb === null) return -1;
@@ -211,6 +231,8 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               onChange={(e) => setSortBy(e.target.value as SortKey)}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
             >
+              <option value="value-desc">종합 가성비 높은순 (0–100)</option>
+              <option value="intelligence-desc">성능 점수 높은순 (Epoch AI)</option>
               <option value="cost-asc">작업당 비용 최저순 (프리셋 기준)</option>
               <option value="input-asc">입력 1M 단가 최저순</option>
               <option value="context-desc">컨텍스트 길이 최대순</option>
@@ -229,14 +251,15 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
       {viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
-            const cost = costOf(model);
+            const b = breakdownOf(model);
+            const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
             const priced = hasOfficialRate(model);
 
             return (
               <article key={model.id} className="ledger-card p-5 flex flex-col justify-between gap-4 h-full">
                 <div className="space-y-3">
-                  {/* Header: Logo + Name + Cost-per-task */}
+                  {/* Header: Logo + Name + Composite Score */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <ModelLogo model={model} size="sm" boxed />
@@ -256,11 +279,38 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="tnum text-[11px] text-ink-variant block">작업당</span>
-                      <span className={`tnum text-base font-semibold ${cost === null ? 'text-caution-ink' : 'text-accent'}`}>
-                        {cost === null ? '미공개' : formatUsdRate(cost)}
-                      </span>
+                      <span className="tnum text-[11px] text-ink-variant block">종합 가성비</span>
+                      {b.valueScore !== null ? (
+                        <span className="tnum text-base font-semibold text-accent">
+                          {b.valueScore.toFixed(1)}
+                          <span className="text-[11px] font-normal text-ink-variant">/100</span>
+                        </span>
+                      ) : (
+                        <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
+                      )}
                     </div>
+                  </div>
+
+                  {/* Mini Score & Cost Strip */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tnum">
+                    <span className="text-ink-variant">
+                      성능:{' '}
+                      <strong className="text-carbon">
+                        {b.performanceScore !== null ? b.performanceScore.toFixed(1) : '미집계'}
+                      </strong>
+                      {b.usedGeneralFallback && <span className="text-[10px] text-ink-variant ml-1">(종합 대체)</span>}
+                    </span>
+                    <span className="text-ink-variant">
+                      작업당:{' '}
+                      <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
+                        {cost === null ? '미공개' : formatUsdRate(cost)}
+                      </strong>
+                    </span>
+                    {b.costScore !== null && (
+                      <span className="text-ink-variant">
+                        비용효율: <strong className="text-carbon">{b.costScore.toFixed(1)}</strong>
+                      </span>
+                    )}
                   </div>
 
                   {model.status === 'caution' && (
@@ -354,10 +404,12 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             className="ledger-table ledger-table-stacked"
             style={
               {
-                '--label-1': '"컨텍스트"',
-                '--label-2': '"공식 단가"',
-                '--label-3': '"작업당 비용"',
-                '--label-4': '"플랜"',
+                '--label-1': '"종합 점수"',
+                '--label-2': '"성능"',
+                '--label-3': '"컨텍스트"',
+                '--label-4': '"공식 단가"',
+                '--label-5': '"작업당 비용"',
+                '--label-6': '"플랜"',
               } as React.CSSProperties
             }
           >
@@ -367,6 +419,8 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             <thead>
               <tr className="border-b border-hairline text-left">
                 <th className="px-4 py-3 ledger-label">모델 / 제조사</th>
+                <th className="px-4 py-3 ledger-label text-right">종합 점수</th>
+                <th className="px-4 py-3 ledger-label text-right">성능</th>
                 <th className="px-4 py-3 ledger-label">컨텍스트</th>
                 <th className="px-4 py-3 ledger-label">제조사 공식 단가 (입/캐시/출)</th>
                 <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
@@ -375,7 +429,8 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             </thead>
             <tbody className="divide-y divide-hairline">
               {visibleModels.map((model) => {
-                const cost = costOf(model);
+                const b = breakdownOf(model);
+                const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
                 return (
                   <tr key={model.id} className="vr-row">
@@ -390,10 +445,16 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                         </div>
                       </div>
                     </th>
-                    <td data-col="1" className="px-4 py-3.5 tnum text-xs text-carbon">
+                    <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
+                      {b.valueScore !== null ? `${b.valueScore.toFixed(1)}` : <span className="text-ink-variant font-normal">미집계</span>}
+                    </td>
+                    <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
+                      {b.performanceScore !== null ? `${b.performanceScore.toFixed(1)}` : <span className="text-ink-variant">미집계</span>}
+                    </td>
+                    <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon">
                       {formatContextTokens(model.contextWindow)}
                     </td>
-                    <td data-col="2" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
+                    <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
                       {hasOfficialRate(model) ? (
                         formatTriple(
                           model.officialPricing.inputPer1M,
@@ -406,10 +467,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                         </span>
                       )}
                     </td>
-                    <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
+                    <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
                       {cost === null ? '—' : formatUsdRate(cost)}
                     </td>
-                    <td data-col="4" className="px-4 py-3.5 text-xs">
+                    <td data-col="6" className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-1">
                         {plansForModel.slice(0, 4).map((plan) => (
                           <a

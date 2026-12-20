@@ -6,15 +6,23 @@
     "provider": "Meta AI",
     "modality": "text",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": 72.2,
+      "coding": null,
+      "reasoning": 80.2,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "1.1 유료 단가는 공식 카탈로그에 미등재 — 공개 카탈로그 :free 변형만 확인됨. 전작 Muse Ember 유료는 $0.10/$0.50 per 1M",
+      "inputPer1M": 0.07,
+      "outputPer1M": 0.35,
+      "cachedInputPer1M": 0.002,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "1M Context",
@@ -27,15 +35,7 @@
     "sourceUrls": [
       "https://ai.meta.com"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "glm-5.3-flash",
@@ -44,15 +44,23 @@
     "provider": "Z.ai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 62.4,
+      "coding": 46.5,
+      "reasoning": 60.6,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
     "officialPricing": {
       "inputPer1M": 0.15,
       "outputPer1M": 0.5,
       "cachedInputPer1M": 0.04,
-      "unitNote": "1M 토큰 기준 공식 API 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1M 토큰 기준 공식 API 단가"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -64,15 +72,7 @@
     "sourceUrls": [
       "https://docs.z.ai"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "glm-5.4-economy",
@@ -81,15 +81,23 @@
     "provider": "Z.ai",
     "modality": "text",
     "status": "caution",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 262144,
     "maxOutputTokens": 65536,
     "officialPricing": {
       "inputPer1M": 1.05,
       "outputPer1M": 3.3,
       "cachedInputPer1M": 0.25,
-      "unitNote": "프론티어 추론 모델의 이코노미 서빙 티어",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "프론티어 추론 모델의 이코노미 서빙 티어"
     },
     "highlights": [
       "프론티어급 심층 추론",
@@ -101,15 +109,7 @@
     "sourceUrls": [
       "https://docs.z.ai"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z",
-    "performanceTier": "economy",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-10T02:14:09Z"
   },
   {
     "id": "qwen3.8-flash",
@@ -118,15 +118,23 @@
     "provider": "Qwen",
     "modality": "text",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 0.15,
       "outputPer1M": 0.47,
       "cachedInputPer1M": 0.03,
-      "unitNote": "1M 토큰 기준 공식 API 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1M 토큰 기준 공식 API 단가"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -139,15 +147,7 @@
       "https://qwen.ai",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "economy",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-12T02:11:58Z"
   },
   {
     "id": "deepseek-v4.1-flash",
@@ -156,15 +156,23 @@
     "provider": "DeepSeek",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 70,
+      "coding": 78.8,
+      "reasoning": 72.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
     "officialPricing": {
       "inputPer1M": 0.3,
       "outputPer1M": 1.2,
       "cachedInputPer1M": 0.06,
-      "unitNote": "공식 Context Caching 히트 시 입력 $0.06/1M",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "공식 Context Caching 히트 시 입력 $0.06/1M"
     },
     "highlights": [
       "알고리즘·디버깅 강점",
@@ -176,15 +184,7 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "minimax-m4",
@@ -193,15 +193,23 @@
     "provider": "MiniMax",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1000000,
     "maxOutputTokens": 524288,
     "officialPricing": {
       "inputPer1M": 0.8,
       "outputPer1M": 3.1,
       "cachedInputPer1M": 0.16,
-      "unitNote": "자동 실측 정정 (audit 2026-12-09): 복수 0% 카탈로그 교차합치 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "자동 실측 정정 (audit 2026-12-09): 복수 0% 카탈로그 교차합치 단가"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -213,15 +221,7 @@
     "sourceUrls": [
       "https://platform.minimax.io"
     ],
-    "lastVerifiedAt": "2026-12-09T16:17:57Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-09T16:17:57Z"
   },
   {
     "id": "gemini-3.5-flash-lite",
@@ -230,15 +230,23 @@
     "provider": "Google DeepMind",
     "modality": "text",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": 50.6,
+      "coding": 33.1,
+      "reasoning": 33.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
     "officialPricing": {
       "inputPer1M": 0.3,
       "outputPer1M": 2.5,
       "cachedInputPer1M": 0.025,
-      "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
     },
     "highlights": [
       "1M Context 초저가",
@@ -251,15 +259,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-10T02:09:58Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "cohere-transcribe-2.0",
@@ -268,15 +268,23 @@
     "provider": "Cohere",
     "modality": "audio",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 131072,
     "maxOutputTokens": 32768,
     "officialPricing": {
       "inputPer1M": 0.45,
       "outputPer1M": 0.9,
       "cachedInputPer1M": null,
-      "unitNote": "오디오·텍스트 토큰 환산 기준 공식 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "오디오·텍스트 토큰 환산 기준 공식 단가"
     },
     "highlights": [
       "다국어 화자 분리 STT",
@@ -289,15 +297,7 @@
       "https://docs.cohere.com",
       "https://cohere.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-10T02:14:09Z"
   },
   {
     "id": "cohere-transcribe-nano",
@@ -306,15 +306,23 @@
     "provider": "Cohere",
     "modality": "audio",
     "status": "caution",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 65536,
     "maxOutputTokens": 8192,
     "officialPricing": {
       "inputPer1M": 0.12,
       "outputPer1M": 0.3,
       "cachedInputPer1M": null,
-      "unitNote": "초경량 실시간 보이스 에이전트용 오디오 토큰 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "초경량 실시간 보이스 에이전트용 오디오 토큰 단가"
     },
     "highlights": [
       "실시간 음성 명령 STT",
@@ -327,15 +335,7 @@
       "https://docs.cohere.com",
       "https://cohere.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-10T02:14:09Z"
   },
   {
     "id": "nano-banana-3",
@@ -344,15 +344,23 @@
     "provider": "Google DeepMind",
     "modality": "image",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 131072,
     "maxOutputTokens": 65536,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
+      "inputPer1M": 1.5,
+      "outputPer1M": 7.5,
       "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 — 공개 카탈로그 실측가는 공개 카탈로그 실측 참조 참조 (단일 소스로 확정하지 않음)",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
       "대화형 이미지 생성·편집",
@@ -365,15 +373,7 @@
       "https://ai.google.dev/gemini-api/docs/image-generation",
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z",
-    "performanceTier": "balanced",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "gemini-omni-1.2-flash",
@@ -382,15 +382,23 @@
     "provider": "Google DeepMind",
     "modality": "video",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 131072,
     "maxOutputTokens": 65536,
     "officialPricing": {
       "inputPer1M": 1.5,
       "outputPer1M": 9,
       "cachedInputPer1M": null,
-      "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
     },
     "highlights": [
       "3s–15s 비디오 생성·편집",
@@ -403,15 +411,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-10T02:09:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-10T02:09:58Z"
   },
   {
     "id": "openai-gpt-6-luna",
@@ -420,15 +420,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": 66.8,
+      "coding": 49.8,
+      "reasoning": 73.9,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 0.1,
+      "outputPer1M": 0.5,
+      "cachedInputPer1M": 0.01,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -439,15 +447,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-5-6-sol",
@@ -456,15 +456,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 75.8,
+      "coding": 64,
+      "reasoning": 85.3,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 5,
+      "outputPer1M": 30,
+      "cachedInputPer1M": 0.5,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -475,15 +483,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-3-astra",
@@ -492,15 +492,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 92.4,
+      "coding": 90.1,
+      "reasoning": 93.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.4,
-      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -511,15 +519,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-2-sol",
@@ -528,15 +528,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 83.6,
+      "coding": 71.2,
+      "reasoning": 86.9,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
-      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -547,15 +555,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-1-terra",
@@ -564,15 +564,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 81.5,
+      "coding": 75.4,
+      "reasoning": 87.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 1,
+      "outputPer1M": 5,
+      "cachedInputPer1M": 0.05,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -583,15 +591,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-2-astra-pro",
@@ -600,15 +600,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 8,
+      "outputPer1M": 40,
+      "cachedInputPer1M": 0.4,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -619,15 +627,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-2-sol-pro",
@@ -636,15 +636,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 2,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -655,15 +663,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-2-astra",
@@ -672,15 +672,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 87,
+      "coding": 73.3,
+      "reasoning": 91.5,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.4,
-      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)",
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -691,15 +699,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "openai-gpt-6-1-sol-pro",
@@ -708,15 +708,23 @@
     "provider": "openai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1050000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 2,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -727,15 +735,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "anthropic-claude-sonnet-5-5",
@@ -744,15 +744,23 @@
     "provider": "anthropic",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 80,
+      "coding": 88.4,
+      "reasoning": 84.6,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1000000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 2,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -763,15 +771,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "anthropic-claude-haiku-5-5",
@@ -780,15 +780,23 @@
     "provider": "anthropic",
     "modality": "text",
     "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": false,
+    "benchmarks": {
+      "general": 71.8,
+      "coding": 69.8,
+      "reasoning": 69.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1000000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 0.1,
+      "outputPer1M": 0.5,
+      "cachedInputPer1M": 0.01,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -799,15 +807,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "anthropic-claude-opus-5-5",
@@ -816,15 +816,23 @@
     "provider": "anthropic",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 83.1,
+      "coding": 88.6,
+      "reasoning": 91.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1000000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 4,
+      "outputPer1M": 20,
+      "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -835,15 +843,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "anthropic-claude-fable-5-2",
@@ -852,15 +852,23 @@
     "provider": "anthropic",
     "modality": "text",
     "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 89.3,
+      "coding": 93.5,
+      "reasoning": 94.5,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 1000000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 8,
+      "outputPer1M": 40,
+      "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -871,15 +879,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "balanced",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "anthropic-claude-mythos-5-2",
@@ -888,15 +888,23 @@
     "provider": "anthropic",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
     "contextWindow": 1000000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 128000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 8,
+      "outputPer1M": 40,
+      "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -907,15 +915,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
-    "performanceTier": "frontier",
-    "isReasoning": true,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
   {
     "id": "x-ai-grok-4-7",
@@ -924,15 +924,23 @@
     "provider": "x-ai",
     "modality": "text",
     "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 66.5,
+      "coding": 63.5,
+      "reasoning": 63.6,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
     "contextWindow": 500000,
-    "maxOutputTokens": null,
+    "maxOutputTokens": 500000,
     "officialPricing": {
-      "inputPer1M": null,
-      "outputPer1M": null,
-      "cachedInputPer1M": null,
-      "unitNote": "제조사 공식 단가 미검증 (Tier 1 자동 편입) — 공개 카탈로그 실측 참조",
+      "inputPer1M": 2,
+      "outputPer1M": 6,
+      "cachedInputPer1M": 0.5,
       "longContextThreshold": null,
-      "batchDiscountPercent": null
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -943,14 +951,348 @@
     "sourceUrls": [
       "https://docs.grok.com"
     ],
-    "lastVerifiedAt": "2026-12-12T02:11:58Z",
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "google-gemini-4-neon",
+    "apiModelId": "google/gemini-4-neon",
+    "name": "Gemini 4 Neon",
+    "provider": "google",
+    "modality": "text",
+    "status": "active",
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 86.4,
+      "coding": 79,
+      "reasoning": 92.3,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 65536,
+    "officialPricing": {
+      "inputPer1M": 3,
+      "outputPer1M": 15,
+      "cachedInputPer1M": 0.15,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 170.5",
+      "코딩 벤치 79.0",
+      "1049K Context"
+    ],
+    "summary": "Gemini 4 Neon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "google-gemini-4-carbon",
+    "apiModelId": "google/gemini-4-carbon",
+    "name": "Gemini 4 Carbon",
+    "provider": "google",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 84.4,
+      "coding": 89.1,
+      "reasoning": 92.4,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 32768,
+    "officialPricing": {
+      "inputPer1M": 4,
+      "outputPer1M": 20,
+      "cachedInputPer1M": 0.2,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 169.1",
+      "코딩 벤치 89.1",
+      "1049K Context"
+    ],
+    "summary": "Gemini 4 Carbon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "google-gemini-4-hydrogen",
+    "apiModelId": "google/gemini-4-hydrogen",
+    "name": "Gemini 4 Hydrogen",
+    "provider": "google",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 79.8,
+      "coding": 80.1,
+      "reasoning": 90.4,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 65536,
+    "officialPricing": {
+      "inputPer1M": 1.5,
+      "outputPer1M": 7.5,
+      "cachedInputPer1M": 0.075,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 165.8",
+      "코딩 벤치 80.1",
+      "1049K Context"
+    ],
+    "summary": "Gemini 4 Hydrogen. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "google-gemini-4-argon",
+    "apiModelId": "google/gemini-4-argon",
+    "name": "Gemini 4 Argon",
+    "provider": "google",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 80.7,
+      "coding": 76.7,
+      "reasoning": 87.3,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 32768,
+    "officialPricing": {
+      "inputPer1M": 4,
+      "outputPer1M": 20,
+      "cachedInputPer1M": 0.2,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 166.5",
+      "코딩 벤치 76.7",
+      "1049K Context"
+    ],
+    "summary": "Gemini 4 Argon. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "mistralai-mistral-5-flash",
+    "apiModelId": "mistralai/mistral-5-flash",
+    "name": "Mistral 5 Flash Preview",
+    "provider": "mistralai",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 72,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    }
+      "reasoning": 80.1,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 256000,
+    "officialPricing": {
+      "inputPer1M": 0.21,
+      "outputPer1M": 0.6,
+      "cachedInputPer1M": 0.025,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "models.dev 공식 스펙 동기화 단가"
+    },
+    "highlights": [
+      "Epoch ECI 160.4",
+      "종합 성능 검증",
+      "1049K Context"
+    ],
+    "summary": "Mistral 5 Flash Preview. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://mistral.ai/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "meta-muse-wonder",
+    "apiModelId": "meta/muse-wonder",
+    "name": "Muse Wonder",
+    "provider": "meta",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "frontier",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 73.5,
+      "coding": 57.7,
+      "reasoning": 80.5,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 943718,
+    "officialPricing": {
+      "inputPer1M": 4,
+      "outputPer1M": 20,
+      "cachedInputPer1M": 0.2,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+    },
+    "highlights": [
+      "Epoch ECI 161.4",
+      "코딩 벤치 57.7",
+      "1049K Context"
+    ],
+    "summary": "Muse Wonder. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ai.meta.com",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "z-ai-glm-5.4",
+    "apiModelId": "z-ai/glm-5.4",
+    "name": "GLM-5.4",
+    "provider": "z-ai",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 67.4,
+      "coding": 70,
+      "reasoning": 72.6,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1000000,
+    "maxOutputTokens": 131072,
+    "officialPricing": {
+      "inputPer1M": 1.4,
+      "outputPer1M": 4.4,
+      "cachedInputPer1M": 0.26,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 157.2",
+      "코딩 벤치 70.0",
+      "1000K Context"
+    ],
+    "summary": "GLM-5.4. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://docs.z.ai",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "qwen-qwen3.8-max-0902",
+    "apiModelId": "qwen/qwen3.8-max-0902",
+    "name": "Qwen3.8 Max (0902)",
+    "provider": "qwen",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 65.8,
+      "coding": 35,
+      "reasoning": 67.7,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1000000,
+    "maxOutputTokens": 131072,
+    "officialPricing": {
+      "inputPer1M": 2,
+      "outputPer1M": 6,
+      "cachedInputPer1M": 0.25,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+    },
+    "highlights": [
+      "Epoch ECI 156.0",
+      "코딩 벤치 35.0",
+      "1000K Context"
+    ],
+    "summary": "Qwen3.8 Max (0902). Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://qwen.ai",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+  },
+  {
+    "id": "deepseek-deepseek-v4-pro",
+    "apiModelId": "deepseek/deepseek-v4-pro",
+    "name": "DeepSeek V4 Pro 0813",
+    "provider": "deepseek",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "balanced",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 65.6,
+      "coding": 45,
+      "reasoning": 64.8,
+      "sourceUrl": "https://epoch.ai/data/eci"
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 393216,
+    "officialPricing": {
+      "inputPer1M": 0.66,
+      "outputPer1M": 1.98,
+      "cachedInputPer1M": 0.022,
+      "longContextThreshold": null,
+      "batchDiscountPercent": null,
+      "unitNote": "models.dev 공식 스펙 동기화 단가"
+    },
+    "highlights": [
+      "Epoch ECI 155.9",
+      "코딩 벤치 45.0",
+      "1049K Context"
+    ],
+    "summary": "DeepSeek V4 Pro 0813. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://api-docs.deepseek.com/quick_start/pricing",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-20T03:32:11Z"
   }
 ]

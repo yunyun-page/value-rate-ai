@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Minus, Scale, Search, X } from 'lucide-react';
 import type { Model, Plan } from '../../shared/schema';
+import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
   formatContextTokens,
   formatMonthlyUsd,
@@ -99,6 +100,30 @@ export function CompareView({ plans, models }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedModels]);
 
+  const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
+  const CODING_COMPARE_TOTAL = 15200;
+  const codingScoreOf = (m: Model): number | null => {
+    const perf = intelligenceForPreset(m, 'coding');
+    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
+    return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
+  };
+  const bestCodingValue = useMemo(() => {
+    const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
+    return vals.length ? Math.max(...vals) : null;
+  }, [selectedModels]);
+  const bestGeneral = useMemo(() => {
+    const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
+    return vals.length ? Math.max(...vals) : null;
+  }, [selectedModels]);
+  const bestCoding = useMemo(() => {
+    const vals = selectedModels.map((m) => m.benchmarks.coding).filter((v): v is number => v !== null);
+    return vals.length ? Math.max(...vals) : null;
+  }, [selectedModels]);
+  const bestReasoning = useMemo(() => {
+    const vals = selectedModels.map((m) => m.benchmarks.reasoning).filter((v): v is number => v !== null);
+    return vals.length ? Math.max(...vals) : null;
+  }, [selectedModels]);
+
   const planRows: { label: string; render: (p: Plan) => React.ReactNode }[] = [
     { label: '상태', render: (p) => STATUS_LABELS[p.status] },
     { label: '벤더', render: (p) => p.vendor },
@@ -170,6 +195,46 @@ export function CompareView({ plans, models }: CompareViewProps) {
     },
     { label: '성능 티어', render: (m) => m.performanceTier },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
+    {
+      label: '에이전트 코딩 가성비 점수 (0–100)',
+      render: (m) => {
+        const score = codingScoreOf(m);
+        if (score === null) return <span className="text-ink-variant">미집계</span>;
+        const isBest = bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+        return (
+          <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
+            {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+          </span>
+        );
+      },
+    },
+    {
+      label: '종합 성능 (Epoch ECI)',
+      render: (m) => {
+        const v = m.benchmarks.general;
+        if (v === null) return <span className="text-ink-variant">미집계</span>;
+        const isBest = bestGeneral !== null && v === bestGeneral && selectedModels.length > 1;
+        return <span className={isBest ? 'font-semibold text-accent-ink' : ''}>{v.toFixed(1)}{isBest ? ' · 최고' : ''}</span>;
+      },
+    },
+    {
+      label: '코딩 성능',
+      render: (m) => {
+        const v = m.benchmarks.coding;
+        if (v === null) return <span className="text-ink-variant">미집계</span>;
+        const isBest = bestCoding !== null && v === bestCoding && selectedModels.length > 1;
+        return <span className={isBest ? 'font-semibold text-accent-ink' : ''}>{v.toFixed(1)}{isBest ? ' · 최고' : ''}</span>;
+      },
+    },
+    {
+      label: '추론 성능',
+      render: (m) => {
+        const v = m.benchmarks.reasoning;
+        if (v === null) return <span className="text-ink-variant">미집계</span>;
+        const isBest = bestReasoning !== null && v === bestReasoning && selectedModels.length > 1;
+        return <span className={isBest ? 'font-semibold text-accent-ink' : ''}>{v.toFixed(1)}{isBest ? ' · 최고' : ''}</span>;
+      },
+    },
   ];
 
   const activeIds = type === 'plans' ? planIds : modelIds;

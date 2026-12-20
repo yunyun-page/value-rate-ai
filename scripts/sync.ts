@@ -13,6 +13,7 @@
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { z } from 'zod';
 import {
   BriefingsDatasetSchema,
@@ -106,8 +107,796 @@ const ModelDocExtractionSchema = z.object({
 
 /**
  * Artificial Analysis 공식 Data API 수집 (벤치마크 + 주요 모델 공식 단가)
+ * API 키(ARTIFICIAL_ANALYSIS_API_KEY)가 설정된 경우에만 호출해 401 실패 로그를 방지한다.
  */
 const AA_URL = 'https://artificialanalysis.ai/api/v2/language/models';
+const EPOCH_ZIP_URL = 'https://epoch.ai/data/benchmark_data.zip';
+const EPOCH_SOURCE_URL = 'https://epoch.ai/data/eci';
+const MODELS_DEV_URL = 'https://models.dev/api.json';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
+
+const CODING_BENCHES = [
+  'FrontierSWE',
+  'FrontierCode',
+  'MirrorCode',
+  'Terminal Bench',
+  'Aider polyglot',
+  'GSO-Bench',
+  'APEX-Agents',
+] as const;
+
+const REASONING_BENCHES = [
+  'GPQA diamond',
+  'OTIS Mock AIME 2024-2025',
+  'FrontierMath-Tiers-1-3-v2-Private',
+  'FrontierMath-Tier-4-v2-Private',
+  'ARC-AGI-2',
+  'CritPt v2',
+  'SimpleBench',
+  'HLE',
+] as const;
+
+const LAB_PREFIXES = [
+  'openai',
+  'anthropic',
+  'google deepmind',
+  'google',
+  'meta ai',
+  'meta',
+  'deepseek',
+  'spacexsi',
+  'xai',
+  'x ai',
+  'z ai',
+  'zai',
+  'alibaba',
+  'qwen',
+  'minimax',
+  'mistral ai',
+  'mistralai',
+  'mistral',
+  'cohere',
+] as const;
+
+const FIRST_PARTY_MODEL_DEV_PROVIDERS = [
+  'openai',
+  'anthropic',
+  'google',
+  'deepseek',
+  'xai',
+  'zai',
+  'alibaba',
+  'minimax',
+  'cohere',
+  'meta',
+  'mistral',
+] as const;
+
+const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
+  openai: 'https://platform.openai.com/docs/models',
+  anthropic: 'https://www.anthropic.com/pricing',
+  google: 'https://ai.google.dev/gemini-api/docs/pricing',
+  'google deepmind': 'https://ai.google.dev/gemini-api/docs/pricing',
+  deepseek: 'https://api-docs.deepseek.com/quick_start/pricing',
+  xai: 'https://docs.grok.com',
+  'x-ai': 'https://docs.grok.com',
+  zai: 'https://docs.z.ai',
+  'z-ai': 'https://docs.z.ai',
+  'z.ai': 'https://docs.z.ai',
+  alibaba: 'https://qwen.ai',
+  qwen: 'https://qwen.ai',
+  minimax: 'https://platform.minimax.io',
+  cohere: 'https://cohere.com/pricing',
+  meta: 'https://ai.meta.com',
+  'meta ai': 'https://ai.meta.com',
+  mistral: 'https://mistral.ai/pricing',
+  mistralai: 'https://mistral.ai/pricing',
+};
+
+const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
+  openai: 'openai',
+  anthropic: 'anthropic',
+  google: 'google',
+  deepseek: 'deepseek',
+  xai: 'x-ai',
+  zai: 'z-ai',
+  alibaba: 'qwen',
+  minimax: 'minimax',
+  cohere: 'cohere',
+  meta: 'meta',
+  mistral: 'mistralai',
+};
+
+const BENCHMARK_ALIASES: Record<string, string> = {
+  'nano banana 3': 'gemini nano banana 3',
+  'gemini nano banana 3': 'nano banana 3',
+  'glm 5 3 flash': 'glm 5 3 flash',
+  'muse ember 1 1': 'muse ember 1 1',
+  'qwen3 8 max': 'qwen 3 8 max',
+  'qwen 3 8 max': 'qwen3 8 max',
+};
+
+export interface EpochBenchmarkEntry {
+  displayName: string;
+  key: string;
+  eci: number | null;
+  date: string | null;
+  org: string | null;
+  general: number | null;
+  coding: number | null;
+  reasoning: number | null;
+}
+
+export interface CatalogPricingEntry {
+  canonicalId: string;
+  provider: string;
+  modelSlug: string;
+  name: string;
+  key: string;
+  inputPer1M: number | null;
+  cachedInputPer1M: number | null;
+  outputPer1M: number | null;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
+  reasoning: boolean;
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+function roundPrice(v: number): number {
+  return Math.round(v * 1_000_000) / 1_000_000;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function extractZipFiles(buf: Buffer, wanted: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const wantedSet = new Set(wanted);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) {
+    throw new Error('ZIP End-of-Central-Directory signature not found');
+  }
+  const cdOffset = buf.readUInt32LE(eocd + 16);
+  const cdCount = buf.readUInt16LE(eocd + 10);
+  let p = cdOffset;
+  for (let i = 0; i < cdCount; i++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const localOffset = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!wantedSet.has(name)) continue;
+    const lNameLen = buf.readUInt16LE(localOffset + 26);
+    const lExtraLen = buf.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const comp = buf.subarray(dataStart, dataStart + compSize);
+    const raw = method === 8 ? inflateRawSync(comp) : method === 0 ? comp : null;
+    if (raw) {
+      out[name] = raw.toString('utf8');
+    }
+  }
+  return out;
+}
+
+export function parseCsvLine(line: string): string[] {
+  const res: string[] = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQ && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQ = !inQ;
+      }
+    } else if (c === ',' && !inQ) {
+      res.push(cur);
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  res.push(cur);
+  return res;
+}
+
+/**
+ * 엄격한 모델 키 정규화:
+ * - 콜론(:) 앞의 제공사 접두어 제거
+ * - 선행 연구소/제조사 이름 제거
+ * - 구두점/버전 점을 공백으로 통일
+ * - `:free`, `(free)` 제거
+ * - pro/mini/lite/flash/nano/economy 등 티어 접미사는 절대 제거하지 않음
+ */
+export function normalizeBenchmarkKey(raw: string): string {
+  let s = raw.toLowerCase().trim();
+  const colonIdx = s.indexOf(':');
+  if (colonIdx > 0 && colonIdx < 40 && !s.startsWith('http')) {
+    const after = s.slice(colonIdx + 1).trim();
+    if (after && !/^(free|batch|tee|exacto|extended)$/i.test(after)) {
+      s = after;
+    }
+  }
+  s = s.replace(/:(free|batch|tee|exacto|extended)\b/g, ' ');
+  s = s.replace(/\(free\)/g, ' ');
+  s = s.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const prefix of LAB_PREFIXES) {
+    if (s.startsWith(`${prefix} `) && s.length > prefix.length + 2) {
+      s = s.slice(prefix.length + 1).trim();
+      break;
+    }
+  }
+  return s;
+}
+
+function stripDateStampSuffix(key: string): string {
+  return key.replace(/\s+\d{4}$/, '').replace(/\s+preview$/, '').trim();
+}
+
+export function lookupBenchmarkEntry(
+  index: Map<string, EpochBenchmarkEntry>,
+  model: Pick<Model, 'name' | 'apiModelId' | 'id'>
+): EpochBenchmarkEntry | null {
+  const candidates = [
+    normalizeBenchmarkKey(model.name),
+    normalizeBenchmarkKey(model.apiModelId.split('/').pop() ?? model.apiModelId),
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    const direct = index.get(c);
+    if (direct) return direct;
+    const alias = BENCHMARK_ALIASES[c];
+    if (alias && index.has(alias)) return index.get(alias)!;
+    const stripped = stripDateStampSuffix(c);
+    if (stripped !== c && index.has(stripped)) return index.get(stripped)!;
+  }
+  return null;
+}
+
+export function parseEpochBenchmarkData(
+  eciCsv: string,
+  processedCsv: string
+): Map<string, EpochBenchmarkEntry> {
+  const entriesByDisplay = new Map<string, EpochBenchmarkEntry>();
+
+  const eciLines = eciCsv.trim().split(/\r?\n/);
+  for (const line of eciLines.slice(1)) {
+    if (!line.trim()) continue;
+    const cols = parseCsvLine(line);
+    const displayName = (cols[1] || cols[0] || '').trim();
+    const eci = Number(cols[2]);
+    if (!displayName || !Number.isFinite(eci)) continue;
+    const date = (cols[5] || '').trim() || null;
+    const org = (cols[6] || '').trim() || null;
+    const key = normalizeBenchmarkKey(displayName);
+    const general = round1(clamp((eci - 110) * (100 / 70), 0, 100));
+    entriesByDisplay.set(displayName, {
+      displayName,
+      key,
+      eci,
+      date,
+      org,
+      general,
+      coding: null,
+      reasoning: null,
+    });
+  }
+
+  const benchMax = new Map<string, number>();
+  const modelScores = new Map<string, Map<string, number>>();
+  const procLines = processedCsv.trim().split(/\r?\n/);
+  for (const line of procLines.slice(1)) {
+    if (!line.trim()) continue;
+    const cols = parseCsvLine(line);
+    const perf = Number(cols[2]);
+    const bench = (cols[3] || '').trim();
+    const modelName = (cols[7] || cols[5] || '').trim();
+    if (!bench || !modelName || !Number.isFinite(perf) || perf < 0) continue;
+    const curMax = benchMax.get(bench) ?? 0;
+    if (perf > curMax) benchMax.set(bench, perf);
+    let mMap = modelScores.get(modelName);
+    if (!mMap) {
+      mMap = new Map<string, number>();
+      modelScores.set(modelName, mMap);
+    }
+    const prev = mMap.get(bench);
+    if (prev === undefined || perf > prev) mMap.set(bench, perf);
+  }
+
+  const avgNormalized = (mMap: Map<string, number>, benches: readonly string[]): number | null => {
+    const vals: number[] = [];
+    for (const b of benches) {
+      const perf = mMap.get(b);
+      const maxB = benchMax.get(b);
+      if (perf !== undefined && maxB !== undefined && maxB > 0) {
+        vals.push(Math.min(100, (perf / maxB) * 95));
+      }
+    }
+    if (vals.length === 0) return null;
+    return round1(vals.reduce((sum, v) => sum + v, 0) / vals.length);
+  };
+
+  for (const [modelName, mMap] of modelScores) {
+    const coding = avgNormalized(mMap, CODING_BENCHES);
+    const reasoning = avgNormalized(mMap, REASONING_BENCHES);
+    if (coding === null && reasoning === null) continue;
+    const existing = entriesByDisplay.get(modelName);
+    if (existing) {
+      existing.coding = coding;
+      existing.reasoning = reasoning;
+    } else {
+      entriesByDisplay.set(modelName, {
+        displayName: modelName,
+        key: normalizeBenchmarkKey(modelName),
+        eci: null,
+        date: null,
+        org: null,
+        general: null,
+        coding,
+        reasoning,
+      });
+    }
+  }
+
+  const index = new Map<string, EpochBenchmarkEntry>();
+  for (const entry of entriesByDisplay.values()) {
+    const keys = [entry.key, stripDateStampSuffix(entry.key)];
+    for (const k of keys) {
+      if (!k) continue;
+      const prev = index.get(k);
+      if (!prev) {
+        index.set(k, entry);
+      } else {
+        // Keep the entry with more information (or higher/newer ECI if equal)
+        const prevScore =
+          (prev.general !== null ? 2 : 0) +
+          (prev.coding !== null ? 1 : 0) +
+          (prev.reasoning !== null ? 1 : 0);
+        const curScore =
+          (entry.general !== null ? 2 : 0) +
+          (entry.coding !== null ? 1 : 0) +
+          (entry.reasoning !== null ? 1 : 0);
+        if (curScore > prevScore || (curScore === prevScore && (entry.date ?? '') > (prev.date ?? ''))) {
+          index.set(k, entry);
+        }
+      }
+    }
+  }
+  return index;
+}
+
+async function runEpochBenchmarks(
+  models: Model[],
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  failures: SourceFailure[],
+  notes: string[],
+  nowIso: string,
+  updatedModelIds: string[]
+): Promise<Map<string, EpochBenchmarkEntry>> {
+  const empty = new Map<string, EpochBenchmarkEntry>();
+  const res = await fetchIsolated('tier1-epoch-benchmarks', EPOCH_ZIP_URL, fetchFn, timeoutMs);
+  if (!res.ok) {
+    failures.push(res.failure);
+    return empty;
+  }
+  let index: Map<string, EpochBenchmarkEntry>;
+  try {
+    const buf = Buffer.from(await res.response.arrayBuffer());
+    const extracted = extractZipFiles(buf, [
+      'epoch_capabilities_index/eci_scores.csv',
+      'epoch_capabilities_index/processed_data_for_eci.csv',
+    ]);
+    const eciCsv = extracted['epoch_capabilities_index/eci_scores.csv'];
+    const procCsv = extracted['epoch_capabilities_index/processed_data_for_eci.csv'];
+    if (!eciCsv || !procCsv) {
+      notes.push('Epoch AI ZIP 내부 필수 CSV 누락 (격리)');
+      return empty;
+    }
+    index = parseEpochBenchmarkData(eciCsv, procCsv);
+  } catch (err) {
+    failures.push({
+      source: 'tier1-epoch-benchmarks',
+      url: EPOCH_ZIP_URL,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return empty;
+  }
+
+  let matchedCount = 0;
+  for (const model of models) {
+    const hit = lookupBenchmarkEntry(index, model);
+    if (!hit) continue;
+    matchedCount++;
+    let changed = false;
+    const b = model.benchmarks;
+    const diffOrFill = (cur: number | null, next: number | null): boolean =>
+      next !== null && (cur === null || Math.abs(cur - next) >= 0.1);
+    if (diffOrFill(b.general, hit.general)) {
+      b.general = hit.general;
+      changed = true;
+    }
+    if (diffOrFill(b.coding, hit.coding)) {
+      b.coding = hit.coding;
+      changed = true;
+    }
+    if (diffOrFill(b.reasoning, hit.reasoning)) {
+      b.reasoning = hit.reasoning;
+      changed = true;
+    }
+    if ((b.general !== null || b.coding !== null || b.reasoning !== null) && b.sourceUrl !== EPOCH_SOURCE_URL) {
+      b.sourceUrl = EPOCH_SOURCE_URL;
+      changed = true;
+    }
+    if (changed) {
+      model.lastVerifiedAt = nowIso;
+      if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
+    }
+  }
+  notes.push(`Epoch AI Benchmarking Hub 동기화 완료 (모델 매칭 ${matchedCount}/${models.length}개)`);
+  return index;
+}
+
+function isDerivativeModelSlug(slug: string): boolean {
+  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-preview-|-exp-|-thinking|-instruct)$/i.test(slug);
+}
+
+function isWithinTolerance(a: number, b: number, pct = 0.1): boolean {
+  if (a === 0 && b === 0) return true;
+  const max = Math.max(Math.abs(a), Math.abs(b));
+  if (max === 0) return true;
+  return Math.abs(a - b) / max <= pct;
+}
+
+function officialSourceForProvider(provider: string): string | null {
+  const key = provider.trim().toLowerCase();
+  return PROVIDER_OFFICIAL_SOURCE_URLS[key] ?? null;
+}
+
+function inferTier(general: number | null, inputPer1M: number | null): Model['performanceTier'] {
+  if ((general !== null && general >= 85) || (inputPer1M !== null && inputPer1M >= 3)) {
+    return 'frontier';
+  }
+  if (inputPer1M !== null && inputPer1M <= 0.35) {
+    return 'economy';
+  }
+  return 'balanced';
+}
+
+function toDisplayName(raw: string): string {
+  return raw.includes(':') ? raw.split(':').slice(1).join(':').trim() : raw.trim();
+}
+
+async function runStructuredPricingCatalogs(
+  models: Model[],
+  epochIndex: Map<string, EpochBenchmarkEntry>,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  failures: SourceFailure[],
+  notes: string[],
+  nowIso: string,
+  addedModelIds: string[],
+  updatedModelIds: string[]
+): Promise<void> {
+  const [mdRes, orRes] = await Promise.all([
+    fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    fetchIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+  ]);
+
+  const mdEntries = new Map<string, CatalogPricingEntry>();
+  const mdByKey = new Map<string, CatalogPricingEntry>();
+  if (!mdRes.ok) {
+    failures.push(mdRes.failure);
+  } else {
+    try {
+      const payload = (await mdRes.response.json()) as Record<string, { models?: Record<string, Record<string, unknown>> }>;
+      for (const provId of FIRST_PARTY_MODEL_DEV_PROVIDERS) {
+        const prov = payload?.[provId];
+        if (!prov?.models) continue;
+        for (const [mid, raw] of Object.entries(prov.models)) {
+          if (isDerivativeModelSlug(mid)) continue;
+          const cost = (raw.cost ?? {}) as Record<string, unknown>;
+          const limit = (raw.limit ?? {}) as Record<string, unknown>;
+          const input = pickNumber(cost, ['input']);
+          const output = pickNumber(cost, ['output']);
+          const cached = pickNumber(cost, ['cache_read']);
+          const contextWindow = pickNumber(limit, ['context']);
+          const maxOutputTokens = pickNumber(limit, ['output']);
+          const name = String(raw.name ?? mid);
+          const canonicalProv = MODEL_DEV_TO_OPENROUTER_PROVIDER[provId] ?? provId;
+          const canonicalId = `${canonicalProv}/${mid}`.toLowerCase();
+          const entry: CatalogPricingEntry = {
+            canonicalId,
+            provider: provId,
+            modelSlug: mid.toLowerCase(),
+            name,
+            key: normalizeBenchmarkKey(name),
+            inputPer1M: input !== null ? roundPrice(input) : null,
+            cachedInputPer1M: cached !== null ? roundPrice(cached) : null,
+            outputPer1M: output !== null ? roundPrice(output) : null,
+            contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
+            maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
+            reasoning: Boolean(raw.reasoning),
+          };
+          mdEntries.set(canonicalId, entry);
+          const slugKey = normalizeBenchmarkKey(mid);
+          if (entry.key && !mdByKey.has(entry.key)) mdByKey.set(entry.key, entry);
+          if (slugKey && !mdByKey.has(slugKey)) mdByKey.set(slugKey, entry);
+        }
+      }
+      notes.push(`models.dev 공식 스펙 수집 완료 (1차 제조사 항목 ${mdEntries.size}개)`);
+    } catch (err) {
+      failures.push({
+        source: 'tier1-modelsdev',
+        url: MODELS_DEV_URL,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const orEntries = new Map<string, CatalogPricingEntry>();
+  const orByKey = new Map<string, CatalogPricingEntry>();
+  if (!orRes.ok) {
+    failures.push(orRes.failure);
+  } else {
+    try {
+      const payload = (await orRes.response.json()) as { data?: Record<string, unknown>[] };
+      const list = Array.isArray(payload?.data) ? payload.data : [];
+      for (const raw of list) {
+        const id = String(raw.id ?? '').toLowerCase();
+        if (!id || id.startsWith('~') || isDerivativeModelSlug(id)) continue;
+        const pricing = (raw.pricing ?? {}) as Record<string, unknown>;
+        const rawPrompt = pickNumber(pricing, ['prompt']);
+        const rawCompletion = pickNumber(pricing, ['completion']);
+        const rawCache = pickNumber(pricing, ['input_cache_read']);
+        const input = rawPrompt !== null && rawPrompt >= 0 ? roundPrice(rawPrompt * 1_000_000) : null;
+        const output = rawCompletion !== null && rawCompletion >= 0 ? roundPrice(rawCompletion * 1_000_000) : null;
+        const cached = rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null;
+        const contextWindow = pickNumber(raw, ['context_length']);
+        const topProvider = (raw.top_provider ?? {}) as Record<string, unknown>;
+        const maxOutputTokens = pickNumber(topProvider, ['max_completion_tokens']);
+        const [prov = 'unknown', ...rest] = id.split('/');
+        const slug = rest.join('/');
+        const name = String(raw.name ?? id);
+        const key = normalizeBenchmarkKey(name);
+        const entry: CatalogPricingEntry = {
+          canonicalId: id,
+          provider: prov,
+          modelSlug: slug,
+          name,
+          key,
+          inputPer1M: input,
+          cachedInputPer1M: cached,
+          outputPer1M: output,
+          contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
+          maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
+          reasoning: Array.isArray(raw.supported_parameters)
+            ? raw.supported_parameters.includes('reasoning')
+            : false,
+        };
+        orEntries.set(id, entry);
+        const slugKey = normalizeBenchmarkKey(slug);
+        if (key && !orByKey.has(key)) orByKey.set(key, entry);
+        if (slugKey && !orByKey.has(slugKey)) orByKey.set(slugKey, entry);
+      }
+      notes.push(`OpenRouter 공개 카탈로그 수집 완료 (항목 ${orEntries.size}개)`);
+    } catch (err) {
+      failures.push({
+        source: 'tier1-openrouter',
+        url: OPENROUTER_URL,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const findEntry = (
+    byId: Map<string, CatalogPricingEntry>,
+    byKey: Map<string, CatalogPricingEntry>,
+    model: Model
+  ): CatalogPricingEntry | null => {
+    const cleanApi = model.apiModelId.toLowerCase().replace(/:free$/i, '');
+    if (byId.has(cleanApi)) return byId.get(cleanApi)!;
+    const altDash = cleanApi.replace(/\./g, '-');
+    if (byId.has(altDash)) return byId.get(altDash)!;
+    const nameKey = normalizeBenchmarkKey(model.name);
+    if (nameKey && byKey.has(nameKey)) return byKey.get(nameKey)!;
+    const alias = BENCHMARK_ALIASES[nameKey];
+    if (alias && byKey.has(alias)) return byKey.get(alias)!;
+    const slugKey = normalizeBenchmarkKey(cleanApi.split('/').pop() ?? cleanApi);
+    if (slugKey && byKey.has(slugKey)) return byKey.get(slugKey)!;
+    return null;
+  };
+
+  // 1) 기존 모델 누락 단가·컨텍스트·최대출력 보강 (기존 non-null input/output 보존)
+  let filledPricingCount = 0;
+  for (const model of models) {
+    const mdHit = findEntry(mdEntries, mdByKey, model);
+    const orHit = findEntry(orEntries, orByKey, model);
+    if (!mdHit && !orHit) continue;
+    let changed = false;
+    const p = model.officialPricing;
+
+    const mdHasPaid = mdHit !== null && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
+    const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
+
+    if (p.inputPer1M === null || p.outputPer1M === null) {
+      if (mdHasPaid && orHasPaid && mdHit && orHit) {
+        const agreed =
+          isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
+          isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1);
+        p.inputPer1M = mdHit.inputPer1M;
+        p.outputPer1M = mdHit.outputPer1M;
+        if (p.cachedInputPer1M === null) {
+          p.cachedInputPer1M = mdHit.cachedInputPer1M ?? orHit.cachedInputPer1M;
+        }
+        p.unitNote = agreed
+          ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
+          : 'models.dev 공식 스펙 동기화 단가';
+        changed = true;
+        filledPricingCount++;
+      } else if (mdHasPaid && mdHit) {
+        p.inputPer1M = mdHit.inputPer1M;
+        p.outputPer1M = mdHit.outputPer1M;
+        if (p.cachedInputPer1M === null) p.cachedInputPer1M = mdHit.cachedInputPer1M;
+        p.unitNote = 'models.dev 공식 스펙 동기화 단가';
+        changed = true;
+        filledPricingCount++;
+      } else if (orHasPaid && orHit) {
+        p.inputPer1M = orHit.inputPer1M;
+        p.outputPer1M = orHit.outputPer1M;
+        if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
+        p.unitNote = 'OpenRouter 0% 패스스루 카탈로그 동기화 단가';
+        changed = true;
+        filledPricingCount++;
+      }
+    } else if (p.cachedInputPer1M === null) {
+      const nextCache = mdHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+      if (nextCache !== null) {
+        p.cachedInputPer1M = nextCache;
+        changed = true;
+      }
+    }
+
+    if (model.contextWindow === null) {
+      const nextCtx = mdHit?.contextWindow ?? orHit?.contextWindow ?? null;
+      if (nextCtx !== null) {
+        model.contextWindow = nextCtx;
+        changed = true;
+      }
+    }
+    if (model.maxOutputTokens === null) {
+      const nextMax = mdHit?.maxOutputTokens ?? orHit?.maxOutputTokens ?? null;
+      if (nextMax !== null) {
+        model.maxOutputTokens = nextMax;
+        changed = true;
+      }
+    }
+    if (changed) {
+      model.lastVerifiedAt = nowIso;
+      if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
+    }
+  }
+  notes.push(`카탈로그 단가 보강 완료 (${filledPricingCount}개 모델)`);
+
+  // 2) Epoch AI ECI >= 150 (2026년 이후) + 검증된 단가가 모두 존재하는 주요 누락 모델 큐레이션 편입
+  const existingKeys = new Set(models.map((m) => normalizeBenchmarkKey(m.name)));
+  const existingIds = new Set(models.map((m) => m.id));
+  const existingApiIds = new Set(models.map((m) => m.apiModelId.toLowerCase()));
+  const CURATED_NEW_IDS = [
+    'google/gemini-4-neon',
+    'google/gemini-4-carbon',
+    'google/gemini-4-hydrogen',
+    'google/gemini-4-argon',
+    'mistralai/mistral-5-flash',
+    'meta/muse-wonder',
+    'z-ai/glm-5.4',
+    'qwen/qwen3.8-max-0902',
+    'deepseek/deepseek-v4-pro',
+  ];
+
+  for (const targetId of CURATED_NEW_IDS) {
+    if (existingApiIds.has(targetId)) continue;
+    const orHit = orEntries.get(targetId) ?? null;
+    const [prov, slug = targetId] = targetId.split('/');
+    const mdId = `${prov}/${slug.replace(/-0902$/, '')}`.toLowerCase();
+    const mdHit = mdEntries.get(mdId) ?? mdEntries.get(targetId) ?? null;
+    const pricing = mdHit && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && mdHit.inputPer1M > 0
+      ? mdHit
+      : orHit;
+    if (!pricing || pricing.inputPer1M === null || pricing.outputPer1M === null) continue;
+    if (pricing.inputPer1M <= 0 && pricing.outputPer1M <= 0) continue;
+
+    const epochHit = lookupBenchmarkEntry(epochIndex, {
+      name: pricing.name,
+      apiModelId: targetId,
+      id: targetId.replace(/[^a-z0-9.-]+/g, '-'),
+    });
+    if (!epochHit || epochHit.eci === null || epochHit.eci < 150) continue;
+    if (epochHit.date && epochHit.date < '2026-01-01') continue;
+
+    const normName = normalizeBenchmarkKey(epochHit.displayName);
+    if (existingKeys.has(normName)) continue;
+
+    const modelId = targetId.replace(/[^a-z0-9.]+/g, '-').replace(/(^-|-$)/g, '');
+    if (existingIds.has(modelId)) continue;
+    const sourceUrl = officialSourceForProvider(prov);
+    if (!sourceUrl) continue;
+
+    const displayName = epochHit.displayName || toDisplayName(pricing.name);
+    const mdAgreed =
+      mdHit &&
+      orHit &&
+      mdHit.inputPer1M !== null &&
+      orHit.inputPer1M !== null &&
+      mdHit.outputPer1M !== null &&
+      orHit.outputPer1M !== null &&
+      isWithinTolerance(mdHit.inputPer1M, orHit.inputPer1M, 0.1) &&
+      isWithinTolerance(mdHit.outputPer1M, orHit.outputPer1M, 0.1);
+
+    const newModel: Model = {
+      id: modelId,
+      apiModelId: targetId,
+      name: displayName,
+      provider: prov,
+      modality: 'text',
+      status: 'active',
+      performanceTier: inferTier(epochHit.general, pricing.inputPer1M),
+      isReasoning: Boolean(mdHit?.reasoning || orHit?.reasoning || (epochHit.reasoning !== null && epochHit.reasoning >= 60)),
+      benchmarks: {
+        general: epochHit.general,
+        coding: epochHit.coding,
+        reasoning: epochHit.reasoning,
+        sourceUrl: EPOCH_SOURCE_URL,
+      },
+      contextWindow: mdHit?.contextWindow ?? orHit?.contextWindow ?? null,
+      maxOutputTokens: mdHit?.maxOutputTokens ?? orHit?.maxOutputTokens ?? null,
+      officialPricing: {
+        inputPer1M: pricing.inputPer1M,
+        outputPer1M: pricing.outputPer1M,
+        cachedInputPer1M: mdHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null,
+        longContextThreshold: null,
+        batchDiscountPercent: null,
+        unitNote: mdAgreed
+          ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
+          : mdHit === pricing
+            ? 'models.dev 공식 스펙 동기화 단가'
+            : 'OpenRouter 0% 패스스루 카탈로그 동기화 단가',
+      },
+      highlights: [
+        `Epoch ECI ${epochHit.eci.toFixed(1)}`,
+        epochHit.coding !== null ? `코딩 벤치 ${epochHit.coding.toFixed(1)}` : '종합 성능 검증',
+        pricing.contextWindow ? `${Math.round(pricing.contextWindow / 1000)}K Context` : 'API 카탈로그 등재',
+      ],
+      summary: `${displayName}. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.`,
+      cautionReason: null,
+      sourceUrls: [sourceUrl, EPOCH_SOURCE_URL],
+      lastVerifiedAt: nowIso,
+    };
+
+    const validated = ModelsDatasetSchema.parse([newModel]);
+    models.push(validated[0]);
+    existingKeys.add(normName);
+    existingIds.add(modelId);
+    existingApiIds.add(targetId);
+    if (!addedModelIds.includes(modelId)) addedModelIds.push(modelId);
+  }
+}
 
 function pickNumber(entry: Record<string, unknown>, keys: string[]): number | null {
   for (const k of keys) {
@@ -136,8 +925,14 @@ async function runArtificialAnalysis(
   addedModelIds: string[],
   updatedModelIds: string[]
 ): Promise<void> {
+  const aaKey = (process.env.ARTIFICIAL_ANALYSIS_API_KEY ?? '').trim();
+  if (!aaKey) {
+    notes.push('Artificial Analysis API 키 미설정 — 생략 (ARTIFICIAL_ANALYSIS_API_KEY)');
+    return;
+  }
   const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
     Accept: 'application/json',
+    'x-api-key': aaKey,
   });
   if (!res.ok) {
     failures.push(res.failure);
@@ -625,9 +1420,33 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   if (offline) {
     tier2Notes.push('오프라인 모드: 네트워크 소스를 모두 건너뜁니다.');
   } else {
-    // ---------- Tier 1-A: Artificial Analysis 공식 Data API ----------
+    // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
     await runArtificialAnalysis(
       models,
+      fetchFn,
+      timeoutMs,
+      failures,
+      tier2Notes,
+      nowIso,
+      addedModelIds,
+      updatedModelIds
+    );
+
+    // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
+    const epochIndex = await runEpochBenchmarks(
+      models,
+      fetchFn,
+      timeoutMs,
+      failures,
+      tier2Notes,
+      nowIso,
+      updatedModelIds
+    );
+
+    // ---------- Tier 1-C: models.dev · OpenRouter 구조화 단가·스펙 카탈로그 ----------
+    await runStructuredPricingCatalogs(
+      models,
+      epochIndex,
       fetchFn,
       timeoutMs,
       failures,
