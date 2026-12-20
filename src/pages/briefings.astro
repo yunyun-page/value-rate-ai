@@ -11,7 +11,7 @@ const modelName = new Map(models.map((m) => [m.id, m.name]));
 
 const severityStyle: Record<string, string> = {
   signal: 'vr-badge--signal',
-  info: 'vr-badge--soft',
+  info: 'vr-badge--accent',
   caution: 'vr-badge--caution',
 };
 const severityLabel: Record<string, string> = {
@@ -26,19 +26,25 @@ const severityLabel: Record<string, string> = {
   description="일일 수집기가 감지한 가격 인하, 신규 모델 출시, 구독료 변동, 한도 변경, 서비스 종료 공지 로그"
   currentPath="/briefings"
 >
-  <div class="space-y-5">
-    <div>
-      <h1 class="display-h1 text-3xl sm:text-4xl text-carbon">자동 브리핑 로그</h1>
-      <p class="mt-2 text-sm text-carbon/65 max-w-2xl leading-relaxed">
-        일일 수집기(Tier 1 공식 API · Tier 2 공식 문서 구조화 추출)가 감지한 가격 인하, 신규 저비용 모델 출시,
-        구독료 변동·한도 변경, 서비스 종료 공지를 날짜순으로 기록합니다.
-      </p>
-    </div>
+  <div class="space-y-8">
+    <section aria-labelledby="briefings-title" class="subpage-header">
+      <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
+        AUTOMATED BRIEFING LOG · DAILY UTC
+      </span>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="briefings-title" class="display-h1 text-3xl sm:text-[32px] text-carbon">
+          자동 브리핑 로그
+        </h1>
+        <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
+          일일 수집기(Tier 1 공식 API · Tier 2 공식 문서 추출)가 감지한 가격 인하, 신규 모델, 구독료·한도 변동을 기록합니다.
+        </p>
+      </div>
+    </section>
 
-    <div class="space-y-3">
+    <div class="space-y-4">
       {
         briefings.map((b) => (
-          <article class="ledger-card p-5 space-y-3">
+          <article class="ledger-card p-5 sm:p-6 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class:list={['vr-badge', severityStyle[b.severity]]}>
@@ -47,26 +53,26 @@ const severityLabel: Record<string, string> = {
                 <span class="vr-badge vr-badge--soft">
                   {BRIEFING_TYPE_LABELS[b.type]}
                 </span>
-                <span class="tnum text-xs text-carbon/65">via {b.verifiedBy}</span>
+                <span class="tnum text-xs text-ink-variant">via {b.verifiedBy}</span>
               </div>
-              <time class="tnum text-xs text-carbon/65" datetime={b.detectedAt}>
+              <time class="tnum text-xs text-ink-variant" datetime={b.detectedAt}>
                 {formatUtcTimestamp(b.detectedAt)}
               </time>
             </div>
 
-            <h2 class="text-lg font-normal tracking-[-0.02em] text-carbon">
+            <h2 class="text-lg font-semibold tracking-[-0.01em] text-carbon">
               {splitInlineCode(b.title).map((seg) =>
                 seg.isCode ? (
-                  <code class="rounded-[4px] border border-hairline bg-stone px-1.5 py-0.5 tnum text-[0.85em] text-carbon">{seg.text}</code>
+                  <code class="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-[0.85em] text-carbon">{seg.text}</code>
                 ) : (
                   seg.text
                 )
               )}
             </h2>
-            <p class="text-sm text-carbon/75 leading-relaxed">
+            <p class="text-sm text-ink-variant leading-relaxed">
               {splitInlineCode(b.summary).map((seg) =>
                 seg.isCode ? (
-                  <code class="rounded-[4px] border border-hairline bg-stone px-1.5 py-0.5 tnum text-[0.9em] text-carbon">{seg.text}</code>
+                  <code class="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-[0.9em] text-carbon">{seg.text}</code>
                 ) : (
                   seg.text
                 )
@@ -74,38 +80,38 @@ const severityLabel: Record<string, string> = {
             </p>
 
             {b.metricsDelta && (
-              <div class="rounded-[8px] bg-stone border border-hairline px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div class="rounded-[8px] bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="ledger-label">{b.metricsDelta.label}</span>
                 {b.metricsDelta.before && (
                   <>
-                    <span class="tnum text-xs text-carbon/65 line-through decoration-carbon/40">{b.metricsDelta.before}</span>
-                    <span aria-hidden="true" class="text-carbon/65">→</span>
+                    <span class="tnum text-xs text-ink-variant line-through decoration-carbon/40">{b.metricsDelta.before}</span>
+                    <span aria-hidden="true" class="text-ink-variant">→</span>
                   </>
                 )}
                 <span class="tnum text-xs font-semibold text-carbon">{b.metricsDelta.after}</span>
               </div>
             )}
 
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
               <div class="flex flex-wrap gap-1.5">
                 {b.relatedPlanIds.map((id) => (
-                  <a href={`/plans?open=${encodeURIComponent(id)}`} class="rounded-[4px] border border-hairline bg-stone px-2 py-0.5 tnum text-xs text-carbon/80 hover:border-carbon">
+                  <a href={`/plans?open=${encodeURIComponent(id)}`} class="rounded-[4px] border border-hairline bg-stone-low px-2 py-0.5 tnum text-xs text-carbon hover:border-primary">
                     {planName.get(id) ?? id}
                   </a>
                 ))}
                 {b.relatedModelIds.map((id) => (
-                  <a href="/models" class="rounded-[4px] bg-accent px-2 py-0.5 tnum text-xs text-paper hover:bg-accent-hover">
+                  <a href="/models" class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
                     {modelName.get(id) ?? id}
                   </a>
                 ))}
               </div>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap gap-2">
                 {b.sourceUrls.map((url) => (
                   <a
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="tnum text-xs text-carbon/65 underline underline-offset-4 hover:text-carbon break-all"
+                    class="tnum text-xs text-primary underline underline-offset-4 hover:text-carbon break-all"
                   >
                     {url.replace('https://', '')}
                   </a>

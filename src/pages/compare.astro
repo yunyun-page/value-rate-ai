@@ -12,14 +12,20 @@ const models = getVerifiedModels();
   description="최대 4개 구독 플랜·모델을 요금·한도·단가 항목별로 나란히 비교"
   currentPath="/compare"
 >
-  <div class="space-y-5">
-    <div>
-      <h1 class="display-h1 text-3xl sm:text-4xl text-carbon">나란히 비교</h1>
-      <p class="mt-2 text-sm text-carbon/65 max-w-2xl leading-relaxed">
-        최대 4개의 구독 플랜 또는 모델을 선택해 월 요금·한도 구조·초과 과금·단가를 항목별로 비교합니다.
-        디렉토리 카드의 &lsquo;비교&rsquo; 버튼에서 선택한 항목이 자동으로 연결됩니다.
-      </p>
-    </div>
+  <div class="space-y-8">
+    <section aria-labelledby="compare-title" class="subpage-header">
+      <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
+        SIDE-BY-SIDE LEDGER COMPARISON
+      </span>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="compare-title" class="display-h1 text-3xl sm:text-[32px] text-carbon">
+          나란히 비교
+        </h1>
+        <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
+          최대 4개의 구독 플랜 또는 모델을 선택해 월 요금·한도 구조·초과 과금·공식 단가를 항목별로 비교합니다.
+        </p>
+      </div>
+    </section>
     <CompareView client:load plans={plans} models={models} />
   </div>
 </BaseLayout>

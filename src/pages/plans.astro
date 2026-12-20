@@ -12,14 +12,20 @@ const kpis = getPlanKpis(plans);
   description="개인·개발자·팀 관점 가성비 AI 구독 플랜·요금제를 1차 공식 출처로 검증한 원장 디렉토리"
   currentPath="/plans"
 >
-  <div class="space-y-5">
-    <div>
-      <h1 class="display-h1 text-3xl sm:text-4xl text-carbon">구독 요금제 원장 디렉토리</h1>
-      <p class="mt-2 text-sm text-carbon/65 max-w-2xl leading-relaxed">
-        개인·개발자·팀 관점에서 가성비가 뛰어난 AI 구독 플랜·요금제를 월 요금·한도 구조·초과 과금 정책 기준으로 비교합니다.
-        카드를 클릭하면 요금 원장(월간/연간 환산액)·공식 한도 요약·포함 모델·공식 출처가 드로어로 열립니다.
-      </p>
-    </div>
+  <div class="space-y-8">
+    <section aria-labelledby="plans-title" class="subpage-header">
+      <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
+        SUBSCRIPTION LEDGER · 1ST-PARTY VERIFIED
+      </span>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="plans-title" class="display-h1 text-3xl sm:text-[32px] text-carbon">
+          구독 플랜 요금 원장
+        </h1>
+        <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
+          제공사 공식 결제 페이지 기준으로 월간·연간 요금, 메시지 한도, 초과 과금 정책, 포함 모델을 검증합니다.
+        </p>
+      </div>
+    </section>
     <PlansDirectory client:load plans={plans} kpis={kpis} />
   </div>
 </BaseLayout>

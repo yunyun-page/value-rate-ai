@@ -1,24 +1,30 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   ValueRate AI — Citrus Ledger
-   Cream paper · citrus orange for price/action · leaf green for verified trust
-   Palette source: the supplied Citrus brand signature.
+   ValueRate AI — Citrus Ledger (Stitch DESIGN.md)
+   Archival cream paper · deep citrus primary (WCAG AA) · leaf green verified
    ============================================================================ */
 
 @theme {
   --color-paper: #FFFFFF;
   --color-stone: #FAF8F5;
+  --color-stone-low: #F5F1E8;
   --color-stone-hover: #F7EED0;
+  --color-stone-high: #EFE4C4;
   --color-carbon: #2A2110;
   --color-carbon-soft: #3D321C;
   --color-carbon-hover: #4A3A20;
+  --color-ink-variant: #5C4F38;
+  --color-outline-strong: #7E715B;
+  --color-primary: #944B00;
+  --color-primary-hover: #753B00;
   --color-signal: #D9720B;
   --color-signal-hover: #C76708;
   --color-signal-tint: #FBE8C7;
   --color-accent: #2E7D5B;
   --color-accent-hover: #246B4D;
   --color-accent-tint: #E4F0E7;
+  --color-accent-ink: #174D36;
   --color-hairline: #E9DFC3;
   --color-caution-bg: #FFF1DA;
   --color-caution-ink: #98500D;
@@ -28,18 +34,19 @@
   --radius-tag: 4px;
   --radius-btn: 8px;
   --radius-card: 12px;
-  --radius-pill: 999px;
+  --radius-pill: 9999px;
 
   /* Latin display face + Korean body face (Pretendard, loaded in BaseLayout) */
-  --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
-  --ink-muted: rgba(42, 33, 16, 0.72);
+  --ink-muted: #5C4F38;
   --ink-subtle: rgba(42, 33, 16, 0.66);
   --border-strong: rgba(42, 33, 16, 0.24);
   --slider-track: #E7DAB8;
+  --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
 }
 
 @property --fade-start {
@@ -81,7 +88,7 @@ body {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-muted);
 }
@@ -94,11 +101,20 @@ body {
   user-select: none;
 }
 
-/* Ramp Two-Tone Weight 400 Display Typography */
+/* Editorial Display & Subpage Typography */
 .display-h1 {
-  font-weight: 400;
-  letter-spacing: -0.04em;
-  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.subpage-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-hairline);
+  padding-bottom: 1.5rem;
 }
 
 .two-tone-muted {
@@ -113,7 +129,7 @@ body {
 }
 
 .surface-stone-card {
-  background-color: var(--color-stone);
+  background-color: var(--color-stone-low);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
 }
@@ -122,12 +138,12 @@ body {
   background-color: var(--color-paper);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
 
 .ledger-card:hover {
-  border-color: var(--color-accent);
-  box-shadow: 0 8px 24px -16px rgba(46, 125, 91, 0.3);
+  border-color: var(--color-outline-strong);
+  background-color: var(--color-paper);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,36 +153,72 @@ body {
 }
 
 /* ============================================================================
-   Shared Pill & Badge Primitives
-   - .vr-pill   : interactive filter / sort / preset controls
-   - .vr-badge  : non-interactive status / metadata labels
+   Shared Control, Pill & Badge Primitives (Citrus Ledger — zero cool slate)
    ============================================================================ */
 @layer components {
+  /* Preset Tab Button (Row 1 in unified toolbar) */
+  .vr-preset-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--color-hairline);
+    padding: 0.4375rem 0.875rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: var(--color-ink-variant);
+    background-color: var(--color-paper);
+    cursor: pointer;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  }
+
+  .vr-preset-tab:hover:not(:disabled) {
+    color: var(--color-carbon);
+    border-color: var(--color-outline-strong);
+  }
+
+  .vr-preset-tab--active {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-paper);
+  }
+
+  .vr-preset-tab--active:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+    color: var(--color-paper);
+  }
+
   .vr-underline-tab {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    padding: 0.5rem 0.875rem 0.5rem 0.875rem;
+    padding: 0.5rem 0.875rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--color-carbon);
+    color: var(--color-ink-variant);
     cursor: pointer;
     border-bottom: 2px solid transparent;
-    transition: border-color 150ms ease, color 150ms ease;
+    transition: border-color 120ms ease-out, color 120ms ease-out;
     background: transparent;
   }
 
   .vr-underline-tab:hover:not(:disabled) {
     color: var(--color-carbon);
-    border-bottom-color: rgba(42, 33, 16, 0.3);
+    border-bottom-color: var(--color-outline-strong);
   }
 
   .vr-underline-tab--active {
-    border-bottom-color: var(--color-signal);
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
     font-weight: 600;
   }
 
+  /* Tier Filter Chip — warm deep citrus active state (replaces cool #1F2937) */
   .vr-tier-chip {
     display: inline-flex;
     align-items: center;
@@ -177,29 +229,31 @@ body {
     padding: 0.25rem 0.75rem;
     font-size: 0.75rem;
     line-height: 1.25rem;
-    color: rgba(42, 33, 16, 0.8);
+    font-weight: 600;
+    color: var(--color-ink-variant);
     background-color: var(--color-paper);
     cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
   }
 
   .vr-tier-chip:hover:not(:disabled) {
-    border-color: rgba(42, 33, 16, 0.5);
+    border-color: var(--color-outline-strong);
     color: var(--color-carbon);
   }
 
   .vr-tier-chip--active {
-    background-color: #1F2937;
-    border-color: #1F2937;
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
     color: var(--color-paper);
   }
 
   .vr-tier-chip--active:hover:not(:disabled) {
-    background-color: #111827;
-    border-color: #111827;
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
     color: var(--color-paper);
   }
 
+  /* Sort Segmented Button */
   .vr-sort-seg {
     display: inline-flex;
     align-items: center;
@@ -209,24 +263,25 @@ body {
     padding: 0.25rem 0.625rem;
     font-size: 0.75rem;
     line-height: 1.25rem;
-    color: rgba(42, 33, 16, 0.8);
+    font-weight: 500;
+    color: var(--color-ink-variant);
     background-color: var(--color-paper);
     cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
   }
 
-  .vr-sort-seg:first-child {
+  .vr-sort-seg:first-of-type {
     border-start-start-radius: var(--radius-btn);
     border-end-start-radius: var(--radius-btn);
   }
 
-  .vr-sort-seg:last-child {
+  .vr-sort-seg:last-of-type {
     border-start-end-radius: var(--radius-btn);
     border-end-end-radius: var(--radius-btn);
   }
 
   .vr-sort-seg:hover:not(:disabled) {
-    background-color: var(--color-stone);
+    background-color: var(--color-stone-low);
     color: var(--color-carbon);
   }
 
@@ -234,7 +289,7 @@ body {
     background-color: var(--color-carbon);
     border-color: var(--color-carbon);
     color: var(--color-paper);
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .vr-sort-seg--active:hover:not(:disabled) {
@@ -243,42 +298,56 @@ body {
     color: var(--color-paper);
   }
 
+  /* Primary / Secondary Buttons */
+  .vr-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-btn);
+    background-color: var(--color-primary);
+    color: var(--color-paper);
+    padding: 0.625rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    cursor: pointer;
+    transition: background-color 120ms ease-out;
+  }
+
+  .vr-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-carbon);
+  }
+
+  .vr-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--color-hairline);
+    background-color: var(--color-paper);
+    color: var(--color-carbon);
+    padding: 0.625rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  }
+
+  .vr-btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-stone-low);
+    border-color: var(--color-outline-strong);
+  }
+
+  /* Table Rows */
   .vr-row {
-    transition: background-color 120ms ease;
+    transition: background-color 120ms ease-out;
   }
 
   .vr-row:hover {
-    background-color: rgba(250, 248, 245, 0.8);
-  }
-
-  .vr-cell-last {
-    position: relative;
-  }
-
-  .vr-row-more {
-    position: absolute;
-    inset-inline-end: 0.5rem;
-    top: 50%;
-    transform: translateY(-50%);
-    opacity: 0;
-    transition: opacity 120ms ease;
-    color: var(--color-signal);
-    font-weight: 600;
-    text-decoration: none;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-btn);
-    background-color: rgba(255, 255, 255, 0.9);
-    border: 1px solid var(--color-hairline);
-  }
-
-  .vr-row-more:hover {
-    opacity: 1 !important;
-    color: var(--color-carbon);
-    border-color: var(--color-carbon);
-  }
-
-  .vr-row:hover .vr-row-more {
-    opacity: 1;
+    background-color: var(--color-stone-low);
   }
 
   .vr-num {
@@ -290,6 +359,7 @@ body {
     text-align: left;
   }
 
+  /* Pills */
   .vr-pill {
     display: inline-flex;
     flex: none;
@@ -302,10 +372,10 @@ body {
     padding: 0.375rem 0.875rem;
     font-size: 0.75rem;
     line-height: 1rem;
-    font-weight: 500;
-    color: var(--color-carbon);
+    font-weight: 600;
+    color: var(--color-ink-variant);
     cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
   }
 
   .vr-pill--sm {
@@ -318,18 +388,18 @@ body {
   }
 
   .vr-pill--active {
-    background-color: var(--color-signal);
-    border-color: var(--color-signal);
-    color: var(--color-carbon);
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-paper);
   }
 
   .vr-pill--active:hover:not(:disabled) {
-    background-color: var(--color-signal-hover);
+    background-color: var(--color-primary-hover);
   }
 
   .vr-pill--idle {
-    background-color: var(--color-stone);
-    color: rgba(42, 33, 16, 0.82);
+    background-color: var(--color-stone-low);
+    color: var(--color-ink-variant);
   }
 
   .vr-pill--idle:hover:not(:disabled) {
@@ -340,12 +410,12 @@ body {
   .vr-pill--outline {
     background-color: var(--color-paper);
     border-color: var(--color-hairline);
-    color: rgba(42, 33, 16, 0.82);
+    color: var(--color-ink-variant);
   }
 
   .vr-pill--outline:hover:not(:disabled) {
-    background-color: var(--color-stone);
-    border-color: var(--border-strong);
+    background-color: var(--color-stone-low);
+    border-color: var(--color-outline-strong);
     color: var(--color-carbon);
   }
 
@@ -371,31 +441,40 @@ body {
 
   .vr-pill--caution {
     background-color: var(--color-caution-bg);
-    border-color: var(--color-caution-ink);
+    border-color: var(--color-caution-border);
     color: var(--color-caution-ink);
   }
 
+  /* Badges */
   .vr-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     white-space: nowrap;
     border: 1px solid transparent;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-tag);
     padding: 0.125rem 0.5rem;
     font-size: 0.75rem;
     line-height: 1.125rem;
+    font-weight: 500;
     color: var(--color-carbon);
   }
 
   .vr-badge--signal {
-    background-color: var(--color-signal);
-    border-color: var(--color-signal);
+    background-color: var(--color-signal-tint);
+    border-color: var(--color-caution-border);
     color: var(--color-carbon);
     font-weight: 600;
   }
 
   .vr-badge--accent {
+    background-color: var(--color-accent-tint);
+    border-color: transparent;
+    color: var(--color-accent-ink);
+    font-weight: 600;
+  }
+
+  .vr-badge--accent-solid {
     background-color: var(--color-accent);
     border-color: var(--color-accent);
     color: var(--color-paper);
@@ -403,15 +482,15 @@ body {
   }
 
   .vr-badge--soft {
-    background-color: var(--color-stone);
+    background-color: var(--color-stone-low);
     border-color: var(--color-hairline);
-    color: rgba(42, 33, 16, 0.82);
+    color: var(--color-ink-variant);
   }
 
   .vr-badge--outline {
     background-color: var(--color-paper);
     border-color: var(--color-hairline);
-    color: rgba(42, 33, 16, 0.82);
+    color: var(--color-ink-variant);
   }
 
   .vr-badge--solid {
@@ -424,61 +503,19 @@ body {
     background-color: var(--color-caution-bg);
     border-color: var(--color-caution-border);
     color: var(--color-caution-ink);
-    font-weight: 500;
+    font-weight: 600;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .vr-pill {
+    .vr-pill,
+    .vr-preset-tab,
+    .vr-tier-chip,
+    .vr-sort-seg,
+    .vr-btn-primary,
+    .vr-btn-secondary {
       transition: none;
     }
   }
-}
-
-/* Orange marks actions and price; green marks verified trust and positive state. */
-/* Distinctive but restrained citrus ledger hero */
-.hero-ledger {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--color-hairline);
-  border-inline-start: 4px solid var(--color-signal);
-  background: var(--color-paper);
-  color: var(--color-carbon);
-}
-
-.hero-ledger::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto auto;
-  width: min(42%, 24rem);
-  height: 100%;
-  content: "";
-  pointer-events: none;
-  opacity: 0.52;
-  background-image:
-    radial-gradient(circle, var(--color-accent) 1.5px, transparent 1.8px),
-    radial-gradient(circle, var(--color-signal) 1.5px, transparent 1.8px);
-  background-position: 0 0, 9px 9px;
-  background-size: 18px 18px;
-  mask-image: linear-gradient(90deg, transparent, #000 65%);
-}
-
-.hero-kpi {
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-card);
-  background: var(--color-paper);
-  color: var(--color-carbon);
-}
-
-.hero-kpi--price {
-  background: var(--color-signal);
-  border-color: var(--color-signal);
-}
-
-.hero-kpi--trust {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-paper);
 }
 
 /* Accessible Focus Ring */
@@ -499,14 +536,13 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgba(42, 33, 16, 0.36);
-  backdrop-filter: blur(2px);
 }
 
 dialog.plan-drawer[open] {
   position: fixed;
   inset: 0 0 0 auto;
   margin: 0;
-  width: min(580px, 100%);
+  width: min(560px, 100%);
   max-width: 100%;
   height: 100dvh;
   max-height: 100dvh;
@@ -517,7 +553,7 @@ dialog.plan-drawer[open] {
   padding: 0;
   display: flex;
   flex-direction: column;
-  box-shadow: -12px 0 36px -12px rgba(42, 33, 16, 0.18);
+  box-shadow: -8px 0 28px rgba(42, 33, 16, 0.14);
 }
 
 /* ============================================================================
@@ -567,26 +603,7 @@ dialog.plan-drawer[open] {
   }
 }
 
-/* Drawer Snippet Tabs (WCAG 1.4.1 shape underline indicator, not color alone) */
-.snippet-tab {
-  position: relative;
-  cursor: pointer;
-}
-
-.snippet-tab[aria-selected="true"] {
-  color: var(--color-carbon);
-}
-
-.snippet-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 3px solid var(--color-carbon);
-}
-
-/* ============================================================================
-   Citrus Range Slider (ink-brown track + citrus-orange signal thumb)
-   ============================================================================ */
+/* Citrus Range Slider */
 input[type="range"].ramp-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -603,10 +620,10 @@ input[type="range"].ramp-slider::-webkit-slider-thumb {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--color-signal);
-  border: 2.5px solid var(--color-carbon);
-  box-shadow: 0 1px 3px rgba(42, 33, 16, 0.2);
-  transition: transform 150ms ease;
+  background: var(--color-primary);
+  border: 2.5px solid var(--color-paper);
+  box-shadow: 0 1px 4px rgba(42, 33, 16, 0.25);
+  transition: transform 120ms ease-out;
 }
 
 input[type="range"].ramp-slider::-webkit-slider-thumb:hover {
@@ -617,9 +634,9 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--color-signal);
-  border: 2.5px solid var(--color-carbon);
-  box-shadow: 0 1px 3px rgba(42, 33, 16, 0.2);
+  background: var(--color-primary);
+  border: 2.5px solid var(--color-paper);
+  box-shadow: 0 1px 4px rgba(42, 33, 16, 0.25);
 }
 
 /* ============================================================================
@@ -634,6 +651,11 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   border-radius: var(--radius-card);
 }
 
+.ledger-table-region--embedded {
+  border: none;
+  border-radius: 0;
+}
+
 .ledger-table {
   width: 100%;
   border-collapse: separate;
@@ -645,7 +667,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background-color: var(--color-stone);
+  background-color: var(--color-stone-low);
 }
 
 .ledger-table tbody th {
@@ -655,8 +677,17 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   background-color: var(--color-paper);
 }
 
+.ledger-table tbody tr.vr-row:hover th {
+  background-color: var(--color-stone-low);
+}
+
 .ledger-table tbody tr.ledger-row-highlight,
 .ledger-table tbody tr.ledger-row-highlight th {
+  background-color: #FDF6E8;
+}
+
+.ledger-table tbody tr.ledger-row-highlight:hover,
+.ledger-table tbody tr.ledger-row-highlight:hover th {
   background-color: var(--color-signal-tint);
 }
 
@@ -683,12 +714,13 @@ input[type="range"].ramp-slider::-moz-range-thumb {
     position: static;
     padding: 0 0 0.5rem 0;
     border: none;
+    background: transparent !important;
   }
 
   .ledger-table-stacked td {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     gap: 0.75rem;
     padding: 0.35rem 0;
     border: none;
@@ -731,6 +763,13 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   }
   .ledger-table-stacked td[data-col="6"]::before {
     content: var(--label-6) ": ";
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .ledger-table-stacked td[data-col="7"]::before {
+    content: var(--label-7) ": ";
     font-family: var(--font-mono);
     font-size: 0.75rem;
     text-transform: uppercase;

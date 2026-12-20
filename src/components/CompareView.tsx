@@ -27,14 +27,18 @@ function parseIds(raw: string | null): string[] {
 
 function BoolCell({ value }: { value: boolean | null }) {
   if (value === null) {
-    return <span title="공식 문서 미확인 (데이터 기준 null)" className="tnum text-xs text-carbon/65">미공개</span>;
+    return (
+      <span title="공식 문서 미확인 (데이터 기준 null)" className="tnum text-xs text-caution-ink">
+        미공개
+      </span>
+    );
   }
   return value ? (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-carbon">
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink">
       <Check className="h-3.5 w-3.5" aria-hidden="true" /> 지원
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 text-xs text-carbon/65">
+    <span className="inline-flex items-center gap-1 text-xs text-ink-variant">
       <Minus className="h-3.5 w-3.5" aria-hidden="true" /> 미지원
     </span>
   );
@@ -103,7 +107,13 @@ export function CompareView({ plans, models }: CompareViewProps) {
     {
       label: '월 요금',
       render: (p) => (
-        <span className={p.monthlyPriceUsd === cheapestPlanMonthly && selectedPlans.length > 1 ? 'font-semibold' : ''}>
+        <span
+          className={
+            p.monthlyPriceUsd === cheapestPlanMonthly && selectedPlans.length > 1
+              ? 'font-semibold text-accent-ink'
+              : ''
+          }
+        >
           {formatMonthlyUsd(p.monthlyPriceUsd)}
           {p.monthlyPriceUsd === cheapestPlanMonthly && selectedPlans.length > 1 ? ' · 최저' : ''}
         </span>
@@ -111,7 +121,12 @@ export function CompareView({ plans, models }: CompareViewProps) {
     },
     {
       label: '연간 월 환산액',
-      render: (p) => (p.annualMonthlyPriceUsd === null ? '미공개' : formatMonthlyUsd(p.annualMonthlyPriceUsd)),
+      render: (p) =>
+        p.annualMonthlyPriceUsd === null ? (
+          <span className="text-caution-ink">미공개</span>
+        ) : (
+          formatMonthlyUsd(p.annualMonthlyPriceUsd)
+        ),
     },
     { label: '한도 유형', render: (p) => QUOTA_TYPE_LABELS[p.quotaType] },
     { label: '공식 한도 요약', render: (p) => p.quotaSummary ?? '미공개' },
@@ -129,13 +144,27 @@ export function CompareView({ plans, models }: CompareViewProps) {
     { label: '모달리티', render: (m) => MODEL_MODALITY_LABELS[m.modality] },
     { label: '상태', render: (m) => STATUS_LABELS[m.status] },
     { label: '컨텍스트', render: (m) => formatContextTokens(m.contextWindow) },
-    { label: '최대 출력', render: (m) => (m.maxOutputTokens ? `${Math.round(m.maxOutputTokens / 1024)}K tok` : '미공개') },
+    {
+      label: '최대 출력',
+      render: (m) => (m.maxOutputTokens ? `${Math.round(m.maxOutputTokens / 1024)}K tok` : '미공개'),
+    },
     {
       label: '공식 원가 (입력 / 캐시 / 출력 1M)',
       render: (m) => (
-        <span className={m.officialPricing.inputPer1M !== null && m.officialPricing.inputPer1M === cheapestModelInput ? 'font-semibold' : ''}>
+        <span
+          className={
+            m.officialPricing.inputPer1M !== null &&
+            m.officialPricing.inputPer1M === cheapestModelInput
+              ? 'font-semibold text-accent-ink'
+              : ''
+          }
+        >
           {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
-          {m.officialPricing.inputPer1M !== null && m.officialPricing.inputPer1M === cheapestModelInput && selectedModels.length > 1 ? ' · 최저 입력' : ''}
+          {m.officialPricing.inputPer1M !== null &&
+          m.officialPricing.inputPer1M === cheapestModelInput &&
+          selectedModels.length > 1
+            ? ' · 최저 입력'
+            : ''}
         </span>
       ),
     },
@@ -144,7 +173,10 @@ export function CompareView({ plans, models }: CompareViewProps) {
   ];
 
   const activeIds = type === 'plans' ? planIds : modelIds;
-  const activeItems = (type === 'plans' ? selectedPlans : selectedModels) as { id: string; name: string }[];
+  const activeItems = (type === 'plans' ? selectedPlans : selectedModels) as {
+    id: string;
+    name: string;
+  }[];
   const allItems = type === 'plans' ? plans : models;
   const filteredPickerItems = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
@@ -167,7 +199,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 setType('plans');
                 setPickerQuery('');
               }}
-              className={`vr-pill ${type === 'plans' ? 'vr-pill--active' : 'vr-pill--idle'}`}
+              className={`vr-preset-tab ${type === 'plans' ? 'vr-preset-tab--active' : ''}`}
             >
               구독 플랜 비교
             </button>
@@ -178,18 +210,18 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 setType('models');
                 setPickerQuery('');
               }}
-              className={`vr-pill ${type === 'models' ? 'vr-pill--active' : 'vr-pill--idle'}`}
+              className={`vr-preset-tab ${type === 'models' ? 'vr-preset-tab--active' : ''}`}
             >
               AI 모델 비교
             </button>
           </div>
-          <span className="tnum text-xs text-carbon/65">
+          <span className="tnum text-xs text-ink-variant">
             선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
           </span>
         </div>
 
         {activeItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-hairline">
+          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-hairline">
             <span className="ledger-label mr-1">선택됨:</span>
             {activeItems.map((item) => (
               <button
@@ -208,23 +240,27 @@ export function CompareView({ plans, models }: CompareViewProps) {
         {allItems.length > 20 && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
             <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-carbon/65" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant" aria-hidden="true" />
               <input
                 type="search"
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="비교할 플랜·모델명 검색..."
                 aria-label="비교할 항목 검색"
-                className="w-full rounded-[8px] border border-hairline bg-stone/70 pl-8 pr-3 py-1.5 text-xs text-carbon focus:bg-paper"
+                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
               />
             </div>
-            <span className="tnum text-xs text-carbon/65">
+            <span className="tnum text-xs text-ink-variant">
               표시 중 <strong className="text-carbon">{filteredPickerItems.length}</strong> / 전체 {allItems.length}
             </span>
           </div>
         )}
 
-        <div className={`flex flex-wrap gap-1.5 ${allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-2' : 'pt-3 border-t border-hairline'}`}>
+        <div
+          className={`flex flex-wrap gap-1.5 ${
+            allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-2' : 'pt-3 border-t border-hairline'
+          }`}
+        >
           {filteredPickerItems.map((item) => {
             const selected = activeIds.includes(item.id);
             return (
@@ -234,28 +270,36 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 aria-pressed={selected}
                 onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
                 className={`vr-pill vr-pill--sm ${
-                  selected ? 'vr-pill--selected' : 'vr-pill--outline'
+                  selected ? 'vr-pill--active' : 'vr-pill--outline'
                 }`}
               >
-                {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : <Scale className="h-3 w-3" aria-hidden="true" />}
+                {selected ? (
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Scale className="h-3 w-3" aria-hidden="true" />
+                )}
                 <span>{item.name.split(' (')[0]}</span>
               </button>
             );
           })}
-          {filteredPickerItems.length === 0 && <p className="py-4 text-xs text-carbon/65">검색어와 일치하는 항목이 없습니다.</p>}
+          {filteredPickerItems.length === 0 && (
+            <p className="py-4 text-xs text-ink-variant">검색어와 일치하는 항목이 없습니다.</p>
+          )}
         </div>
       </section>
 
       {activeItems.length === 0 ? (
         <div className="surface-frame p-10 text-center space-y-3">
-          <Scale className="mx-auto h-6 w-6 text-carbon/65" aria-hidden="true" />
-          <p className="text-base text-carbon">
-            {type === 'plans' ? '비교할 구독 플랜을 위에서 선택하세요 (최대 4개).' : '비교할 모델을 위에서 선택하세요 (최대 4개).'}
+          <Scale className="mx-auto h-6 w-6 text-ink-variant" aria-hidden="true" />
+          <p className="text-base font-medium text-carbon">
+            {type === 'plans'
+              ? '비교할 구독 플랜을 위에서 선택하세요 (최대 4개).'
+              : '비교할 모델을 위에서 선택하세요 (최대 4개).'}
           </p>
-          <p className="text-sm text-carbon/65">
+          <p className="text-sm text-ink-variant">
             디렉토리 카드의 &lsquo;비교&rsquo; 버튼으로 선택하면 이 페이지로 바로 연결됩니다.
           </p>
-          <a href={type === 'plans' ? '/plans' : '/models'} className="inline-flex items-center gap-1.5 rounded-[8px] bg-signal px-4 py-2 text-xs font-semibold text-carbon hover:bg-signal-hover">
+          <a href={type === 'plans' ? '/plans' : '/models'} className="vr-btn-primary text-xs px-4 py-2">
             <span>{type === 'plans' ? '플랜 원장으로 이동' : '모델 카탈로그로 이동'}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
@@ -269,12 +313,14 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 {activeItems.map((item) => (
                   <th key={item.id} className="px-4 py-3 min-w-[180px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium normal-case tracking-normal text-carbon">{item.name}</span>
+                      <span className="text-sm font-semibold normal-case tracking-normal text-carbon">
+                        {item.name}
+                      </span>
                       <button
                         type="button"
                         aria-label={`${item.name} 비교에서 제거`}
                         onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] border border-hairline bg-paper text-carbon/65 hover:bg-stone"
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] border border-hairline bg-paper text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -285,8 +331,10 @@ export function CompareView({ plans, models }: CompareViewProps) {
             </thead>
             <tbody className="divide-y divide-hairline">
               {(type === 'plans' ? planRows : modelRows).map((row) => (
-                <tr key={row.label} className="hover:bg-stone/40">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-carbon/75">{row.label}</th>
+                <tr key={row.label} className="vr-row">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                    {row.label}
+                  </th>
                   {(type === 'plans' ? selectedPlans : selectedModels).map((item) => (
                     <td key={item.id} className="px-4 py-3 tnum text-xs text-carbon">
                       {row.render(item as never)}
@@ -295,11 +343,16 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 </tr>
               ))}
               {type === 'plans' && (
-                <tr className="hover:bg-stone/40">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-carbon/75">요금 원장 열기</th>
+                <tr className="vr-row">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                    요금 원장 열기
+                  </th>
                   {selectedPlans.map((p) => (
                     <td key={p.id} className="px-4 py-3">
-                      <a href={`/plans?open=${encodeURIComponent(p.id)}`} className="inline-flex items-center gap-1 rounded-[8px] border border-hairline bg-paper px-2.5 py-1.5 text-xs text-carbon hover:bg-stone">
+                      <a
+                        href={`/plans?open=${encodeURIComponent(p.id)}`}
+                        className="inline-flex items-center gap-1 rounded-[8px] border border-hairline bg-paper px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-stone-low transition-colors"
+                      >
                         원장 · 출처 <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       </a>
                     </td>
@@ -307,15 +360,21 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 </tr>
               )}
               {type === 'models' && (
-                <tr className="hover:bg-stone/40">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-carbon/75">제공 구독 플랜</th>
+                <tr className="vr-row">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                    제공 구독 플랜
+                  </th>
                   {selectedModels.map((m) => {
                     const holder = plans.filter((p) => p.includedModelIds.includes(m.id));
                     return (
                       <td key={m.id} className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {holder.slice(0, 4).map((p) => (
-                            <a key={p.id} href={`/plans?open=${encodeURIComponent(p.id)}`} className="rounded-[4px] border border-hairline bg-stone px-1.5 py-0.5 tnum text-xs text-carbon/80 hover:border-carbon">
+                            <a
+                              key={p.id}
+                              href={`/plans?open=${encodeURIComponent(p.id)}`}
+                              className="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-xs text-carbon hover:border-primary"
+                            >
                               {p.name}
                             </a>
                           ))}
@@ -330,7 +389,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
         </div>
       )}
 
-      <p className="tnum text-xs text-carbon/65 px-1">
+      <p className="tnum text-xs text-ink-variant px-0.5">
         미확인 수치는 추측 없이 &lsquo;미공개&rsquo;로 표기합니다 (데이터 기준 null 처리). 모든 레코드는 1차 공식 출처 URL과 검증 시각을 포함합니다.
       </p>
     </div>

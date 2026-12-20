@@ -87,15 +87,12 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
     >
       {plan && (
         <div className="flex h-full flex-col">
-          <div className="border-b border-hairline bg-stone px-6 py-5">
+          <div className="border-b border-hairline bg-stone-low px-6 py-4">
             <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="ledger-label">
-                    {PLAN_CATEGORY_LABELS[plan.category]}
-                  </span>
-                  <span className="vr-badge vr-badge--soft">
-                    {PRICE_TIER_LABELS[plan.priceTier]}
+                  <span className="tnum text-xs font-medium text-accent-ink">
+                    요금 원장 · 1ST-PARTY VERIFIED
                   </span>
                   <span
                     className={`vr-badge ${
@@ -107,11 +104,13 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                 </div>
                 <h2
                   id="plan-drawer-title"
-                  className="text-2xl font-normal tracking-[-0.03em] text-carbon"
+                  className="text-xl font-semibold tracking-[-0.02em] text-carbon"
                 >
                   {plan.vendor} {plan.name}
                 </h2>
-                <p className="text-sm text-carbon/70">{plan.id}</p>
+                <p className="tnum text-xs text-ink-variant">
+                  {PLAN_CATEGORY_LABELS[plan.category]} · {PRICE_TIER_LABELS[plan.priceTier]} · {plan.id}
+                </p>
               </div>
 
               <form method="dialog">
@@ -119,7 +118,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                   value="cancel"
                   autoFocus
                   aria-label="상세 드로어 닫기"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-hairline bg-paper text-carbon hover:bg-stone-hover transition-colors"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-hairline bg-paper text-carbon hover:bg-stone-hover transition-colors"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -140,81 +139,76 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
               </div>
             )}
 
-            <section aria-label="요금 원장" className="space-y-2.5">
+            {/* Fee Ledger */}
+            <section aria-label="요금 원장" className="space-y-3 border-b border-hairline pb-5">
               <div className="flex items-center justify-between">
-                <span className="ledger-label">PLAN FEE LEDGER</span>
-                <span className="tnum text-xs text-carbon/65">
-                  UNIT: USD / MONTH
+                <span className="ledger-label">요금 원장 (FEE LEDGER)</span>
+                <span className="tnum text-xs text-ink-variant">USD / MONTH</span>
+              </div>
+
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-carbon">월간 정기 결제</span>
+                <span className="tnum text-[28px] leading-tight font-semibold text-carbon">
+                  {formatMonthlyUsd(plan.monthlyPriceUsd)}
+                  <span className="text-xs font-normal font-sans text-ink-variant">/월</span>
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="rounded-[12px] border border-hairline bg-stone p-3.5">
-                  <div className="ledger-label">월 요금</div>
-                  <div className="mt-1 tnum text-lg font-medium text-carbon">
-                    {formatMonthlyUsd(plan.monthlyPriceUsd)}/월
-                  </div>
-                </div>
-
-                <div className="rounded-[12px] border border-hairline bg-stone p-3.5">
-                  <div className="ledger-label">연간 월 환산액</div>
-                  <div className="mt-1 tnum text-lg font-medium text-carbon">
-                    {plan.annualMonthlyPriceUsd === null
-                      ? '미공개'
-                      : `${formatMonthlyUsd(plan.annualMonthlyPriceUsd)}/월`}
-                  </div>
-                </div>
-
-                <div className="rounded-[12px] border border-hairline bg-stone p-3.5">
-                  <div className="ledger-label">과금 단위</div>
-                  <div className="mt-1 tnum text-lg font-medium text-carbon">
-                    {QUOTA_TYPE_LABELS[plan.quotaType]}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-ink-variant">연간 결제 월 환산</span>
+                {plan.annualMonthlyPriceUsd === null ? (
+                  <span className="vr-badge vr-badge--caution">미공개</span>
+                ) : (
+                  <span className="tnum font-semibold text-accent-ink">
+                    {formatMonthlyUsd(plan.annualMonthlyPriceUsd)}/월
+                  </span>
+                )}
               </div>
+            </section>
 
-              <div className="rounded-[12px] border border-hairline bg-paper divide-y divide-hairline">
-                <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-carbon/65">가격대 티어</span>
-                  <span className="text-sm text-carbon">{PRICE_TIER_LABELS[plan.priceTier]}</span>
+            {/* Quota & Overage Summary */}
+            <section aria-label="사용량 한도 및 초과 정책" className="space-y-3 border-b border-hairline pb-5">
+              <span className="ledger-label block">사용량 한도 및 초과 정책</span>
+              <div className="space-y-2.5 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-ink-variant shrink-0">한도 유형</span>
+                  <span className="tnum font-medium text-carbon text-right">
+                    {QUOTA_TYPE_LABELS[plan.quotaType]}
+                  </span>
                 </div>
-
-                <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-1">
-                  <span className="text-xs font-medium text-carbon/65 shrink-0">공식 한도 요약</span>
-                  <span className="text-sm text-carbon text-right">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-ink-variant shrink-0">공식 한도 요약</span>
+                  <span className="text-carbon text-right leading-snug">
                     {plan.quotaSummary ?? '미공개'}
                   </span>
                 </div>
-
-                <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-carbon/65">초과 과금 정책</span>
-                  <span className="text-sm font-medium text-carbon">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-ink-variant shrink-0">초과 과금 정책</span>
+                  <span className="font-medium text-carbon text-right">
                     {OVERAGE_POLICY_LABELS[plan.overagePolicy]}
                   </span>
                 </div>
-
-                <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-1">
-                  <span className="text-xs font-medium text-carbon/65 shrink-0">적합 작업</span>
-                  <span className="text-sm text-carbon text-right">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-ink-variant shrink-0">적합 작업</span>
+                  <span className="text-carbon text-right">
                     {plan.bestForTasks.join(' · ')}
                   </span>
                 </div>
               </div>
             </section>
 
-            <section aria-label="포함 모델 목록" className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="ledger-label flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-carbon" aria-hidden="true" />
-                  INCLUDED MODELS ({plan.includedModelIds.length})
-                </span>
-              </div>
+            {/* Included Models */}
+            <section aria-label="포함 모델 목록" className="space-y-2.5 border-b border-hairline pb-5">
+              <span className="ledger-label flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                포함 모델 ({plan.includedModelIds.length})
+              </span>
               <div className="flex flex-wrap gap-1.5">
                 {plan.includedModelIds.map((id) => (
                   <a
                     key={id}
                     href="/models"
-                    className="rounded-[4px] border border-hairline bg-stone px-2 py-0.5 tnum text-xs text-carbon/80 hover:border-carbon"
+                    className="rounded-[4px] border border-hairline bg-stone-low px-2.5 py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
                   >
                     {id}
                   </a>
@@ -222,13 +216,12 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
               </div>
             </section>
 
+            {/* 1st-Party Sources */}
             <section aria-label="1차 공식 출처" className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="ledger-label flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-carbon" aria-hidden="true" />
-                  1ST-PARTY OFFICIAL SOURCES ({plan.sourceUrls.length})
-                </span>
-              </div>
+              <span className="ledger-label flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                1차 공식 출처 ({plan.sourceUrls.length})
+              </span>
               <ul className="space-y-1.5">
                 {plan.sourceUrls.map((url) => (
                   <li key={url}>
@@ -236,30 +229,33 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 rounded-[8px] border border-hairline bg-stone/60 px-3.5 py-2.5 tnum text-xs text-carbon hover:border-carbon/40 hover:bg-stone transition-colors"
+                      className="flex items-center justify-between gap-2 rounded-[8px] border border-hairline bg-stone-low px-3.5 py-2.5 tnum text-xs text-primary hover:bg-stone-hover transition-colors"
                     >
                       <span className="truncate">{url}</span>
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-carbon/65" aria-hidden="true" />
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </a>
                   </li>
                 ))}
               </ul>
-              <p className="tnum text-xs text-carbon/65">
-                마지막 자동 검증 시각: {formatUtcTimestamp(plan.lastVerifiedAt)}
+              <p className="tnum text-xs text-ink-variant">
+                검증 일시: {formatUtcTimestamp(plan.lastVerifiedAt)}
               </p>
             </section>
           </div>
 
-          <div className="border-t border-hairline bg-stone px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="border-t border-hairline bg-stone-low px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+            <a
+              href={`/calculator`}
+              className="vr-btn-primary text-xs px-4 py-2 flex-1 sm:flex-none"
+            >
+              손익분기 계산하기
+            </a>
             <a
               href={`/compare?type=plans&ids=${encodeURIComponent(plan.id)}`}
-              className="inline-flex items-center justify-center rounded-[8px] border border-carbon/20 bg-paper px-4 py-2 text-xs font-medium text-carbon hover:bg-stone-hover transition-colors"
+              className="vr-btn-secondary text-xs px-4 py-2 flex-1 sm:flex-none"
             >
               비교표에서 나란히 보기
             </a>
-            <span className="tnum text-xs text-carbon/65">
-              {plan.vendor} 공식 요금제 페이지에서 확인
-            </span>
           </div>
         </div>
       )}
