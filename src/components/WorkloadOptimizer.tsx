@@ -1,0 +1,1185 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  Copy,
+  Download,
+  GitBranch,
+  Share2,
+  Sliders,
+} from 'lucide-react';
+import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import {
+  allowedModalitiesForPreset,
+  costPerTaskUsd,
+  DEFAULT_PERFORMANCE_WEIGHT,
+} from '../../shared/pricing';
+import {
+  buildRoutingPolicy,
+  createDefaultOptimizerQuery,
+  evaluateTwoTierRouting,
+  parseOptimizerStateFromQuery,
+  serializeOptimizerStateToQuery,
+  solveWorkload,
+  type ExclusionReason,
+  type OptimizationObjective,
+  type OptimizerQuery,
+} from '../../shared/optimizer';
+import { formatMonthlyUsd, formatUsdRate } from '../lib/format';
+import { ModelLogo } from './ModelLogo';
+
+interface WorkloadOptimizerProps {
+  models: Model[];
+  plans: Plan[];
+  presets: TaskPreset[];
+}
+
+const OBJECTIVE_OPTIONS: { id: OptimizationObjective; label: string; hint: string }[] = [
+  { id: 'min-cost', label: '최저 비용 (품질 하한)', hint: '품질 하한을 만족하는 최저가 모델 탐색' },
+  { id: 'max-quality', label: '최고 품질 (예산 상한)', hint: '월 예산 상한 내 최고 성능 모델 탐색' },
+  { id: 'composite', label: '가중 가성비', hint: '사용자 지정 성능·비용 가중 기하평균 순위' },
+];
+
+const METRIC_LABELS: Record<'coding' | 'reasoning' | 'general', string> = {
+  coding: '코딩',
+  reasoning: '추론',
+  general: '종합',
+};
+
+const EXCLUSION_LABELS: Record<ExclusionReason, string> = {
+  'missing-pricing': '단가 미공개',
+  'missing-benchmark': '벤치마크 미집계',
+  'general-fallback': '종합 대체 제외',
+  'below-quality-floor': '품질 하한 미달',
+  'above-budget-cap': '예산 상한 초과',
+};
+
+const TIER_BADGE_CLASS: Record<string, string> = {
+  frontier: 'vr-badge bg-stone-high text-carbon font-semibold',
+  balanced: 'vr-badge vr-badge--signal',
+  economy: 'vr-badge vr-badge--accent',
+};
+
+function fixedTaskCost(value: number | null): string {
+  if (value === null) return '미공개';
+  if (value === 0) return '$0.0000';
+  return `$${value.toFixed(4)}`;
+}
+
+function defaultRoutingPair(models: Model[], preset: TaskPreset): {
+  primaryId: string;
+  fallbackId: string;
+} {
+  const allowed = allowedModalitiesForPreset(preset);
+  const priced = models.filter(
+    (m) =>
+      m.status === 'active' &&
+      allowed.includes(m.modality) &&
+      costPerTaskUsd(m, preset) !== null
+  );
+
+  const hasDefaultHaiku = priced.some((m) => m.id === 'anthropic-claude-haiku-5-5');
+  const hasDefaultFable = priced.some((m) => m.id === 'anthropic-claude-fable-5-2');
+  if (preset.id === 'coding' && hasDefaultHaiku && hasDefaultFable) {
+    return {
+      primaryId: 'anthropic-claude-haiku-5-5',
+      fallbackId: 'anthropic-claude-fable-5-2',
+    };
+  }
+
+  const byCost = [...priced].sort(
+    (a, b) =>
+      (costPerTaskUsd(a, preset) ?? Number.POSITIVE_INFINITY) -
+      (costPerTaskUsd(b, preset) ?? Number.POSITIVE_INFINITY)
+  );
+  const byScore = [...priced].sort((a, b) => {
+    const sa =
+      preset.id === 'coding'
+        ? (a.benchmarks.coding ?? a.benchmarks.general ?? -1)
+        : preset.id === 'reasoning'
+          ? (a.benchmarks.reasoning ?? a.benchmarks.general ?? -1)
+          : (a.benchmarks.general ?? -1);
+    const sb =
+      preset.id === 'coding'
+        ? (b.benchmarks.coding ?? b.benchmarks.general ?? -1)
+        : preset.id === 'reasoning'
+          ? (b.benchmarks.reasoning ?? b.benchmarks.general ?? -1)
+          : (b.benchmarks.general ?? -1);
+    return sb - sa;
+  });
+
+  return {
+    primaryId: byCost[0]?.id ?? '',
+    fallbackId: byScore[0]?.id ?? byCost[byCost.length - 1]?.id ?? '',
+  };
+}
+
+export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerProps) {
+  const initialPreset = presets[0];
+  const initialPair = useMemo(
+    () => defaultRoutingPair(models, initialPreset),
+    [models, initialPreset]
+  );
+
+  const [query, setQuery] = useState<OptimizerQuery>(() =>
+    createDefaultOptimizerQuery(initialPreset)
+  );
+  const [routingEnabled, setRoutingEnabled] = useState<boolean>(true);
+  const [primaryModelId, setPrimaryModelId] = useState<string>(initialPair.primaryId);
+  const [fallbackModelId, setFallbackModelId] = useState<string>(initialPair.fallbackId);
+  const [primaryTrafficRatio, setPrimaryTrafficRatio] = useState<number>(0.8);
+  const [showExcluded, setShowExcluded] = useState<boolean>(false);
+  const [showPolicyJson, setShowPolicyJson] = useState<boolean>(false);
+  const [copiedKey, setCopiedKey] = useState<'json' | 'url' | null>(null);
+
+  // Hydrate state from URL query params on mount (browser-only)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const params = new URLSearchParams(window.location.search);
+    const hasOptimizerParam = [
+      'preset',
+      'in',
+      'cache',
+      'out',
+      'runs',
+      'obj',
+      'minScore',
+      'budget',
+      'direct',
+      'pw',
+      'rt',
+      'primary',
+      'fallback',
+      'split',
+    ].some((k) => params.has(k));
+    if (!hasOptimizerParam) return;
+
+    const parsed = parseOptimizerStateFromQuery(
+      window.location.search,
+      presets,
+      initialPair.primaryId,
+      initialPair.fallbackId
+    );
+    setQuery(parsed.query);
+    if (params.has('rt')) {
+      setRoutingEnabled(parsed.routingEnabled);
+    }
+    if (parsed.primaryModelId) setPrimaryModelId(parsed.primaryModelId);
+    if (parsed.fallbackModelId) setFallbackModelId(parsed.fallbackModelId);
+    setPrimaryTrafficRatio(parsed.primaryTrafficRatio);
+  }, [presets, initialPair.primaryId, initialPair.fallbackId]);
+
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === query.presetId) ?? presets[0],
+    [presets, query.presetId]
+  );
+
+  const pricedModalityModels = useMemo(() => {
+    const allowed = allowedModalitiesForPreset(activePreset);
+    return models
+      .filter(
+        (m) =>
+          m.status === 'active' &&
+          allowed.includes(m.modality) &&
+          costPerTaskUsd(m, {
+            inputTokens: query.inputTokens,
+            cachedInputTokens: query.cachedInputTokens,
+            outputTokens: query.outputTokens,
+          }) !== null
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [models, activePreset, query.inputTokens, query.cachedInputTokens, query.outputTokens]);
+
+  const result = useMemo(
+    () => solveWorkload(models, plans, presets, query),
+    [models, plans, presets, query]
+  );
+
+  const routingResult = useMemo(() => {
+    if (!primaryModelId || !fallbackModelId) return null;
+    return evaluateTwoTierRouting(models, plans, presets, {
+      workload: query,
+      primaryModelId,
+      fallbackModelId,
+      primaryTrafficRatio,
+    });
+  }, [models, plans, presets, query, primaryModelId, fallbackModelId, primaryTrafficRatio]);
+
+  const exportMode: 'single' | 'two-tier' =
+    routingEnabled && routingResult && routingResult.blendedMonthlyUsd !== null
+      ? 'two-tier'
+      : 'single';
+
+  const policyObject = useMemo(() => {
+    return buildRoutingPolicy({
+      query,
+      mode: exportMode,
+      singleCandidate: result.recommended,
+      twoTierResult: routingResult,
+      generatedAt: '2026-12-20T00:00:00Z',
+    });
+  }, [query, exportMode, result.recommended, routingResult]);
+
+  const policyJsonText = useMemo(
+    () => (policyObject ? JSON.stringify(policyObject, null, 2) : null),
+    [policyObject]
+  );
+
+  function handleSelectPreset(preset: TaskPreset) {
+    const nextPair = defaultRoutingPair(models, preset);
+    setQuery((prev) => ({
+      ...prev,
+      presetId: preset.id,
+      inputTokens: preset.inputTokens,
+      cachedInputTokens: preset.cachedInputTokens,
+      outputTokens: preset.outputTokens,
+      monthlyRuns: preset.runsPerMonthHeavy,
+    }));
+    setPrimaryModelId(nextPair.primaryId);
+    setFallbackModelId(nextPair.fallbackId);
+  }
+
+  function handleObjectiveChange(nextObjective: OptimizationObjective) {
+    setQuery((prev) => {
+      if (nextObjective === 'max-quality') {
+        return {
+          ...prev,
+          objective: nextObjective,
+          maxMonthlyBudgetUsd: prev.maxMonthlyBudgetUsd ?? 5,
+          minScore: null,
+        };
+      }
+      if (nextObjective === 'min-cost') {
+        return {
+          ...prev,
+          objective: nextObjective,
+          minScore: prev.minScore ?? 75,
+          maxMonthlyBudgetUsd: null,
+        };
+      }
+      return {
+        ...prev,
+        objective: nextObjective,
+      };
+    });
+  }
+
+  function handleRelaxConstraints() {
+    setQuery((prev) => ({
+      ...prev,
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    }));
+  }
+
+  async function handleCopyJson() {
+    if (!policyObject) return;
+    const freshPolicy = buildRoutingPolicy({
+      query,
+      mode: exportMode,
+      singleCandidate: result.recommended,
+      twoTierResult: routingResult,
+    });
+    const text = JSON.stringify(freshPolicy ?? policyObject, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey('json');
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setShowPolicyJson(true);
+    }
+  }
+
+  function handleDownloadJson() {
+    if (!policyObject) return;
+    const freshPolicy = buildRoutingPolicy({
+      query,
+      mode: exportMode,
+      singleCandidate: result.recommended,
+      twoTierResult: routingResult,
+    });
+    const text = JSON.stringify(freshPolicy ?? policyObject, null, 2);
+    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `valuerate-routing-policy-${query.presetId}-${exportMode}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleCopyShareUrl() {
+    if (typeof window === 'undefined') return;
+    const qs = serializeOptimizerStateToQuery({
+      query,
+      routingEnabled,
+      primaryModelId,
+      fallbackModelId,
+      primaryTrafficRatio,
+    });
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${qs}#optimizer`;
+    try {
+      window.history.replaceState(null, '', `?${qs}#optimizer`);
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedKey('url');
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      // Fallback if clipboard API is unavailable
+    }
+  }
+
+  const perfWeightPct = Math.round(
+    (query.performanceWeight ?? DEFAULT_PERFORMANCE_WEIGHT) * 100
+  );
+  const costWeightPct = 100 - perfWeightPct;
+  const primarySplitPct = Math.round(primaryTrafficRatio * 100);
+  const fallbackSplitPct = 100 - primarySplitPct;
+
+  const standardPlanRef =
+    result.planComparisons.find((p) => Math.abs(p.planMonthlyUsd - 20) < 0.01) ??
+    result.planComparisons[0] ??
+    null;
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Control Deck */}
+      <section
+        aria-label="워크로드 제약 조건 및 가중치 설정"
+        className="surface-frame p-5 sm:p-6 space-y-5"
+      >
+        {/* Row 1: Preset Templates */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Sliders className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span className="ledger-label">1. 프리셋 템플릿 (시작점)</span>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="최적화 프리셋 템플릿">
+              {presets.map((p) => {
+                const active = query.presetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectPreset(p)}
+                    className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={query.directBenchmarkOnly}
+              onClick={() =>
+                setQuery((prev) => ({ ...prev, directBenchmarkOnly: !prev.directBenchmarkOnly }))
+              }
+              className={`vr-pill vr-pill--sm ${
+                query.directBenchmarkOnly ? 'vr-pill--selected' : 'vr-pill--outline'
+              }`}
+              title="전용 벤치마크가 없어 종합(general) 점수로 대체된 모델을 제외합니다"
+            >
+              전용 벤치마크만 {query.directBenchmarkOnly ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={query.useBatchDiscount}
+              onClick={() =>
+                setQuery((prev) => ({ ...prev, useBatchDiscount: !prev.useBatchDiscount }))
+              }
+              className={`vr-pill vr-pill--sm ${
+                query.useBatchDiscount ? 'vr-pill--active' : 'vr-pill--outline'
+              }`}
+              title="공식 Batch API 할인이 공개된 모델에 할인율을 적용합니다"
+            >
+              Batch API 할인 {query.useBatchDiscount ? '적용' : '미적용'}
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Custom Token Mix & Monthly Volume */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-hairline">
+          <div className="space-y-1.5">
+            <label htmlFor="opt-input-tokens" className="ledger-label block">
+              입력 토큰 (Input)
+            </label>
+            <input
+              id="opt-input-tokens"
+              type="number"
+              min={0}
+              step={500}
+              value={query.inputTokens}
+              onChange={(e) =>
+                setQuery((prev) => ({
+                  ...prev,
+                  inputTokens: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="opt-cached-tokens" className="ledger-label block">
+              캐시 입력 (Cached)
+            </label>
+            <input
+              id="opt-cached-tokens"
+              type="number"
+              min={0}
+              step={500}
+              value={query.cachedInputTokens}
+              onChange={(e) =>
+                setQuery((prev) => ({
+                  ...prev,
+                  cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="opt-output-tokens" className="ledger-label block">
+              출력 토큰 (Output)
+            </label>
+            <input
+              id="opt-output-tokens"
+              type="number"
+              min={0}
+              step={200}
+              value={query.outputTokens}
+              onChange={(e) =>
+                setQuery((prev) => ({
+                  ...prev,
+                  outputTokens: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="opt-monthly-runs" className="ledger-label block">
+              월간 실행 횟수
+            </label>
+            <input
+              id="opt-monthly-runs"
+              type="number"
+              min={1}
+              step={100}
+              value={query.monthlyRuns}
+              onChange={(e) =>
+                setQuery((prev) => ({
+                  ...prev,
+                  monthlyRuns: Math.max(1, Number(e.target.value) || 1),
+                }))
+              }
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+        </div>
+
+        {/* Row 3: Objective, Quality Floor, Budget Cap, Composite Weights */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 border-t border-hairline items-end">
+          <div className="lg:col-span-5 space-y-2">
+            <span className="ledger-label block">2. 최적화 목표</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="최적화 목표 선택">
+              {OBJECTIVE_OPTIONS.map((opt) => {
+                const active = query.objective === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    title={opt.hint}
+                    onClick={() => handleObjectiveChange(opt.id)}
+                    className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 space-y-1.5">
+            <label htmlFor="opt-min-score" className="ledger-label block">
+              품질 하한 (0–100)
+            </label>
+            <input
+              id="opt-min-score"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              placeholder="제한 없음"
+              value={query.minScore ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                setQuery((prev) => ({
+                  ...prev,
+                  minScore: raw === '' ? null : Math.max(0, Math.min(100, Number(raw))),
+                }));
+              }}
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+
+          <div className="lg:col-span-2 space-y-1.5">
+            <label htmlFor="opt-max-budget" className="ledger-label block">
+              월 예산 상한 ($/월)
+            </label>
+            <input
+              id="opt-max-budget"
+              type="number"
+              min={0}
+              step={1}
+              placeholder="제한 없음"
+              value={query.maxMonthlyBudgetUsd ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                setQuery((prev) => ({
+                  ...prev,
+                  maxMonthlyBudgetUsd: raw === '' ? null : Math.max(0, Number(raw)),
+                }));
+              }}
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+            />
+          </div>
+
+          <div className="lg:col-span-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="opt-perf-weight" className="ledger-label">
+                성능 / 비용 가중치
+              </label>
+              <span className="tnum text-xs font-semibold text-primary">
+                {perfWeightPct}% / {costWeightPct}%
+              </span>
+            </div>
+            <input
+              id="opt-perf-weight"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={perfWeightPct}
+              onChange={(e) =>
+                setQuery((prev) => ({
+                  ...prev,
+                  performanceWeight: Number(e.target.value) / 100,
+                }))
+              }
+              className="ramp-slider"
+              aria-label="성능 대 비용 효율 가중치 슬라이더"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Instant Verdict OR Infeasibility Empty-State Banner */}
+      {result.recommended ? (
+        <section
+          aria-label="최적화 추천 결과"
+          className="rounded-[12px] border border-accent/30 bg-accent-tint p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center"
+        >
+          <div className="lg:col-span-7 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-accent-ink" aria-hidden="true" />
+              <span className="tnum text-xs font-medium uppercase tracking-wider text-accent-ink">
+                OPTIMAL CANDIDATE · {result.feasible.length}개 통과 / 전체 {result.totalEvaluatedCount}개
+              </span>
+              {result.recommended.isPareto && (
+                <span className="vr-badge vr-badge--accent-solid text-[10px] py-0 px-1.5">
+                  PARETO
+                </span>
+              )}
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-accent-ink">
+              {result.recommended.model.name}{' '}
+              <span className="text-base font-medium text-accent-ink/80">
+                ({result.recommended.model.provider})
+              </span>
+            </h2>
+
+            <p className="text-sm text-accent-ink/90 leading-relaxed">
+              {METRIC_LABELS[result.recommended.benchmarkMetric]} 벤치마크{' '}
+              <strong className="tnum font-semibold">
+                {result.recommended.benchmarkScore.toFixed(1)}점
+              </strong>
+              {result.recommended.usedGeneralFallback ? ' (종합 대체)' : ' (전용)'} · 월{' '}
+              <strong className="tnum font-semibold">
+                {formatMonthlyUsd(result.recommended.monthlyApiUsd)}
+              </strong>{' '}
+              (월 {query.monthlyRuns.toLocaleString()}회 기준)
+              {result.recommended.marginBelowBudgetUsd !== null && (
+                <>
+                  {' '}
+                  · 예산 상한 대비{' '}
+                  <strong className="tnum font-semibold">
+                    {formatMonthlyUsd(result.recommended.marginBelowBudgetUsd)} 여유
+                  </strong>
+                </>
+              )}
+              {result.recommended.marginAboveQualityFloor !== null && (
+                <>
+                  {' '}
+                  · 품질 하한 대비{' '}
+                  <strong className="tnum font-semibold">
+                    +{result.recommended.marginAboveQualityFloor.toFixed(1)}점
+                  </strong>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="lg:col-span-5 grid grid-cols-2 gap-3 rounded-[8px] border border-hairline bg-paper p-4">
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span className="tnum text-xs text-ink-variant">추천 API 월 비용</span>
+              <span className="tnum text-lg font-semibold text-accent">
+                {formatMonthlyUsd(result.recommended.monthlyApiUsd)}
+              </span>
+              <span className="tnum text-xs text-ink-variant">
+                1회 {fixedTaskCost(result.recommended.costPerTaskUsd)}
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 border-l border-hairline pl-3 min-w-0">
+              <span className="tnum text-xs text-ink-variant">구독 플랜 비교</span>
+              {standardPlanRef ? (
+                <>
+                  <span className="tnum text-lg font-semibold text-carbon">
+                    {standardPlanRef.subscriptionCheaper
+                      ? `구독 유리`
+                      : `API ${formatMonthlyUsd(standardPlanRef.apiSavingsVsPlanUsd)} 절감`}
+                  </span>
+                  <span className="tnum text-xs text-ink-variant truncate">
+                    vs {standardPlanRef.plan.name} ({formatMonthlyUsd(standardPlanRef.planMonthlyUsd)}/월)
+                  </span>
+                </>
+              ) : (
+                <span className="tnum text-sm text-ink-variant">비교 플랜 없음</span>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          role="status"
+          aria-label="제약 조건 충족 모델 없음"
+          className="rounded-[12px] border border-caution-border bg-signal-tint p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
+                  INFEASIBLE CONSTRAINTS · 충족 모델 없음
+                </span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.01em] text-carbon">
+                현재 제약 조건을 모두 만족하는 검증 모델이 없습니다
+              </h2>
+              <p className="text-sm text-carbon/85 leading-relaxed">
+                {result.infeasibility?.summary}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRelaxConstraints}
+              className="vr-btn-secondary text-xs shrink-0"
+            >
+              제약 조건 초기화
+            </button>
+          </div>
+
+          {result.infeasibility?.closestCandidate && (
+            <div className="rounded-[8px] border border-hairline bg-paper p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="ledger-label block">가장 근접했으나 탈락한 후보</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-carbon">
+                    {result.infeasibility.closestCandidate.model.name}
+                  </span>
+                  <span className="tnum text-xs text-ink-variant">
+                    · {result.infeasibility.closestCandidate.model.provider}
+                  </span>
+                  {result.infeasibility.closestCandidate.reasons.map((reason) => (
+                    <span key={reason} className="vr-badge vr-badge--caution text-[11px]">
+                      {EXCLUSION_LABELS[reason]}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-4 tnum text-xs">
+                <div>
+                  <span className="text-ink-variant block">성능 점수</span>
+                  <span className="font-semibold text-carbon">
+                    {result.infeasibility.closestCandidate.benchmarkScore !== null
+                      ? result.infeasibility.closestCandidate.benchmarkScore.toFixed(1)
+                      : '미집계'}
+                  </span>
+                </div>
+                <div className="border-l border-hairline pl-4">
+                  <span className="text-ink-variant block">월간 비용</span>
+                  <span className="font-semibold text-carbon">
+                    {formatMonthlyUsd(result.infeasibility.closestCandidate.monthlyApiUsd)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 3. Ranked Feasible Models Table */}
+      <section aria-label="제약 충족 모델 순위" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
+              제약 충족 모델 순위 ({result.feasible.length}개)
+            </h3>
+            <span className="vr-badge vr-badge--soft tnum">
+              {activePreset.label} · {query.inputTokens.toLocaleString()}/
+              {query.cachedInputTokens.toLocaleString()}/
+              {query.outputTokens.toLocaleString()} tok
+            </span>
+          </div>
+          <span className="tnum text-xs text-ink-variant">
+            제외 {result.excluded.length}개 (단가·벤치마크 미공개 및 제약 미충족 포함)
+          </span>
+        </div>
+
+        {result.feasible.length > 0 && (
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="optimizer-table-caption"
+            className="ledger-table-region"
+          >
+            <table
+              className="ledger-table ledger-table-stacked"
+              style={
+                {
+                  '--label-1': '"성능 점수"',
+                  '--label-2': '"1회당 비용"',
+                  '--label-3': '"월간 API 비용"',
+                  '--label-4': '"제약 여유"',
+                  '--label-5': '"가중 종합"',
+                  '--label-6': '"라우팅 지정"',
+                } as React.CSSProperties
+              }
+            >
+              <caption id="optimizer-table-caption" className="sr-only">
+                사용자 워크로드 및 제약 조건을 충족하는 AI 모델 순위표
+              </caption>
+              <thead>
+                <tr className="border-b border-hairline text-left">
+                  <th className="px-4 py-3 ledger-label min-w-[230px]">순위 · 모델 · 제공사</th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능 점수</th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">월간 API 비용</th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">제약 여유</th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
+                    가중 종합 ({perfWeightPct}/{costWeightPct})
+                  </th>
+                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">2-티어 지정</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {result.feasible.slice(0, 15).map((row, idx) => {
+                  const m = row.model;
+                  const rank = idx + 1;
+                  const tierBadge = TIER_BADGE_CLASS[m.performanceTier] ?? 'vr-badge vr-badge--soft';
+                  const isPrimary = primaryModelId === m.id;
+                  const isFallback = fallbackModelId === m.id;
+
+                  return (
+                    <tr
+                      key={m.id}
+                      className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
+                    >
+                      <th className="px-4 py-3 text-left font-medium text-carbon vr-th-model">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`tnum text-xs font-semibold w-5 shrink-0 text-center ${
+                              rank === 1 ? 'text-primary' : 'text-carbon'
+                            }`}
+                          >
+                            {String(rank).padStart(2, '0')}
+                          </span>
+                          <ModelLogo model={m} size="sm" boxed />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-carbon truncate">{m.name}</span>
+                              <span className={`${tierBadge} uppercase text-[10px] py-0 px-1.5`}>
+                                {m.performanceTier}
+                              </span>
+                              {row.isPareto && (
+                                <span
+                                  className="vr-badge vr-badge--accent-solid text-[10px] py-0 px-1.5"
+                                  title="동일 이하 비용 대비 최고 성능(파레토 최적)"
+                                >
+                                  PARETO
+                                </span>
+                              )}
+                              {row.batchDiscountAppliedPercent > 0 && (
+                                <span className="vr-badge vr-badge--signal text-[10px] py-0 px-1.5">
+                                  BATCH -{row.batchDiscountAppliedPercent}%
+                                </span>
+                              )}
+                            </div>
+                            <div className="tnum text-xs font-normal text-ink-variant truncate">
+                              {m.provider} · {m.id}
+                            </div>
+                          </div>
+                        </div>
+                      </th>
+
+                      <td data-col="1" className="px-4 py-3 text-right tnum text-xs whitespace-nowrap">
+                        <div className="inline-flex flex-col items-end">
+                          <span className="font-semibold text-carbon text-sm">
+                            {row.benchmarkScore.toFixed(1)}
+                          </span>
+                          <span className="text-[10px] text-ink-variant">
+                            {row.usedGeneralFallback
+                              ? '종합 대체'
+                              : METRIC_LABELS[row.benchmarkMetric]}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td data-col="2" className="px-4 py-3 text-right tnum text-xs text-carbon whitespace-nowrap">
+                        {fixedTaskCost(row.costPerTaskUsd)}
+                      </td>
+
+                      <td data-col="3" className="px-4 py-3 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
+                        {formatMonthlyUsd(row.monthlyApiUsd)}
+                      </td>
+
+                      <td data-col="4" className="px-4 py-3 text-right tnum text-xs whitespace-nowrap">
+                        {row.marginBelowBudgetUsd !== null ? (
+                          <span className="text-accent font-medium">
+                            -{formatMonthlyUsd(row.marginBelowBudgetUsd)} 여유
+                          </span>
+                        ) : row.marginAboveQualityFloor !== null ? (
+                          <span className="text-accent font-medium">
+                            +{row.marginAboveQualityFloor.toFixed(1)}점
+                          </span>
+                        ) : (
+                          <span className="text-ink-variant">—</span>
+                        )}
+                      </td>
+
+                      <td data-col="5" className="px-4 py-3 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
+                        {row.compositeScore.toFixed(1)}
+                        <span className="text-[10px] font-normal text-ink-variant">/100</span>
+                      </td>
+
+                      <td data-col="6" className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPrimaryModelId(m.id);
+                              setRoutingEnabled(true);
+                            }}
+                            className={`rounded-[6px] border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                              isPrimary
+                                ? 'bg-accent border-accent text-paper'
+                                : 'border-hairline bg-stone-low text-carbon hover:border-primary'
+                            }`}
+                          >
+                            1차
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFallbackModelId(m.id);
+                              setRoutingEnabled(true);
+                            }}
+                            className={`rounded-[6px] border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                              isFallback
+                                ? 'bg-primary border-primary text-paper'
+                                : 'border-hairline bg-stone-low text-carbon hover:border-primary'
+                            }`}
+                          >
+                            폴백
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Transparent Excluded Models Disclosure */}
+        {result.excluded.length > 0 && (
+          <div className="surface-stone-card p-3.5">
+            <button
+              type="button"
+              onClick={() => setShowExcluded((v) => !v)}
+              aria-expanded={showExcluded}
+              className="w-full flex items-center justify-between gap-2 text-left text-xs font-semibold text-ink-variant hover:text-carbon cursor-pointer"
+            >
+              <span>
+                제외된 모델 {result.excluded.length}개 사유 투명 공개 (미공개·미집계 수치 추측 없음)
+              </span>
+              {showExcluded ? (
+                <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+            {showExcluded && (
+              <div className="mt-3 pt-3 border-t border-hairline grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {result.excluded.map((ex) => (
+                  <div
+                    key={ex.model.id}
+                    className="rounded-[8px] border border-hairline bg-paper px-3 py-2 flex flex-col gap-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-carbon truncate">
+                        {ex.model.name}
+                      </span>
+                      <span className="tnum text-[11px] text-ink-variant shrink-0">
+                        {ex.monthlyApiUsd !== null ? formatMonthlyUsd(ex.monthlyApiUsd) : '단가 미공개'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {ex.reasons.map((r) => (
+                        <span key={r} className="vr-badge vr-badge--soft text-[10px] py-0 px-1.5">
+                          {EXCLUSION_LABELS[r]}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 4. Two-Tier Routing Planner */}
+      <section aria-label="2-티어 라우팅 비용 절감 플래너" className="surface-frame p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span className="ledger-label">3. TWO-TIER ROUTING PLANNER · 2-티어 트래픽 분할</span>
+            </div>
+            <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
+              일상 트래픽은 경량 모델로, 고난도 요청만 프론티어 폴백으로 라우팅
+            </h3>
+          </div>
+          <button
+            type="button"
+            aria-pressed={routingEnabled}
+            onClick={() => setRoutingEnabled((v) => !v)}
+            className={`vr-pill vr-pill--sm ${
+              routingEnabled ? 'vr-pill--selected' : 'vr-pill--outline'
+            }`}
+          >
+            2-티어 정책 내보내기 {routingEnabled ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
+          <div className="lg:col-span-4 space-y-1.5">
+            <label htmlFor="rt-primary-model" className="ledger-label block">
+              1차 Primary 모델 ({primarySplitPct}%)
+            </label>
+            <select
+              id="rt-primary-model"
+              value={primaryModelId}
+              onChange={(e) => setPrimaryModelId(e.target.value)}
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 text-sm text-carbon focus:border-primary"
+            >
+              {pricedModalityModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.provider})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-4 space-y-1.5">
+            <label htmlFor="rt-fallback-model" className="ledger-label block">
+              2차 Fallback 프론티어 모델 ({fallbackSplitPct}%)
+            </label>
+            <select
+              id="rt-fallback-model"
+              value={fallbackModelId}
+              onChange={(e) => setFallbackModelId(e.target.value)}
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2 text-sm text-carbon focus:border-primary"
+            >
+              {pricedModalityModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.provider})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-4 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="rt-split-slider" className="ledger-label">
+                트래픽 분할 비율
+              </label>
+              <span className="tnum text-xs font-semibold text-primary">
+                {primarySplitPct}% / {fallbackSplitPct}%
+              </span>
+            </div>
+            <input
+              id="rt-split-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={primarySplitPct}
+              onChange={(e) => setPrimaryTrafficRatio(Number(e.target.value) / 100)}
+              className="ramp-slider"
+              aria-label="1차 Primary 모델 트래픽 비율 슬라이더"
+            />
+          </div>
+        </div>
+
+        {routingResult && routingResult.blendedMonthlyUsd !== null && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-hairline">
+            <div className="rounded-[10px] border border-hairline bg-stone-low p-4 space-y-1">
+              <span className="ledger-label block">혼합 월간 API 비용</span>
+              <div className="tnum text-2xl font-semibold text-carbon">
+                {formatMonthlyUsd(routingResult.blendedMonthlyUsd)}
+                <span className="text-xs font-normal text-ink-variant">/월</span>
+              </div>
+              <div className="tnum text-xs text-ink-variant">
+                1회 {formatUsdRate(routingResult.blendedCostPerTaskUsd)}
+                {routingResult.blendedScore !== null
+                  ? ` · 혼합 점수 ${routingResult.blendedScore.toFixed(1)}`
+                  : ''}
+              </div>
+            </div>
+
+            <div className="rounded-[10px] border border-accent/30 bg-accent-tint p-4 space-y-1">
+              <span className="ledger-label block text-accent-ink">프론티어 단일 대비 절감</span>
+              <div className="tnum text-2xl font-semibold text-accent-ink">
+                {routingResult.savingsPercent !== null
+                  ? `${routingResult.savingsPercent.toFixed(1)}%`
+                  : '—'}
+              </div>
+              <div className="tnum text-xs text-accent-ink">
+                {routingResult.savingsUsd !== null
+                  ? `월 ${formatMonthlyUsd(routingResult.savingsUsd)} 절감 (단일 ${formatMonthlyUsd(routingResult.fallbackMonthlyUsd)})`
+                  : '—'}
+              </div>
+            </div>
+
+            <div className="rounded-[10px] border border-hairline bg-paper p-4 space-y-1">
+              <span className="ledger-label block">활성 구독 플랜 비교</span>
+              {(() => {
+                const refPlan =
+                  routingResult.planComparisons.find(
+                    (c) => Math.abs(c.planMonthlyUsd - 20) < 0.01
+                  ) ?? routingResult.planComparisons[0];
+                if (!refPlan) {
+                  return <div className="text-xs text-ink-variant">비교 가능한 유료 플랜 없음</div>;
+                }
+                return (
+                  <>
+                    <div className="tnum text-lg font-semibold text-carbon">
+                      {refPlan.subscriptionCheaper
+                        ? `${refPlan.plan.name} 구독이 ${formatMonthlyUsd(Math.abs(refPlan.apiSavingsVsPlanUsd))} 저렴`
+                        : `2-티어 API가 ${formatMonthlyUsd(refPlan.apiSavingsVsPlanUsd)} 저렴`}
+                    </div>
+                    <div className="tnum text-xs text-ink-variant">
+                      {refPlan.plan.vendor} {refPlan.plan.name} ({formatMonthlyUsd(refPlan.planMonthlyUsd)}/월) 기준
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        )}
+
+        {/* 5. Export Policy JSON & Share URL Bar */}
+        <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="vr-badge vr-badge--soft tnum">
+              정책 모드: {exportMode === 'two-tier' ? '2-티어 라우팅 (v1.0.0)' : '단일 모델 (v1.0.0)'}
+            </span>
+            <button
+              type="button"
+              disabled={!policyJsonText}
+              onClick={() => setShowPolicyJson((v) => !v)}
+              className="vr-pill vr-pill--sm vr-pill--outline"
+            >
+              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{showPolicyJson ? 'JSON 닫기' : 'JSON 미리보기'}</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!policyObject}
+              onClick={handleCopyJson}
+              className="vr-btn-secondary text-xs px-3 py-2"
+            >
+              {copiedKey === 'json' ? (
+                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedKey === 'json' ? 'JSON 복사됨' : 'JSON 정책 복사'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!policyObject}
+              onClick={handleDownloadJson}
+              className="vr-btn-secondary text-xs px-3 py-2"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>JSON 다운로드</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyShareUrl}
+              className="vr-btn-primary text-xs px-3.5 py-2"
+            >
+              {copiedKey === 'url' ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedKey === 'url' ? '공유 URL 복사됨' : '공유 URL 복사'}</span>
+            </button>
+          </div>
+        </div>
+
+        {showPolicyJson && policyJsonText && (
+          <pre className="rounded-[8px] border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon">
+            <code>{policyJsonText}</code>
+          </pre>
+        )}
+      </section>
+    </div>
+  );
+}

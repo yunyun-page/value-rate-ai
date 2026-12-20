@@ -148,32 +148,78 @@ export function computeCostEfficiencyScore(
   return Math.round(Math.max(0, Math.min(100, raw)) * 10) / 10;
 }
 
+export interface ValueRateWeights {
+  /** 성능 가중치 (0–1, 기본값 0.65) */
+  performanceWeight?: number;
+  /** 비용 효율 가중치 (0–1, 기본값 0.35) */
+  costWeight?: number;
+}
+
+export const DEFAULT_PERFORMANCE_WEIGHT = 0.65;
+export const DEFAULT_COST_WEIGHT = 0.35;
+
+export function normalizeValueRateWeights(
+  weights?: ValueRateWeights
+): { performanceWeight: number; costWeight: number } {
+  if (!weights || (weights.performanceWeight === undefined && weights.costWeight === undefined)) {
+    return {
+      performanceWeight: DEFAULT_PERFORMANCE_WEIGHT,
+      costWeight: DEFAULT_COST_WEIGHT,
+    };
+  }
+  if (weights.performanceWeight !== undefined && weights.costWeight === undefined) {
+    const perf = Math.max(0, Math.min(1, weights.performanceWeight));
+    return { performanceWeight: perf, costWeight: Math.round((1 - perf) * 10000) / 10000 };
+  }
+  if (weights.performanceWeight === undefined && weights.costWeight !== undefined) {
+    const cost = Math.max(0, Math.min(1, weights.costWeight));
+    return { performanceWeight: Math.round((1 - cost) * 10000) / 10000, costWeight: cost };
+  }
+  const rawPerf = Math.max(0, weights.performanceWeight ?? 0);
+  const rawCost = Math.max(0, weights.costWeight ?? 0);
+  const sum = rawPerf + rawCost;
+  if (sum <= 0) {
+    return {
+      performanceWeight: DEFAULT_PERFORMANCE_WEIGHT,
+      costWeight: DEFAULT_COST_WEIGHT,
+    };
+  }
+  return {
+    performanceWeight: rawPerf / sum,
+    costWeight: rawCost / sum,
+  };
+}
+
 /**
  * 종합 가성비 지수 (ValueRate Score, 0–100)
- * 성능(65%) × 비용 효율(35%) 가중 기하평균.
+ * 기본 성능(65%) × 비용 효율(35%) 가중 기하평균 (weights로 사용자 지정 가능).
  * 한쪽 축이 현저히 낮으면 종합 점수가 내려가도록 설계한다.
  */
 export function computeValueRateScore(
   intelligence: number | null,
   costPerTask: number | null,
-  totalTokens = 15200
+  totalTokens = 15200,
+  weights?: ValueRateWeights
 ): number | null {
   if (intelligence === null || costPerTask === null) return null;
   if (intelligence <= 0 || costPerTask < 0) return null;
   const costScore = computeCostEfficiencyScore(costPerTask, totalTokens);
   if (costScore === null) return null;
   const perfScore = Math.max(0, Math.min(100, intelligence));
-  const composite = Math.pow(perfScore, 0.65) * Math.pow(Math.max(costScore, 1), 0.35);
+  const { performanceWeight, costWeight } = normalizeValueRateWeights(weights);
+  const composite =
+    Math.pow(perfScore, performanceWeight) * Math.pow(Math.max(costScore, 1), costWeight);
   return Math.round(composite * 10) / 10;
 }
 
 export function valueRateScoreForPreset(
   model: ModelT,
-  preset: TaskPreset
+  preset: TaskPreset,
+  weights?: ValueRateWeights
 ): number | null {
   const intelligence = intelligenceForPreset(model, preset.id);
   const cost = costPerTaskFromPreset(model, preset);
-  return computeValueRateScore(intelligence, cost, presetTotalTokens(preset));
+  return computeValueRateScore(intelligence, cost, presetTotalTokens(preset), weights);
 }
 
 export interface ValueRateBreakdown {
@@ -188,7 +234,8 @@ export interface ValueRateBreakdown {
 
 export function valueRateBreakdownForPreset(
   model: ModelT,
-  preset: TaskPreset
+  preset: TaskPreset,
+  weights?: ValueRateWeights
 ): ValueRateBreakdown {
   const detail = intelligenceDetailForPreset(model, preset.id);
   const costPerTask = costPerTaskFromPreset(model, preset);
@@ -199,7 +246,7 @@ export function valueRateBreakdownForPreset(
       : null;
   const costScore = computeCostEfficiencyScore(costPerTask, totalTokens);
   const performanceScore = detail?.score ?? null;
-  const valueScore = computeValueRateScore(performanceScore, costPerTask, totalTokens);
+  const valueScore = computeValueRateScore(performanceScore, costPerTask, totalTokens, weights);
 
   return {
     valueScore,
