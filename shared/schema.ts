@@ -169,6 +169,8 @@ export const PlanSchema = z
     quotaType: QuotaTypeSchema,
     quotaSummary: z.string().min(1).nullable(),
     overagePolicy: OveragePolicySchema,
+    monthlyCreditAllowanceUsd: z.number().min(0).nullable().default(null),
+    overageCreditMultiplier: z.number().min(0).nullable().default(null),
     includedModelIds: z.array(z.string().min(1)).min(1),
     bestForTasks: z.array(z.string().min(1)).min(1),
     status: RecordStatusSchema,
@@ -190,6 +192,9 @@ export const PlanSchema = z
     // quotaSummary가 있으면 quotaType이 undisclosed이면 안 된다 (공개 한도 요약이 있으면 유형도 공개)
     if (plan.quotaSummary !== null && plan.quotaType === 'undisclosed') {
       issue(['quotaType'], 'quotaSummary가 있는데 quotaType=undisclosed 입니다.');
+    }
+    if (plan.monthlyCreditAllowanceUsd !== null && plan.quotaType === 'undisclosed') {
+      issue(['quotaType'], 'monthlyCreditAllowanceUsd가 있는데 quotaType=undisclosed 입니다.');
     }
   });
 export type Plan = z.infer<typeof PlanSchema>;
@@ -217,6 +222,9 @@ export const OfficialPricingSchema = z.object({
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable(),
   longContextThreshold: z.number().min(0).nullable(),
+  longContextInputPer1M: z.number().min(0).nullable().default(null),
+  longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
+  longContextOutputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().nullable(),
 });
@@ -252,6 +260,18 @@ export const ModelSchema = z
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
     if (model.officialPricing.longContextThreshold !== null && model.contextWindow === null) {
       issue(['officialPricing', 'longContextThreshold'], 'longContextThreshold가 있는데 contextWindow가 null 입니다.');
+    }
+    // 장문 컨텍스트 초과 단가가 있으면 longContextThreshold도 함께 공개돼 있어야 한다
+    if (
+      model.officialPricing.longContextThreshold === null &&
+      (model.officialPricing.longContextInputPer1M !== null ||
+        model.officialPricing.longContextCachedInputPer1M !== null ||
+        model.officialPricing.longContextOutputPer1M !== null)
+    ) {
+      issue(
+        ['officialPricing', 'longContextThreshold'],
+        '장문 컨텍스트 단가가 있는데 longContextThreshold가 null 입니다.'
+      );
     }
   });
 export type Model = z.infer<typeof ModelSchema>;
@@ -317,6 +337,8 @@ export const PlanDocExtractionSchema = z.object({
   annualMonthlyPriceUsd: z.number().min(0).nullable(),
   quotaSummary: z.string().nullable(),
   overagePolicy: z.string().nullable(),
+  monthlyCreditAllowanceUsd: z.number().min(0).nullable().default(null),
+  overageCreditMultiplier: z.number().min(0).nullable().default(null),
   isDeprecatedOrRetired: z.boolean(),
   evidenceQuote: z.string().nullable(),
 });
