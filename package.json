@@ -14,8 +14,6 @@
     "sync:dry-run": "tsx scripts/sync.ts --dry-run",
     "audit": "tsx scripts/audit.ts",
     "audit:fix": "tsx scripts/audit.ts --fix",
-    "discover": "tsx scripts/discover.ts",
-    "discover:dry-run": "tsx scripts/discover.ts --dry-run",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

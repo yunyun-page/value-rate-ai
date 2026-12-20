@@ -87,7 +87,7 @@ const DOC_AUDIT_URLS = [
   'https://docs.z.ai',
   'https://api-docs.deepseek.com/quick_start/pricing',
   'https://qwen.ai',
-  'https://platform.minimax.io',
+  'https://platform.minimax.io/docs/pricing/overview',
   'https://docs.cohere.com',
   'https://cohere.com/pricing',
   'https://docs.mistral.ai',

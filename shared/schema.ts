@@ -37,6 +37,10 @@ export const FIRST_PARTY_DOMAINS = [
   'open.bigmodel.cn',
   'minimax.io',
   'platform.minimax.io',
+  'moonshot.ai',
+  'platform.moonshot.ai',
+  'kimi.ai',
+  'platform.kimi.ai',
   'huggingface.co',
 
   // AI 구독 요금제 공식 페이지 (가성비 구독 플랜 원장 기준)
@@ -317,20 +321,3 @@ export const PlanDocExtractionSchema = z.object({
   evidenceQuote: z.string().nullable(),
 });
 export type PlanDocExtraction = z.infer<typeof PlanDocExtractionSchema>;
-
-/**
- * 주간 신규 저비용 모델·구독 요금제 변경 발굴 후보 스키마
- */
-export const DiscoveredCandidateSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9-]+$/),
-  name: z.string().min(1),
-  homepageUrl: z.string().url(),
-  githubUrl: z.string().url().nullable(),
-  stars: z.number().int().min(0).nullable(),
-  license: z.string().nullable(),
-  suggestedCategory: PlanCategorySchema,
-  pricingSummary: z.string(),
-  discoveredFrom: z.enum(['github-topic', 'vendor-changelog', 'pricing-page']),
-  discoveredAt: IsoDateTimeSchema,
-});
-export type DiscoveredCandidate = z.infer<typeof DiscoveredCandidateSchema>;

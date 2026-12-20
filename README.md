@@ -14,8 +14,8 @@ AI 모델의 **작업 1회당 가성비(Cost per Task)**와 **구독 요금제**
 |---|---|
 | 프론트엔드 | Astro 5 (정적 사이트) + React Islands + Tailwind CSS 4 |
 | 공유 스키마·검증 | TypeScript + Zod (`shared/schema.ts` 단일 스키마) |
-| 수집·발굴 | Node.js + 내장 `fetch` (공식 문서·GitHub) + `@google/genai` Structured Output (선택적 Tier 2) |
-| 자동 운영·배포 | GitHub Actions (일일 동기화 + 주간 발굴) + Dependabot + Cloudflare Pages |
+| 수집·검증 | Node.js + 내장 `fetch` (Epoch AI·`models.dev`·OpenRouter·공식 문서) + `@google/genai` Structured Output (선택적 Tier 2) |
+| 자동 운영·배포 | GitHub Actions (일일 동기화 + 주간 감사) + Dependabot + Cloudflare Pages |
 
 ## 화면
 
@@ -72,16 +72,6 @@ npm run audit        # 리포트만
 npm run audit:fix    # 실측 정정까지 적용
 ```
 
-### 주간 신규 발굴 — `.github/workflows/weekly-discover.yml` (매주 월요일 01:00 UTC)
-
-`scripts/discover.ts`가 GitHub 토픽(`low-cost-llm`, `ai-subscription`, `llm-pricing`) 급상승 프로젝트와
-벤더 공식 요금제 페이지를 스캔해 신규 저비용 모델·구독 요금제 관련 후보를
-`data/discovered-candidates.json`에 기록하고 GitHub PR로 생성합니다.
-
-```bash
-npm run discover:dry-run
-```
-
 ## 데이터
 
 | 파일 | 스키마 |
@@ -90,7 +80,6 @@ npm run discover:dry-run
 | `data/models.json` | `ModelsDatasetSchema` |
 | `data/briefings.json` | `BriefingsDatasetSchema` |
 | `data/task-presets.json` | `TaskPresetsDatasetSchema` (5종 기본 프리셋) |
-| `data/discovered-candidates.json` | `DiscoveredCandidateSchema[]` (주간 발굴 시 생성) |
 
 초기 시드: OpenAI ChatGPT(Free/Go/Plus/Pro 100/200/500), Anthropic Claude(Free/Pro/Max/Ultra),
 GitHub Copilot(Free/Pro/Pro+/Max), xAI Grok(Free/Plus/Premium/Super/Ultra) 요금제 원장과
@@ -114,6 +103,6 @@ npx wrangler pages deploy dist --project-name=valuerate-ai --branch=main
 
 | 변수 | 용도 |
 |---|---|
-| `GITHUB_TOKEN` | GitHub Search API rate limit 상향 (워크플로 자동 주입) |
-| `GEMINI_API_KEY` (또는 `GOOGLE_GENERATIVE_AI_API_KEY`) | Tier 2 LLM 구조화 추출 활성화 |
-| `GEMINI_MODEL` | Tier 2 추출 모델 (기본 `gemini-2.5-flash`) |
+| `ARTIFICIAL_ANALYSIS_API_KEY` | Artificial Analysis 공식 Data API 동기화 활성화 |
+| `GEMINI_API_KEY` (또는 `GOOGLE_GENERATIVE_AI_API_KEY`) | Tier 1/2 LLM 구조화 추출 및 주간 감사 활성화 |
+| `GEMINI_MODEL` | LLM 추출 모델 (기본 `gemini-2.5-flash`) |

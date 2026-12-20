@@ -12,7 +12,10 @@ import {
   detectPriceJumps,
   detectPlanPriceJumps,
   evaluateReviewGate,
+  isDerivativeModelSlug,
+  isOwnFamilyModelSlug,
   lookupBenchmarkEntry,
+  meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
   parseEpochBenchmarkData,
   runSync,
@@ -20,7 +23,6 @@ import {
   normalizeEvidenceText,
   type FetchFn,
 } from '../scripts/sync.ts';
-import { runDiscover } from '../scripts/discover.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -102,31 +104,6 @@ describe('network failure isolation', () => {
     assert.deepEqual(outModels, beforeModels);
     assert.ok(report.failures.length >= 1);
     assert.equal(report.addedModelIds.length, 0);
-  });
-
-  it('discover --offline returns empty candidates without touching network', async () => {
-    const report = await runDiscover({
-      dryRun: true,
-      offline: true,
-      plans: clone(plans),
-      now: new Date('2026-12-10T00:00:00Z'),
-    });
-    assert.equal(report.candidates.length, 0);
-    assert.equal(report.failures.length, 0);
-  });
-
-  it('discover isolates GitHub search failures', async () => {
-    const failingFetch = async () => {
-      throw new Error('429 rate limited (simulated)');
-    };
-    const report = await runDiscover({
-      dryRun: true,
-      fetchFn: failingFetch,
-      plans: clone(plans),
-      now: new Date('2026-12-10T00:00:00Z'),
-    });
-    assert.ok(report.failures.length >= 3);
-    assert.equal(report.candidates.length, 0);
   });
 });
 
@@ -213,5 +190,177 @@ describe('Epoch AI benchmark parsing & strict matching', () => {
     } finally {
       if (prevKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
     }
+  });
+});
+
+describe('dynamic 1st-party model ingestion rules', () => {
+  it('filters own-family slugs and rejects cross-hosted providers', () => {
+    assert.equal(isOwnFamilyModelSlug('qwen', 'qwen4-max'), true);
+    assert.equal(isOwnFamilyModelSlug('moonshotai', 'kimi-k3.1-pro'), true);
+    assert.equal(isOwnFamilyModelSlug('google', 'gemini-helium'), true);
+    assert.equal(isOwnFamilyModelSlug('qwen', 'deepseek-v4.1-flash-1214'), false);
+    assert.equal(isOwnFamilyModelSlug('mistralai', 'zai-glm-5-4'), false);
+    assert.equal(isOwnFamilyModelSlug('minimax', 'DeepSeek-Flash'), false);
+  });
+
+  it('rejects derivative variants while accepting clean base slugs', () => {
+    for (const bad of [
+      'openai/gpt-6.3-astra:batch',
+      'meta/muse-ember-1.1:free',
+      'openai/gpt-6.3-astra-healthcare',
+      'z-ai/glm-5.3-flashx-legal',
+      'minimax/minimax-m4-highspeed',
+      'deepseek/deepseek-v4.1-flash-20261214',
+      'deepseek/deepseek-v4.1-flash-1214',
+    ]) {
+      assert.equal(isDerivativeModelSlug(bad), true, `Expected derivative: ${bad}`);
+    }
+    for (const good of [
+      'gemini-helium',
+      'qwen4-35b-a3b',
+      'mistral-5-nano',
+      'kimi-k3.1-pro',
+    ]) {
+      assert.equal(isDerivativeModelSlug(good), false, `Expected base slug: ${good}`);
+    }
+  });
+
+  it('accepts Epoch-backed recent models and brand-new 1st-party releases only', () => {
+    const base = {
+      canonicalProvider: 'google',
+      slug: 'gemini-helium',
+      outputsText: true,
+      inputPer1M: 1.5,
+      outputPer1M: 7.5,
+      epochCutoffDate: '2026-08-22',
+      releaseCutoffDate: '2026-11-20',
+    };
+    assert.equal(
+      meetsDynamicAutoAddCriteria({
+        ...base,
+        releaseDate: '2026-10-01',
+        epochHit: {
+          displayName: 'Gemini Helium',
+          key: 'gemini helium',
+          eci: 162,
+          date: '2026-10-01',
+          org: 'Google',
+          general: 74,
+          coding: 70,
+          reasoning: 75,
+        },
+      }),
+      true
+    );
+    assert.equal(
+      meetsDynamicAutoAddCriteria({
+        ...base,
+        releaseDate: '2026-12-18',
+        epochHit: null,
+      }),
+      true
+    );
+    assert.equal(
+      meetsDynamicAutoAddCriteria({
+        ...base,
+        releaseDate: '2026-06-01',
+        epochHit: null,
+      }),
+      false
+    );
+    assert.equal(
+      meetsDynamicAutoAddCriteria({
+        ...base,
+        outputsText: false,
+        releaseDate: '2026-12-18',
+        epochHit: null,
+      }),
+      false
+    );
+  });
+
+  it('dynamically ingests new 1st-party models, ignores cross-hosted/duplicates, and updates existing 1st-party prices', async () => {
+    const modelsDevPayload = {
+      google: {
+        models: {
+          'gemini-9-zephyr': {
+            name: 'Gemini 9 Zephyr',
+            release_date: '2026-12-19',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 1.2, output: 4.8, cache_read: 0.1 },
+            limit: { context: 1048576, output: 65536 },
+          },
+        },
+      },
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            release_date: '2026-08-01',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.113, output: 0.382, cache_read: 0.025 },
+            limit: { context: 1000000, output: 131072 },
+          },
+          'deepseek-v4.1-flash-1214': {
+            name: 'DeepSeek V4.1 Flash 1214',
+            release_date: '2026-12-14',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.3, output: 1.2 },
+            limit: { context: 1048576, output: 65536 },
+          },
+        },
+      },
+      deepseek: {
+        models: {
+          'deepseek-flash': {
+            name: 'DeepSeek V4.1 Flash 1214',
+            release_date: '2026-12-14',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.15, output: 0.6 },
+            limit: { context: 1048576, output: 65536 },
+          },
+        },
+      },
+    };
+
+    const seedModels = clone(models).filter((m: Model) =>
+      ['qwen3.8-flash', 'deepseek-v4.1-flash'].includes(m.id)
+    );
+    const seedQwen = seedModels.find((m: Model) => m.id === 'qwen3.8-flash')!;
+    seedQwen.officialPricing.inputPer1M = 0.15;
+    seedQwen.officialPricing.outputPer1M = 0.47;
+    seedQwen.officialPricing.cachedInputPer1M = 0.03;
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://models.dev/api.json') {
+        return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      }
+      if (url === 'https://openrouter.ai/api/v1/models') {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.deepEqual(report.addedModelIds, ['google-gemini-9-zephyr']);
+    assert.ok(outModels.some((m) => m.id === 'google-gemini-9-zephyr'));
+    assert.equal(outModels.some((m) => m.apiModelId.includes('deepseek-flash')), false);
+    assert.equal(outModels.some((m) => m.apiModelId.includes('qwen/deepseek')), false);
+
+    const qwen = outModels.find((m) => m.id === 'qwen3.8-flash')!;
+    assert.equal(qwen.officialPricing.inputPer1M, 0.113);
+    assert.equal(qwen.officialPricing.outputPer1M, 0.382);
+    assert.ok(report.updatedModelIds.includes('qwen3.8-flash'));
   });
 });

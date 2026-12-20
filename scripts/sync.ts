@@ -156,6 +156,8 @@ const LAB_PREFIXES = [
   'mistralai',
   'mistral',
   'cohere',
+  'moonshot',
+  'moonshotai',
 ] as const;
 
 const FIRST_PARTY_MODEL_DEV_PROVIDERS = [
@@ -170,6 +172,7 @@ const FIRST_PARTY_MODEL_DEV_PROVIDERS = [
   'cohere',
   'meta',
   'mistral',
+  'moonshotai',
 ] as const;
 
 const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
@@ -185,12 +188,14 @@ const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
   'z.ai': 'https://docs.z.ai',
   alibaba: 'https://qwen.ai',
   qwen: 'https://qwen.ai',
-  minimax: 'https://platform.minimax.io',
+  minimax: 'https://platform.minimax.io/docs/pricing/overview',
   cohere: 'https://cohere.com/pricing',
   meta: 'https://ai.meta.com',
   'meta ai': 'https://ai.meta.com',
   mistral: 'https://mistral.ai/pricing',
   mistralai: 'https://mistral.ai/pricing',
+  moonshotai: 'https://platform.moonshot.ai',
+  moonshot: 'https://platform.moonshot.ai',
 };
 
 const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
@@ -205,7 +210,28 @@ const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
   cohere: 'cohere',
   meta: 'meta',
   mistral: 'mistralai',
+  moonshotai: 'moonshotai',
 };
+
+const OWN_FAMILY_SLUG_PATTERNS: Record<string, RegExp> = {
+  openai: /^(gpt-|o[13456]|codex)/i,
+  anthropic: /^claude-/i,
+  google: /^(gemini-|gemma-|nano-banana)/i,
+  deepseek: /^deepseek-/i,
+  'x-ai': /^grok-/i,
+  'z-ai': /^glm-/i,
+  qwen: /^qwen/i,
+  minimax: /^minimax-/i,
+  cohere: /^(command|transcribe)/i,
+  meta: /^(llama|muse)/i,
+  mistralai: /^(mistral|mixtral|codestral|devstral|magistral|pixtral|ministral)/i,
+  moonshotai: /^kimi-/i,
+};
+
+export function isOwnFamilyModelSlug(canonicalProvider: string, slug: string): boolean {
+  const re = OWN_FAMILY_SLUG_PATTERNS[canonicalProvider.toLowerCase()];
+  return re ? re.test(slug) : false;
+}
 
 const BENCHMARK_ALIASES: Record<string, string> = {
   'nano banana 3': 'gemini nano banana 3',
@@ -239,6 +265,8 @@ export interface CatalogPricingEntry {
   contextWindow: number | null;
   maxOutputTokens: number | null;
   reasoning: boolean;
+  releaseDate: string | null;
+  outputsText: boolean;
 }
 
 function round1(v: number): number {
@@ -553,8 +581,38 @@ async function runEpochBenchmarks(
   return index;
 }
 
-function isDerivativeModelSlug(slug: string): boolean {
-  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-preview-|-exp-|-thinking|-instruct)$/i.test(slug);
+export function isDerivativeModelSlug(slug: string): boolean {
+  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}$)/i.test(slug);
+}
+
+export function meetsDynamicAutoAddCriteria(params: {
+  canonicalProvider: string;
+  slug: string;
+  outputsText: boolean;
+  inputPer1M: number | null;
+  outputPer1M: number | null;
+  releaseDate: string | null;
+  epochHit: EpochBenchmarkEntry | null;
+  epochCutoffDate: string;
+  releaseCutoffDate: string;
+}): boolean {
+  if (!isOwnFamilyModelSlug(params.canonicalProvider, params.slug)) return false;
+  if (isDerivativeModelSlug(params.slug)) return false;
+  if (!params.outputsText) return false;
+  if (params.inputPer1M === null || params.outputPer1M === null) return false;
+  if (params.inputPer1M <= 0 && params.outputPer1M <= 0) return false;
+  if (officialSourceForProvider(params.canonicalProvider) === null) return false;
+
+  const hasRecentEpoch =
+    params.epochHit !== null &&
+    params.epochHit.eci !== null &&
+    params.epochHit.eci >= 150 &&
+    (params.epochHit.date ?? params.releaseDate ?? '') >= params.epochCutoffDate;
+
+  const isBrandNewRelease =
+    params.releaseDate !== null && params.releaseDate >= params.releaseCutoffDate;
+
+  return hasRecentEpoch || isBrandNewRelease;
 }
 
 function isWithinTolerance(a: number, b: number, pct = 0.1): boolean {
@@ -590,6 +648,7 @@ async function runStructuredPricingCatalogs(
   timeoutMs: number,
   failures: SourceFailure[],
   notes: string[],
+  now: Date,
   nowIso: string,
   addedModelIds: string[],
   updatedModelIds: string[]
@@ -609,7 +668,9 @@ async function runStructuredPricingCatalogs(
       for (const provId of FIRST_PARTY_MODEL_DEV_PROVIDERS) {
         const prov = payload?.[provId];
         if (!prov?.models) continue;
+        const canonicalProv = MODEL_DEV_TO_OPENROUTER_PROVIDER[provId] ?? provId;
         for (const [mid, raw] of Object.entries(prov.models)) {
+          if (!isOwnFamilyModelSlug(canonicalProv, mid)) continue;
           if (isDerivativeModelSlug(mid)) continue;
           const cost = (raw.cost ?? {}) as Record<string, unknown>;
           const limit = (raw.limit ?? {}) as Record<string, unknown>;
@@ -619,8 +680,13 @@ async function runStructuredPricingCatalogs(
           const contextWindow = pickNumber(limit, ['context']);
           const maxOutputTokens = pickNumber(limit, ['output']);
           const name = String(raw.name ?? mid);
-          const canonicalProv = MODEL_DEV_TO_OPENROUTER_PROVIDER[provId] ?? provId;
           const canonicalId = `${canonicalProv}/${mid}`.toLowerCase();
+          const releaseDate =
+            typeof raw.release_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.release_date)
+              ? raw.release_date.slice(0, 10)
+              : null;
+          const modOut = (raw.modalities as { output?: unknown } | undefined)?.output;
+          const outputsText = !Array.isArray(modOut) || modOut.includes('text');
           const entry: CatalogPricingEntry = {
             canonicalId,
             provider: provId,
@@ -633,6 +699,8 @@ async function runStructuredPricingCatalogs(
             contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
             maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
             reasoning: Boolean(raw.reasoning),
+            releaseDate,
+            outputsText,
           };
           mdEntries.set(canonicalId, entry);
           const slugKey = normalizeBenchmarkKey(mid);
@@ -675,6 +743,16 @@ async function runStructuredPricingCatalogs(
         const slug = rest.join('/');
         const name = String(raw.name ?? id);
         const key = normalizeBenchmarkKey(name);
+        const releaseDate =
+          typeof raw.created === 'number' && Number.isFinite(raw.created) && raw.created > 0
+            ? new Date(raw.created * 1000).toISOString().slice(0, 10)
+            : null;
+        const arch = (raw.architecture ?? {}) as Record<string, unknown>;
+        const outMods = Array.isArray(arch.output_modalities) ? arch.output_modalities : null;
+        const modStr = typeof arch.modality === 'string' ? arch.modality : '';
+        const outputsText = outMods
+          ? outMods.includes('text')
+          : !modStr || modStr.includes('->text') || modStr.endsWith('text');
         const entry: CatalogPricingEntry = {
           canonicalId: id,
           provider: prov,
@@ -689,6 +767,8 @@ async function runStructuredPricingCatalogs(
           reasoning: Array.isArray(raw.supported_parameters)
             ? raw.supported_parameters.includes('reasoning')
             : false,
+          releaseDate,
+          outputsText,
         };
         orEntries.set(id, entry);
         const slugKey = normalizeBenchmarkKey(slug);
@@ -708,7 +788,7 @@ async function runStructuredPricingCatalogs(
   const findEntry = (
     byId: Map<string, CatalogPricingEntry>,
     byKey: Map<string, CatalogPricingEntry>,
-    model: Model
+    model: Pick<Model, 'apiModelId' | 'name'>
   ): CatalogPricingEntry | null => {
     const cleanApi = model.apiModelId.toLowerCase().replace(/:free$/i, '');
     if (byId.has(cleanApi)) return byId.get(cleanApi)!;
@@ -723,8 +803,9 @@ async function runStructuredPricingCatalogs(
     return null;
   };
 
-  // 1) 기존 모델 누락 단가·컨텍스트·최대출력 보강 (기존 non-null input/output 보존)
+  // 1) 기존 모델 누락 단가·컨텍스트·최대출력 보강 + 1차 공식 단가(models.dev) 변경 동기화
   let filledPricingCount = 0;
+  let updatedPricingCount = 0;
   for (const model of models) {
     const mdHit = findEntry(mdEntries, mdByKey, model);
     const orHit = findEntry(orEntries, orByKey, model);
@@ -765,6 +846,35 @@ async function runStructuredPricingCatalogs(
         changed = true;
         filledPricingCount++;
       }
+    } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
+      const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
+      const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
+      if (inputChanged || outputChanged) {
+        const agreed =
+          orHasPaid &&
+          orHit !== null &&
+          isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
+          isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1);
+        p.inputPer1M = mdHit.inputPer1M;
+        p.outputPer1M = mdHit.outputPer1M;
+        if (
+          mdHit.cachedInputPer1M !== null &&
+          (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
+        ) {
+          p.cachedInputPer1M = mdHit.cachedInputPer1M;
+        }
+        p.unitNote = agreed
+          ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
+          : 'models.dev 공식 스펙 동기화 단가';
+        changed = true;
+        updatedPricingCount++;
+      } else if (p.cachedInputPer1M === null) {
+        const nextCache = mdHit.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+        if (nextCache !== null) {
+          p.cachedInputPer1M = nextCache;
+          changed = true;
+        }
+      }
     } else if (p.cachedInputPer1M === null) {
       const nextCache = mdHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
       if (nextCache !== null) {
@@ -792,53 +902,109 @@ async function runStructuredPricingCatalogs(
       if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
     }
   }
-  notes.push(`카탈로그 단가 보강 완료 (${filledPricingCount}개 모델)`);
+  notes.push(`카탈로그 단가 보강 완료 (${filledPricingCount}개) · 1차 공식 단가 갱신 (${updatedPricingCount}개)`);
 
-  // 2) Epoch AI ECI >= 150 (2026년 이후) + 검증된 단가가 모두 존재하는 주요 누락 모델 큐레이션 편입
-  const existingKeys = new Set(models.map((m) => normalizeBenchmarkKey(m.name)));
+  // 2) 규칙 기반 신규 1차 모델 동적 편입 (특정 모델 ID 하드코딩 없음)
+  const epochCutoffDate = new Date(now.getTime() - 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const releaseCutoffDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
   const existingIds = new Set(models.map((m) => m.id));
-  const existingApiIds = new Set(models.map((m) => m.apiModelId.toLowerCase()));
-  const CURATED_NEW_IDS = [
-    'google/gemini-4-neon',
-    'google/gemini-4-carbon',
-    'google/gemini-4-hydrogen',
-    'google/gemini-4-argon',
-    'mistralai/mistral-5-flash',
-    'meta/muse-wonder',
-    'z-ai/glm-5.4',
-    'qwen/qwen3.8-max-0902',
-    'deepseek/deepseek-v4-pro',
-  ];
+  const existingApiIds = new Set(models.map((m) => m.apiModelId.toLowerCase().replace(/:free$/i, '')));
+  const existingKeys = new Set<string>();
+  const registerExistingKey = (raw: string | null | undefined) => {
+    if (!raw) return;
+    const norm = normalizeBenchmarkKey(raw);
+    if (norm) {
+      existingKeys.add(norm);
+      const stripped = stripDateStampSuffix(norm);
+      if (stripped) existingKeys.add(stripped);
+    }
+  };
+  for (const m of models) {
+    registerExistingKey(m.name);
+    const slug = m.apiModelId.split('/').pop() ?? m.apiModelId;
+    registerExistingKey(slug);
+  }
 
-  for (const targetId of CURATED_NEW_IDS) {
-    if (existingApiIds.has(targetId)) continue;
-    const orHit = orEntries.get(targetId) ?? null;
-    const [prov, slug = targetId] = targetId.split('/');
-    const mdId = `${prov}/${slug.replace(/-0902$/, '')}`.toLowerCase();
-    const mdHit = mdEntries.get(mdId) ?? mdEntries.get(targetId) ?? null;
-    const pricing = mdHit && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && mdHit.inputPer1M > 0
-      ? mdHit
-      : orHit;
-    if (!pricing || pricing.inputPer1M === null || pricing.outputPer1M === null) continue;
-    if (pricing.inputPer1M <= 0 && pricing.outputPer1M <= 0) continue;
+  const candidateList: CatalogPricingEntry[] = [...mdEntries.values()];
+  for (const orEntry of orEntries.values()) {
+    if (!mdEntries.has(orEntry.canonicalId)) {
+      candidateList.push(orEntry);
+    }
+  }
+
+  for (const candidate of candidateList) {
+    const [canonicalProvider = '', ...rest] = candidate.canonicalId.split('/');
+    const slug = rest.join('/');
+    if (!canonicalProvider || !slug) continue;
+
+    const mdHit =
+      mdEntries.get(candidate.canonicalId) ??
+      mdEntries.get(candidate.canonicalId.replace(/\./g, '-')) ??
+      mdByKey.get(candidate.key) ??
+      null;
+    const orHit =
+      orEntries.get(candidate.canonicalId) ??
+      orEntries.get(candidate.canonicalId.replace(/\./g, '-')) ??
+      orByKey.get(candidate.key) ??
+      null;
+
+    const mdHasPaid =
+      mdHit !== null &&
+      mdHit.inputPer1M !== null &&
+      mdHit.outputPer1M !== null &&
+      (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
+    const pricing = mdHasPaid && mdHit ? mdHit : (orHit ?? candidate);
+    const targetId = pricing.canonicalId;
+    const targetSlug = pricing.modelSlug;
+    const modelId = targetId.replace(/[^a-z0-9.]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!modelId) continue;
 
     const epochHit = lookupBenchmarkEntry(epochIndex, {
       name: pricing.name,
       apiModelId: targetId,
-      id: targetId.replace(/[^a-z0-9.-]+/g, '-'),
+      id: modelId,
     });
-    if (!epochHit || epochHit.eci === null || epochHit.eci < 150) continue;
-    if (epochHit.date && epochHit.date < '2026-01-01') continue;
+    const releaseDate = mdHit?.releaseDate ?? orHit?.releaseDate ?? pricing.releaseDate;
+    const outputsText = mdHit ? mdHit.outputsText : pricing.outputsText;
 
-    const normName = normalizeBenchmarkKey(epochHit.displayName);
-    if (existingKeys.has(normName)) continue;
+    if (
+      !meetsDynamicAutoAddCriteria({
+        canonicalProvider,
+        slug: targetSlug,
+        outputsText,
+        inputPer1M: pricing.inputPer1M,
+        outputPer1M: pricing.outputPer1M,
+        releaseDate,
+        epochHit,
+        epochCutoffDate,
+        releaseCutoffDate,
+      })
+    ) {
+      continue;
+    }
 
-    const modelId = targetId.replace(/[^a-z0-9.]+/g, '-').replace(/(^-|-$)/g, '');
-    if (existingIds.has(modelId)) continue;
-    const sourceUrl = officialSourceForProvider(prov);
+    const displayName = epochHit?.displayName || toDisplayName(pricing.name);
+    const dedupKeys = [
+      normalizeBenchmarkKey(displayName),
+      stripDateStampSuffix(normalizeBenchmarkKey(displayName)),
+      normalizeBenchmarkKey(targetSlug),
+      stripDateStampSuffix(normalizeBenchmarkKey(targetSlug)),
+    ];
+    if (epochHit) {
+      dedupKeys.push(epochHit.key, stripDateStampSuffix(epochHit.key));
+    }
+    if (
+      existingApiIds.has(targetId) ||
+      existingIds.has(modelId) ||
+      dedupKeys.some((k) => k && existingKeys.has(k))
+    ) {
+      continue;
+    }
+
+    const sourceUrl = officialSourceForProvider(canonicalProvider);
     if (!sourceUrl) continue;
 
-    const displayName = epochHit.displayName || toDisplayName(pricing.name);
     const mdAgreed =
       mdHit &&
       orHit &&
@@ -849,20 +1015,25 @@ async function runStructuredPricingCatalogs(
       isWithinTolerance(mdHit.inputPer1M, orHit.inputPer1M, 0.1) &&
       isWithinTolerance(mdHit.outputPer1M, orHit.outputPer1M, 0.1);
 
+    const hasEpochEci = epochHit !== null && epochHit.eci !== null;
     const newModel: Model = {
       id: modelId,
       apiModelId: targetId,
       name: displayName,
-      provider: prov,
+      provider: canonicalProvider,
       modality: 'text',
       status: 'active',
-      performanceTier: inferTier(epochHit.general, pricing.inputPer1M),
-      isReasoning: Boolean(mdHit?.reasoning || orHit?.reasoning || (epochHit.reasoning !== null && epochHit.reasoning >= 60)),
+      performanceTier: inferTier(epochHit?.general ?? null, pricing.inputPer1M),
+      isReasoning: Boolean(
+        mdHit?.reasoning ||
+          orHit?.reasoning ||
+          (epochHit?.reasoning !== null && epochHit?.reasoning !== undefined && epochHit.reasoning >= 60)
+      ),
       benchmarks: {
-        general: epochHit.general,
-        coding: epochHit.coding,
-        reasoning: epochHit.reasoning,
-        sourceUrl: EPOCH_SOURCE_URL,
+        general: epochHit?.general ?? null,
+        coding: epochHit?.coding ?? null,
+        reasoning: epochHit?.reasoning ?? null,
+        sourceUrl: epochHit ? EPOCH_SOURCE_URL : null,
       },
       contextWindow: mdHit?.contextWindow ?? orHit?.contextWindow ?? null,
       maxOutputTokens: mdHit?.maxOutputTokens ?? orHit?.maxOutputTokens ?? null,
@@ -878,24 +1049,35 @@ async function runStructuredPricingCatalogs(
             ? 'models.dev 공식 스펙 동기화 단가'
             : 'OpenRouter 0% 패스스루 카탈로그 동기화 단가',
       },
-      highlights: [
-        `Epoch ECI ${epochHit.eci.toFixed(1)}`,
-        epochHit.coding !== null ? `코딩 벤치 ${epochHit.coding.toFixed(1)}` : '종합 성능 검증',
-        pricing.contextWindow ? `${Math.round(pricing.contextWindow / 1000)}K Context` : 'API 카탈로그 등재',
-      ],
-      summary: `${displayName}. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.`,
+      highlights: hasEpochEci
+        ? [
+            `Epoch ECI ${epochHit!.eci!.toFixed(1)}`,
+            epochHit!.coding !== null ? `코딩 벤치 ${epochHit!.coding.toFixed(1)}` : '종합 성능 검증',
+            pricing.contextWindow ? `${Math.round(pricing.contextWindow / 1000)}K Context` : 'API 카탈로그 등재',
+          ]
+        : [
+            '신규 공식 출시',
+            pricing.reasoning ? '추론 지원' : '1차 API 카탈로그 등재',
+            pricing.contextWindow ? `${Math.round(pricing.contextWindow / 1000)}K Context` : '공식 단가 확인',
+          ],
+      summary: hasEpochEci
+        ? `${displayName}. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.`
+        : `${displayName}. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).`,
       cautionReason: null,
-      sourceUrls: [sourceUrl, EPOCH_SOURCE_URL],
+      sourceUrls: epochHit ? [sourceUrl, EPOCH_SOURCE_URL] : [sourceUrl],
       lastVerifiedAt: nowIso,
     };
 
     const validated = ModelsDatasetSchema.parse([newModel]);
     models.push(validated[0]);
-    existingKeys.add(normName);
     existingIds.add(modelId);
     existingApiIds.add(targetId);
+    for (const k of dedupKeys) {
+      if (k) existingKeys.add(k);
+    }
     if (!addedModelIds.includes(modelId)) addedModelIds.push(modelId);
   }
+  notes.push(`신규 모델 자동 편입 완료 (${addedModelIds.length}개 모델)`);
 }
 
 function pickNumber(entry: Record<string, unknown>, keys: string[]): number | null {
@@ -1451,6 +1633,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       timeoutMs,
       failures,
       tier2Notes,
+      now,
       nowIso,
       addedModelIds,
       updatedModelIds
