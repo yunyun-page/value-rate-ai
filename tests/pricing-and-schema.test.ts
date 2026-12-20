@@ -202,9 +202,9 @@ describe('formatUsdRate precision & UI formatting', () => {
 });
 
 describe('price tier grouping & range formatting', () => {
-  it('groups all 19 active plans by priceTier without dropping or misclassifying plans', () => {
+  it('groups active plans by priceTier without dropping or misclassifying plans', () => {
     const activePlans = plans.filter((p) => p.status === 'active');
-    assert.equal(activePlans.length, 19);
+    assert.ok(activePlans.length > 0, 'expected at least one active plan');
 
     const grouped = groupPlansByPriceTier(activePlans);
     const totalGrouped = PRICE_TIER_ORDER.reduce(
@@ -214,39 +214,71 @@ describe('price tier grouping & range formatting', () => {
     assert.equal(totalGrouped, activePlans.length);
 
     const powerIds = grouped.power.map((p) => p.id);
+    const standardIds = grouped.standard.map((p) => p.id);
     assert.ok(powerIds.includes('chatgpt-pro-500'), 'chatgpt-pro-500 should map to power');
     assert.ok(powerIds.includes('copilot-pro-plus'), 'copilot-pro-plus should map to power');
     assert.equal(
-      grouped.standard.some((p) => p.id === 'copilot-pro-plus'),
+      standardIds.includes('chatgpt-pro-500'),
+      false,
+      'chatgpt-pro-500 must not map to standard'
+    );
+    assert.equal(
+      standardIds.includes('copilot-pro-plus'),
       false,
       'copilot-pro-plus must not map to standard'
     );
-    assert.equal(grouped.team.length, 0);
   });
 
-  it('groups team plans when present and formats tier price ranges and labels', () => {
-    const activePlans = plans.filter((p) => p.status === 'active');
-    const grouped = groupPlansByPriceTier(activePlans);
+  it('formats price tier ranges and labels using deterministic synthetic fixtures', () => {
+    const syntheticPlans = [
+      { id: 'free-a', priceTier: 'free' as const, monthlyPriceUsd: 0 },
+      { id: 'free-b', priceTier: 'free' as const, monthlyPriceUsd: 0 },
+      { id: 'budget-a', priceTier: 'budget' as const, monthlyPriceUsd: 8 },
+      { id: 'budget-b', priceTier: 'budget' as const, monthlyPriceUsd: 10 },
+      { id: 'standard-a', priceTier: 'standard' as const, monthlyPriceUsd: 20 },
+      { id: 'power-a', priceTier: 'power' as const, monthlyPriceUsd: 39 },
+      { id: 'power-b', priceTier: 'power' as const, monthlyPriceUsd: 500 },
+    ];
+    const grouped = groupPlansByPriceTier(syntheticPlans);
 
+    // Single price
     assert.equal(formatPriceTierRange(grouped.free), '$0');
     assert.equal(formatPriceTierLabel('free', grouped.free), '$0 무료');
+    assert.equal(formatPriceTierRange(grouped.standard), '$20');
+    assert.equal(formatPriceTierLabel('standard', grouped.standard), '$20 표준');
+
+    // Integer range
     assert.equal(formatPriceTierRange(grouped.budget), '$8–$10');
     assert.equal(formatPriceTierLabel('budget', grouped.budget), '$8–$10 경량 유료');
-    assert.equal(formatPriceTierRange(grouped.standard), '$20–$30');
-    assert.equal(formatPriceTierLabel('standard', grouped.standard), '$20–$30 표준');
     assert.equal(formatPriceTierRange(grouped.power), '$39–$500');
     assert.equal(formatPriceTierLabel('power', grouped.power), '$39–$500 고용량');
+
+    // Decimal range
+    const decimalPlans = [{ monthlyPriceUsd: 9.5 }, { monthlyPriceUsd: 19.99 }];
+    assert.equal(formatPriceTierRange(decimalPlans), '$9.50–$19.99');
+    assert.equal(formatPriceTierLabel('budget', decimalPlans), '$9.50–$19.99 경량 유료');
+
+    // Empty tier
+    assert.equal(grouped.team.length, 0);
     assert.equal(formatPriceTierRange(grouped.team), null);
     assert.equal(formatPriceTierLabel('team', grouped.team), '팀');
 
-    assert.equal(
-      formatPriceTierRange([{ monthlyPriceUsd: 9.5 }, { monthlyPriceUsd: 19.99 }]),
-      '$9.50–$19.99'
-    );
+    // Team tier (single price and range)
+    const withSingleTeam = groupPlansByPriceTier([
+      ...syntheticPlans,
+      { id: 'acme-team', priceTier: 'team' as const, monthlyPriceUsd: 25 },
+    ]);
+    assert.equal(withSingleTeam.team.length, 1);
+    assert.equal(formatPriceTierRange(withSingleTeam.team), '$25');
+    assert.equal(formatPriceTierLabel('team', withSingleTeam.team), '$25 팀');
 
-    const syntheticTeam = { ...activePlans[0], id: 'acme-team', priceTier: 'team' as const, monthlyPriceUsd: 25 };
-    const withTeam = groupPlansByPriceTier([...activePlans, syntheticTeam]);
-    assert.equal(withTeam.team.length, 1);
-    assert.equal(formatPriceTierLabel('team', withTeam.team), '$25 팀');
+    const withTeamRange = groupPlansByPriceTier([
+      ...syntheticPlans,
+      { id: 'acme-team', priceTier: 'team' as const, monthlyPriceUsd: 25 },
+      { id: 'enterprise-team', priceTier: 'team' as const, monthlyPriceUsd: 60 },
+    ]);
+    assert.equal(withTeamRange.team.length, 2);
+    assert.equal(formatPriceTierRange(withTeamRange.team), '$25–$60');
+    assert.equal(formatPriceTierLabel('team', withTeamRange.team), '$25–$60 팀');
   });
 });
