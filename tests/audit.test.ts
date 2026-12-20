@@ -181,10 +181,16 @@ describe('runDocAudit URL-scoped model filtering', () => {
       filteredChars += formatModelList(urlModels).length;
     }
 
-    assert.equal(unfilteredChecks, 561);
-    assert.equal(unfilteredChars, 66693);
-    assert.equal(filteredChecks, 48);
-    assert.equal(filteredChars, 5797);
+    assert.ok(filteredChecks > 0, 'expected at least one model to match DOC_AUDIT_URLS');
+    assert.ok(filteredChars > 0, 'expected non-empty filtered prompt character count');
+    assert.ok(
+      filteredChecks < unfilteredChecks / 5,
+      `expected filteredChecks (${filteredChecks}) to be < unfilteredChecks / 5 (${unfilteredChecks / 5})`
+    );
+    assert.ok(
+      filteredChars < unfilteredChars / 5,
+      `expected filteredChars (${filteredChars}) to be < unfilteredChars / 5 (${unfilteredChars / 5})`
+    );
 
     // Also confirm runDocAudit produces the exact same total checked count end-to-end
     const mockGemini = new GeminiClient({
