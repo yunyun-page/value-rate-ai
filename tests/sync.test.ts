@@ -694,3 +694,255 @@ describe('dynamic 1st-party model ingestion rules', () => {
     }
   });
 });
+
+describe('mid-tier final QA review fail-closed behavior', () => {
+  const makeMinorPriceChangeFixture = () => {
+    const seedModels = clone(models).filter((m: Model) =>
+      ['qwen3.8-flash', 'deepseek-v4.1-flash'].includes(m.id)
+    );
+    const seedQwen = seedModels.find((m: Model) => m.id === 'qwen3.8-flash')!;
+    seedQwen.officialPricing.inputPer1M = 0.15;
+    seedQwen.officialPricing.outputPer1M = 0.47;
+    seedQwen.officialPricing.cachedInputPer1M = 0.03;
+
+    const modelsDevPayload = {
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            release_date: '2026-08-01',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            // Minor (<50%) price change: 0.15 -> 0.135 (-10%), 0.47 -> 0.423 (-10%)
+            cost: { input: 0.135, output: 0.423, cache_read: 0.027 },
+            limit: { context: 1000000, output: 131072 },
+          },
+        },
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://models.dev/api.json') {
+        return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      }
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    return { seedModels, mockFetch };
+  };
+
+  it('requires review when mid-tier reviewer returns invalid JSON during a minor model update', async () => {
+    const { seedModels, mockFetch } = makeMinorPriceChangeFixture();
+    const mockGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) return 'INVALID_JSON_MARKER';
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(report.changedCount, 1);
+    assert.equal(report.priceJumps.length, 0);
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('미들급 최종 검수 실패') && r.includes('JSON parse failed'))
+    );
+    assert.ok(
+      report.tier2Notes.some((n) => n.includes('미들급 최종 검수 실패') && n.includes('JSON parse failed'))
+    );
+  });
+
+  it('requires review when mid-tier reviewer fails schema validation during a minor model update', async () => {
+    const { seedModels, mockFetch } = makeMinorPriceChangeFixture();
+    const mockGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: 'yes', issues: 'not-an-array' });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(report.changedCount, 1);
+    assert.equal(report.priceJumps.length, 0);
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('미들급 최종 검수 실패') && r.includes('schema validation failed'))
+    );
+    assert.ok(
+      report.tier2Notes.some((n) => n.includes('미들급 최종 검수 실패') && n.includes('schema validation failed'))
+    );
+  });
+
+  it('requires review when mid-tier reviewer throws a 503 API error during a minor model update', async () => {
+    const { seedModels, mockFetch } = makeMinorPriceChangeFixture();
+    const mockGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(report.changedCount, 1);
+    assert.equal(report.priceJumps.length, 0);
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('미들급 최종 검수 실패') && r.includes('503'))
+    );
+    assert.ok(
+      report.tier2Notes.some((n) => n.includes('미들급 최종 검수 실패') && n.includes('503'))
+    );
+  });
+
+  it('requires review when mid-tier reviewer throws a 429 quota error during a minor model update', async () => {
+    const { seedModels, mockFetch } = makeMinorPriceChangeFixture();
+    const mockGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          throw Object.assign(new Error('429 RESOURCE_EXHAUSTED'), { status: 429 });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(report.changedCount, 1);
+    assert.equal(report.priceJumps.length, 0);
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('미들급 최종 검수 실패') && r.includes('429'))
+    );
+    assert.ok(
+      report.tier2Notes.some((n) => n.includes('미들급 최종 검수 실패') && n.includes('429'))
+    );
+  });
+
+  it('keeps requiresReview=false when mid-tier approves, when no changes occur, or in offline mode', async () => {
+    const { seedModels, mockFetch } = makeMinorPriceChangeFixture();
+
+    // 1. Valid approval on the same minor update keeps requiresReview=false
+    const approvingGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+    const approvedRun = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: clone(seedModels),
+      briefings: clone(briefings),
+      geminiClient: approvingGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    assert.equal(approvedRun.report.changedCount, 1);
+    assert.equal(approvedRun.report.requiresReview, false);
+
+    // 2. Zero changes skips mid-tier review even if mid-tier would error
+    let midReviewCalled = false;
+    const failingMidGemini = new GeminiClient({
+      apiKey: 'inert-test-key',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          midReviewCalled = true;
+          return 'INVALID_JSON_MARKER';
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+    const emptyFetch: FetchFn = async (url) => {
+      if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url.includes('models.dev') || url.includes('litellm')) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+    const noChangeRun = await runSync({
+      dryRun: true,
+      fetchFn: emptyFetch,
+      plans: clone(plans),
+      models: clone(seedModels),
+      briefings: clone(briefings),
+      geminiClient: failingMidGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    assert.equal(noChangeRun.report.changedCount, 0);
+    assert.equal(noChangeRun.report.requiresReview, false);
+    assert.equal(midReviewCalled, false);
+
+    // 3. Offline mode skips mid-tier review and keeps requiresReview=false
+    const offlineRun = await runSync({
+      dryRun: true,
+      offline: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: clone(seedModels),
+      briefings: clone(briefings),
+      geminiClient: failingMidGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    assert.equal(offlineRun.report.requiresReview, false);
+    assert.equal(midReviewCalled, false);
+  });
+});

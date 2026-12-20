@@ -2208,8 +2208,9 @@ async function runMidTierFinalReview(
 
   const res = await geminiClient.generateJson('mid', prompt, FinalReviewSchema);
   if (!res.ok) {
-    notes.push(`미들급 최종 검수 생략 (${res.error})`);
-    return { approved: true, issues: [] };
+    const failureReason = `미들급 최종 검수 실패 (${res.error})`;
+    notes.push(failureReason);
+    return { approved: false, issues: [failureReason] };
   }
   notes.push(`미들급 최종 검수 완료 (${res.model}: ${res.data.approved ? '통과' : `보류 ${res.data.issues.length}건`})`);
   return res.data;
