@@ -10,11 +10,19 @@
     "quotaType": "unlimited",
     "quotaSummary": "Unlimited text chats on Instant (subject to abuse guardrails) · limited tool/upload/image/voice/deep-research usage",
     "overagePolicy": "hard-cap",
-    "includedModelIds": ["openai-gpt-6-luna", "openai-gpt-5-6-sol"],
-    "bestForTasks": ["chat", "summarize"],
+    "includedModelIds": [
+      "openai-gpt-6-luna",
+      "openai-gpt-5-6-sol"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://chatgpt.com/pricing"],
+    "sourceUrls": [
+      "https://chatgpt.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -28,11 +36,19 @@
     "quotaType": "undisclosed",
     "quotaSummary": null,
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["openai-gpt-6-luna"],
-    "bestForTasks": ["coding", "chat"],
+    "includedModelIds": [
+      "openai-gpt-6-luna"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://chatgpt.com/pricing", "https://learn.chatgpt.com/docs/pricing"],
+    "sourceUrls": [
+      "https://chatgpt.com/pricing",
+      "https://learn.chatgpt.com/docs/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -46,11 +62,23 @@
     "quotaType": "rolling-window",
     "quotaSummary": "5-hour and weekly shared ChatGPT·Codex allowance · Instant text chats unlimited · credits extend usage",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["openai-gpt-6-3-astra", "openai-gpt-6-2-sol", "openai-gpt-6-luna", "openai-gpt-6-1-terra"],
-    "bestForTasks": ["coding", "chat", "summarize"],
+    "includedModelIds": [
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-sol",
+      "openai-gpt-6-luna",
+      "openai-gpt-6-1-terra"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat",
+      "summarize"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://chatgpt.com/pricing", "https://learn.chatgpt.com/docs/pricing"],
+    "sourceUrls": [
+      "https://chatgpt.com/pricing",
+      "https://learn.chatgpt.com/docs/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -64,11 +92,22 @@
     "quotaType": "rolling-window",
     "quotaSummary": "Weekly shared ChatGPT·Codex allowance, no 5-hour limit · Ultrafast not included",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["openai-gpt-6-3-astra", "openai-gpt-6-2-astra-pro", "openai-gpt-6-2-sol-pro"],
-    "bestForTasks": ["coding", "reasoning", "multimodal"],
+    "includedModelIds": [
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-astra-pro",
+      "openai-gpt-6-2-sol-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers", "https://chatgpt.com/pricing"],
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+      "https://chatgpt.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -82,11 +121,20 @@
     "quotaType": "rolling-window",
     "quotaSummary": "Weekly allowance higher than Pro 100 · Ultrafast GPT-6.2 Sol Work",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["openai-gpt-6-3-astra", "openai-gpt-6-2-astra", "openai-gpt-6-2-sol"],
-    "bestForTasks": ["coding", "reasoning"],
+    "includedModelIds": [
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-astra",
+      "openai-gpt-6-2-sol"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"],
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -100,11 +148,21 @@
     "quotaType": "rolling-window",
     "quotaSummary": "Highest weekly allowance · Ultrafast on up to 4 models · Skydive Fastest included",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["openai-gpt-6-3-astra", "openai-gpt-6-2-astra-pro", "openai-gpt-6-1-sol-pro"],
-    "bestForTasks": ["coding", "reasoning", "multimodal"],
+    "includedModelIds": [
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-astra-pro",
+      "openai-gpt-6-1-sol-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"],
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -118,11 +176,19 @@
     "quotaType": "rolling-window",
     "quotaSummary": "Limited usage every 5 hours and every week · Sonnet and Haiku included",
     "overagePolicy": "hard-cap",
-    "includedModelIds": ["anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5"],
-    "bestForTasks": ["chat", "summarize"],
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://www.anthropic.com/pricing"],
+    "sourceUrls": [
+      "https://www.anthropic.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -136,11 +202,22 @@
     "quotaType": "rolling-window",
     "quotaSummary": "More usage than Free every 5 hours and every week · Claude Code · Fable paid with usage credits",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-opus-5-5", "anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "anthropic-claude-fable-5-2"],
-    "bestForTasks": ["coding", "chat", "summarize"],
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "anthropic-claude-fable-5-2"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat",
+      "summarize"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://www.anthropic.com/pricing"],
+    "sourceUrls": [
+      "https://www.anthropic.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -154,11 +231,22 @@
     "quotaType": "rolling-window",
     "quotaSummary": "5x Pro usage every 5 hours and every week · Fable up to half weekly limit · $100/mo API credits",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-opus-5-5", "anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "anthropic-claude-fable-5-2", "anthropic-claude-mythos-5-2"],
-    "bestForTasks": ["coding", "reasoning"],
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "anthropic-claude-fable-5-2",
+      "anthropic-claude-mythos-5-2"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://www.anthropic.com/pricing"],
+    "sourceUrls": [
+      "https://www.anthropic.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -172,11 +260,23 @@
     "quotaType": "rolling-window",
     "quotaSummary": "No 5-hour limit (verified accounts) · 10x Pro usage every week · $200/mo API credits",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-opus-5-5", "anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "anthropic-claude-fable-5-2", "anthropic-claude-mythos-5-2"],
-    "bestForTasks": ["coding", "reasoning", "multimodal"],
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "anthropic-claude-fable-5-2",
+      "anthropic-claude-mythos-5-2"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://www.anthropic.com/pricing"],
+    "sourceUrls": [
+      "https://www.anthropic.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -190,11 +290,20 @@
     "quotaType": "rolling-window",
     "quotaSummary": "2,000 completions per month · limited chat and agent usage · Copilot Fusion Standard included",
     "overagePolicy": "hard-cap",
-    "includedModelIds": ["anthropic-claude-haiku-5-5", "openai-gpt-5-6-sol", "openai-gpt-6-luna"],
-    "bestForTasks": ["coding", "chat"],
+    "includedModelIds": [
+      "anthropic-claude-haiku-5-5",
+      "openai-gpt-5-6-sol",
+      "openai-gpt-6-luna"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://github.com/features/copilot/plans"],
+    "sourceUrls": [
+      "https://github.com/features/copilot/plans"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -208,11 +317,20 @@
     "quotaType": "credits",
     "quotaSummary": "$15 monthly GitHub AI Credits (base $10 + flex $5) · unlimited completions · model selection",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "openai-gpt-6-2-sol", "openai-gpt-6-luna"],
-    "bestForTasks": ["coding"],
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "openai-gpt-6-2-sol",
+      "openai-gpt-6-luna"
+    ],
+    "bestForTasks": [
+      "coding"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://github.com/features/copilot/plans"],
+    "sourceUrls": [
+      "https://github.com/features/copilot/plans"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -226,11 +344,21 @@
     "quotaType": "credits",
     "quotaSummary": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · premium models incl. Opus",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-opus-5-5", "anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "openai-gpt-6-3-astra"],
-    "bestForTasks": ["coding", "reasoning"],
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "openai-gpt-6-3-astra"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://github.com/features/copilot/plans"],
+    "sourceUrls": [
+      "https://github.com/features/copilot/plans"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -244,11 +372,23 @@
     "quotaType": "credits",
     "quotaSummary": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · Fusion High/Max",
     "overagePolicy": "topup-credits",
-    "includedModelIds": ["anthropic-claude-opus-5-5", "anthropic-claude-sonnet-5-5", "anthropic-claude-haiku-5-5", "openai-gpt-6-3-astra", "openai-gpt-6-2-astra"],
-    "bestForTasks": ["coding", "reasoning", "multimodal"],
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-astra"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://github.com/features/copilot/plans"],
+    "sourceUrls": [
+      "https://github.com/features/copilot/plans"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -262,11 +402,17 @@
     "quotaType": "rolling-window",
     "quotaSummary": "Limited chat requests · limited Grok Build agent requests",
     "overagePolicy": "hard-cap",
-    "includedModelIds": ["x-ai-grok-4-7"],
-    "bestForTasks": ["chat"],
+    "includedModelIds": [
+      "x-ai-grok-4-7"
+    ],
+    "bestForTasks": [
+      "chat"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://grok.com/pricing"],
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -280,11 +426,18 @@
     "quotaType": "credits",
     "quotaSummary": "Shared AI usage pool · Grok Chat · Grok Build · Grok API access · Premium checkmark",
     "overagePolicy": "unknown",
-    "includedModelIds": ["x-ai-grok-4-7"],
-    "bestForTasks": ["chat", "coding"],
+    "includedModelIds": [
+      "x-ai-grok-4-7"
+    ],
+    "bestForTasks": [
+      "chat",
+      "coding"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://grok.com/pricing"],
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -298,11 +451,19 @@
     "quotaType": "credits",
     "quotaSummary": "4x usage vs Plus · Grok Bot · latest Grok models · image/video generation · code & app hosting",
     "overagePolicy": "unknown",
-    "includedModelIds": ["x-ai-grok-4-7"],
-    "bestForTasks": ["chat", "multimodal", "coding"],
+    "includedModelIds": [
+      "x-ai-grok-4-7"
+    ],
+    "bestForTasks": [
+      "chat",
+      "multimodal",
+      "coding"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://grok.com/pricing"],
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -316,11 +477,18 @@
     "quotaType": "credits",
     "quotaSummary": "15x usage vs Plus · higher usage limits · early access · faster responses at peak",
     "overagePolicy": "unknown",
-    "includedModelIds": ["x-ai-grok-4-7"],
-    "bestForTasks": ["reasoning", "multimodal"],
+    "includedModelIds": [
+      "x-ai-grok-4-7"
+    ],
+    "bestForTasks": [
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://grok.com/pricing"],
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   },
   {
@@ -334,11 +502,18 @@
     "quotaType": "credits",
     "quotaSummary": "50x usage vs Plus · highest usage limits · ad-free X · team of experts",
     "overagePolicy": "unknown",
-    "includedModelIds": ["x-ai-grok-4-7"],
-    "bestForTasks": ["reasoning", "multimodal"],
+    "includedModelIds": [
+      "x-ai-grok-4-7"
+    ],
+    "bestForTasks": [
+      "reasoning",
+      "multimodal"
+    ],
     "status": "active",
     "cautionReason": null,
-    "sourceUrls": ["https://grok.com/pricing"],
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ],
     "lastVerifiedAt": "2026-12-19T00:00:00Z"
   }
 ]
