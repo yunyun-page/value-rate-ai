@@ -7,6 +7,8 @@ import {
   type BreakevenInput,
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { PaginationControls } from './PaginationControls';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -66,16 +68,26 @@ export function SubscriptionBreakeven({
     };
   }, [rows, comparePlan]);
 
-  const visibleRows = compactPreview ? rows.slice(0, 6) : rows;
+  const paginationResetKey = `${presetId}|${comparePlan.id}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(rows.length, paginationResetKey);
+
+  const visibleRows = compactPreview ? rows.slice(0, 6) : rows.slice(0, visibleCount);
   const apiFavoredOverall = verdict.bestDiff === null ? null : verdict.bestDiff >= 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Structured Interactive Control Deck */}
-      <section aria-label="손익분기 계산기 입력" className="surface-frame p-5 sm:p-6 space-y-5">
+      <section aria-label="손익분기 계산기 입력" className="surface-frame p-4 sm:p-6 space-y-3.5 sm:space-y-5">
         <div className="space-y-2">
           <span className="ledger-label block">1. 작업 유형 선택</span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="작업 프리셋 선택">
+          <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="작업 프리셋 선택">
             {presets.map((p) => {
               const active = presetId === p.id;
               return (
@@ -93,7 +105,7 @@ export function SubscriptionBreakeven({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-hairline items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 pt-3 sm:pt-4 border-t border-hairline items-center">
           <div className="lg:col-span-7 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="breakeven-daily" className="ledger-label">
@@ -149,7 +161,7 @@ export function SubscriptionBreakeven({
       {/* High-Clarity Instant Verdict Summary Banner */}
       <section
         aria-label="손익분기 판정 요약"
-        className={`rounded-[12px] border p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center ${
+        className={`rounded-[12px] border p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-center ${
           apiFavoredOverall === false
             ? 'bg-signal-tint border-caution-border'
             : 'bg-accent-tint border-accent/30'
@@ -259,7 +271,7 @@ export function SubscriptionBreakeven({
                 <th className="px-4 py-3 ledger-label text-right">판정</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline">
+            <tbody className="divide-y divide-hairline" data-breakeven-rows>
               {visibleRows.map((row) => {
                 const model = models.find((m) => m.id === row.modelId);
                 if (!model) return null;
@@ -328,6 +340,17 @@ export function SubscriptionBreakeven({
         </div>
       </div>
 
+      {!compactPreview && (
+        <PaginationControls
+          displayedCount={displayedCount}
+          totalCount={rows.length}
+          remainingCount={remainingCount}
+          pageSize={pageSize}
+          onShowMore={showMore}
+          onShowAll={showAll}
+        />
+      )}
+
       {compactPreview && rows.length > 6 && (
         <div className="flex justify-end">
           <a href="/calculator" className="vr-btn-primary text-xs px-4 py-2">
@@ -337,7 +360,10 @@ export function SubscriptionBreakeven({
       )}
 
       {/* Quick Monthly Plan Reference Strip */}
-      <section aria-label="빠른 월간 구독 기준선 참고" className="space-y-3">
+      <section
+        aria-label="빠른 월간 구독 기준선 참고"
+        className={`space-y-3 ${compactPreview ? 'hidden sm:block' : ''}`}
+      >
         <span className="ledger-label block">빠른 월간 구독 기준선 참고</span>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {paidPlans.slice(0, compactPreview ? 4 : 8).map((plan) => {
@@ -347,7 +373,7 @@ export function SubscriptionBreakeven({
                 key={plan.id}
                 type="button"
                 onClick={() => setComparePlanId(plan.id)}
-                className={`cursor-pointer rounded-[12px] p-4 flex items-center justify-between gap-2 text-left transition-colors ${
+                className={`cursor-pointer rounded-[12px] p-3 sm:p-4 flex items-center justify-between gap-2 text-left transition-colors ${
                   selected
                     ? 'bg-paper border-2 border-primary'
                     : 'bg-paper border border-hairline hover:border-outline-strong'

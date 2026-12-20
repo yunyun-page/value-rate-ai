@@ -4,6 +4,7 @@ import {
   Check,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { Plan } from '../../shared/schema';
 import {
@@ -14,6 +15,8 @@ import {
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { PaginationControls } from './PaginationControls';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
 
 type TabFilter =
@@ -71,6 +74,14 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   });
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.dataset.compareDockActive = compareIds.length > 0 ? 'true' : 'false';
+    return () => {
+      delete document.body.dataset.compareDockActive;
+    };
+  }, [compareIds.length]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -150,6 +161,32 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
     },
   ];
 
+  const activeFilterCount =
+    (activeTab !== 'all' ? 1 : 0) +
+    Number(bands.free) +
+    Number(bands.budget) +
+    Number(bands.standard) +
+    Number(bands.power) +
+    Number(bands.includeCautionRetired);
+
+  const activeTabLabel =
+    PILL_TABS.find((t) => t.id === activeTab)?.label ?? '전체';
+
+  const paginationResetKey = `${activeTab}|${searchQuery.trim().toLowerCase()}|${bands.free}|${bands.budget}|${bands.standard}|${bands.power}|${bands.includeCautionRetired}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(filteredPlans.length, paginationResetKey);
+
+  const visiblePlans = useMemo(
+    () => filteredPlans.slice(0, visibleCount),
+    [filteredPlans, visibleCount]
+  );
+
   const selectedCompareNames = useMemo(
     () =>
       compareIds
@@ -160,9 +197,36 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   );
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Refined 4-KPI Ledger Bar */}
-      <section aria-label="구독 플랜 원장 핵심 지표" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="space-y-3 md:space-y-6 pb-8">
+      {/* Compact Single-Row Mobile Summary Strip (< 768px) */}
+      <section aria-label="구독 플랜 원장 요약 지표" className="md:hidden">
+        <div className="surface-frame px-3 py-2.5">
+          <div className="flex items-center justify-between text-xs tnum">
+            <div className="flex-1 flex items-center justify-center gap-1.5 min-w-0">
+              <span className="font-sans text-ink-variant font-medium">활성</span>
+              <span className="font-bold text-carbon">{kpis.activeCount}</span>
+            </div>
+            <span aria-hidden="true" className="h-3.5 w-px bg-hairline shrink-0" />
+            <div className="flex-1 flex items-center justify-center gap-1.5 min-w-0">
+              <span className="font-sans text-ink-variant font-medium">무료</span>
+              <span className="font-bold text-accent">{kpis.freeCount}</span>
+            </div>
+            <span aria-hidden="true" className="h-3.5 w-px bg-hairline shrink-0" />
+            <div className="flex-[1.35] flex items-center justify-center gap-1 min-w-0">
+              <span className="font-sans text-ink-variant font-medium whitespace-nowrap">최저 유료</span>
+              <span className="font-bold text-carbon whitespace-nowrap">
+                {cheapestPaidPlan ? formatMonthlyUsd(cheapestPaidPlan.monthlyPriceUsd) : '—'}
+                {cheapestPaidPlan && (
+                  <span className="text-[11px] font-normal font-sans text-ink-variant">/월</span>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Refined 4-KPI Ledger Bar (Desktop >= 768px) */}
+      <section aria-label="구독 플랜 원장 핵심 지표" className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4">
         <article className="surface-frame p-4 flex flex-col gap-1">
           <span className="ledger-label">활성 플랜 수</span>
           <div className="flex items-baseline gap-2">
@@ -207,10 +271,51 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       </section>
 
       {/* Unified Filter & Search Toolbar */}
-      <section aria-label="플랜 카테고리 및 가격대 필터" className="surface-frame p-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <section aria-label="플랜 카테고리 및 가격대 필터" className="space-y-2 md:surface-frame md:p-4 md:space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3">
+          <div className="order-1 md:order-2 flex items-center gap-2 w-full md:w-72 shrink-0">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="플랜명, 벤더, 용도 검색..."
+                aria-label="구독 플랜 검색"
+                className="w-full h-9 md:h-auto rounded-[10px] md:rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-[13px] md:text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="plans-category-panel plans-band-panel"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              className={`md:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+                filtersOpen || activeFilterCount > 0
+                  ? 'border-primary bg-signal-tint/50 text-carbon'
+                  : 'border-hairline bg-paper text-carbon hover:bg-stone-low'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-ink-variant" aria-hidden="true" />
+              <span>필터</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 tnum text-[10px] font-semibold text-paper">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
           <div
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            id="plans-category-panel"
+            className={`order-2 md:order-1 ${
+              filtersOpen
+                ? 'flex surface-frame p-3 md:border-0 md:bg-transparent md:p-0 md:rounded-none'
+                : 'hidden md:flex'
+            } flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
             role="group"
             aria-label="카테고리 필터 탭"
           >
@@ -229,24 +334,16 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
               );
             })}
           </div>
-
-          <div className="relative w-full md:w-72 shrink-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="플랜명, 벤더, 용도 검색..."
-              aria-label="구독 플랜 검색"
-              className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
-            />
-          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
+        <div
+          id="plans-band-panel"
+          className={`${
+            filtersOpen
+              ? 'flex surface-frame p-3 md:border-0 md:border-t md:bg-transparent md:p-0 md:pt-3 md:rounded-none'
+              : 'hidden md:flex md:pt-3 md:border-t'
+          } flex-wrap items-center justify-between gap-3 border-hairline`}
+        >
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="ledger-label mr-1">가격대</span>
             {bandToggleButtons.map(({ key, label }) => {
@@ -273,9 +370,19 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
             })}
           </div>
 
-          <p className="tnum text-xs text-ink-variant">
-            표시 중 <strong className="text-carbon">{filteredPlans.length}</strong>개
+          <p className="hidden md:block tnum text-xs text-ink-variant">
+            표시 중 <strong className="text-carbon">{displayedCount} / {filteredPlans.length}</strong>개
           </p>
+        </div>
+
+        {/* Mobile Compact Status Row */}
+        <div className="md:hidden px-0.5 flex items-center justify-between text-xs text-ink-variant tnum">
+          <span>
+            표시 중 <strong className="font-semibold text-carbon">{displayedCount} / {filteredPlans.length}개</strong>
+          </span>
+          <span className="font-sans">
+            카테고리: <strong className="font-semibold text-carbon">{activeTabLabel}</strong>
+          </span>
         </div>
       </section>
 
@@ -302,8 +409,8 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-          {filteredPlans.map((plan) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 items-stretch" data-plans-grid>
+          {visiblePlans.map((plan) => {
             const inCompare = compareIds.includes(plan.id);
             const isCautionOrRetired = plan.status !== 'active';
             const isFree = plan.monthlyPriceUsd === 0;
@@ -428,9 +535,21 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         </div>
       )}
 
+      {filteredPlans.length > 0 && (
+        <PaginationControls
+          displayedCount={displayedCount}
+          totalCount={filteredPlans.length}
+          remainingCount={remainingCount}
+          pageSize={pageSize}
+          onShowMore={showMore}
+          onShowAll={showAll}
+        />
+      )}
+
       {/* High-Contrast Floating Compare Dock */}
       {compareIds.length > 0 && (
         <div
+          data-compare-dock
           className="sticky bottom-5 z-20 mx-auto max-w-2xl rounded-full bg-carbon text-paper px-5 py-3 border border-outline-strong flex flex-wrap items-center justify-between gap-3"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
         >

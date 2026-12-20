@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
+import { ArrowUpDown, LayoutGrid, Search, SlidersHorizontal, Table2 } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
@@ -10,6 +10,8 @@ import {
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../shared/pricing';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { PaginationControls } from './PaginationControls';
 import { ModelLogo } from './ModelLogo';
 
 interface ModelsCatalogProps {
@@ -21,21 +23,20 @@ interface ModelsCatalogProps {
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 
-const PAGE_SIZE = 50;
-
 function hasOfficialRate(model: Model): boolean {
   const p = model.officialPricing;
   return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
 }
 
 export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
+  const defaultPresetId = presets[0]?.id ?? 'coding';
   const [modality, setModality] = useState<ModalityTab>('all');
   const [minContext, setMinContext] = useState<number>(0);
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
   const [sortBy, setSortBy] = useState<SortKey>('value-desc');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
-  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -112,19 +113,98 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
     return `${formatUsdRate(inRate)} / ${formatUsdRate(cacheRate)} / ${formatUsdRate(outRate)}`;
   };
 
+  const activeFilterCount =
+    (modality !== 'all' ? 1 : 0) +
+    (minContext > 0 ? 1 : 0) +
+    (presetId !== defaultPresetId ? 1 : 0) +
+    (sortBy !== 'value-desc' ? 1 : 0);
+
+  const paginationResetKey = `${modality}|${minContext}|${presetId}|${sortBy}|${searchQuery.trim().toLowerCase()}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(filteredModels.length, paginationResetKey);
+
   const visibleModels = useMemo(
     () => filteredModels.slice(0, visibleCount),
     [filteredModels, visibleCount]
   );
-  const remainingCount = Math.max(0, filteredModels.length - visibleModels.length);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 md:space-y-6">
       {/* Unified Filter & Sort Toolbar */}
-      <section aria-label="모델 필터 및 정렬" className="surface-frame p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section aria-label="모델 필터 및 정렬" className="space-y-2 md:surface-frame md:p-4 md:space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 md:gap-3">
+          <div className="order-1 lg:order-2 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-60 sm:flex-initial">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="모델명, 제조사 검색..."
+                  aria-label="모델 카탈로그 검색"
+                  className="w-full h-9 md:h-auto rounded-[10px] md:rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-[13px] md:text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
+                />
+              </div>
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="models-modality-panel models-options-panel"
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                className={`md:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+                  filtersOpen || activeFilterCount > 0
+                    ? 'border-primary bg-signal-tint/50 text-carbon'
+                    : 'border-hairline bg-paper text-carbon hover:bg-stone-low'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-ink-variant" aria-hidden="true" />
+                <span>필터</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 tnum text-[10px] font-semibold text-paper">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+            <div className={`${filtersOpen ? 'inline-flex' : 'hidden md:inline-flex'} self-start sm:self-auto rounded-[8px] border border-hairline bg-stone-low p-0.5 shrink-0`}>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs transition-colors ${
+                  viewMode === 'cards' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>카드</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'table'}
+                onClick={() => setViewMode('table')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs transition-colors ${
+                  viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>원장 표</span>
+              </button>
+            </div>
+          </div>
+
           <div
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            id="models-modality-panel"
+            className={`order-2 lg:order-1 ${
+              filtersOpen
+                ? 'flex surface-frame p-3 md:border-0 md:bg-transparent md:p-0 md:rounded-none'
+                : 'hidden md:flex'
+            } flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
             role="group"
             aria-label="모달리티 필터"
           >
@@ -151,46 +231,16 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               );
             })}
           </div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="모델명, 제조사 검색..."
-                aria-label="모델 카탈로그 검색"
-                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
-              />
-            </div>
-            <div className="inline-flex self-start sm:self-auto rounded-[8px] border border-hairline bg-stone-low p-0.5 shrink-0">
-              <button
-                type="button"
-                aria-pressed={viewMode === 'cards'}
-                onClick={() => setViewMode('cards')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs transition-colors ${
-                  viewMode === 'cards' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>카드</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'table'}
-                onClick={() => setViewMode('table')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs transition-colors ${
-                  viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>원장 표</span>
-              </button>
-            </div>
-          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-hairline">
+        <div
+          id="models-options-panel"
+          className={`${
+            filtersOpen
+              ? 'grid surface-frame p-3 md:border-0 md:border-t md:bg-transparent md:p-0 md:pt-3 md:rounded-none'
+              : 'hidden md:grid md:pt-3 md:border-t'
+          } grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 border-hairline`}
+        >
           <div className="space-y-1">
             <label htmlFor="min-context-select" className="ledger-label block">최소 컨텍스트 길이</label>
             <select
@@ -242,14 +292,20 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       </section>
 
-      <div className="flex items-center justify-between px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="tnum text-xs text-ink-variant">
-          검증 모델 <strong className="text-carbon">{filteredModels.length}</strong>종 · 작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+          표시 중 <strong className="text-carbon">{displayedCount} / {filteredModels.length}개</strong>
+          <span className="hidden sm:inline">
+            {' '}· 작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+          </span>
         </p>
+        <span className="sm:hidden text-xs text-ink-variant">
+          프리셋: <strong className="font-semibold text-carbon">{preset.label}</strong>
+        </span>
       </div>
 
       {viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 items-stretch" data-models-grid>
           {visibleModels.map((model) => {
             const b = breakdownOf(model);
             const cost = b.costPerTask;
@@ -491,24 +547,14 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       )}
 
-      {remainingCount > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-            className="vr-btn-primary text-xs px-4 py-2"
-          >
-            50개 더 보기 (남은 {remainingCount}종)
-          </button>
-          <button
-            type="button"
-            onClick={() => setVisibleCount(filteredModels.length)}
-            className="vr-btn-secondary text-xs px-4 py-2"
-          >
-            전체 {filteredModels.length}종 모두 보기
-          </button>
-        </div>
-      )}
+      <PaginationControls
+        displayedCount={displayedCount}
+        totalCount={filteredModels.length}
+        remainingCount={remainingCount}
+        pageSize={pageSize}
+        onShowMore={showMore}
+        onShowAll={showAll}
+      />
     </div>
   );
 }

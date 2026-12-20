@@ -8,6 +8,8 @@ import {
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import { formatUsdRate } from '../lib/format';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { PaginationControls } from './PaginationControls';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -132,9 +134,9 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const pricedCount = rows.filter((r) => r.cost !== null).length;
   const effectiveOnlyComplete = onlyComplete && completeCount > 0;
 
-  const visibleRows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     const filtered = effectiveOnlyComplete ? rows.filter(isComplete) : rows;
-    const sorted = [...filtered].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       const ma = metricForSort(a, activeSort);
       const mb = metricForSort(b, activeSort);
       if (ma !== null && mb !== null && ma !== mb) {
@@ -153,16 +155,30 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
       }
       return a.model.name.localeCompare(b.model.name);
     });
-    return sorted.slice(0, 30);
   }, [rows, activeSort, effectiveOnlyComplete]);
 
   const rankedRows = useMemo(() => {
     let rank = 0;
-    return visibleRows.map((row) => {
+    return sortedRows.map((row) => {
       const hasMetric = metricForSort(row, activeSort) !== null;
       return { row, rank: hasMetric ? ++rank : null };
     });
-  }, [visibleRows, activeSort]);
+  }, [sortedRows, activeSort]);
+
+  const paginationResetKey = `${presetId}|${tierFilter}|${sortMode}|${effectiveOnlyComplete}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(rankedRows.length, paginationResetKey);
+
+  const visibleRankedRows = useMemo(
+    () => rankedRows.slice(0, visibleCount),
+    [rankedRows, visibleCount]
+  );
 
   const tableLabels = {
     '--label-1': '"종합 점수"',
@@ -190,7 +206,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
     return min;
   }, [rankedRows]);
 
-  const plansPopulated = visibleRows.filter((r) => r.plans.length > 0).length;
+  const plansPopulated = sortedRows.filter((r) => r.plans.length > 0).length;
   const showPlansColumn = plansPopulated > 0;
 
   return (
@@ -214,12 +230,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
       {/* Unified Toolbar + Embedded Table Card */}
       <div className="surface-frame overflow-hidden">
-        <div className="bg-stone-low border-b border-hairline p-4 space-y-3">
+        <div className="bg-stone-low border-b border-hairline p-3 sm:p-4 space-y-2.5 sm:space-y-3">
           {/* Row 1: 5 Task Preset Tabs */}
           <div
             role="group"
             aria-label="작업 프리셋 선택"
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {presets.map((p) => {
               const active = presetId === p.id;
@@ -334,8 +350,8 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 <th className="px-4 py-3 ledger-label text-right w-20">비교</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline">
-              {rankedRows.map(({ row, rank }) => {
+            <tbody className="divide-y divide-hairline" data-leaderboard-rows>
+              {visibleRankedRows.map(({ row, rank }) => {
                 const m = row.model;
                 const p = m.officialPricing;
                 const isPareto = hasBenchmark && (paretoMap.get(m.id) ?? false);
@@ -408,7 +424,8 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             )}
                           </div>
                           <div className="tnum text-xs font-normal text-ink-variant truncate">
-                            {m.provider} · {m.id}
+                            {m.provider}
+                            <span className="hidden sm:inline"> · {m.id}</span>
                           </div>
                         </div>
                       </div>
@@ -427,7 +444,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             </span>
                             <span className="text-[10px] text-ink-variant">/100</span>
                           </div>
-                          <div className="relative h-1.5 w-20 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
+                          <div className="hidden sm:block relative h-1.5 w-20 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
                             <div
                               className={`absolute inset-y-0 left-0 rounded-full ${scoreBarClass}`}
                               style={{ width: `${Math.max(4, Math.min(100, Math.round(row.value)))}%` }}
@@ -441,7 +458,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       {row.intelligence === null ? (
                         <span title="벤치마크 점수 미집계" className="text-ink-variant">미집계</span>
                       ) : (
-                        <div className="inline-flex flex-col items-end">
+                        <div className="inline-flex sm:flex-col items-baseline sm:items-end gap-1 sm:gap-0">
                           <span className="font-semibold text-carbon">{row.intelligence.toFixed(1)}</span>
                           <span className="text-[10px] text-ink-variant">
                             {row.usedGeneralFallback
@@ -483,13 +500,13 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-2 w-full justify-end">
-                          <div className="relative h-2 w-16 overflow-hidden rounded-full bg-stone-low">
+                          <div className="hidden sm:block relative h-2 w-16 overflow-hidden rounded-full bg-stone-low">
                             <div
                               className={`absolute inset-y-0 left-0 rounded-full ${barColorClass}`}
                               style={{ width: `${Math.max(6, Math.min(100, Math.round(relative * 16)))}%` }}
                             />
                           </div>
-                          <span className={`w-10 text-right ${relative === 1 ? 'font-semibold text-carbon' : ''}`}>
+                          <span className={`sm:w-10 text-right ${relative === 1 ? 'font-semibold text-carbon' : ''}`}>
                             {relative.toFixed(1)}x
                           </span>
                         </div>
@@ -536,11 +553,20 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
         </div>
       </div>
 
-      {visibleRows.length === 0 && (
+      {visibleRankedRows.length === 0 && (
         <div className="surface-frame p-10 text-center">
           <p className="text-sm text-ink-variant">조건과 일치하는 검증 모델이 없습니다.</p>
         </div>
       )}
+
+      <PaginationControls
+        displayedCount={displayedCount}
+        totalCount={rankedRows.length}
+        remainingCount={remainingCount}
+        pageSize={pageSize}
+        onShowMore={showMore}
+        onShowAll={showAll}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-variant">
         <span>
