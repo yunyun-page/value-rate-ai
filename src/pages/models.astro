@@ -2,10 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
+import {
+  projectActivePlanRefs,
+  projectCatalogModels,
+  projectTaskPresets,
+} from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
-const presets = getTaskPresets();
+const plans = projectActivePlanRefs(getVerifiedPlans());
+const models = projectCatalogModels(getVerifiedModels());
+const presets = projectTaskPresets(getTaskPresets());
 ---
 
 <BaseLayout

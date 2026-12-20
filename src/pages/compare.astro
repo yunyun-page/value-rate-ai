@@ -2,9 +2,10 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getVerifiedPlans, getVerifiedModels } from '../lib/data';
 import { CompareView } from '../components/CompareView';
+import { projectCompareModels, projectComparePlans } from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
+const plans = projectComparePlans(getVerifiedPlans());
+const models = projectCompareModels(getVerifiedModels());
 ---
 
 <BaseLayout

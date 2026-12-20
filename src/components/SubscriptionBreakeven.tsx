@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Info } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type {
+  BreakevenModel,
+  BreakevenPlan,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
 import {
   breakevenForPlan,
   estimateModelApi,
@@ -9,9 +13,9 @@ import {
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
 
 interface SubscriptionBreakevenProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: BreakevenModel[];
+  plans: BreakevenPlan[];
+  presets: ProjectedTaskPreset[];
   compactPreview?: boolean;
 }
 

@@ -1,4 +1,31 @@
-import type { Model as ModelT, TaskPreset } from './schema';
+import type {
+  Model as ModelT,
+  ModelBenchmarks,
+  OfficialPricing,
+  TaskPreset,
+} from './schema';
+
+export type PricedModel = {
+  officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'>;
+};
+
+export type BatchPricedModel = {
+  officialPricing: Pick<
+    OfficialPricing,
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'batchDiscountPercent'
+  >;
+};
+
+export type BenchmarkedModel = {
+  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+};
+
+export type ValueRateModel = PricedModel & BenchmarkedModel;
+
+export type ValueRatePreset = Pick<
+  TaskPreset,
+  'id' | 'inputTokens' | 'cachedInputTokens' | 'outputTokens'
+>;
 
 /**
  * 작업 1회당 가성비(Cost per Task) 계산 유틸
@@ -24,14 +51,16 @@ export function allowedModalitiesForPreset(preset: Pick<TaskPreset, 'modality'>)
   return [preset.modality];
 }
 
-export function effectiveCachedInputRate(model: ModelT): number | null {
+export function effectiveCachedInputRate(
+  model: { officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M'> }
+): number | null {
   const official = model.officialPricing;
   if (official.inputPer1M === null) return null;
   return official.cachedInputPer1M ?? official.inputPer1M;
 }
 
 export function costPerTaskUsd(
-  model: ModelT,
+  model: PricedModel,
   task: TaskCostInput
 ): number | null {
   const p = model.officialPricing;
@@ -45,7 +74,10 @@ export function costPerTaskUsd(
   return (inputUsd + cachedUsd + outputUsd) / 1_000_000;
 }
 
-export function costPerTaskFromPreset(model: ModelT, preset: TaskPreset): number | null {
+export function costPerTaskFromPreset(
+  model: PricedModel,
+  preset: TaskCostInput
+): number | null {
   return costPerTaskUsd(model, {
     inputTokens: preset.inputTokens,
     cachedInputTokens: preset.cachedInputTokens,
@@ -57,7 +89,7 @@ export function costPerTaskFromPreset(model: ModelT, preset: TaskPreset): number
  * 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (null이면 미공개)
  */
 export function batchCostPerTaskUsd(
-  model: ModelT,
+  model: BatchPricedModel,
   task: TaskCostInput
 ): number | null {
   const base = costPerTaskUsd(model, task);
@@ -72,7 +104,7 @@ export function batchCostPerTaskUsd(
  * (runsPerMonth 가정치는 프리셋 light/heavy 중 선택)
  */
 export function monthlyApiCostUsd(
-  model: ModelT,
+  model: PricedModel,
   task: TaskCostInput,
   runsPerMonth: number
 ): number | null {
@@ -93,7 +125,7 @@ export interface PresetIntelligence {
  * 전용 벤치마크가 없으면 종합 점수로 대체하되, 대체 사실을 호출부에서 표시할 수 있게 한다.
  */
 export function intelligenceDetailForPreset(
-  model: ModelT,
+  model: BenchmarkedModel,
   presetId: string
 ): PresetIntelligence | null {
   const b = model.benchmarks;
@@ -116,7 +148,7 @@ export function intelligenceDetailForPreset(
  * 프리셋별 지능 점수 선택 매핑
  */
 export function intelligenceForPreset(
-  model: ModelT,
+  model: BenchmarkedModel,
   presetId: string
 ): number | null {
   return intelligenceDetailForPreset(model, presetId)?.score ?? null;
@@ -168,8 +200,8 @@ export function computeValueRateScore(
 }
 
 export function valueRateScoreForPreset(
-  model: ModelT,
-  preset: TaskPreset
+  model: ValueRateModel,
+  preset: ValueRatePreset
 ): number | null {
   const intelligence = intelligenceForPreset(model, preset.id);
   const cost = costPerTaskFromPreset(model, preset);
@@ -187,8 +219,8 @@ export interface ValueRateBreakdown {
 }
 
 export function valueRateBreakdownForPreset(
-  model: ModelT,
-  preset: TaskPreset
+  model: ValueRateModel,
+  preset: ValueRatePreset
 ): ValueRateBreakdown {
   const detail = intelligenceDetailForPreset(model, preset.id);
   const costPerTask = costPerTaskFromPreset(model, preset);
@@ -217,11 +249,11 @@ export function valueRateBreakdownForPreset(
  * cost <= target.cost && intelligence >= target.intelligence 이면서
  * 둘 중 하나가 엄격히 우수한 다른 모델이 없으면 isPareto true
  */
-export function markParetoOptimal(
-  models: ModelT[],
-  preset: TaskPreset,
-  costOf: (m: ModelT) => number | null,
-  intelligenceOf: (m: ModelT) => number | null
+export function markParetoOptimal<M extends Pick<ModelT, 'id'>>(
+  models: M[],
+  _preset: Pick<TaskPreset, 'id'>,
+  costOf: (m: M) => number | null,
+  intelligenceOf: (m: M) => number | null
 ): Map<string, boolean> {
   const result = new Map<string, boolean>();
   const rows = models.map((m) => ({

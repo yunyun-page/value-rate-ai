@@ -2,10 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
+import {
+  projectBreakevenModels,
+  projectBreakevenPlans,
+  projectTaskPresets,
+} from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
-const presets = getTaskPresets();
+const plans = projectBreakevenPlans(getVerifiedPlans());
+const models = projectBreakevenModels(getVerifiedModels());
+const presets = projectTaskPresets(getTaskPresets());
 ---
 
 <BaseLayout

@@ -19,8 +19,10 @@ const providerLogos = new Map([
   ['z-ai', 'zai'],
 ]);
 
+export type ModelLogoModel = Pick<Model, 'apiModelId' | 'provider'>;
+
 interface ModelLogoProps {
-  model: Model;
+  model: ModelLogoModel;
   size?: 'sm' | 'md';
   boxed?: boolean;
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Minus, Scale, Search, X } from 'lucide-react';
-import type { Model, Plan } from '../../shared/schema';
+import type { CompareModel, ComparePlan } from '../lib/island-props';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
   formatContextTokens,
@@ -15,8 +15,8 @@ import {
 } from '../lib/format';
 
 interface CompareViewProps {
-  plans: Plan[];
-  models: Model[];
+  plans: ComparePlan[];
+  models: CompareModel[];
 }
 
 type CompareType = 'plans' | 'models';
@@ -71,11 +71,11 @@ export function CompareView({ plans, models }: CompareViewProps) {
   }, [plans, models]);
 
   const selectedPlans = useMemo(
-    () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as Plan[],
+    () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as ComparePlan[],
     [planIds, plans]
   );
   const selectedModels = useMemo(
-    () => modelIds.map((id) => models.find((m) => m.id === id)).filter(Boolean) as Model[],
+    () => modelIds.map((id) => models.find((m) => m.id === id)).filter(Boolean) as CompareModel[],
     [modelIds, models]
   );
 
@@ -102,7 +102,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
 
   const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
   const CODING_COMPARE_TOTAL = 15200;
-  const codingScoreOf = (m: Model): number | null => {
+  const codingScoreOf = (m: CompareModel): number | null => {
     const perf = intelligenceForPreset(m, 'coding');
     const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
     return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
@@ -124,7 +124,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
     return vals.length ? Math.max(...vals) : null;
   }, [selectedModels]);
 
-  const planRows: { label: string; render: (p: Plan) => React.ReactNode }[] = [
+  const planRows: { label: string; render: (p: ComparePlan) => React.ReactNode }[] = [
     { label: '상태', render: (p) => STATUS_LABELS[p.status] },
     { label: '벤더', render: (p) => p.vendor },
     { label: '카테고리', render: (p) => PLAN_CATEGORY_LABELS[p.category] },
@@ -161,10 +161,10 @@ export function CompareView({ plans, models }: CompareViewProps) {
       render: (p) => `${p.includedModelIds.length}개`,
     },
     { label: '적합 작업', render: (p) => p.bestForTasks.join(' · ') },
-    { label: '공식 출처 수', render: (p) => `${p.sourceUrls.length}개` },
+    { label: '공식 출처 수', render: (p) => `${p.sourceCount}개` },
   ];
 
-  const modelRows: { label: string; render: (m: Model) => React.ReactNode }[] = [
+  const modelRows: { label: string; render: (m: CompareModel) => React.ReactNode }[] = [
     { label: '제조사', render: (m) => m.provider },
     { label: '모달리티', render: (m) => MODEL_MODALITY_LABELS[m.modality] },
     { label: '상태', render: (m) => STATUS_LABELS[m.status] },

@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type {
+  ActivePlanRef,
+  CatalogModel,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
 import {
   formatContextTokens,
   formatUsdRate,
@@ -13,9 +17,9 @@ import {
 import { ModelLogo } from './ModelLogo';
 
 interface ModelsCatalogProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: CatalogModel[];
+  plans: ActivePlanRef[];
+  presets: ProjectedTaskPreset[];
 }
 
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
@@ -23,7 +27,7 @@ type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | '
 
 const PAGE_SIZE = 50;
 
-function hasOfficialRate(model: Model): boolean {
+function hasOfficialRate(model: CatalogModel): boolean {
   const p = model.officialPricing;
   return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
 }
@@ -40,7 +44,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
   const planByModel = useMemo(() => {
-    const map = new Map<string, Plan[]>();
+    const map = new Map<string, ActivePlanRef[]>();
     for (const plan of plans.filter((p) => p.status === 'active')) {
       for (const mid of plan.includedModelIds) {
         const list = map.get(mid) ?? [];
@@ -51,7 +55,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
     return map;
   }, [plans]);
 
-  const breakdownOf = (m: Model): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
+  const breakdownOf = (m: CatalogModel): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

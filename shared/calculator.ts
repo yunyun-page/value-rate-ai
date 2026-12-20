@@ -1,8 +1,21 @@
 import type { Model, Plan, TaskPreset } from './schema';
-import { costPerTaskFromPreset } from './pricing';
+import { costPerTaskFromPreset, type PricedModel } from './pricing';
+
+export type CalculatorPreset = Pick<
+  TaskPreset,
+  'id' | 'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'modality'
+>;
+
+export type CalculatorModel = Pick<
+  Model,
+  'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier'
+> &
+  PricedModel;
+
+export type CalculatorPlan = Pick<Plan, 'id' | 'vendor' | 'name' | 'monthlyPriceUsd'>;
 
 export interface BreakevenInput {
-  preset: TaskPreset;
+  preset: CalculatorPreset;
   monthlyRuns: number;
 }
 
@@ -24,7 +37,10 @@ export interface PlanBreakeven {
   subscriptionCheaper: boolean;
 }
 
-export function estimateModelApi(models: Model[], input: BreakevenInput): ModelApiEstimate[] {
+export function estimateModelApi(
+  models: CalculatorModel[],
+  input: BreakevenInput
+): ModelApiEstimate[] {
   const out: ModelApiEstimate[] = [];
   const allowed =
     input.preset.modality === null
@@ -49,8 +65,8 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
 }
 
 export function breakevenForPlan(
-  model: Model,
-  plan: Plan,
+  model: PricedModel,
+  plan: CalculatorPlan,
   input: BreakevenInput
 ): PlanBreakeven {
   const perTask = costPerTaskFromPreset(model, input.preset);
