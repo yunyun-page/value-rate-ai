@@ -1,4 +1,16 @@
 ---
+import '@fontsource/plus-jakarta-sans/400.css';
+import '@fontsource/plus-jakarta-sans/500.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import plusJakartaSans400Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
+import plusJakartaSans600Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
+import jetbrainsMono500Woff2 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2?url';
+import jetbrainsMono600Woff2 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2?url';
 import '../styles/global.css';
 import { getVerifiedPlans, getPlanKpis } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
@@ -41,17 +53,10 @@ function isActive(href: string) {
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title} — ValueRate AI</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link
-      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-      rel="stylesheet"
-    />
+    <link rel="preload" href={plusJakartaSans400Woff2} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={plusJakartaSans600Woff2} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={jetbrainsMono500Woff2} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={jetbrainsMono600Woff2} as="font" type="font/woff2" crossorigin />
   </head>
   <body class="min-h-screen flex flex-col">
     <!-- Citrus Ledger Sticky Navigation Shell -->

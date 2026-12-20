@@ -36,7 +36,7 @@
   --radius-card: 12px;
   --radius-pill: 9999px;
 
-  /* Latin display face + Korean body face (Pretendard, loaded in BaseLayout) */
+  /* Latin display face + Korean body face (self-hosted WOFF2, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
