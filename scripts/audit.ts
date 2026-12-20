@@ -14,6 +14,7 @@ import {
   type Model,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -112,7 +113,8 @@ export async function runDocAudit(
   fetchFn: FetchFn,
   timeoutMs: number,
   offline: boolean,
-  geminiClient?: GeminiClient
+  geminiClient?: GeminiClient,
+  concurrency = DEFAULT_HTTP_CONCURRENCY
 ): Promise<{
   docCoverage: DocCoverageEntry[];
   verifiedByModel: Map<string, VerifiedDocPricing[]>;
@@ -122,110 +124,139 @@ export async function runDocAudit(
 
   const out: DocCoverageEntry[] = [];
   const verifiedByModel = new Map<string, VerifiedDocPricing[]>();
-  for (const url of DOC_AUDIT_URLS) {
-    const empty: DocCoverageEntry['checked'] = [];
-    if (offline) {
-      out.push({ url, ok: false, error: 'offline mode', checked: empty });
-      continue;
-    }
-    if (!client) {
-      out.push({ url, ok: false, error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)', checked: empty });
-      continue;
-    }
 
-    let text = '';
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let res: Response;
+  if (offline) {
+    return {
+      docCoverage: DOC_AUDIT_URLS.map((url) => ({ url, ok: false, error: 'offline mode', checked: [] })),
+      verifiedByModel,
+    };
+  }
+  if (!client) {
+    return {
+      docCoverage: DOC_AUDIT_URLS.map((url) => ({
+        url,
+        ok: false,
+        error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)',
+        checked: [],
+      })),
+      verifiedByModel,
+    };
+  }
+
+  const list = models
+    .map((m) => {
+      return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
+    })
+    .join('\n');
+
+  type DocAuditTaskResult =
+    | { url: string; ok: false; error: string }
+    | {
+        url: string;
+        ok: true;
+        text: string;
+        results: z.infer<typeof DocExtractionSchema>['results'];
+      };
+
+  const taskResults = await mapWithConcurrency<string, DocAuditTaskResult>(
+    DOC_AUDIT_URLS,
+    concurrency,
+    async (url) => {
+      let text = '';
       try {
-        res = await fetchFn(url, {
-          signal: controller.signal,
-          headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
-        });
-      } finally {
-        clearTimeout(timer);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let res: Response;
+        try {
+          res = await fetchFn(url, {
+            signal: controller.signal,
+            headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const html = await res.text();
+        text = html
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/\s+/g, ' ')
+          .slice(0, 60000);
+      } catch (err) {
+        return {
+          url,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = await res.text();
-      text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/\s+/g, ' ')
-        .slice(0, 60000);
-    } catch (err) {
-      out.push({
-        url,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-        checked: empty,
-      });
+
+      try {
+        const prompt = [
+          'You extract per-1M-token USD pricing from an official provider pricing document.',
+          'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"evidenceQuote":string|null}]}',
+          'Use null for prices not explicitly stated for that model. Never guess or convert units into token prices.',
+          'evidenceQuote must be a verbatim short quote from the document supporting the price.',
+          `Document URL: ${url}`,
+          'Models to check:',
+          list,
+          text,
+        ].join('\n');
+        const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
+        if (!parsed.ok) {
+          return { url, ok: false, error: parsed.error };
+        }
+        return { url, ok: true, text, results: parsed.data.results };
+      } catch (err) {
+        return {
+          url,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
+  for (const item of taskResults) {
+    const empty: DocCoverageEntry['checked'] = [];
+    if (!item.ok) {
+      out.push({ url: item.url, ok: false, error: item.error, checked: empty });
       continue;
     }
-
-    try {
-      const list = models
-        .map((m) => {
-          return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
-        })
-        .join('\n');
-      const prompt = [
-        'You extract per-1M-token USD pricing from an official provider pricing document.',
-        'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"evidenceQuote":string|null}]}',
-        'Use null for prices not explicitly stated for that model. Never guess or convert units into token prices.',
-        'evidenceQuote must be a verbatim short quote from the document supporting the price.',
-        `Document URL: ${url}`,
-        'Models to check:',
-        list,
-        text,
-      ].join('\n');
-      const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
-      if (!parsed.ok) {
-        out.push({ url, ok: false, error: parsed.error, checked: empty });
-        continue;
+    const { url, text, results } = item;
+    const byModel = new Map(results.map((r) => [r.modelId, r]));
+    const checked = models.map((m) => {
+      const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
+      const doc = byModel.get(m.id);
+      if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
+      const docStr =
+        doc.inputPer1M !== null || doc.outputPer1M !== null || doc.cachedInputPer1M !== null
+          ? `$${doc.inputPer1M}/$${doc.cachedInputPer1M}/$${doc.outputPer1M}`
+          : null;
+      if (
+        (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
+        !verifyEvidenceQuote(text, doc.evidenceQuote)
+      ) {
+        return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
       }
-      const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
-      const checked = models.map((m) => {
-        const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
-        const doc = byModel.get(m.id);
-        if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
-        const docStr =
-          doc.inputPer1M !== null || doc.outputPer1M !== null || doc.cachedInputPer1M !== null
-            ? `$${doc.inputPer1M}/$${doc.cachedInputPer1M}/$${doc.outputPer1M}`
-            : null;
-        if (
-          (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
-          !verifyEvidenceQuote(text, doc.evidenceQuote)
-        ) {
-          return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
-        }
-        const entry: VerifiedDocPricing = {
-          url,
-          inputPer1M: doc.inputPer1M,
-          outputPer1M: doc.outputPer1M,
-          cachedInputPer1M: doc.cachedInputPer1M,
-        };
-        const listForModel = verifiedByModel.get(m.id) ?? [];
-        listForModel.push(entry);
-        verifiedByModel.set(m.id, listForModel);
-        const mismatch =
-          (doc.inputPer1M !== null && (m.officialPricing.inputPer1M === null || Math.abs(m.officialPricing.inputPer1M - doc.inputPer1M) > 0.001)) ||
-          (doc.outputPer1M !== null && (m.officialPricing.outputPer1M === null || Math.abs(m.officialPricing.outputPer1M - doc.outputPer1M) > 0.001)) ||
-          (doc.cachedInputPer1M !== null && (m.officialPricing.cachedInputPer1M === null || Math.abs(m.officialPricing.cachedInputPer1M - doc.cachedInputPer1M) > 0.001));
-        return { modelId: m.id, verdict: mismatch ? ('mismatch' as const) : ('ok' as const), ours, doc: docStr };
-      });
-      out.push({ url, ok: true, checked });
-    } catch (err) {
-      out.push({
+      const entry: VerifiedDocPricing = {
         url,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-        checked: empty,
-      });
-    }
+        inputPer1M: doc.inputPer1M,
+        outputPer1M: doc.outputPer1M,
+        cachedInputPer1M: doc.cachedInputPer1M,
+      };
+      const listForModel = verifiedByModel.get(m.id) ?? [];
+      listForModel.push(entry);
+      verifiedByModel.set(m.id, listForModel);
+      const mismatch =
+        (doc.inputPer1M !== null && (m.officialPricing.inputPer1M === null || Math.abs(m.officialPricing.inputPer1M - doc.inputPer1M) > 0.001)) ||
+        (doc.outputPer1M !== null && (m.officialPricing.outputPer1M === null || Math.abs(m.officialPricing.outputPer1M - doc.outputPer1M) > 0.001)) ||
+        (doc.cachedInputPer1M !== null && (m.officialPricing.cachedInputPer1M === null || Math.abs(m.officialPricing.cachedInputPer1M - doc.cachedInputPer1M) > 0.001));
+      return { modelId: m.id, verdict: mismatch ? ('mismatch' as const) : ('ok' as const), ours, doc: docStr };
+    });
+    out.push({ url, ok: true, checked });
   }
   return { docCoverage: out, verifiedByModel };
 }
@@ -239,6 +270,7 @@ export interface RunAuditOptions {
   geminiClient?: GeminiClient;
   rootDir?: string;
   timeoutMs?: number;
+  concurrency?: number;
 }
 
 export async function runAudit(options: RunAuditOptions = {}): Promise<{
@@ -265,7 +297,8 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     fetchFn,
     timeoutMs,
     offline,
-    options.geminiClient
+    options.geminiClient,
+    options.concurrency ?? DEFAULT_HTTP_CONCURRENCY
   );
   for (const d of docCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });

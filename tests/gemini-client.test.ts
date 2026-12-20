@@ -162,4 +162,98 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     // Failed 503 attempts must NOT mark gemini-4-hydrogen RPD exhausted
     assert.equal(client.getUsageSummary().exhaustedModels.includes('gemini-4-hydrogen'), false);
   });
+
+  it('enforces RPM limits strictly across concurrent calls without bypassing window accounting', async () => {
+    let now = 1_000_000;
+    const sleeps: number[] = [];
+    const callTimestamps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 2, rpd: 50, tpm: 250_000 }],
+      nowFn: () => now,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+      invokeFn: async () => {
+        callTimestamps.push(now);
+        await new Promise((r) => setTimeout(r, 10));
+        return '{"ok":true}';
+      },
+    });
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, (_, i) => client.generateText('fl', `prompt-${i}`))
+    );
+    assert.ok(results.every((r) => r.ok));
+    assert.equal(callTimestamps.length, 5);
+    // Verify no 60s sliding window ever contains more than 2 calls
+    for (const ts of callTimestamps) {
+      const inWindow = callTimestamps.filter((t) => t >= ts && t < ts + 60_000).length;
+      assert.ok(inWindow <= 2, `Expected <=2 calls in 60s window starting at ${ts}, got ${inWindow}`);
+    }
+    assert.ok(sleeps.length >= 2, `Expected at least 2 RPM window sleeps, got ${sleeps.length}`);
+  });
+
+  it('enforces TPM limits strictly across concurrent calls', async () => {
+    let now = 2_000_000;
+    const sleeps: number[] = [];
+    const callTimestamps: number[] = [];
+    // Each prompt is 1400 chars => ~400 tokens; with tpm=900, at most 2 fit in one 60s window
+    const prompt = 'a'.repeat(1400);
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 15, rpd: 50, tpm: 900 }],
+      nowFn: () => now,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+      invokeFn: async () => {
+        callTimestamps.push(now);
+        await new Promise((r) => setTimeout(r, 10));
+        return '{"ok":true}';
+      },
+    });
+
+    const results = await Promise.all([
+      client.generateText('fl', prompt),
+      client.generateText('fl', prompt),
+      client.generateText('fl', prompt),
+    ]);
+    assert.ok(results.every((r) => r.ok));
+    assert.equal(callTimestamps.length, 3);
+    assert.ok(sleeps.length >= 1, 'Expected at least 1 TPM window sleep');
+    const firstWindowCalls = callTimestamps.filter((t) => t < 2_000_000 + 60_000).length;
+    assert.equal(firstWindowCalls, 2);
+  });
+
+  it('enforces RPD limits strictly across concurrent calls and falls back to next model', async () => {
+    const called: string[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [
+        { id: 'gemini-4-hydrogen', rpm: 5, rpd: 1, tpm: 250_000 },
+        { id: 'gemini-helium', rpm: 5, rpd: 2, tpm: 250_000 },
+      ],
+      sleepFn: async () => {},
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        await new Promise((r) => setTimeout(r, 15));
+        return '{"ok":true}';
+      },
+    });
+
+    const results = await Promise.all([
+      client.generateText('mid', 'one'),
+      client.generateText('mid', 'two'),
+      client.generateText('mid', 'three'),
+    ]);
+    assert.ok(results.every((r) => r.ok));
+    const hydrogenCalls = called.filter((m) => m === 'gemini-4-hydrogen').length;
+    const heliumCalls = called.filter((m) => m === 'gemini-helium').length;
+    assert.equal(hydrogenCalls, 1, `Expected hydrogen RPD=1 to cap at 1 call, got ${hydrogenCalls}`);
+    assert.equal(heliumCalls, 2, `Expected helium RPD=2 to handle remaining 2 calls, got ${heliumCalls}`);
+  });
 });
