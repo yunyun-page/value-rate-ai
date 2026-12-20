@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
 import {
   PlansDatasetSchema,
   ModelsDatasetSchema,
@@ -13,12 +14,15 @@ import {
   detectPriceJumps,
   detectPlanPriceJumps,
   evaluateReviewGate,
+  extractZipFiles,
   isDerivativeModelSlug,
   isOwnFamilyModelSlug,
   lookupBenchmarkEntry,
+  MAX_ZIP_DOWNLOAD_BYTES,
   meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
   parseEpochBenchmarkData,
+  readResponseBufferWithLimit,
   runSync,
   verifyEvidenceQuote,
   normalizeEvidenceText,
@@ -692,5 +696,282 @@ describe('dynamic 1st-party model ingestion rules', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+interface TestZipEntry {
+  name: string;
+  content: Buffer | string;
+  method?: 0 | 8;
+  spoofUncompressedSize?: number;
+  spoofCompressedSize?: number;
+  spoofLocalOffset?: number;
+}
+
+function buildTestZip(
+  entries: TestZipEntry[],
+  opts: { spoofCdOffset?: number } = {}
+): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const rawBuf = Buffer.isBuffer(entry.content)
+      ? entry.content
+      : Buffer.from(entry.content, 'utf8');
+    const method = entry.method ?? 8;
+    const compBuf = method === 8 ? deflateRawSync(rawBuf, { level: 9 }) : rawBuf;
+    const declaredCompSize = entry.spoofCompressedSize ?? compBuf.length;
+    const declaredUncompSize = entry.spoofUncompressedSize ?? rawBuf.length;
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0); // local file header signature
+    localHeader.writeUInt16LE(20, 4); // version needed
+    localHeader.writeUInt16LE(0, 6); // flags
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt32LE(declaredCompSize, 18);
+    localHeader.writeUInt32LE(declaredUncompSize, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28); // extra len
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0); // central file header signature
+    centralHeader.writeUInt16LE(20, 4); // version made by
+    centralHeader.writeUInt16LE(20, 6); // version needed
+    centralHeader.writeUInt16LE(0, 8); // flags
+    centralHeader.writeUInt16LE(method, 10);
+    centralHeader.writeUInt32LE(declaredCompSize, 20);
+    centralHeader.writeUInt32LE(declaredUncompSize, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30); // extra len
+    centralHeader.writeUInt16LE(0, 32); // comment len
+    centralHeader.writeUInt32LE(entry.spoofLocalOffset ?? offset, 42);
+
+    localParts.push(localHeader, nameBuf, compBuf);
+    centralParts.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + compBuf.length;
+  }
+
+  const cdBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // EOCD signature
+  eocd.writeUInt16LE(entries.length, 8); // entries on this disk
+  eocd.writeUInt16LE(entries.length, 10); // total entries
+  eocd.writeUInt32LE(cdBuf.length, 12); // central directory size
+  eocd.writeUInt32LE(opts.spoofCdOffset ?? offset, 16); // central directory offset
+  eocd.writeUInt16LE(0, 20); // comment len
+
+  return Buffer.concat([...localParts, cdBuf, eocd]);
+}
+
+describe('ZIP extraction & decompression limits', () => {
+  it('extracts wanted files from a normal small ZIP archive (deflated and stored)', () => {
+    const zipBuf = buildTestZip([
+      {
+        name: 'epoch_capabilities_index/eci_scores.csv',
+        content: 'Model,Display name,eci\nTestModel,TestModel,160\n',
+        method: 8,
+      },
+      {
+        name: 'epoch_capabilities_index/processed_data_for_eci.csv',
+        content: 'model_id,benchmark_id,performance\nm1,b1,0.9\n',
+        method: 0,
+      },
+      {
+        name: 'ignored.txt',
+        content: 'should not be extracted',
+        method: 8,
+      },
+    ]);
+
+    const extracted = extractZipFiles(zipBuf, [
+      'epoch_capabilities_index/eci_scores.csv',
+      'epoch_capabilities_index/processed_data_for_eci.csv',
+    ]);
+    assert.equal(
+      extracted['epoch_capabilities_index/eci_scores.csv'],
+      'Model,Display name,eci\nTestModel,TestModel,160\n'
+    );
+    assert.equal(
+      extracted['epoch_capabilities_index/processed_data_for_eci.csv'],
+      'model_id,benchmark_id,performance\nm1,b1,0.9\n'
+    );
+    assert.equal(extracted['ignored.txt'], undefined);
+  });
+
+  it('rejects a highly compressed ZIP bomb (both honest and spoofed header) and isolates failure in runSync', async () => {
+    const targetBytes = 80 * 1024 * 1024;
+    const rawPayload = Buffer.alloc(targetBytes, 0x41);
+    const bombZip = buildTestZip([
+      {
+        name: 'epoch_capabilities_index/eci_scores.csv',
+        content: rawPayload,
+        method: 8,
+      },
+    ]);
+    // Verify compressed archive is small (~81 KB)
+    assert.ok(bombZip.length < 200 * 1024);
+
+    assert.throws(
+      () => extractZipFiles(bombZip, ['epoch_capabilities_index/eci_scores.csv']),
+      /exceeds.*limit/i
+    );
+
+    // Spoofed small uncompressedSize header must still be caught by inflateRawSync maxOutputLength
+    const spoofedBombZip = buildTestZip([
+      {
+        name: 'epoch_capabilities_index/eci_scores.csv',
+        content: rawPayload,
+        method: 8,
+        spoofUncompressedSize: 16,
+      },
+    ]);
+    assert.throws(
+      () => extractZipFiles(spoofedBombZip, ['epoch_capabilities_index/eci_scores.csv']),
+      /exceeds.*limit/i
+    );
+
+    // Verify runSync isolates the error under tier1-epoch-benchmarks without mutating existing models
+    const beforeModels = clone(models);
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('epoch.ai/data/benchmark_data.zip')) {
+        return new Response(new Uint8Array(spoofedBombZip), { status: 200 });
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: clone(models),
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.deepEqual(outModels, beforeModels);
+    const epochFailure = report.failures.find((f) => f.source === 'tier1-epoch-benchmarks');
+    assert.ok(epochFailure, 'Expected tier1-epoch-benchmarks failure to be recorded');
+    assert.match(epochFailure.error, /exceeds.*limit/i);
+  });
+
+  it('enforces cumulative total extraction cap and stored entry cap', () => {
+    const zipBuf = buildTestZip([
+      { name: 'a.csv', content: Buffer.alloc(600, 0x61), method: 8 },
+      { name: 'b.csv', content: Buffer.alloc(600, 0x62), method: 8 },
+    ]);
+    assert.throws(
+      () => extractZipFiles(zipBuf, ['a.csv', 'b.csv'], { maxEntryBytes: 1000, maxTotalBytes: 1000 }),
+      /exceeds.*limit/i
+    );
+
+    // Exact cap on first entry leaves 0 remaining bytes for second entry
+    const exactZip = buildTestZip([
+      { name: 'a.csv', content: Buffer.alloc(500, 0x61), method: 8 },
+      { name: 'b.csv', content: Buffer.alloc(10, 0x62), method: 8, spoofUncompressedSize: 0 },
+    ]);
+    assert.throws(
+      () => extractZipFiles(exactZip, ['a.csv', 'b.csv'], { maxEntryBytes: 500, maxTotalBytes: 500 }),
+      /exceeds.*limit/i
+    );
+
+    // Stored entry (method 0) with spoofed small uncompressedSize exceeding cap
+    const storedZip = buildTestZip([
+      { name: 'stored.csv', content: Buffer.alloc(1024, 0x78), method: 0, spoofUncompressedSize: 10 },
+    ]);
+    assert.throws(
+      () => extractZipFiles(storedZip, ['stored.csv'], { maxEntryBytes: 512, maxTotalBytes: 1024 }),
+      /exceeds.*limit/i
+    );
+  });
+
+  it('rejects malformed ZIP archives with out-of-bounds localOffset, cdOffset, or compSize', () => {
+    const badLocalOffsetZip = buildTestZip([
+      {
+        name: 'epoch_capabilities_index/eci_scores.csv',
+        content: 'a,b,c\n',
+        method: 8,
+        spoofLocalOffset: 999999,
+      },
+    ]);
+    assert.throws(
+      () => extractZipFiles(badLocalOffsetZip, ['epoch_capabilities_index/eci_scores.csv']),
+      /out of bounds/i
+    );
+
+    const badCdOffsetZip = buildTestZip(
+      [{ name: 'a.csv', content: 'x', method: 8 }],
+      { spoofCdOffset: 999999 }
+    );
+    assert.throws(() => extractZipFiles(badCdOffsetZip, ['a.csv']), /out of bounds/i);
+
+    const badCompSizeZip = buildTestZip([
+      {
+        name: 'a.csv',
+        content: 'hello',
+        method: 8,
+        spoofCompressedSize: 999999,
+      },
+    ]);
+    assert.throws(() => extractZipFiles(badCompSizeZip, ['a.csv']), /exceeds archive bounds/i);
+  });
+
+  it('bounds ZIP download size via Content-Length and incremental streaming', async () => {
+    const oversizedHeaderRes = new Response('small', {
+      status: 200,
+      headers: { 'content-length': String(MAX_ZIP_DOWNLOAD_BYTES + 1) },
+    });
+    await assert.rejects(
+      () => readResponseBufferWithLimit(oversizedHeaderRes, MAX_ZIP_DOWNLOAD_BYTES),
+      /Content-Length.*exceeds limit/i
+    );
+
+    // Streaming response without Content-Length exceeding cap
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(600));
+        controller.enqueue(new Uint8Array(600));
+        controller.close();
+      },
+    });
+    const streamingRes = new Response(stream, { status: 200 });
+    await assert.rejects(
+      () => readResponseBufferWithLimit(streamingRes, 1000),
+      /response size exceeds limit/i
+    );
+
+    // Verify runSync records oversized Content-Length download as tier1-epoch-benchmarks failure
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('epoch.ai/data/benchmark_data.zip')) {
+        return new Response('x', {
+          status: 200,
+          headers: { 'content-length': String(MAX_ZIP_DOWNLOAD_BYTES + 1024) },
+        });
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: clone(models),
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    const epochFailure = report.failures.find((f) => f.source === 'tier1-epoch-benchmarks');
+    assert.ok(epochFailure);
+    assert.match(epochFailure.error, /exceeds limit/i);
   });
 });
