@@ -7,7 +7,14 @@ import {
   markParetoOptimal,
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
-import { formatUsdRate } from '../lib/format';
+import {
+  formatProvenanceSources,
+  formatUsdRate,
+  formatUtcDate,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_SHORT_LABELS,
+} from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -407,8 +414,14 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                               </span>
                             )}
                           </div>
-                          <div className="tnum text-xs font-normal text-ink-variant truncate">
-                            {m.provider} · {m.id}
+                          <div className="tnum text-xs font-normal text-ink-variant flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="truncate">{m.provider} · {m.id}</span>
+                            <span
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
+                              title={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
+                            >
+                              {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
+                            </span>
                           </div>
                         </div>
                       </div>

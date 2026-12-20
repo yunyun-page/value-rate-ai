@@ -22,7 +22,16 @@
       "cachedInputPer1M": 0.002,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "1M Context",
@@ -62,6 +71,14 @@
       "batchDiscountPercent": null,
       "unitNote": "1M 토큰 기준 공식 API 단가"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-20T03:32:11Z"
+    },
     "highlights": [
       "SWE 에이전트 특화",
       "캐시 $0.04/1M",
@@ -99,6 +116,14 @@
       "batchDiscountPercent": null,
       "unitNote": "프론티어 추론 모델의 이코노미 서빙 티어"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-10T02:14:09Z"
+    },
     "highlights": [
       "프론티어급 심층 추론",
       "고가 모델 대비 75% 절감",
@@ -134,7 +159,15 @@
       "cachedInputPer1M": 0.014,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -174,6 +207,14 @@
       "batchDiscountPercent": null,
       "unitNote": "공식 Context Caching 히트 시 입력 $0.06/1M"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-20T03:32:11Z"
+    },
     "highlights": [
       "알고리즘·디버깅 강점",
       "캐시 히트 80% 절감",
@@ -211,6 +252,15 @@
       "batchDiscountPercent": null,
       "unitNote": "자동 실측 정정 (audit 2026-12-09): 복수 0% 카탈로그 교차합치 단가"
     },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-09T16:17:57Z"
+    },
     "highlights": [
       "1M 초장문 컨텍스트",
       "모노레포 전체 분석",
@@ -247,6 +297,15 @@
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
       "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "1M Context 초저가",
@@ -286,6 +345,14 @@
       "batchDiscountPercent": null,
       "unitNote": "오디오·텍스트 토큰 환산 기준 공식 단가"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-10T02:14:09Z"
+    },
     "highlights": [
       "다국어 화자 분리 STT",
       "전문 기술 용어 인식",
@@ -324,6 +391,14 @@
       "batchDiscountPercent": null,
       "unitNote": "초경량 실시간 보이스 에이전트용 오디오 토큰 단가"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-10T02:14:09Z"
+    },
     "highlights": [
       "실시간 음성 명령 STT",
       "$0.12 초저비용",
@@ -360,7 +435,15 @@
       "cachedInputPer1M": 0.15,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "대화형 이미지 생성·편집",
@@ -400,6 +483,15 @@
       "batchDiscountPercent": null,
       "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
     },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-10T02:09:58Z"
+    },
     "highlights": [
       "3s–15s 비디오 생성·편집",
       "첫/끝 프레임 전환",
@@ -436,7 +528,16 @@
       "cachedInputPer1M": 0.01,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -473,7 +574,16 @@
       "cachedInputPer1M": 0.5,
       "longContextThreshold": 272000,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "GPT-5.6 플래그십 모델",
@@ -512,6 +622,14 @@
       "batchDiscountPercent": 50,
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-20T10:44:40Z"
+    },
     "highlights": [
       "추론 모델",
       "105만 토큰 컨텍스트",
@@ -549,6 +667,14 @@
       "batchDiscountPercent": 50,
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-20T10:44:40Z"
+    },
     "highlights": [
       "추론 모델",
       "105만 토큰 컨텍스트",
@@ -584,7 +710,16 @@
       "cachedInputPer1M": 0.05,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "시각적 추론 및 컴퓨터 제어",
@@ -621,7 +756,15 @@
       "cachedInputPer1M": 0.4,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "추론 모델",
@@ -658,7 +801,15 @@
       "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "추론 모델",
@@ -697,6 +848,14 @@
       "batchDiscountPercent": 50,
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
+    "pricingProvenance": {
+      "tier": "static-seed",
+      "sources": [
+        "static-seed"
+      ],
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-20T10:44:40Z"
+    },
     "highlights": [
       "105만 토큰 컨텍스트",
       "추론 모델",
@@ -732,7 +891,15 @@
       "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "추론형 모델",
@@ -769,7 +936,16 @@
       "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:44:40Z"
     },
     "highlights": [
       "추론 기능 지원",
@@ -806,7 +982,16 @@
       "cachedInputPer1M": 0.01,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -842,7 +1027,16 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -878,7 +1072,16 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -914,7 +1117,15 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -950,7 +1161,16 @@
       "cachedInputPer1M": 0.5,
       "longContextThreshold": 200000,
       "batchDiscountPercent": 20,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "공식 카탈로그 등재",
@@ -986,7 +1206,16 @@
       "cachedInputPer1M": 0.15,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 170.5",
@@ -1024,7 +1253,16 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 169.1",
@@ -1062,7 +1300,16 @@
       "cachedInputPer1M": 0.075,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 165.8",
@@ -1100,7 +1347,16 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 166.5",
@@ -1138,7 +1394,15 @@
       "cachedInputPer1M": 0.025,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "Epoch ECI 160.4",
@@ -1176,7 +1440,15 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "Epoch ECI 161.4",
@@ -1214,7 +1486,16 @@
       "cachedInputPer1M": 0.26,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "Epoch ECI 157.2",
@@ -1252,7 +1533,16 @@
       "cachedInputPer1M": 0.25,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "Epoch ECI 156.0",
@@ -1290,7 +1580,15 @@
       "cachedInputPer1M": 0.022,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
       "Epoch ECI 155.9",
@@ -1328,7 +1626,16 @@
       "cachedInputPer1M": 0.1,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 168.3",
@@ -1366,7 +1673,16 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 163.6",
@@ -1404,7 +1720,16 @@
       "cachedInputPer1M": 1,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 169.1",
@@ -1442,7 +1767,16 @@
       "cachedInputPer1M": 0.25,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 166.4",
@@ -1480,14 +1814,23 @@
       "cachedInputPer1M": 0.075,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "신규 공식 출시",
       "추론 지원",
       "1049K Context"
     ],
-    "summary": "Gemini Helium. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Gemini Helium. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
@@ -1517,7 +1860,15 @@
       "cachedInputPer1M": 0.15,
       "longContextThreshold": null,
       "batchDiscountPercent": 50,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 158.9",
@@ -1555,7 +1906,15 @@
       "cachedInputPer1M": 0.003,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 154.3",
@@ -1593,7 +1952,16 @@
       "cachedInputPer1M": 0.071,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 159.9",
@@ -1631,7 +1999,15 @@
       "cachedInputPer1M": 0.003,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 151.3",
@@ -1669,7 +2045,16 @@
       "cachedInputPer1M": 0.15,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 158.3",
@@ -1707,7 +2092,16 @@
       "cachedInputPer1M": 0.004,
       "longContextThreshold": 200000,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
       "Epoch ECI 158.3",
@@ -1745,7 +2139,16 @@
       "cachedInputPer1M": 0.07,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 153.0",
@@ -1783,14 +2186,22 @@
       "cachedInputPer1M": 0.0125,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "신규 공식 출시",
       "추론 지원",
       "1049K Context"
     ],
-    "summary": "Mistral 5 Nano. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Mistral 5 Nano. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing"
@@ -1820,7 +2231,15 @@
       "cachedInputPer1M": 0.2,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "models.dev 공식 스펙 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "models.dev"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 161.1",
@@ -1858,14 +2277,22 @@
       "cachedInputPer1M": 0.04,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "신규 공식 출시",
       "추론 지원",
       "1049K Context"
     ],
-    "summary": "Muse Glimmer 1.5. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Muse Glimmer 1.5. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.meta.com"
@@ -1895,7 +2322,15 @@
       "cachedInputPer1M": 0.15,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "openrouter"
+      ],
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
       "Epoch ECI 155.6",

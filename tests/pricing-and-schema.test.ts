@@ -5,10 +5,18 @@ import { resolve } from 'node:path';
 import {
   PlanSchema,
   PlansDatasetSchema,
+  ModelSchema,
   ModelsDatasetSchema,
+  PricingProvenanceSchema,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
 } from '../shared/schema.ts';
+import {
+  buildCatalogProvenance,
+  buildFirstPartyDocProvenance,
+  classifyLegacyPricingProvenance,
+  summarizePricingProvenance,
+} from '../shared/provenance.ts';
 import {
   allowedModalitiesForPreset,
   computeCostEfficiencyScore,
@@ -191,5 +199,101 @@ describe('formatUsdRate precision & UI formatting', () => {
       { text: ':free', isCode: true },
       { text: ' 모델', isCode: false },
     ]);
+  });
+});
+
+describe('pricing provenance schema & classification', () => {
+  it('requires explicit pricingProvenance on every model and enforces tier invariants', () => {
+    assert.equal(models.length, 51);
+    const counts = summarizePricingProvenance(models);
+    assert.equal(counts.total, 51);
+    assert.equal(counts['first-party-doc'], 0);
+    assert.equal(counts['multi-catalog'], 27);
+    assert.equal(counts['single-catalog'], 16);
+    assert.equal(counts['static-seed'], 8);
+
+    // Missing pricingProvenance must fail ModelSchema
+    const missingProv = JSON.parse(JSON.stringify(models[0]));
+    delete missingProv.pricingProvenance;
+    assert.equal(ModelSchema.safeParse(missingProv).success, false);
+
+    // first-party-doc must reject third-party catalog URLs and null
+    assert.equal(
+      PricingProvenanceSchema.safeParse({
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-20T00:00:00Z',
+      }).success,
+      false
+    );
+    assert.equal(
+      PricingProvenanceSchema.safeParse({
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: null,
+        verifiedAt: '2026-12-20T00:00:00Z',
+      }).success,
+      false
+    );
+    assert.equal(
+      PricingProvenanceSchema.safeParse(
+        buildFirstPartyDocProvenance('https://ai.google.dev/gemini-api/docs/pricing', '2026-12-20T00:00:00Z')
+      ).success,
+      true
+    );
+
+    // multi-catalog requires at least 2 sources
+    assert.equal(
+      PricingProvenanceSchema.safeParse({
+        tier: 'multi-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-20T00:00:00Z',
+      }).success,
+      false
+    );
+    assert.equal(
+      PricingProvenanceSchema.safeParse(
+        buildCatalogProvenance(['models.dev', 'openrouter'], '2026-12-20T00:00:00Z').provenance
+      ).success,
+      true
+    );
+  });
+
+  it('classifies legacy unitNotes into explicit provenance tiers without labeling models.dev as first-party', () => {
+    const ts = '2026-12-20T00:00:00Z';
+    const multi = classifyLegacyPricingProvenance(
+      '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가',
+      ts
+    );
+    assert.equal(multi.provenance.tier, 'multi-catalog');
+    assert.deepEqual(multi.provenance.sources, ['models.dev', 'openrouter']);
+    assert.equal(multi.provenance.pricingSourceUrl, 'https://models.dev/api.json');
+    assert.equal(multi.normalizedUnitNote?.includes('1차 공식 스펙'), false);
+
+    const singleMd = classifyLegacyPricingProvenance('models.dev 공식 스펙 동기화 단가', ts);
+    assert.equal(singleMd.provenance.tier, 'single-catalog');
+    assert.deepEqual(singleMd.provenance.sources, ['models.dev']);
+    assert.equal(singleMd.provenance.pricingSourceUrl, 'https://models.dev/api.json');
+    assert.equal(singleMd.normalizedUnitNote?.includes('공식 스펙'), false);
+
+    const singleOr = classifyLegacyPricingProvenance('OpenRouter 0% 패스스루 카탈로그 동기화 단가', ts);
+    assert.equal(singleOr.provenance.tier, 'single-catalog');
+    assert.deepEqual(singleOr.provenance.sources, ['openrouter']);
+    assert.equal(singleOr.provenance.pricingSourceUrl, 'https://openrouter.ai/api/v1/models');
+
+    const seed = classifyLegacyPricingProvenance('1M 토큰 기준 공식 API 단가', ts);
+    assert.equal(seed.provenance.tier, 'static-seed');
+    assert.deepEqual(seed.provenance.sources, ['static-seed']);
+    assert.equal(seed.provenance.pricingSourceUrl, null);
+
+    const doc = classifyLegacyPricingProvenance(
+      '1차 공식 문서 LLM 추출 단가 (인용 검증)',
+      ts,
+      'https://platform.openai.com/docs/pricing'
+    );
+    assert.equal(doc.provenance.tier, 'first-party-doc');
+    assert.equal(doc.provenance.pricingSourceUrl, 'https://platform.openai.com/docs/pricing');
   });
 });

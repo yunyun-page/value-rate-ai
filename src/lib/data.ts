@@ -12,6 +12,10 @@ import {
   type Plan,
   type TaskPreset,
 } from '../../shared/schema';
+import {
+  summarizePricingProvenance,
+  type ProvenanceCounts,
+} from '../../shared/provenance';
 
 export function getVerifiedPlans(): Plan[] {
   return PlansDatasetSchema.parse(plansJson);
@@ -29,6 +33,10 @@ export function getVerifiedBriefings(): Briefing[] {
 
 export function getTaskPresets(): TaskPreset[] {
   return TaskPresetsDatasetSchema.parse(taskPresetsJson);
+}
+
+export function getModelProvenanceSummary(models: Model[]): ProvenanceCounts {
+  return summarizePricingProvenance(models);
 }
 
 export function getPlanKpis(plans: Plan[]) {

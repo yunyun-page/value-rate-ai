@@ -6,6 +6,10 @@ import {
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
 } from '../shared/schema';
+import {
+  formatProvenanceSummaryLine,
+  summarizePricingProvenance,
+} from '../shared/provenance';
 
 export function loadAndValidateDatasets(rootDir = process.cwd()) {
   const plansRaw = JSON.parse(
@@ -97,7 +101,9 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
 
 if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
   const { plans, models, briefings, presets } = loadAndValidateDatasets();
+  const provenanceSummary = formatProvenanceSummaryLine(summarizePricingProvenance(models));
   console.log(
-    `[OK] Zod 1차 공식 출처 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
+    `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
   );
+  console.log(`[OK] ${provenanceSummary}`);
 }

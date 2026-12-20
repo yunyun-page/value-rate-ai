@@ -13,6 +13,7 @@ import {
   ModelsDatasetSchema,
   type Model,
 } from '../shared/schema';
+import { buildFirstPartyDocProvenance } from '../shared/provenance';
 import { verifyEvidenceQuote } from '../shared/evidence';
 import { GeminiClient } from './gemini-client';
 
@@ -290,6 +291,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     const p = model.officialPricing;
     let modelChanged = false;
     const fields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
+    const hasVerifiedDocPrice = fields.some((field) => chosen[field] !== null);
     for (const field of fields) {
       const docVal = chosen[field];
       const curVal = p[field];
@@ -302,9 +304,18 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
         }
       }
     }
-    if (modelChanged) {
+    if (
+      fix &&
+      !offline &&
+      hasVerifiedDocPrice &&
+      (modelChanged ||
+        model.pricingProvenance.tier !== 'first-party-doc' ||
+        model.pricingProvenance.pricingSourceUrl !== chosen.url)
+    ) {
+      model.pricingProvenance = buildFirstPartyDocProvenance(chosen.url, nowIso);
       model.lastVerifiedAt = nowIso;
       p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+      modelChanged = true;
       fixedAny = true;
     }
     results.push({
