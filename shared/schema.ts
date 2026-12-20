@@ -271,6 +271,7 @@ export type TaskPreset = z.infer<typeof TaskPresetSchema>;
 
 export const BriefingTypeSchema = z.enum([
   'price-drop',
+  'price-increase',
   'new-model',
   'plan-price-change',
   'quota-change',

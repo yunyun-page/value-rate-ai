@@ -127,6 +127,7 @@ export const STATUS_LABELS: Record<RecordStatus, string> = {
 
 export const BRIEFING_TYPE_LABELS: Record<BriefingType, string> = {
   'price-drop': '가격 인하',
+  'price-increase': '가격 인상',
   'new-model': '신규 모델 출시',
   'plan-price-change': '구독료 변동',
   'quota-change': '한도 · 정책 변경',
