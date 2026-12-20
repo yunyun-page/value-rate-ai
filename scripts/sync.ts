@@ -26,10 +26,14 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema';
-import { verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
-export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
+export {
+  createEvidenceQuoteVerifier,
+  normalizeEvidenceText,
+  verifyEvidenceQuote,
+} from '../shared/evidence';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -1774,9 +1778,10 @@ async function runTier1Models(
     fingerprints[url] = res.pendingFingerprint;
     fingerprintChanged = true;
 
+    const verifyQuote = createEvidenceQuoteVerifier(text);
     let anyVerified = false;
     for (const entry of parsed.data.results) {
-      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
+      if (!entry.evidenceQuote || !verifyQuote(entry.evidenceQuote)) continue;
       anyVerified = true;
       const entryKey = normalizeBenchmarkKey(entry.modelId);
       const exactTarget = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
@@ -1877,6 +1882,15 @@ async function runTier2Plans(
   }
 
   const pageMap = new Map(changedPages.map((p) => [p.url, p]));
+  const verifierByUrl = new Map<string, (quote: string | null) => boolean>();
+  const getPageVerifier = (url: string, text: string) => {
+    let verifier = verifierByUrl.get(url);
+    if (!verifier) {
+      verifier = createEvidenceQuoteVerifier(text);
+      verifierByUrl.set(url, verifier);
+    }
+    return verifier;
+  };
   const plansByUrl = new Map<string, Plan[]>();
   for (const p of changedPages) {
     plansByUrl.set(
@@ -1916,7 +1930,7 @@ async function runTier2Plans(
       const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seenUrls.add(item.url);
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote);
+      const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||

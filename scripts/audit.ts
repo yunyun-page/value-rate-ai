@@ -13,7 +13,7 @@ import {
   ModelsDatasetSchema,
   type Model,
 } from '../shared/schema';
-import { verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -187,6 +187,7 @@ export async function runDocAudit(
         out.push({ url, ok: false, error: parsed.error, checked: empty });
         continue;
       }
+      const verifyQuote = createEvidenceQuoteVerifier(text);
       const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
       const checked = models.map((m) => {
         const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
@@ -198,7 +199,7 @@ export async function runDocAudit(
             : null;
         if (
           (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
-          !verifyEvidenceQuote(text, doc.evidenceQuote)
+          !verifyQuote(doc.evidenceQuote)
         ) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }
