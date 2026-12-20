@@ -6,6 +6,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { Plan } from '../../shared/schema';
+import { planPriceBand } from '../../shared/pricing';
 import {
   formatMonthlyUsd,
   formatUtcTimestamp,
@@ -49,15 +50,6 @@ const PILL_TABS: { id: TabFilter; label: string }[] = [
   { id: 'multimodal', label: PLAN_CATEGORY_LABELS.multimodal },
   { id: 'team', label: PLAN_CATEGORY_LABELS.team },
 ];
-
-const priceBand = (p: Plan): 'free' | 'budget' | 'standard' | 'power' | null => {
-  const m = p.monthlyPriceUsd;
-  if (m === 0) return 'free';
-  if (m > 0 && m <= 15) return 'budget';
-  if (m > 15 && m <= 40) return 'standard';
-  if (m >= 100 && m <= 200) return 'power';
-  return null;
-};
 
 export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
@@ -114,7 +106,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       const anyBand =
         bands.free || bands.budget || bands.standard || bands.power;
       if (anyBand) {
-        const band = priceBand(plan);
+        const band = planPriceBand(plan.monthlyPriceUsd);
         const inBand =
           (bands.free && band === 'free') ||
           (bands.budget && band === 'budget') ||
@@ -142,8 +134,8 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   const bandToggleButtons: { key: keyof BandFilter; label: string }[] = [
     { key: 'free', label: '$0 무료' },
     { key: 'budget', label: '$1–$15' },
-    { key: 'standard', label: '$16–$40' },
-    { key: 'power', label: '$100–$200' },
+    { key: 'standard', label: '$16–$99' },
+    { key: 'power', label: '$100+' },
     {
       key: 'includeCautionRetired',
       label: `종료·주의 포함 (${kpis.cautionOrRetiredCount})`,

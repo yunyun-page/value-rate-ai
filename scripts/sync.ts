@@ -27,6 +27,7 @@ import {
   type Plan,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { normalizeProviderName } from '../shared/providers';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
 export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
@@ -1418,7 +1419,7 @@ async function runStructuredPricingCatalogs(
       id: modelId,
       apiModelId: targetId,
       name: displayName,
-      provider: canonicalProvider,
+      provider: normalizeProviderName(canonicalProvider),
       modality: 'text',
       status: 'active',
       performanceTier: inferTier(epochHit?.general ?? null, pricing.inputPer1M),

@@ -9,6 +9,22 @@ import type { Model as ModelT, TaskPreset } from './schema';
  * 공식 단가가 하나라도 null(미공개)이면 null을 반환하며 UI에서는 미공개로 표기한다 (추측 금지).
  */
 
+export type PlanPriceBand = 'free' | 'budget' | 'standard' | 'power';
+
+/**
+ * 월 구독료(USD)를 빈틈없는 4개 가격대 구간으로 분류한다.
+ * - free: $0
+ * - budget: $1–$15
+ * - standard: $16–$99
+ * - power: $100+
+ */
+export function planPriceBand(monthlyPriceUsd: number): PlanPriceBand {
+  if (monthlyPriceUsd <= 0) return 'free';
+  if (monthlyPriceUsd <= 15) return 'budget';
+  if (monthlyPriceUsd < 100) return 'standard';
+  return 'power';
+}
+
 export interface TaskCostInput {
   inputTokens: number;
   cachedInputTokens: number;

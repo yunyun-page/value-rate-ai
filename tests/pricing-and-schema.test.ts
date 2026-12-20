@@ -16,8 +16,10 @@ import {
   costPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
+  planPriceBand,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
+import { CANONICAL_PROVIDER_NAMES, normalizeProviderName } from '../shared/providers.ts';
 import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -191,5 +193,86 @@ describe('formatUsdRate precision & UI formatting', () => {
       { text: ':free', isCode: true },
       { text: ' 모델', isCode: false },
     ]);
+  });
+});
+
+describe('canonical provider normalization', () => {
+  it('maps all known slugs and display variants to 12 canonical names', () => {
+    const expectedMappings: [string, string][] = [
+      ['openai', 'OpenAI'],
+      ['anthropic', 'Anthropic'],
+      ['google', 'Google DeepMind'],
+      ['google deepmind', 'Google DeepMind'],
+      ['meta', 'Meta AI'],
+      ['meta ai', 'Meta AI'],
+      ['mistral', 'Mistral'],
+      ['mistralai', 'Mistral'],
+      ['alibaba', 'Qwen'],
+      ['qwen', 'Qwen'],
+      ['cohere', 'Cohere'],
+      ['zai', 'Z.ai'],
+      ['z-ai', 'Z.ai'],
+      ['z.ai', 'Z.ai'],
+      ['deepseek', 'DeepSeek'],
+      ['minimax', 'MiniMax'],
+      ['moonshot', 'Moonshot'],
+      ['moonshotai', 'Moonshot'],
+      ['xai', 'xAI'],
+      ['x-ai', 'xAI'],
+    ];
+
+    for (const [raw, expected] of expectedMappings) {
+      assert.equal(normalizeProviderName(raw), expected, `raw=${raw}`);
+      assert.equal(normalizeProviderName(`  ${raw.toUpperCase()}  `), expected, `padded=${raw}`);
+    }
+
+    const canonicalSet = new Set(Object.values(CANONICAL_PROVIDER_NAMES));
+    assert.equal(canonicalSet.size, 12);
+
+    // Unknown future providers are trimmed and preserved without throwing
+    assert.equal(normalizeProviderName('  FutureLab AI  '), 'FutureLab AI');
+    assert.equal(normalizeProviderName('constructor'), 'constructor');
+  });
+
+  it('every model in data/models.json uses a canonical provider name', () => {
+    const canonicalSet = new Set(Object.values(CANONICAL_PROVIDER_NAMES));
+    const distinctProviders = new Set<string>();
+    for (const m of models) {
+      assert.ok(
+        canonicalSet.has(m.provider),
+        `model ${m.id} has non-canonical provider "${m.provider}"`
+      );
+      assert.equal(normalizeProviderName(m.provider), m.provider, m.id);
+      distinctProviders.add(m.provider);
+    }
+    assert.equal(distinctProviders.size, 12);
+  });
+});
+
+describe('contiguous plan price bands', () => {
+  it('classifies boundary and high-tier prices without gaps', () => {
+    assert.equal(planPriceBand(0), 'free');
+    assert.equal(planPriceBand(15), 'budget');
+    assert.equal(planPriceBand(41), 'standard');
+    assert.equal(planPriceBand(99), 'standard');
+    assert.equal(planPriceBand(100), 'power');
+    assert.equal(planPriceBand(200), 'power');
+    assert.equal(planPriceBand(500), 'power');
+  });
+
+  it('covers all active plans in data/plans.json including chatgpt-pro-500', () => {
+    const activePlans = plans.filter((p) => p.status === 'active');
+    assert.equal(activePlans.length, 19);
+
+    const counts = { free: 0, budget: 0, standard: 0, power: 0 };
+    for (const p of activePlans) {
+      const band = planPriceBand(p.monthlyPriceUsd);
+      counts[band] += 1;
+    }
+
+    assert.equal(counts.free + counts.budget + counts.standard + counts.power, activePlans.length);
+    const pro500 = activePlans.find((p) => p.id === 'chatgpt-pro-500');
+    assert.ok(pro500, 'chatgpt-pro-500 should exist in active plans');
+    assert.equal(planPriceBand(pro500.monthlyPriceUsd), 'power');
   });
 });
