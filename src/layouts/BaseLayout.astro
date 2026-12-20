@@ -82,7 +82,6 @@ function isActive(href: string) {
             href="/"
             draggable="false"
             class="flex shrink-0 select-none whitespace-nowrap items-center gap-2 sm:gap-2.5 group focus-visible:outline-primary"
-            aria-label="ValueRate AI 홈으로 이동"
           >
             <span
               class="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-[6px] border border-signal bg-signal-tint"
@@ -101,10 +100,11 @@ function isActive(href: string) {
             <span class="whitespace-nowrap text-[15px] sm:text-base font-semibold tracking-[-0.02em] text-carbon">
               ValueRate <span class="text-primary">AI</span>
             </span>
-            <span class="hidden lg:inline-flex items-center gap-1 rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-[11px] font-medium tracking-wider uppercase text-accent-ink">
-              1ST-PARTY VERIFIED
-            </span>
+            <span class="sr-only"> 홈으로 이동</span>
           </a>
+          <span class="hidden lg:inline-flex items-center gap-1 rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-[11px] font-medium tracking-wider uppercase text-accent-ink">
+            1ST-PARTY VERIFIED
+          </span>
         </div>
 
         <!-- Desktop Navigation -->

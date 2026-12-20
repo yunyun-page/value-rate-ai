@@ -521,10 +521,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     <td data-col={compareCol} className="px-4 py-3.5 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        aria-label={`${m.name} 모델 비교에서 보기`}
                         className="inline-flex items-center gap-1 rounded-[6px] border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
                       >
                         <span>비교</span>
+                        <span className="sr-only">{` ${m.name} 모델`}</span>
                         <span aria-hidden="true">+</span>
                       </a>
                     </td>
