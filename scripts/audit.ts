@@ -86,7 +86,7 @@ const DocExtractionSchema = z.preprocess(
 /**
  * 문서 기반 감사: 제조사 공식 가격 문서에서 LLM 추출, 인용 검증 없이는 값을 인정하지 않는다.
  */
-const DOC_AUDIT_URLS = [
+export const DOC_AUDIT_URLS = [
   'https://ai.google.dev/gemini-api/docs/pricing',
   'https://docs.z.ai',
   'https://api-docs.deepseek.com/quick_start/pricing',
@@ -99,6 +99,44 @@ const DOC_AUDIT_URLS = [
   'https://www.anthropic.com/pricing',
   'https://platform.openai.com/docs/pricing',
 ];
+
+const DOC_AUDIT_HOST_PROVIDERS: Record<string, string> = {
+  'ai.google.dev': 'google',
+  'docs.z.ai': 'zai',
+  'api-docs.deepseek.com': 'deepseek',
+  'qwen.ai': 'qwen',
+  'platform.minimax.io': 'minimax',
+  'docs.cohere.com': 'cohere',
+  'cohere.com': 'cohere',
+  'docs.mistral.ai': 'mistral',
+  'mistral.ai': 'mistral',
+  'www.anthropic.com': 'anthropic',
+  'anthropic.com': 'anthropic',
+  'platform.openai.com': 'openai',
+  'openai.com': 'openai',
+};
+
+function normalizeProviderKey(provider: string): string {
+  const normalized = provider.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  if (normalized === 'googledeepmind' || normalized === 'google') return 'google';
+  if (normalized === 'zai') return 'zai';
+  if (normalized === 'mistralai' || normalized === 'mistral') return 'mistral';
+  return normalized;
+}
+
+export function filterModelsForAuditUrl(models: Model[], url: string): Model[] {
+  let hostProvider: string | undefined;
+  try {
+    hostProvider = DOC_AUDIT_HOST_PROVIDERS[new URL(url).hostname.toLowerCase()];
+  } catch {
+    hostProvider = undefined;
+  }
+  return models.filter((m) => {
+    if (m.sourceUrls.includes(url)) return true;
+    if (!hostProvider) return false;
+    return normalizeProviderKey(m.provider) === hostProvider;
+  });
+}
 
 export interface VerifiedDocPricing {
   url: string;
@@ -123,6 +161,8 @@ export async function runDocAudit(
   const out: DocCoverageEntry[] = [];
   const verifiedByModel = new Map<string, VerifiedDocPricing[]>();
   for (const url of DOC_AUDIT_URLS) {
+    const urlModels = filterModelsForAuditUrl(models, url);
+    if (urlModels.length === 0) continue;
     const empty: DocCoverageEntry['checked'] = [];
     if (offline) {
       out.push({ url, ok: false, error: 'offline mode', checked: empty });
@@ -167,7 +207,7 @@ export async function runDocAudit(
     }
 
     try {
-      const list = models
+      const list = urlModels
         .map((m) => {
           return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
         })
@@ -188,7 +228,7 @@ export async function runDocAudit(
         continue;
       }
       const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
-      const checked = models.map((m) => {
+      const checked = urlModels.map((m) => {
         const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
         const doc = byModel.get(m.id);
         if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
