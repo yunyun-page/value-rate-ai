@@ -3,7 +3,8 @@ import { CheckCircle2, Info } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   breakevenForPlan,
-  estimateModelApi,
+  computePresetModelCosts,
+  scalePresetModelCosts,
   type BreakevenInput,
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
@@ -24,7 +25,10 @@ export function SubscriptionBreakeven({
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [dailyRuns, setDailyRuns] = useState<number>(10);
   const [comparePlanId, setComparePlanId] = useState<string>('');
-  const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+  const preset = useMemo(
+    () => presets.find((p) => p.id === presetId) ?? presets[0],
+    [presets, presetId]
+  );
   const monthlyRuns = dailyRuns * 30;
 
   const input: BreakevenInput = useMemo(
@@ -32,12 +36,36 @@ export function SubscriptionBreakeven({
     [preset, monthlyRuns]
   );
 
-  const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
-  const paidPlans = plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
-  const defaultPlan =
-    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
-  const comparePlan =
-    plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan;
+  const modelById = useMemo(
+    () => new Map(models.map((m) => [m.id, m])),
+    [models]
+  );
+
+  const baseRows = useMemo(
+    () => computePresetModelCosts(models, preset),
+    [models, preset]
+  );
+  const rows = useMemo(
+    () => scalePresetModelCosts(baseRows, monthlyRuns),
+    [baseRows, monthlyRuns]
+  );
+
+  const paidPlans = useMemo(
+    () => plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0),
+    [plans]
+  );
+  const defaultPlan = useMemo(
+    () =>
+      paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ??
+      paidPlans[0],
+    [paidPlans]
+  );
+  const comparePlan = useMemo(
+    () =>
+      plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ??
+      defaultPlan,
+    [plans, comparePlanId, defaultPlan]
+  );
 
   const verdict = useMemo(() => {
     const priced = rows.filter((r) => r.monthlyApiUsd !== null);
@@ -261,9 +289,9 @@ export function SubscriptionBreakeven({
             </thead>
             <tbody className="divide-y divide-hairline">
               {visibleRows.map((row) => {
-                const model = models.find((m) => m.id === row.modelId);
+                const model = modelById.get(row.modelId);
                 if (!model) return null;
-                const cmp = breakevenForPlan(model, comparePlan, input);
+                const cmp = breakevenForPlan(model, comparePlan, input, row.costPerTask);
                 const diff =
                   row.monthlyApiUsd !== null
                     ? row.monthlyApiUsd - comparePlan.monthlyPriceUsd
