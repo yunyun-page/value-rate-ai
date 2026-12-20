@@ -9,6 +9,7 @@ import {
 } from '../../shared/pricing';
 import { formatUsdRate } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
+import { LiveStatus } from './LiveStatus';
 
 interface TaskCostLeaderboardProps {
   models: Model[];
@@ -193,6 +194,19 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const plansPopulated = visibleRows.filter((r) => r.plans.length > 0).length;
   const showPlansColumn = plansPopulated > 0;
 
+  const benchmarkNotice = !hasBenchmark
+    ? pricedCount > 0
+      ? '이 프리셋의 표준화된 성능 벤치마크가 아직 집계되지 않아 확인된 작업당 비용 기준으로 정렬해 표시합니다. (전체 지표 컬럼 유지)'
+      : '이 프리셋의 확인된 비용·성능 데이터가 아직 부족합니다. 수집된 항목부터 투명하게 표시합니다.'
+    : '';
+
+  const leaderboardSummary =
+    visibleRows.length === 0
+      ? `${preset.label} · ${TIER_LABELS[tierFilter]} 조건과 일치하는 검증 모델이 없습니다.`
+      : `${preset.label} · ${TIER_LABELS[tierFilter]}${
+          effectiveOnlyComplete ? ' · 점수 확정 모델만' : ''
+        } · ${SORT_LABELS[activeSort]} 정렬: 전체 ${rows.length}개 중 ${visibleRows.length}개 표시 (종합 산정 ${completeCount}개).`;
+
   return (
     <section aria-labelledby="leaderboard-title" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -294,13 +308,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
           </div>
         </div>
 
-        {!hasBenchmark && (
-          <div role="status" className="border-b border-hairline bg-caution-bg px-4 py-2.5 text-xs leading-relaxed text-caution-ink">
-            {pricedCount > 0
-              ? '이 프리셋의 표준화된 성능 벤치마크가 아직 집계되지 않아 확인된 작업당 비용 기준으로 정렬해 표시합니다. (전체 지표 컬럼 유지)'
-              : '이 프리셋의 확인된 비용·성능 데이터가 아직 부족합니다. 수집된 항목부터 투명하게 표시합니다.'}
-          </div>
-        )}
+        <LiveStatus
+          message={benchmarkNotice}
+          className="border-b border-hairline bg-caution-bg px-4 py-2.5 text-xs leading-relaxed text-caution-ink"
+        />
 
         <div tabIndex={0} role="region" aria-labelledby="task-cost-caption" className="ledger-table-region ledger-table-region--embedded">
           <table className="ledger-table ledger-table-stacked vr-table" style={tableLabels as React.CSSProperties}>
@@ -550,6 +561,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
           전체 {rows.length}개 중 종합 산정 {completeCount}개 · 미집계/미공개 항목은 추측 없이 표기
         </span>
       </div>
+
+      <LiveStatus
+        message={leaderboardSummary}
+        visuallyHidden
+        announceOnMount={false}
+      />
     </section>
   );
 }

@@ -13,6 +13,7 @@ import {
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import { LiveStatus } from './LiveStatus';
 
 interface CompareViewProps {
   plans: Plan[];
@@ -50,6 +51,8 @@ export function CompareView({ plans, models }: CompareViewProps) {
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [selectionNotice, setSelectionNotice] = useState<string>('');
+  const [selectionNoticeKey, setSelectionNoticeKey] = useState<number>(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -79,14 +82,49 @@ export function CompareView({ plans, models }: CompareViewProps) {
     [modelIds, models]
   );
 
-  const togglePlan = (id: string) =>
-    setPlanIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? prev : [...prev, id]
-    );
-  const toggleModel = (id: string) =>
-    setModelIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? prev : [...prev, id]
-    );
+  const togglePlan = (id: string) => {
+    const name = plans.find((p) => p.id === id)?.name ?? '플랜';
+    if (planIds.includes(id)) {
+      const next = planIds.filter((x) => x !== id);
+      setPlanIds(next);
+      setSelectionNotice(`${name} 비교에서 제거됨. 현재 ${next.length} / 4개 선택됨.`);
+      setSelectionNoticeKey((k) => k + 1);
+      return;
+    }
+    if (planIds.length >= 4) {
+      setSelectionNotice(
+        '최대 4개 항목까지 비교할 수 있습니다. 기존 항목을 제거한 뒤 다시 시도하세요.'
+      );
+      setSelectionNoticeKey((k) => k + 1);
+      return;
+    }
+    const next = [...planIds, id];
+    setPlanIds(next);
+    setSelectionNotice(`${name} 비교에 추가됨. 현재 ${next.length} / 4개 선택됨.`);
+    setSelectionNoticeKey((k) => k + 1);
+  };
+
+  const toggleModel = (id: string) => {
+    const name = models.find((m) => m.id === id)?.name ?? '모델';
+    if (modelIds.includes(id)) {
+      const next = modelIds.filter((x) => x !== id);
+      setModelIds(next);
+      setSelectionNotice(`${name} 비교에서 제거됨. 현재 ${next.length} / 4개 선택됨.`);
+      setSelectionNoticeKey((k) => k + 1);
+      return;
+    }
+    if (modelIds.length >= 4) {
+      setSelectionNotice(
+        '최대 4개 항목까지 비교할 수 있습니다. 기존 항목을 제거한 뒤 다시 시도하세요.'
+      );
+      setSelectionNoticeKey((k) => k + 1);
+      return;
+    }
+    const next = [...modelIds, id];
+    setModelIds(next);
+    setSelectionNotice(`${name} 비교에 추가됨. 현재 ${next.length} / 4개 선택됨.`);
+    setSelectionNoticeKey((k) => k + 1);
+  };
 
   const cheapestPlanMonthly = useMemo(() => {
     const vals = selectedPlans.map((p) => p.monthlyPriceUsd);
@@ -252,6 +290,11 @@ export function CompareView({ plans, models }: CompareViewProps) {
     });
   }, [allItems, pickerQuery]);
 
+  const pickerStatusMessage =
+    filteredPickerItems.length === 0
+      ? '검색어와 일치하는 항목이 없습니다.'
+      : `전체 ${allItems.length}개 중 ${filteredPickerItems.length}개 표시 중.`;
+
   return (
     <div className="space-y-6">
       <section aria-label="비교 대상 선택" className="surface-frame p-4 sm:p-5 space-y-4">
@@ -263,6 +306,8 @@ export function CompareView({ plans, models }: CompareViewProps) {
               onClick={() => {
                 setType('plans');
                 setPickerQuery('');
+                setSelectionNotice(`구독 플랜 비교로 전환됨. 현재 ${planIds.length} / 4개 선택됨.`);
+                setSelectionNoticeKey((k) => k + 1);
               }}
               className={`vr-preset-tab ${type === 'plans' ? 'vr-preset-tab--active' : ''}`}
             >
@@ -274,6 +319,8 @@ export function CompareView({ plans, models }: CompareViewProps) {
               onClick={() => {
                 setType('models');
                 setPickerQuery('');
+                setSelectionNotice(`AI 모델 비교로 전환됨. 현재 ${modelIds.length} / 4개 선택됨.`);
+                setSelectionNoticeKey((k) => k + 1);
               }}
               className={`vr-preset-tab ${type === 'models' ? 'vr-preset-tab--active' : ''}`}
             >
@@ -352,6 +399,19 @@ export function CompareView({ plans, models }: CompareViewProps) {
           )}
         </div>
       </section>
+
+      <LiveStatus
+        message={selectionNotice}
+        announcementKey={selectionNoticeKey}
+        visuallyHidden
+        announceOnMount={false}
+      />
+      <LiveStatus
+        message={pickerStatusMessage}
+        debounceMs={300}
+        visuallyHidden
+        announceOnMount={false}
+      />
 
       {activeItems.length === 0 ? (
         <div className="surface-frame p-10 text-center space-y-3">

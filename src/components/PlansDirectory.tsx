@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
 } from '../lib/format';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
+import { LiveStatus } from './LiveStatus';
 
 type TabFilter =
   | 'all'
@@ -71,6 +72,9 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   });
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [filterDebounceMs, setFilterDebounceMs] = useState<number>(0);
+  const [compareNotice, setCompareNotice] = useState<string>('');
+  const [compareNoticeKey, setCompareNoticeKey] = useState<number>(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -91,16 +95,35 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   }, [plans]);
 
   const toggleBand = (key: keyof BandFilter) => {
+    setFilterDebounceMs(0);
     setBands((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const toggleCompare = (planId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setCompareIds((prev) => {
-      if (prev.includes(planId)) return prev.filter((id) => id !== planId);
-      if (prev.length >= 4) return prev;
-      return [...prev, planId];
-    });
+    const planName = plans.find((p) => p.id === planId)?.name ?? '플랜';
+    if (compareIds.includes(planId)) {
+      const next = compareIds.filter((id) => id !== planId);
+      setCompareIds(next);
+      setCompareNotice(
+        next.length === 0
+          ? `${planName} 비교함에서 제거됨. 비교함이 비었습니다.`
+          : `${planName} 비교함에서 제거됨. 현재 ${next.length}개 선택됨.`
+      );
+      setCompareNoticeKey((k) => k + 1);
+      return;
+    }
+    if (compareIds.length >= 4) {
+      setCompareNotice(
+        '비교함은 최대 4개 플랜까지 담을 수 있습니다. 기존 플랜을 제거한 뒤 다시 시도하세요.'
+      );
+      setCompareNoticeKey((k) => k + 1);
+      return;
+    }
+    const next = [...compareIds, planId];
+    setCompareIds(next);
+    setCompareNotice(`${planName} 비교함에 추가됨. 현재 ${next.length}개 선택됨 (최대 4개).`);
+    setCompareNoticeKey((k) => k + 1);
   };
 
   const filteredPlans = useMemo(() => {
@@ -158,6 +181,11 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         .join(', '),
     [compareIds, plans]
   );
+
+  const filterStatusMessage =
+    filteredPlans.length === 0
+      ? '선택한 필터 조건과 일치하는 플랜이 없습니다.'
+      : `구독 플랜 ${filteredPlans.length}개 표시 중.`;
 
   return (
     <div className="space-y-6 pb-8">
@@ -221,7 +249,10 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   key={tab.id}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setFilterDebounceMs(0);
+                    setActiveTab(tab.id);
+                  }}
                   className={`vr-preset-tab ${selected ? 'vr-preset-tab--active' : ''}`}
                 >
                   {tab.label}
@@ -238,7 +269,10 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setFilterDebounceMs(300);
+                setSearchQuery(e.target.value);
+              }}
               placeholder="플랜명, 벤더, 용도 검색..."
               aria-label="구독 플랜 검색"
               className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
@@ -279,6 +313,19 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         </div>
       </section>
 
+      <LiveStatus
+        message={filterStatusMessage}
+        debounceMs={filterDebounceMs}
+        visuallyHidden
+        announceOnMount={false}
+      />
+      <LiveStatus
+        message={compareNotice}
+        announcementKey={compareNoticeKey}
+        visuallyHidden
+        announceOnMount={false}
+      />
+
       {/* Price-first 2-Column Plan Cards */}
       {filteredPlans.length === 0 ? (
         <div className="surface-frame p-10 text-center space-y-3">
@@ -286,6 +333,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
           <button
             type="button"
             onClick={() => {
+              setFilterDebounceMs(0);
               setActiveTab('all');
               setSearchQuery('');
               setBands({
@@ -445,7 +493,11 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setCompareIds([])}
+              onClick={() => {
+                setCompareIds([]);
+                setCompareNotice('비교함 선택이 모두 해제되었습니다.');
+                setCompareNoticeKey((k) => k + 1);
+              }}
               className="cursor-pointer rounded-full px-2.5 py-1 text-xs text-paper/80 hover:text-paper transition-colors"
             >
               해제

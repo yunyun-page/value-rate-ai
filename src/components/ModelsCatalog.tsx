@@ -11,6 +11,7 @@ import {
   type ValueRateBreakdown,
 } from '../../shared/pricing';
 import { ModelLogo } from './ModelLogo';
+import { LiveStatus } from './LiveStatus';
 
 interface ModelsCatalogProps {
   models: Model[];
@@ -36,6 +37,9 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [filterDebounceMs, setFilterDebounceMs] = useState<number>(0);
+  const [paginationNotice, setPaginationNotice] = useState<string>('');
+  const [paginationNoticeKey, setPaginationNoticeKey] = useState<number>(0);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -118,6 +122,20 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   );
   const remainingCount = Math.max(0, filteredModels.length - visibleModels.length);
 
+  const filterStatusMessage =
+    filteredModels.length === 0
+      ? '선택한 필터 조건과 일치하는 모델이 없습니다.'
+      : `검증 모델 ${filteredModels.length}종 표시 중 (프리셋: ${preset.label}).`;
+
+  const resetFilters = () => {
+    setFilterDebounceMs(0);
+    setModality('all');
+    setMinContext(0);
+    setSearchQuery('');
+    setVisibleCount(PAGE_SIZE);
+    setPaginationNotice('');
+  };
+
   return (
     <div className="space-y-6">
       {/* Unified Filter & Sort Toolbar */}
@@ -143,7 +161,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   key={tab.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setModality(tab.id)}
+                  onClick={() => {
+                    setFilterDebounceMs(0);
+                    setPaginationNotice('');
+                    setModality(tab.id);
+                  }}
                   className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
                 >
                   {tab.label}
@@ -157,7 +179,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setFilterDebounceMs(300);
+                  setPaginationNotice('');
+                  setSearchQuery(e.target.value);
+                }}
                 placeholder="모델명, 제조사 검색..."
                 aria-label="모델 카탈로그 검색"
                 className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
@@ -196,7 +222,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             <select
               id="min-context-select"
               value={minContext}
-              onChange={(e) => setMinContext(Number(e.target.value))}
+              onChange={(e) => {
+                setFilterDebounceMs(0);
+                setPaginationNotice('');
+                setMinContext(Number(e.target.value));
+              }}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 tnum text-xs text-carbon focus:border-primary"
             >
               <option value={0}>제한 없음 (전체)</option>
@@ -210,7 +240,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             <select
               id="preset-select"
               value={presetId}
-              onChange={(e) => setPresetId(e.target.value)}
+              onChange={(e) => {
+                setFilterDebounceMs(0);
+                setPresetId(e.target.value);
+              }}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
             >
               {presets.map((p) => (
@@ -228,7 +261,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             <select
               id="model-sort-select"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              onChange={(e) => {
+                setFilterDebounceMs(0);
+                setSortBy(e.target.value as SortKey);
+              }}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
             >
               <option value="value-desc">종합 가성비 높은순 (0–100)</option>
@@ -248,7 +284,31 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </p>
       </div>
 
-      {viewMode === 'cards' ? (
+      <LiveStatus
+        message={filterStatusMessage}
+        debounceMs={filterDebounceMs}
+        visuallyHidden
+        announceOnMount={false}
+      />
+      <LiveStatus
+        message={paginationNotice}
+        announcementKey={paginationNoticeKey}
+        visuallyHidden
+        announceOnMount={false}
+      />
+
+      {filteredModels.length === 0 ? (
+        <div className="surface-frame p-10 text-center space-y-3">
+          <p className="text-base text-carbon">선택한 필터 조건과 일치하는 모델이 없습니다.</p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="vr-btn-primary text-xs px-4 py-2"
+          >
+            필터 초기화
+          </button>
+        </div>
+      ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
             const b = breakdownOf(model);
@@ -495,14 +555,23 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
           <button
             type="button"
-            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            onClick={() => {
+              const nextCount = Math.min(filteredModels.length, visibleCount + PAGE_SIZE);
+              setVisibleCount(nextCount);
+              setPaginationNotice(`전체 ${filteredModels.length}종 중 ${nextCount}종 모델을 표시합니다.`);
+              setPaginationNoticeKey((k) => k + 1);
+            }}
             className="vr-btn-primary text-xs px-4 py-2"
           >
             50개 더 보기 (남은 {remainingCount}종)
           </button>
           <button
             type="button"
-            onClick={() => setVisibleCount(filteredModels.length)}
+            onClick={() => {
+              setVisibleCount(filteredModels.length);
+              setPaginationNotice(`전체 ${filteredModels.length}종 모델을 모두 표시합니다.`);
+              setPaginationNoticeKey((k) => k + 1);
+            }}
             className="vr-btn-secondary text-xs px-4 py-2"
           >
             전체 {filteredModels.length}종 모두 보기
