@@ -1,11 +1,15 @@
 import type {
   BriefingType,
+  Model,
   ModelModality,
+  NativePricingUnit,
+  OfficialPricing,
   OveragePolicy,
   PlanCategory,
   PriceTier,
   QuotaType,
   RecordStatus,
+  TaskPreset,
 } from '../../shared/schema';
 
 export function formatUsdRate(value: number | null, decimals = 2): string {
@@ -118,6 +122,47 @@ export const MODEL_MODALITY_LABELS: Record<ModelModality, string> = {
   image: '이미지',
   video: '비디오',
 };
+
+export const NATIVE_UNIT_LABELS: Record<NativePricingUnit, string> = {
+  per_1m_tokens: '1M 토큰',
+  per_audio_minute: '오디오 1분',
+  per_image: '이미지 1장',
+  per_video_second: '비디오 1초',
+};
+
+export const NATIVE_UNIT_RATE_SUFFIX: Record<NativePricingUnit, string> = {
+  per_1m_tokens: '/ 1M tok',
+  per_audio_minute: '/ 분',
+  per_image: '/ 장',
+  per_video_second: '/ 초',
+};
+
+export function formatNativePricing(pricing: OfficialPricing): string | null {
+  const np = pricing.nativePricing;
+  if (!np || np.rateUsd === null) return null;
+  return `${formatUsdRate(np.rateUsd)} ${NATIVE_UNIT_RATE_SUFFIX[np.unit]}`;
+}
+
+export function hasAnyOfficialRate(model: Pick<Model, 'modality' | 'officialPricing'>): boolean {
+  const p = model.officialPricing;
+  if (model.modality !== 'text') {
+    return p.nativePricing != null && p.nativePricing.rateUsd !== null;
+  }
+  return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
+}
+
+export function formatPresetScenario(preset: TaskPreset): string {
+  if (preset.modality === 'audio') {
+    return `오디오 ${preset.audioMinutes ?? 0}분 전사 (분당 과금)`;
+  }
+  if (preset.modality === 'image') {
+    return `이미지 ${preset.imageCount ?? 0}장 생성 (장당 과금)`;
+  }
+  if (preset.modality === 'video') {
+    return `비디오 ${preset.videoSeconds ?? 0}초 생성 (초당 과금)`;
+  }
+  return `입력 ${preset.inputTokens.toLocaleString()} / 캐시 ${preset.cachedInputTokens.toLocaleString()} / 출력 ${preset.outputTokens.toLocaleString()} tok`;
+}
 
 export const STATUS_LABELS: Record<RecordStatus, string> = {
   active: '검증 활성',

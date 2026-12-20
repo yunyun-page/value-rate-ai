@@ -19,6 +19,7 @@ import { z } from 'zod';
 import {
   BriefingsDatasetSchema,
   ModelsDatasetSchema,
+  NativePricingUnitSchema,
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
@@ -26,6 +27,7 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema';
+import { expectedNativeUnitForModality } from '../shared/pricing';
 import { verifyEvidenceQuote } from '../shared/evidence';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
@@ -123,6 +125,9 @@ const ModelDocExtractionSchema = z.preprocess(
         inputPer1M: z.number().min(0).nullable(),
         cachedInputPer1M: z.number().min(0).nullable(),
         outputPer1M: z.number().min(0).nullable(),
+        nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
+        nativePricingRateUsd: z.number().min(0).nullable().optional(),
+        nativePricingTierQualifier: z.string().nullable().optional(),
         contextWindow: z.number().int().nullable(),
         maxOutputTokens: z.number().int().nullable(),
         isDeprecatedOrRetired: z.boolean(),
@@ -1137,7 +1142,7 @@ async function runStructuredPricingCatalogs(
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
 
-    if (p.inputPer1M === null || p.outputPer1M === null) {
+    if (model.modality === 'text' && (p.inputPer1M === null || p.outputPer1M === null)) {
       if (mdHasPaid && orHasPaid && mdHit && orHit) {
         const agreed =
           isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
@@ -1174,7 +1179,14 @@ async function runStructuredPricingCatalogs(
         changed = true;
         filledPricingCount++;
       }
-    } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
+    } else if (
+      mdHasPaid &&
+      mdHit &&
+      model.status === 'active' &&
+      model.modality === 'text' &&
+      p.inputPer1M !== null &&
+      p.outputPer1M !== null
+    ) {
       const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
       const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
       if (inputChanged || outputChanged) {
@@ -1563,17 +1575,19 @@ async function runArtificialAnalysis(
       nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
     if (existing) {
       let changed = false;
-      if (input !== null && existing.officialPricing.inputPer1M === null) {
-        existing.officialPricing.inputPer1M = input;
-        changed = true;
-      }
-      if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
-        existing.officialPricing.cachedInputPer1M = cached;
-        changed = true;
-      }
-      if (output !== null && existing.officialPricing.outputPer1M === null) {
-        existing.officialPricing.outputPer1M = output;
-        changed = true;
+      if (existing.modality === 'text') {
+        if (input !== null && existing.officialPricing.inputPer1M === null) {
+          existing.officialPricing.inputPer1M = input;
+          changed = true;
+        }
+        if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
+          existing.officialPricing.cachedInputPer1M = cached;
+          changed = true;
+        }
+        if (output !== null && existing.officialPricing.outputPer1M === null) {
+          existing.officialPricing.outputPer1M = output;
+          changed = true;
+        }
       }
       if (benchGeneral !== null && existing.benchmarks.general === null) {
         existing.benchmarks.general = benchGeneral;
@@ -1752,11 +1766,13 @@ async function runTier1Models(
     }
     const urlModels = models.filter((m) => m.sourceUrls.includes(url));
     const prompt = [
-      'You extract per-1M-token USD pricing facts from an official model pricing document.',
-      'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
+      'You extract per-1M-token USD pricing facts (for text models) and native unit pricing facts (for audio/image/video models) from a first-party model pricing document.',
+      'For text models, extract per-1M-token rates (inputPer1M, cachedInputPer1M, outputPer1M) and set nativePricingUnit/nativePricingRateUsd to null.',
+      'For audio/image/video models, extract native unit pricing (nativePricingUnit: "per_audio_minute" | "per_image" | "per_video_second", nativePricingRateUsd, optional nativePricingTierQualifier for the default baseline tier) and set token rates to null.',
+      'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"nativePricingUnit":"per_1m_tokens"|"per_audio_minute"|"per_image"|"per_video_second"|null,"nativePricingRateUsd":number|null,"nativePricingTierQualifier":string|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+      'Use null for anything not explicitly stated. Never guess or convert native units into token prices. Include a short verbatim evidenceQuote for any non-null value.',
       'Target models for this document (use ONLY these exact modelId values):',
-      ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
+      ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}" modality=${m.modality}`),
       `Document URL: ${url}`,
       text.slice(0, 40000),
     ].join('\n');
@@ -1788,20 +1804,47 @@ async function runTier1Models(
       const p = target.officialPricing;
       let changed = false;
       let priceChanged = false;
-      if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
-        p.inputPer1M = entry.inputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
-        p.cachedInputPer1M = entry.cachedInputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
-        p.outputPer1M = entry.outputPer1M;
-        changed = true;
-        priceChanged = true;
+      if (target.modality !== 'text') {
+        const expectedUnit = expectedNativeUnitForModality(target.modality);
+        if (
+          entry.nativePricingUnit === expectedUnit &&
+          entry.nativePricingRateUsd !== null &&
+          entry.nativePricingRateUsd !== undefined
+        ) {
+          const curNp = p.nativePricing ?? null;
+          const nextQualifier = entry.nativePricingTierQualifier?.trim() || curNp?.tierQualifier || null;
+          if (
+            !curNp ||
+            curNp.unit !== expectedUnit ||
+            curNp.rateUsd !== entry.nativePricingRateUsd ||
+            curNp.tierQualifier !== nextQualifier
+          ) {
+            p.nativePricing = {
+              unit: expectedUnit,
+              rateUsd: entry.nativePricingRateUsd,
+              tierQualifier: nextQualifier,
+              sourceUrl: isFirstPartyUrl(url) ? url : (curNp?.sourceUrl ?? null),
+            };
+            changed = true;
+            priceChanged = true;
+          }
+        }
+      } else {
+        if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
+          p.inputPer1M = entry.inputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
+        if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
+          p.cachedInputPer1M = entry.cachedInputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
+        if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
+          p.outputPer1M = entry.outputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
       }
       if (priceChanged) {
         p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';

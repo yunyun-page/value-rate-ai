@@ -1,5 +1,5 @@
 import type { Model, Plan, TaskPreset } from './schema';
-import { costPerTaskFromPreset } from './pricing';
+import { allowedModalitiesForPreset, costPerTaskFromPreset } from './pricing';
 
 export interface BreakevenInput {
   preset: TaskPreset;
@@ -26,10 +26,7 @@ export interface PlanBreakeven {
 
 export function estimateModelApi(models: Model[], input: BreakevenInput): ModelApiEstimate[] {
   const out: ModelApiEstimate[] = [];
-  const allowed =
-    input.preset.modality === null
-      ? ['audio', 'image', 'video']
-      : [input.preset.modality];
+  const allowed = allowedModalitiesForPreset(input.preset);
   for (const m of models) {
     if (m.status !== 'active') continue;
     if (!allowed.includes(m.modality)) continue;

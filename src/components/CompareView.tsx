@@ -5,6 +5,7 @@ import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '..
 import {
   formatContextTokens,
   formatMonthlyUsd,
+  formatNativePricing,
   formatUsdRate,
   MODEL_MODALITY_LABELS,
   OVERAGE_POLICY_LABELS,
@@ -93,24 +94,32 @@ export function CompareView({ plans, models }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedPlans]);
 
+  const allSelectedModelsText = useMemo(
+    () => selectedModels.length > 0 && selectedModels.every((m) => m.modality === 'text'),
+    [selectedModels]
+  );
+
   const cheapestModelInput = useMemo(() => {
+    if (!allSelectedModelsText) return null;
     const vals = selectedModels
       .map((m) => m.officialPricing.inputPer1M)
       .filter((v): v is number => v !== null);
     return vals.length ? Math.min(...vals) : null;
-  }, [selectedModels]);
+  }, [selectedModels, allSelectedModelsText]);
 
   const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
   const CODING_COMPARE_TOTAL = 15200;
   const codingScoreOf = (m: Model): number | null => {
+    if (m.modality !== 'text') return null;
     const perf = intelligenceForPreset(m, 'coding');
     const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
     return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
   };
   const bestCodingValue = useMemo(() => {
+    if (!allSelectedModelsText) return null;
     const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
-  }, [selectedModels]);
+  }, [selectedModels, allSelectedModelsText]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -174,40 +183,55 @@ export function CompareView({ plans, models }: CompareViewProps) {
       render: (m) => (m.maxOutputTokens ? `${Math.round(m.maxOutputTokens / 1024)}K tok` : '미공개'),
     },
     {
-      label: '공식 원가 (입력 / 캐시 / 출력 1M)',
-      render: (m) => (
-        <span
-          className={
-            m.officialPricing.inputPer1M !== null &&
-            m.officialPricing.inputPer1M === cheapestModelInput
-              ? 'font-semibold text-accent-ink'
-              : ''
-          }
-        >
-          {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
-          {m.officialPricing.inputPer1M !== null &&
-          m.officialPricing.inputPer1M === cheapestModelInput &&
-          selectedModels.length > 1
-            ? ' · 최저 입력'
-            : ''}
-        </span>
-      ),
-    },
-    { label: '성능 티어', render: (m) => m.performanceTier },
-    { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
-    {
-      label: '에이전트 코딩 가성비 점수 (0–100)',
+      label: allSelectedModelsText ? '공식 원가 (입력 / 캐시 / 출력 1M)' : '공식 단가',
       render: (m) => {
-        const score = codingScoreOf(m);
-        if (score === null) return <span className="text-ink-variant">미집계</span>;
-        const isBest = bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+        if (m.modality !== 'text') {
+          const nativeLabel = formatNativePricing(m.officialPricing);
+          if (!nativeLabel) return <span className="text-caution-ink">미공개</span>;
+          return (
+            <div>
+              <span className="font-semibold text-carbon">{nativeLabel}</span>
+              {m.officialPricing.nativePricing?.tierQualifier && (
+                <div className="text-[11px] text-ink-variant">
+                  {m.officialPricing.nativePricing.tierQualifier}
+                </div>
+              )}
+            </div>
+          );
+        }
+        const isCheapest =
+          allSelectedModelsText &&
+          selectedModels.length > 1 &&
+          m.officialPricing.inputPer1M !== null &&
+          m.officialPricing.inputPer1M === cheapestModelInput;
         return (
-          <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
-            {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+          <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
+            {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
+            {isCheapest ? ' · 최저 입력' : ''}
           </span>
         );
       },
     },
+    { label: '성능 티어', render: (m) => m.performanceTier },
+    { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
+    ...(allSelectedModelsText
+      ? [
+          {
+            label: '에이전트 코딩 가성비 점수 (0–100)',
+            render: (m: Model) => {
+              const score = codingScoreOf(m);
+              if (score === null) return <span className="text-ink-variant">미집계</span>;
+              const isBest =
+                bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+              return (
+                <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
+                  {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+                </span>
+              );
+            },
+          },
+        ]
+      : []),
     {
       label: '종합 성능 (Epoch ECI)',
       render: (m) => {

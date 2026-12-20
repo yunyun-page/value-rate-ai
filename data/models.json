@@ -279,12 +279,18 @@
     "contextWindow": 131072,
     "maxOutputTokens": 32768,
     "officialPricing": {
-      "inputPer1M": 0.45,
-      "outputPer1M": 0.9,
+      "inputPer1M": null,
+      "outputPer1M": null,
       "cachedInputPer1M": null,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "오디오·텍스트 토큰 환산 기준 공식 단가"
+      "unitNote": "표준 STT 전사 분당 공식 단가",
+      "nativePricing": {
+        "unit": "per_audio_minute",
+        "rateUsd": 0.006,
+        "tierQualifier": "표준 STT 전사 (분당)",
+        "sourceUrl": "https://cohere.com/pricing"
+      }
     },
     "highlights": [
       "다국어 화자 분리 STT",
@@ -317,16 +323,22 @@
     "contextWindow": 65536,
     "maxOutputTokens": 8192,
     "officialPricing": {
-      "inputPer1M": 0.12,
-      "outputPer1M": 0.3,
+      "inputPer1M": null,
+      "outputPer1M": null,
       "cachedInputPer1M": null,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "초경량 실시간 보이스 에이전트용 오디오 토큰 단가"
+      "unitNote": "초경량 실시간 STT 분당 공식 단가",
+      "nativePricing": {
+        "unit": "per_audio_minute",
+        "rateUsd": 0.002,
+        "tierQualifier": "초경량 실시간 STT (분당)",
+        "sourceUrl": "https://cohere.com/pricing"
+      }
     },
     "highlights": [
       "실시간 음성 명령 STT",
-      "$0.12 초저비용",
+      "분당 $0.002 초저비용",
       "엣지 저지연"
     ],
     "summary": "음성 코딩 입력, 고객 응대 보이스 봇 및 대량 오디오 배치 인덱싱 비용을 획기적으로 낮춘 초경량 STT 모델.",
@@ -355,19 +367,25 @@
     "contextWindow": 131072,
     "maxOutputTokens": 65536,
     "officialPricing": {
-      "inputPer1M": 1.5,
-      "outputPer1M": 7.5,
-      "cachedInputPer1M": 0.15,
+      "inputPer1M": null,
+      "outputPer1M": null,
+      "cachedInputPer1M": null,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
+      "unitNote": "표준 1024×1024 이미지 장당 공식 단가",
+      "nativePricing": {
+        "unit": "per_image",
+        "rateUsd": 0.039,
+        "tierQualifier": "1024×1024 표준 해상도 (장당)",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing"
+      }
     },
     "highlights": [
       "대화형 이미지 생성·편집",
       "타이포그래피 정확도",
       "다중 레퍼런스 합성"
     ],
-    "summary": "UI 목업, 마케팅 에셋 생성 및 멀티턴 자연어 이미지 부분 편집을 낮은 토큰 단가로 처리하는 Google DeepMind의 차세대 고효율 이미지 모델.",
+    "summary": "UI 목업, 마케팅 에셋 생성 및 멀티턴 자연어 이미지 부분 편집을 낮은 장당 단가로 처리하는 Google DeepMind의 차세대 고효율 이미지 모델.",
     "cautionReason": null,
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/image-generation",
@@ -393,12 +411,18 @@
     "contextWindow": 131072,
     "maxOutputTokens": 65536,
     "officialPricing": {
-      "inputPer1M": 1.5,
-      "outputPer1M": 9,
+      "inputPer1M": null,
+      "outputPer1M": null,
       "cachedInputPer1M": null,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
+      "unitNote": "720p 기본 해상도 초당 공식 단가",
+      "nativePricing": {
+        "unit": "per_video_second",
+        "rateUsd": 0.15,
+        "tierQualifier": "720p 기본 해상도 (초당)",
+        "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing"
+      }
     },
     "highlights": [
       "3s–15s 비디오 생성·편집",
