@@ -41,11 +41,19 @@ export interface GeminiClientOptions {
   invokeFn?: (model: string, prompt: string) => Promise<string>;
 }
 
+export interface GeminiAttemptError {
+  model: string;
+  attempt: number;
+  kind: 'quota' | 'non-retryable' | 'transient';
+  error: string;
+}
+
 export interface GeminiUsageSummary {
   flCalls: number;
   midCalls: number;
   byModel: Record<string, number>;
   exhaustedModels: string[];
+  errors: GeminiAttemptError[];
 }
 
 export type GeminiTextResult =
@@ -93,6 +101,31 @@ export function isQuotaOrRateLimitError(err: unknown): boolean {
   return /429|resource_exhausted|quota|rate.?limit|too many requests/i.test(msg);
 }
 
+export function isNonRetryableClientError(err: unknown): boolean {
+  if (isQuotaOrRateLimitError(err)) return false;
+  if (typeof err === 'object' && err !== null) {
+    const status = Number((err as { status?: unknown }).status);
+    if (status === 400 || status === 401 || status === 403 || status === 404) return true;
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\b(400|401|403|404)\b|INVALID_ARGUMENT|NOT_FOUND|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg);
+}
+
+function formatGeminiError(err: unknown): string {
+  const parts: string[] = [];
+  if (typeof err === 'object' && err !== null) {
+    const status = (err as { status?: unknown }).status;
+    const code = (err as { code?: unknown }).code;
+    if (status !== undefined) parts.push(`status=${String(status)}`);
+    if (code !== undefined) parts.push(`code=${String(code)}`);
+  }
+  const base = err instanceof Error ? err.message : String(err);
+  if (parts.length > 0 && !base.includes(parts[0])) {
+    return `${parts.join(' ')} ${base}`.slice(0, 300);
+  }
+  return base.slice(0, 300);
+}
+
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3.5);
 }
@@ -120,6 +153,7 @@ export class GeminiClient {
   } | null = null;
   private readonly states = new Map<string, ModelRuntimeState>();
   private readonly callsByModel: Record<string, number> = {};
+  private readonly errors: GeminiAttemptError[] = [];
   private flCalls = 0;
   private midCalls = 0;
 
@@ -238,11 +272,25 @@ export class GeminiClient {
           const text = await this.invoke(spec.id, safePrompt);
           return { ok: true, text, model: spec.id };
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
+          const msg = formatGeminiError(err);
+          const kind: GeminiAttemptError['kind'] = isQuotaOrRateLimitError(err)
+            ? 'quota'
+            : isNonRetryableClientError(err)
+              ? 'non-retryable'
+              : 'transient';
+          if (this.errors.length < 30) {
+            this.errors.push({ model: spec.id, attempt: attempt + 1, kind, error: msg });
+          }
+          if (!this.customInvokeFn) {
+            console.warn(`[GeminiClient] ${spec.id} attempt ${attempt + 1} (${kind}): ${msg}`);
+          }
           lastError = `${spec.id}: ${msg}`;
-          if (isQuotaOrRateLimitError(err)) {
+          if (kind === 'quota') {
             state.exhausted = true;
             hitQuotaOnModel = true;
+            break;
+          }
+          if (kind === 'non-retryable') {
             break;
           }
           if (attempt < this.maxRetries) {
@@ -297,6 +345,7 @@ export class GeminiClient {
       midCalls: this.midCalls,
       byModel: { ...this.callsByModel },
       exhaustedModels,
+      errors: [...this.errors],
     };
   }
 }

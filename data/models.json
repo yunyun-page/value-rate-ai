@@ -1909,42 +1909,5 @@
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-20T10:05:00Z"
-  },
-  {
-    "id": "google-gemini-decision-2",
-    "apiModelId": "google/gemini-decision-2",
-    "name": "Gemini Decision 2",
-    "provider": "google",
-    "modality": "text",
-    "status": "active",
-    "performanceTier": "economy",
-    "isReasoning": false,
-    "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
-    },
-    "contextWindow": 262144,
-    "maxOutputTokens": null,
-    "officialPricing": {
-      "inputPer1M": 0.1,
-      "outputPer1M": 0,
-      "cachedInputPer1M": null,
-      "longContextThreshold": null,
-      "batchDiscountPercent": null,
-      "unitNote": "Vercel AI Gateway 카탈로그 동기화 단가"
-    },
-    "highlights": [
-      "신규 공식 출시",
-      "1차 API 카탈로그 등재",
-      "262K Context"
-    ],
-    "summary": "Gemini Decision 2. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
-    "cautionReason": null,
-    "sourceUrls": [
-      "https://ai.google.dev/gemini-api/docs/pricing"
-    ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
   }
 ]

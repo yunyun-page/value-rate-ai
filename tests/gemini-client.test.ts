@@ -4,6 +4,7 @@ import {
   DEFAULT_FL_MODELS,
   DEFAULT_MID_MODELS,
   GeminiClient,
+  isNonRetryableClientError,
   isQuotaOrRateLimitError,
 } from '../scripts/gemini-client.ts';
 
@@ -88,5 +89,39 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     assert.equal(r1.ok && r1.model, 'gemini-4-hydrogen');
     assert.equal(r2.ok && r2.model, 'gemini-helium');
     assert.deepEqual(called, ['gemini-4-hydrogen', 'gemini-helium']);
+  });
+
+  it('skips 10s retry sleep on non-retryable 4xx client errors and records error details', async () => {
+    const called: string[] = [];
+    const sleeps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          const err = new Error('NOT_FOUND: model not supported on generateContent');
+          (err as { status?: number }).status = 404;
+          throw err;
+        }
+        return '{"ok":true}';
+      },
+    });
+
+    assert.equal(isNonRetryableClientError(Object.assign(new Error('bad'), { status: 400 })), true);
+    assert.equal(isNonRetryableClientError(Object.assign(new Error('quota'), { status: 429 })), false);
+    assert.equal(isNonRetryableClientError(Object.assign(new Error('server'), { status: 503 })), false);
+
+    const res = await client.generateText('mid', 'hello');
+    assert.equal(res.ok && res.model, 'gemini-helium');
+    assert.deepEqual(called, ['gemini-4-hydrogen', 'gemini-helium']);
+    assert.deepEqual(sleeps, []);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 1);
+    assert.equal(summary.errors[0].kind, 'non-retryable');
+    assert.equal(summary.errors[0].model, 'gemini-4-hydrogen');
   });
 });

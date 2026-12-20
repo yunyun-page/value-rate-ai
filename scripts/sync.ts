@@ -88,6 +88,7 @@ export interface SyncReport {
   updatedPlanIds: string[];
   tier2Notes: string[];
   priceConflictsCount?: number;
+  priceConflicts?: PriceConflict[];
   geminiUsage?: GeminiUsageSummary;
 }
 
@@ -690,7 +691,7 @@ async function runEpochBenchmarks(
 }
 
 export function isDerivativeModelSlug(slug: string): boolean {
-  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$))/i.test(slug);
+  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-decision-|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$))/i.test(slug);
 }
 
 export function meetsDynamicAutoAddCriteria(params: {
@@ -708,7 +709,7 @@ export function meetsDynamicAutoAddCriteria(params: {
   if (isDerivativeModelSlug(params.slug)) return false;
   if (!params.outputsText) return false;
   if (params.inputPer1M === null || params.outputPer1M === null) return false;
-  if (params.inputPer1M <= 0 && params.outputPer1M <= 0) return false;
+  if (params.inputPer1M <= 0 || params.outputPer1M <= 0) return false;
   if (officialSourceForProvider(params.canonicalProvider) === null) return false;
 
   const hasRecentEpoch =
@@ -2499,6 +2500,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     updatedPlanIds,
     tier2Notes,
     priceConflictsCount: priceConflicts.length,
+    ...(priceConflicts.length > 0 ? { priceConflicts: priceConflicts.slice(0, 10) } : {}),
     ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
   };
 

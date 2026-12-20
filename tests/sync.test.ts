@@ -213,6 +213,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
       'openai/gpt-6.3-astra-healthcare',
       'z-ai/glm-5.3-flashx-legal',
       'minimax/minimax-m4-highspeed',
+      'google/gemini-decision-2',
       'deepseek/deepseek-v4.1-flash-20261214',
       'deepseek/deepseek-v4.1-flash-1214',
     ]) {
