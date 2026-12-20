@@ -9,10 +9,21 @@ import type { Model as ModelT, TaskPreset } from './schema';
  * 공식 단가가 하나라도 null(미공개)이면 null을 반환하며 UI에서는 미공개로 표기한다 (추측 금지).
  */
 
+export type BillingMode = 'standard' | 'batch';
+
 export interface TaskCostInput {
   inputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
+}
+
+/**
+ * 입력 토큰 합계(inputTokens + cachedInputTokens)가 모델의 장문 할증 기준을 초과하는지 판정한다.
+ */
+export function isLongContextTask(model: ModelT, task: Pick<TaskCostInput, 'inputTokens' | 'cachedInputTokens'>): boolean {
+  const threshold = model.officialPricing.longContextThreshold;
+  if (threshold === null) return false;
+  return task.inputTokens + task.cachedInputTokens > threshold;
 }
 
 /**
@@ -30,11 +41,19 @@ export function effectiveCachedInputRate(model: ModelT): number | null {
   return official.cachedInputPer1M ?? official.inputPer1M;
 }
 
-export function costPerTaskUsd(
-  model: ModelT,
-  task: TaskCostInput
-): number | null {
+function standardCostPerTaskUsd(model: ModelT, task: TaskCostInput): number | null {
   const p = model.officialPricing;
+  if (isLongContextTask(model, task)) {
+    const lcIn = p.longContextInputPer1M ?? null;
+    const lcOut = p.longContextOutputPer1M ?? null;
+    if (lcIn === null || lcOut === null) return null;
+    const lcCache = p.longContextCachedInputPer1M ?? lcIn;
+    const inputUsd = task.inputTokens * lcIn;
+    const cachedUsd = task.cachedInputTokens * lcCache;
+    const outputUsd = task.outputTokens * lcOut;
+    return (inputUsd + cachedUsd + outputUsd) / 1_000_000;
+  }
+
   if (p.inputPer1M === null || p.outputPer1M === null) return null;
   const cachedRate = effectiveCachedInputRate(model);
   if (cachedRate === null) return null;
@@ -45,22 +64,42 @@ export function costPerTaskUsd(
   return (inputUsd + cachedUsd + outputUsd) / 1_000_000;
 }
 
-export function costPerTaskFromPreset(model: ModelT, preset: TaskPreset): number | null {
-  return costPerTaskUsd(model, {
-    inputTokens: preset.inputTokens,
-    cachedInputTokens: preset.cachedInputTokens,
-    outputTokens: preset.outputTokens,
-  });
+export function costPerTaskUsd(
+  model: ModelT,
+  task: TaskCostInput,
+  billingMode: BillingMode = 'standard'
+): number | null {
+  if (billingMode === 'batch') {
+    return batchCostPerTaskUsd(model, task);
+  }
+  return standardCostPerTaskUsd(model, task);
+}
+
+export function costPerTaskFromPreset(
+  model: ModelT,
+  preset: TaskPreset,
+  billingMode: BillingMode = 'standard'
+): number | null {
+  return costPerTaskUsd(
+    model,
+    {
+      inputTokens: preset.inputTokens,
+      cachedInputTokens: preset.cachedInputTokens,
+      outputTokens: preset.outputTokens,
+    },
+    billingMode
+  );
 }
 
 /**
  * 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (null이면 미공개)
+ * 장문 컨텍스트 할증 구간이 활성화된 경우 장문 구간 비용에 배치 할인을 적용한다.
  */
 export function batchCostPerTaskUsd(
   model: ModelT,
   task: TaskCostInput
 ): number | null {
-  const base = costPerTaskUsd(model, task);
+  const base = standardCostPerTaskUsd(model, task);
   if (base === null) return null;
   const discount = model.officialPricing.batchDiscountPercent;
   if (discount === null || discount <= 0) return base;
@@ -74,9 +113,10 @@ export function batchCostPerTaskUsd(
 export function monthlyApiCostUsd(
   model: ModelT,
   task: TaskCostInput,
-  runsPerMonth: number
+  runsPerMonth: number,
+  billingMode: BillingMode = 'standard'
 ): number | null {
-  const perTask = costPerTaskUsd(model, task);
+  const perTask = costPerTaskUsd(model, task, billingMode);
   if (perTask === null) return null;
   return perTask * runsPerMonth;
 }
@@ -169,10 +209,11 @@ export function computeValueRateScore(
 
 export function valueRateScoreForPreset(
   model: ModelT,
-  preset: TaskPreset
+  preset: TaskPreset,
+  billingMode: BillingMode = 'standard'
 ): number | null {
   const intelligence = intelligenceForPreset(model, preset.id);
-  const cost = costPerTaskFromPreset(model, preset);
+  const cost = costPerTaskFromPreset(model, preset, billingMode);
   return computeValueRateScore(intelligence, cost, presetTotalTokens(preset));
 }
 
@@ -184,14 +225,22 @@ export interface ValueRateBreakdown {
   effectiveRatePer1M: number | null;
   metric: 'coding' | 'reasoning' | 'general' | null;
   usedGeneralFallback: boolean;
+  isLongContext: boolean;
+  longContextUndisclosed: boolean;
 }
 
 export function valueRateBreakdownForPreset(
   model: ModelT,
-  preset: TaskPreset
+  preset: TaskPreset,
+  billingMode: BillingMode = 'standard'
 ): ValueRateBreakdown {
   const detail = intelligenceDetailForPreset(model, preset.id);
-  const costPerTask = costPerTaskFromPreset(model, preset);
+  const isLongContext = isLongContextTask(model, preset);
+  const longContextUndisclosed =
+    isLongContext &&
+    (model.officialPricing.longContextInputPer1M === null ||
+      model.officialPricing.longContextOutputPer1M === null);
+  const costPerTask = costPerTaskFromPreset(model, preset, billingMode);
   const totalTokens = presetTotalTokens(preset);
   const effectiveRatePer1M =
     costPerTask !== null && totalTokens > 0
@@ -209,6 +258,8 @@ export function valueRateBreakdownForPreset(
     effectiveRatePer1M,
     metric: detail?.metric ?? null,
     usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+    isLongContext,
+    longContextUndisclosed,
   };
 }
 

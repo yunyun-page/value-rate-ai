@@ -219,6 +219,9 @@ interface LiteLlmEnrichment {
   cachedInputPer1M: number | null;
   batchDiscountPercent: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
   score: number;
 }
 
@@ -229,6 +232,9 @@ interface GenAiPricesEntry {
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
 }
 
 const CODING_BENCHES = [
@@ -927,17 +933,31 @@ async function runStructuredPricingCatalogs(
         const rawCache = pickNumber(raw, ['cache_read_input_token_cost']);
         const rawBatch = pickNumber(raw, ['input_cost_per_token_batches']);
         const rawAbove200k = pickNumber(raw, ['input_cost_per_token_above_200k_tokens']);
+        const rawOutAbove200k = pickNumber(raw, ['output_cost_per_token_above_200k_tokens']);
+        const rawCacheAbove200k = pickNumber(raw, ['cache_read_input_token_cost_above_200k_tokens']);
         let batchDiscountPercent: number | null = null;
         if (rawIn !== null && rawIn > 0 && rawBatch !== null && rawBatch > 0 && rawBatch < rawIn) {
           const pct = Math.round((1 - rawBatch / rawIn) * 100);
           if (pct >= 1 && pct <= 95) batchDiscountPercent = pct;
         }
-        const longContextThreshold = rawAbove200k !== null && rawAbove200k > 0 ? 200_000 : null;
+        const longContextInputPer1M =
+          rawAbove200k !== null && rawAbove200k > 0 ? roundPrice(rawAbove200k * 1_000_000) : null;
+        const longContextOutputPer1M =
+          rawOutAbove200k !== null && rawOutAbove200k > 0 ? roundPrice(rawOutAbove200k * 1_000_000) : null;
+        const longContextCachedInputPer1M =
+          rawCacheAbove200k !== null && rawCacheAbove200k >= 0 && (longContextInputPer1M !== null || longContextOutputPer1M !== null || rawCacheAbove200k > 0)
+            ? roundPrice(rawCacheAbove200k * 1_000_000)
+            : null;
+        const longContextThreshold =
+          longContextInputPer1M !== null || longContextOutputPer1M !== null || longContextCachedInputPer1M !== null
+            ? 200_000
+            : null;
         const canonicalId = `${prov}/${slug}`;
         const key = normalizeBenchmarkKey(slug);
         const directScore =
           (batchDiscountPercent !== null ? 2 : 0) +
           (longContextThreshold !== null ? 2 : 0) +
+          (longContextInputPer1M !== null && longContextOutputPer1M !== null ? 1 : 0) +
           (/^(openai|anthropic|gemini|deepseek|xai|mistral|cohere)$/i.test(String(raw.litellm_provider ?? '')) ? 3 : 0);
         const entry: LiteLlmEnrichment = {
           canonicalId,
@@ -947,6 +967,9 @@ async function runStructuredPricingCatalogs(
           cachedInputPer1M: rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null,
           batchDiscountPercent,
           longContextThreshold,
+          longContextInputPer1M,
+          longContextOutputPer1M,
+          longContextCachedInputPer1M,
           score: directScore,
         };
         const prevId = lmById.get(canonicalId);
@@ -1045,20 +1068,32 @@ async function runStructuredPricingCatalogs(
             const slug = String(raw.id ?? '').toLowerCase();
             if (!slug || !isOwnFamilyModelSlug(canonicalProv, slug) || isDerivativeModelSlug(slug)) continue;
             const prices = (raw.prices ?? {}) as Record<string, unknown>;
-            const readMtok = (v: unknown): { base: number | null; tierStart: number | null } => {
-              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return { base: v, tierStart: null };
-              if (v && typeof v === 'object') {
-                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown }> };
-                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
-                const startRaw = Array.isArray(obj.tiers) ? obj.tiers[0]?.start : null;
-                const tierStart = typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0 ? Math.round(startRaw) : null;
-                return { base, tierStart };
+            const readMtok = (v: unknown): { base: number | null; tierStart: number | null; tierPrice: number | null } => {
+              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+                return { base: v, tierStart: null, tierPrice: null };
               }
-              return { base: null, tierStart: null };
+              if (v && typeof v === 'object') {
+                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown; price?: unknown }> };
+                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
+                const firstTier = Array.isArray(obj.tiers) ? obj.tiers[0] : null;
+                const startRaw = firstTier?.start;
+                const priceRaw = firstTier?.price;
+                const tierStart =
+                  typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0
+                    ? Math.round(startRaw)
+                    : null;
+                const tierPrice =
+                  typeof priceRaw === 'number' && Number.isFinite(priceRaw) && priceRaw >= 0
+                    ? roundPrice(priceRaw)
+                    : null;
+                return { base, tierStart, tierPrice };
+              }
+              return { base: null, tierStart: null, tierPrice: null };
             };
             const inp = readMtok(prices.input_mtok);
             const out = readMtok(prices.output_mtok);
             const cache = readMtok(prices.cache_read_mtok);
+            const longContextThreshold = inp.tierStart ?? out.tierStart ?? cache.tierStart;
             const canonicalId = `${canonicalProv}/${slug}`;
             const key = normalizeBenchmarkKey(String(raw.name ?? slug));
             const entry: GenAiPricesEntry = {
@@ -1067,7 +1102,10 @@ async function runStructuredPricingCatalogs(
               inputPer1M: inp.base !== null ? roundPrice(inp.base) : null,
               outputPer1M: out.base !== null ? roundPrice(out.base) : null,
               cachedInputPer1M: cache.base !== null ? roundPrice(cache.base) : null,
-              longContextThreshold: inp.tierStart,
+              longContextThreshold,
+              longContextInputPer1M: longContextThreshold !== null ? inp.tierPrice : null,
+              longContextOutputPer1M: longContextThreshold !== null ? out.tierPrice : null,
+              longContextCachedInputPer1M: longContextThreshold !== null ? cache.tierPrice : null,
             };
             gpById.set(canonicalId, entry);
             if (key && !gpByKey.has(key)) gpByKey.set(key, entry);
@@ -1238,6 +1276,32 @@ async function runStructuredPricingCatalogs(
       p.longContextThreshold = candidateThreshold;
       changed = true;
       enrichedMetaCount++;
+    }
+    if (p.longContextThreshold !== null) {
+      const preferred =
+        lmHit?.longContextThreshold === p.longContextThreshold
+          ? [lmHit, gpHit]
+          : gpHit?.longContextThreshold === p.longContextThreshold
+            ? [gpHit, lmHit]
+            : [lmHit, gpHit];
+      const nextLcIn = preferred[0]?.longContextInputPer1M ?? preferred[1]?.longContextInputPer1M ?? null;
+      const nextLcOut = preferred[0]?.longContextOutputPer1M ?? preferred[1]?.longContextOutputPer1M ?? null;
+      const nextLcCache = preferred[0]?.longContextCachedInputPer1M ?? preferred[1]?.longContextCachedInputPer1M ?? null;
+      if (p.longContextInputPer1M === null && nextLcIn !== null) {
+        p.longContextInputPer1M = nextLcIn;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextOutputPer1M === null && nextLcOut !== null) {
+        p.longContextOutputPer1M = nextLcOut;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextCachedInputPer1M === null && nextLcCache !== null) {
+        p.longContextCachedInputPer1M = nextLcCache;
+        changed = true;
+        enrichedMetaCount++;
+      }
     }
 
     // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (미들급 최종 검수·판정 대상)
@@ -1413,6 +1477,17 @@ async function runStructuredPricingCatalogs(
     const ctxWin = mdHit?.contextWindow ?? vgHit?.contextWindow ?? orHit?.contextWindow ?? null;
     const rawThreshold = lmHit?.longContextThreshold ?? gpHit?.longContextThreshold ?? null;
     const longContextThreshold = ctxWin !== null && rawThreshold !== null && rawThreshold < ctxWin ? rawThreshold : null;
+    const lcSources =
+      longContextThreshold === null
+        ? []
+        : lmHit?.longContextThreshold === longContextThreshold
+          ? [lmHit, gpHit]
+          : gpHit?.longContextThreshold === longContextThreshold
+            ? [gpHit, lmHit]
+            : [lmHit, gpHit];
+    const longContextInputPer1M = lcSources[0]?.longContextInputPer1M ?? lcSources[1]?.longContextInputPer1M ?? null;
+    const longContextOutputPer1M = lcSources[0]?.longContextOutputPer1M ?? lcSources[1]?.longContextOutputPer1M ?? null;
+    const longContextCachedInputPer1M = lcSources[0]?.longContextCachedInputPer1M ?? lcSources[1]?.longContextCachedInputPer1M ?? null;
     const hasEpochEci = epochHit !== null && epochHit.eci !== null;
     const newModel: Model = {
       id: modelId,
@@ -1441,6 +1516,9 @@ async function runStructuredPricingCatalogs(
         outputPer1M: pricing.outputPer1M,
         cachedInputPer1M: mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null,
         longContextThreshold,
+        longContextInputPer1M,
+        longContextOutputPer1M,
+        longContextCachedInputPer1M,
         batchDiscountPercent: lmHit?.batchDiscountPercent ?? null,
         unitNote: mdAgreed
           ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
@@ -1620,6 +1698,9 @@ async function runArtificialAnalysis(
           outputPer1M: output,
           cachedInputPer1M: cached,
           longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextOutputPer1M: null,
+          longContextCachedInputPer1M: null,
           batchDiscountPercent: null,
           unitNote: 'Artificial Analysis 공식 Data API 동기화 단가',
         },

@@ -217,6 +217,9 @@ export const OfficialPricingSchema = z.object({
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable(),
   longContextThreshold: z.number().min(0).nullable(),
+  longContextInputPer1M: z.number().min(0).nullable().default(null),
+  longContextOutputPer1M: z.number().min(0).nullable().default(null),
+  longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().nullable(),
 });
@@ -252,6 +255,17 @@ export const ModelSchema = z
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
     if (model.officialPricing.longContextThreshold !== null && model.contextWindow === null) {
       issue(['officialPricing', 'longContextThreshold'], 'longContextThreshold가 있는데 contextWindow가 null 입니다.');
+    }
+    // 장문 컨텍스트 단가가 하나라도 있으면 longContextThreshold가 필수
+    const hasLongContextRate =
+      model.officialPricing.longContextInputPer1M !== null ||
+      model.officialPricing.longContextOutputPer1M !== null ||
+      model.officialPricing.longContextCachedInputPer1M !== null;
+    if (hasLongContextRate && model.officialPricing.longContextThreshold === null) {
+      issue(
+        ['officialPricing', 'longContextThreshold'],
+        '장문 컨텍스트 단가가 있는데 longContextThreshold가 null 입니다.'
+      );
     }
   });
 export type Model = z.infer<typeof ModelSchema>;

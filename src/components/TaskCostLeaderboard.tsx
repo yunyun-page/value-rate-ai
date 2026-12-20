@@ -6,8 +6,9 @@ import {
   intelligenceForPreset,
   markParetoOptimal,
   valueRateBreakdownForPreset,
+  type BillingMode,
 } from '../../shared/pricing';
-import { formatUsdRate } from '../lib/format';
+import { formatTokenThreshold, formatUsdRate } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -23,6 +24,11 @@ const SORT_LABELS: Record<SortMode, string> = {
   value: '가성비 종합',
   intelligence: '성능순',
   cost: '비용순',
+};
+
+const BILLING_LABELS: Record<BillingMode, string> = {
+  standard: '표준 API',
+  batch: '배치 API',
 };
 
 const METRIC_LABELS: Record<'coding' | 'reasoning' | 'general', string> = {
@@ -75,6 +81,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
+  const [billingMode, setBillingMode] = useState<BillingMode>('standard');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
@@ -93,7 +100,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
       .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
       .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
       .map((m) => {
-        const breakdown = valueRateBreakdownForPreset(m, preset);
+        const breakdown = valueRateBreakdownForPreset(m, preset, billingMode);
         return {
           model: m,
           cost: breakdown.costPerTask,
@@ -102,10 +109,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
           metric: breakdown.metric,
           usedGeneralFallback: breakdown.usedGeneralFallback,
           value: breakdown.valueScore,
+          isLongContext: breakdown.isLongContext,
+          longContextUndisclosed: breakdown.longContextUndisclosed,
           plans: planByModel.get(m.id) ?? [],
         };
       });
-  }, [models, plans, preset, tierFilter]);
+  }, [models, plans, preset, tierFilter, billingMode]);
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
   const hasValue = rows.some((r) => r.value !== null);
@@ -119,10 +128,20 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
       markParetoOptimal(
         rows.map((r) => r.model),
         preset,
-        (m) => costPerTaskFromPreset(m, preset),
+        (m) => costPerTaskFromPreset(m, preset, billingMode),
         (m) => intelligenceForPreset(m, preset.id)
       ),
-    [rows, preset]
+    [rows, preset, billingMode]
+  );
+
+  const batchSupportedCount = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          r.model.officialPricing.batchDiscountPercent !== null &&
+          r.model.officialPricing.batchDiscountPercent > 0
+      ).length,
+    [rows]
   );
 
   const isComplete = (r: (typeof rows)[number]): boolean =>
@@ -258,6 +277,24 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1" role="group" aria-label="API 과금 방식 선택">
+                <span className="tnum text-xs text-ink-variant mr-1">과금</span>
+                {(['standard', 'batch'] as BillingMode[]).map((mode) => {
+                  const active = billingMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setBillingMode(mode)}
+                      className={`vr-sort-seg ${active ? 'vr-sort-seg--active' : ''}`}
+                    >
+                      {BILLING_LABELS[mode]}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 disabled={completeCount === 0}
@@ -293,6 +330,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
             </div>
           </div>
         </div>
+
+        {billingMode === 'batch' && (
+          <div role="status" className="border-b border-hairline bg-accent-tint px-4 py-2 text-xs leading-relaxed text-accent-ink">
+            배치 API 모드 적용 중 — 비동기 배치 할인을 지원하는 {batchSupportedCount}개 모델에 공식 할인율(20–50%)을 적용하며, 미지원 모델은 표준 단가로 계산합니다.
+          </div>
+        )}
 
         {!hasBenchmark && (
           <div role="status" className="border-b border-hairline bg-caution-bg px-4 py-2.5 text-xs leading-relaxed text-caution-ink">
@@ -358,12 +401,18 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 const tierBadge = TIER_BADGE_CLASS[m.performanceTier] ?? 'vr-badge vr-badge--soft';
                 const pendingReason =
                   row.value === null
-                    ? row.cost === null && row.intelligence === null
-                      ? '단가·성능 대기'
-                      : row.cost === null
-                        ? '단가 미공개'
-                        : '벤치마크 대기'
+                    ? row.longContextUndisclosed
+                      ? '장문 단가 미공개'
+                      : row.cost === null && row.intelligence === null
+                        ? '단가·성능 대기'
+                        : row.cost === null
+                          ? '단가 미공개'
+                          : '벤치마크 대기'
                     : null;
+                const batchDiscountApplied =
+                  billingMode === 'batch' &&
+                  p.batchDiscountPercent !== null &&
+                  p.batchDiscountPercent > 0;
                 const scoreTooltip =
                   row.value !== null && row.intelligence !== null && row.costScore !== null
                     ? `종합 ${row.value.toFixed(1)} / 100 = 성능 ${row.intelligence.toFixed(1)} (65%) × 비용효율 ${row.costScore.toFixed(1)} (35%)`
@@ -404,6 +453,30 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             {isPareto && (
                               <span className="vr-badge vr-badge--accent-solid text-[10px] py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
                                 PARETO
+                              </span>
+                            )}
+                            {batchDiscountApplied && (
+                              <span
+                                className="vr-badge vr-badge--accent text-[10px] py-0 px-1.5 tnum"
+                                title={`배치 API 공식 할인 -${p.batchDiscountPercent}% 적용`}
+                              >
+                                배치 -{p.batchDiscountPercent}%
+                              </span>
+                            )}
+                            {row.isLongContext && !row.longContextUndisclosed && (
+                              <span
+                                className="vr-badge vr-badge--signal text-[10px] py-0 px-1.5 tnum"
+                                title={`입력 ${formatTokenThreshold(p.longContextThreshold)} 초과 장문 할증 단가 적용`}
+                              >
+                                장문 할증
+                              </span>
+                            )}
+                            {row.longContextUndisclosed && (
+                              <span
+                                className="vr-badge vr-badge--caution text-[10px] py-0 px-1.5 tnum"
+                                title={`입력 ${formatTokenThreshold(p.longContextThreshold)} 초과 장문 단가 미공개`}
+                              >
+                                장문 미공개
                               </span>
                             )}
                           </div>
@@ -462,11 +535,35 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           : 'text-carbon font-semibold text-sm'
                       }`}
                     >
-                      {row.cost === null ? <span title="공식 단가 미확인">미공개</span> : fixedCost(row.cost)}
+                      {row.cost === null ? (
+                        <span
+                          className={row.longContextUndisclosed ? 'text-caution-ink font-medium text-xs' : ''}
+                          title={
+                            row.longContextUndisclosed
+                              ? `장문 컨텍스트 기준(${formatTokenThreshold(p.longContextThreshold)}) 초과 단가 미공개`
+                              : '공식 단가 미확인'
+                          }
+                        >
+                          {row.longContextUndisclosed ? '장문 미공개' : '미공개'}
+                        </span>
+                      ) : (
+                        fixedCost(row.cost)
+                      )}
                     </td>
 
                     <td data-col={rateCol} className="px-4 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
-                      {hasOfficialRate ? (
+                      {row.longContextUndisclosed ? (
+                        <span
+                          className="text-caution-ink font-medium"
+                          title={`장문 컨텍스트(${formatTokenThreshold(p.longContextThreshold)} 초과) 공식 단가 미공개`}
+                        >
+                          장문 미공개
+                        </span>
+                      ) : row.isLongContext ? (
+                        <span title={`장문 컨텍스트(${formatTokenThreshold(p.longContextThreshold)} 초과) 적용 1M 단가`}>
+                          {`${rateOrDash(p.longContextInputPer1M)} / ${rateOrDash(p.longContextCachedInputPer1M)} / ${rateOrDash(p.longContextOutputPer1M)}`}
+                        </span>
+                      ) : hasOfficialRate ? (
                         `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.cachedInputPer1M)} / ${rateOrDash(p.outputPer1M)}`
                       ) : (
                         <span className="text-caution-ink font-medium" title="공식 단가 미확인">

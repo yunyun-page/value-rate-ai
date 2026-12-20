@@ -3,22 +3,29 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  ModelSchema,
   PlanSchema,
   PlansDatasetSchema,
   ModelsDatasetSchema,
+  TaskPresetsDatasetSchema,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
 } from '../shared/schema.ts';
 import {
   allowedModalitiesForPreset,
+  batchCostPerTaskUsd,
   computeCostEfficiencyScore,
   computeValueRateScore,
   costPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
+  isLongContextTask,
+  monthlyApiCostUsd,
   valueRateBreakdownForPreset,
+  valueRateScoreForPreset,
 } from '../shared/pricing.ts';
-import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
+import { breakevenForPlan, estimateModelApi } from '../shared/calculator.ts';
+import { formatTokenThreshold, formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -78,10 +85,10 @@ describe('cost per task formula', () => {
   });
 
   it('preset-based cost matches manual computation', () => {
-    const presets = JSON.parse(
-      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    const presets = TaskPresetsDatasetSchema.parse(
+      JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
     );
-    const coding = presets.find((p: { id: string }) => p.id === 'coding')!;
+    const coding = presets.find((p) => p.id === 'coding')!;
     const model = models.find((m) => m.id === 'qwen3.8-flash')!;
     const viaPreset = costPerTaskFromPreset(model, coding);
     const manual = costPerTaskUsd(model, {
@@ -90,6 +97,139 @@ describe('cost per task formula', () => {
       outputTokens: coding.outputTokens,
     });
     assert.equal(viaPreset, manual);
+  });
+
+  it('batchCostPerTaskUsd applies batchDiscountPercent and keeps non-batch models at standard rate', () => {
+    const discounted = JSON.parse(JSON.stringify(models[0]));
+    discounted.officialPricing.inputPer1M = 2;
+    discounted.officialPricing.cachedInputPer1M = 0.5;
+    discounted.officialPricing.outputPer1M = 10;
+    discounted.officialPricing.longContextThreshold = null;
+    discounted.officialPricing.batchDiscountPercent = 50;
+
+    const task = { inputTokens: 100_000, cachedInputTokens: 50_000, outputTokens: 10_000 };
+    const std = costPerTaskUsd(discounted, task, 'standard')!;
+    const batch = batchCostPerTaskUsd(discounted, task)!;
+    assert.ok(Math.abs(batch - std * 0.5) < 1e-12);
+    assert.equal(costPerTaskUsd(discounted, task, 'batch'), batch);
+    assert.equal(monthlyApiCostUsd(discounted, task, 100, 'batch'), batch * 100);
+
+    const noBatch = JSON.parse(JSON.stringify(discounted));
+    noBatch.officialPricing.batchDiscountPercent = null;
+    assert.equal(batchCostPerTaskUsd(noBatch, task), std);
+
+    const undisclosed = JSON.parse(JSON.stringify(discounted));
+    undisclosed.officialPricing.inputPer1M = null;
+    assert.equal(batchCostPerTaskUsd(undisclosed, task), null);
+  });
+
+  it('switches to long-context tier rates strictly above longContextThreshold with cache fallback', () => {
+    const tiered = JSON.parse(JSON.stringify(models[0]));
+    tiered.contextWindow = 1_000_000;
+    tiered.officialPricing.inputPer1M = 2;
+    tiered.officialPricing.cachedInputPer1M = 0.5;
+    tiered.officialPricing.outputPer1M = 6;
+    tiered.officialPricing.longContextThreshold = 200_000;
+    tiered.officialPricing.longContextInputPer1M = 4;
+    tiered.officialPricing.longContextOutputPer1M = 12;
+    tiered.officialPricing.longContextCachedInputPer1M = 1;
+    tiered.officialPricing.batchDiscountPercent = 50;
+
+    // Exactly at threshold -> base tier
+    const atThreshold = { inputTokens: 150_000, cachedInputTokens: 50_000, outputTokens: 10_000 };
+    assert.equal(isLongContextTask(tiered, atThreshold), false);
+    const expectedBase = (150_000 * 2 + 50_000 * 0.5 + 10_000 * 6) / 1_000_000;
+    assert.ok(Math.abs(costPerTaskUsd(tiered, atThreshold)! - expectedBase) < 1e-12);
+
+    // Above threshold -> long-context tier
+    const aboveThreshold = { inputTokens: 150_001, cachedInputTokens: 50_000, outputTokens: 10_000 };
+    assert.equal(isLongContextTask(tiered, aboveThreshold), true);
+    const expectedLong = (150_001 * 4 + 50_000 * 1 + 10_000 * 12) / 1_000_000;
+    assert.ok(Math.abs(costPerTaskUsd(tiered, aboveThreshold)! - expectedLong) < 1e-12);
+
+    // Batch discount applies on top of long-context tier
+    assert.ok(Math.abs(batchCostPerTaskUsd(tiered, aboveThreshold)! - expectedLong * 0.5) < 1e-12);
+
+    // Missing longContextCachedInputPer1M falls back to longContextInputPer1M
+    const noLcCache = JSON.parse(JSON.stringify(tiered));
+    noLcCache.officialPricing.longContextCachedInputPer1M = null;
+    const expectedFallback = (150_001 * 4 + 50_000 * 4 + 10_000 * 12) / 1_000_000;
+    assert.ok(Math.abs(costPerTaskUsd(noLcCache, aboveThreshold)! - expectedFallback) < 1e-12);
+  });
+
+  it('returns null when task exceeds longContextThreshold and long-context rates are null', () => {
+    const tieredUndisclosed = JSON.parse(JSON.stringify(models[0]));
+    tieredUndisclosed.contextWindow = 1_000_000;
+    tieredUndisclosed.officialPricing.inputPer1M = 2;
+    tieredUndisclosed.officialPricing.outputPer1M = 6;
+    tieredUndisclosed.officialPricing.longContextThreshold = 200_000;
+    tieredUndisclosed.officialPricing.longContextInputPer1M = null;
+    tieredUndisclosed.officialPricing.longContextOutputPer1M = null;
+    tieredUndisclosed.officialPricing.longContextCachedInputPer1M = null;
+
+    const above = { inputTokens: 180_000, cachedInputTokens: 120_000, outputTokens: 4_000 };
+    assert.equal(costPerTaskUsd(tieredUndisclosed, above), null);
+    assert.equal(batchCostPerTaskUsd(tieredUndisclosed, above), null);
+
+    // Partial long-context rate (only input, missing output) also returns null
+    tieredUndisclosed.officialPricing.longContextInputPer1M = 4;
+    assert.equal(costPerTaskUsd(tieredUndisclosed, above), null);
+  });
+
+  it('supports long-context preset and batch billing mode across pricing & calculator', () => {
+    const presets = TaskPresetsDatasetSchema.parse(
+      JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+    );
+    const longPreset = presets.find((p) => p.inputTokens + p.cachedInputTokens > 200_000);
+    assert.ok(longPreset, 'expected a long-context preset exceeding 200,000 total input tokens');
+
+    const coding = presets.find((p) => p.id === 'coding')!;
+    const batchModels = models.filter(
+      (m) =>
+        m.status === 'active' &&
+        m.modality === 'text' &&
+        m.officialPricing.batchDiscountPercent !== null &&
+        m.officialPricing.batchDiscountPercent > 0 &&
+        costPerTaskFromPreset(m, coding, 'standard') !== null
+    );
+    assert.ok(batchModels.length >= 20, `expected >=20 active batch text models, got ${batchModels.length}`);
+
+    for (const m of batchModels) {
+      const stdCost = costPerTaskFromPreset(m, coding, 'standard')!;
+      const batchCost = costPerTaskFromPreset(m, coding, 'batch')!;
+      const pct = m.officialPricing.batchDiscountPercent!;
+      assert.ok(Math.abs(batchCost - stdCost * (1 - pct / 100)) < 1e-12, m.id);
+      const stdScore = valueRateScoreForPreset(m, coding, 'standard');
+      const batchScore = valueRateScoreForPreset(m, coding, 'batch');
+      if (stdScore !== null && batchScore !== null) {
+        assert.ok(batchScore >= stdScore, m.id);
+      }
+    }
+
+    const plan = plans.find((p) => p.monthlyPriceUsd > 0)!;
+    const sampleBatchModel = batchModels[0];
+    const stdBe = breakevenForPlan(sampleBatchModel, plan, { preset: coding, monthlyRuns: 300, billingMode: 'standard' });
+    const batchBe = breakevenForPlan(sampleBatchModel, plan, { preset: coding, monthlyRuns: 300, billingMode: 'batch' });
+    assert.ok(
+      batchBe.breakevenRunsPerMonth! > stdBe.breakevenRunsPerMonth!,
+      'batch discount should raise monthly breakeven runs'
+    );
+
+    const longEstimates = estimateModelApi(models, { preset: longPreset!, monthlyRuns: 100, billingMode: 'standard' });
+    const tieredActive = models.filter(
+      (m) => m.status === 'active' && m.officialPricing.longContextThreshold !== null
+    );
+    assert.ok(tieredActive.length >= 3);
+    for (const m of tieredActive) {
+      const b = valueRateBreakdownForPreset(m, longPreset!, 'standard');
+      assert.equal(b.isLongContext, true, m.id);
+      if (m.officialPricing.longContextInputPer1M === null || m.officialPricing.longContextOutputPer1M === null) {
+        assert.equal(b.longContextUndisclosed, true, m.id);
+        assert.equal(b.costPerTask, null, m.id);
+        const est = longEstimates.find((e) => e.modelId === m.id);
+        assert.ok(est && est.longContextUndisclosed && est.monthlyApiUsd === null, m.id);
+      }
+    }
   });
 });
 
@@ -178,11 +318,54 @@ describe('plan schema cross-field invariants', () => {
   });
 });
 
+describe('model schema long-context invariants', () => {
+  it('defaults omitted long-context rate fields to null for backward compatibility', () => {
+    const raw = JSON.parse(JSON.stringify(models[0]));
+    delete raw.officialPricing.longContextInputPer1M;
+    delete raw.officialPricing.longContextOutputPer1M;
+    delete raw.officialPricing.longContextCachedInputPer1M;
+    const parsed = ModelSchema.parse(raw);
+    assert.equal(parsed.officialPricing.longContextInputPer1M, null);
+    assert.equal(parsed.officialPricing.longContextOutputPer1M, null);
+    assert.equal(parsed.officialPricing.longContextCachedInputPer1M, null);
+  });
+
+  it('rejects non-null long-context rate when longContextThreshold is null', () => {
+    for (const field of [
+      'longContextInputPer1M',
+      'longContextOutputPer1M',
+      'longContextCachedInputPer1M',
+    ] as const) {
+      const bad = JSON.parse(JSON.stringify(models[0]));
+      bad.officialPricing.longContextThreshold = null;
+      bad.officialPricing.longContextInputPer1M = null;
+      bad.officialPricing.longContextOutputPer1M = null;
+      bad.officialPricing.longContextCachedInputPer1M = null;
+      bad.officialPricing[field] = 5;
+      assert.equal(ModelSchema.safeParse(bad).success, false, `expected failure for ${field}`);
+    }
+  });
+
+  it('accepts non-null long-context rates when longContextThreshold and contextWindow are set', () => {
+    const good = JSON.parse(JSON.stringify(models[0]));
+    good.contextWindow = 1_000_000;
+    good.officialPricing.longContextThreshold = 200_000;
+    good.officialPricing.longContextInputPer1M = 4;
+    good.officialPricing.longContextOutputPer1M = 12;
+    good.officialPricing.longContextCachedInputPer1M = 1;
+    assert.equal(ModelSchema.safeParse(good).success, true);
+  });
+});
+
 describe('formatUsdRate precision & UI formatting', () => {
   it('keeps enough digits for sub-cent rates and hides raw (null) in UI', () => {
     assert.match(formatUsdRate(0.042), /0\.042/);
     assert.match(formatUsdRate(0.0019), /0\.0019/);
     assert.equal(formatUsdRate(null), '미공개');
+    assert.equal(formatTokenThreshold(200_000), '200K');
+    assert.equal(formatTokenThreshold(272_000), '272K');
+    assert.equal(formatTokenThreshold(1_000_000), '1M');
+    assert.equal(formatTokenThreshold(null), '미공개');
   });
 
   it('splits inline backtick code spans cleanly', () => {

@@ -3,6 +3,7 @@ import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
+  formatTokenThreshold,
   formatUsdRate,
   MODEL_MODALITY_LABELS,
 } from '../lib/format';
@@ -303,7 +304,11 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                     <span className="text-ink-variant">
                       작업당:{' '}
                       <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
-                        {cost === null ? '미공개' : formatUsdRate(cost)}
+                        {cost === null
+                          ? b.longContextUndisclosed
+                            ? '장문 미공개'
+                            : '미공개'
+                          : formatUsdRate(cost)}
                       </strong>
                     </span>
                     {b.costScore !== null && (
@@ -324,25 +329,54 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   </p>
 
                   {/* Pricing Ledger Row (single tonal well, no nested borders) */}
-                  <div className="rounded-[8px] bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant block">
-                        1M 공식 단가 (입력 / 캐시 / 출력)
-                      </span>
-                      {model.officialPricing.unitNote && (
-                        <span className="text-[11px] text-ink-variant">{model.officialPricing.unitNote}</span>
+                  <div className="rounded-[8px] bg-stone-low px-3.5 py-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant block">
+                          1M 공식 단가 (입력 / 캐시 / 출력)
+                        </span>
+                        {model.officialPricing.unitNote && (
+                          <span className="text-[11px] text-ink-variant">{model.officialPricing.unitNote}</span>
+                        )}
+                      </div>
+                      {priced ? (
+                        <span className="tnum text-sm font-semibold text-carbon">
+                          {formatTriple(
+                            model.officialPricing.inputPer1M,
+                            model.officialPricing.cachedInputPer1M,
+                            model.officialPricing.outputPer1M
+                          )}
+                        </span>
+                      ) : (
+                        <span className="vr-badge vr-badge--caution">단가 미공개</span>
                       )}
                     </div>
-                    {priced ? (
-                      <span className="tnum text-sm font-semibold text-carbon">
-                        {formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
+                    {(model.officialPricing.batchDiscountPercent !== null ||
+                      model.officialPricing.longContextThreshold !== null) && (
+                      <div className="pt-2 border-t border-hairline/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] tnum">
+                        {model.officialPricing.batchDiscountPercent !== null && (
+                          <span className="inline-flex items-center gap-1 text-accent-ink font-medium">
+                            배치 API 할인: -{model.officialPricing.batchDiscountPercent}%
+                          </span>
                         )}
-                      </span>
-                    ) : (
-                      <span className="vr-badge vr-badge--caution">단가 미공개</span>
+                        {model.officialPricing.longContextThreshold !== null && (
+                          <span className="text-ink-variant">
+                            장문 ({formatTokenThreshold(model.officialPricing.longContextThreshold)} 초과):{' '}
+                            {model.officialPricing.longContextInputPer1M !== null ||
+                            model.officialPricing.longContextOutputPer1M !== null ? (
+                              <strong className="text-carbon font-semibold">
+                                {formatTriple(
+                                  model.officialPricing.longContextInputPer1M,
+                                  model.officialPricing.longContextCachedInputPer1M,
+                                  model.officialPricing.longContextOutputPer1M
+                                )}
+                              </strong>
+                            ) : (
+                              <strong className="text-caution-ink font-medium">미공개</strong>
+                            )}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -455,20 +489,57 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       {formatContextTokens(model.contextWindow)}
                     </td>
                     <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
-                      {hasOfficialRate(model) ? (
-                        formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
-                        )
-                      ) : (
-                        <span className="font-medium text-caution-ink" title="공식 단가 미확인">
-                          미공개
-                        </span>
+                      <div>
+                        {hasOfficialRate(model) ? (
+                          formatTriple(
+                            model.officialPricing.inputPer1M,
+                            model.officialPricing.cachedInputPer1M,
+                            model.officialPricing.outputPer1M
+                          )
+                        ) : (
+                          <span className="font-medium text-caution-ink" title="공식 단가 미확인">
+                            미공개
+                          </span>
+                        )}
+                      </div>
+                      {(model.officialPricing.batchDiscountPercent !== null ||
+                        model.officialPricing.longContextThreshold !== null) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-normal text-ink-variant">
+                          {model.officialPricing.batchDiscountPercent !== null && (
+                            <span className="text-accent-ink font-medium">
+                              배치 -{model.officialPricing.batchDiscountPercent}%
+                            </span>
+                          )}
+                          {model.officialPricing.longContextThreshold !== null && (
+                            <span>
+                              장문 &gt;{formatTokenThreshold(model.officialPricing.longContextThreshold)}:{' '}
+                              {model.officialPricing.longContextInputPer1M !== null ||
+                              model.officialPricing.longContextOutputPer1M !== null ? (
+                                <span className="text-carbon font-medium">
+                                  {formatTriple(
+                                    model.officialPricing.longContextInputPer1M,
+                                    model.officialPricing.longContextCachedInputPer1M,
+                                    model.officialPricing.longContextOutputPer1M
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-caution-ink font-medium">미공개</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
-                      {cost === null ? '—' : formatUsdRate(cost)}
+                      {cost === null ? (
+                        b.longContextUndisclosed ? (
+                          <span className="font-medium text-caution-ink">장문 미공개</span>
+                        ) : (
+                          '—'
+                        )
+                      ) : (
+                        formatUsdRate(cost)
+                      )}
                     </td>
                     <td data-col="6" className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-1">

@@ -67,6 +67,19 @@ export function formatContextTokens(tokens: number | null): string {
   return `${Math.round(tokens / 1024)}K`;
 }
 
+export function formatTokenThreshold(tokens: number | null): string {
+  if (tokens === null) return '미공개';
+  if (tokens >= 1_000_000) {
+    const m = tokens / 1_000_000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (tokens >= 1_000) {
+    const k = tokens / 1_000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+  }
+  return `${tokens.toLocaleString()}`;
+}
+
 export function formatUtcTimestamp(iso: string): string {
   try {
     const d = new Date(iso);

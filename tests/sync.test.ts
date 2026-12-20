@@ -368,7 +368,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
     assert.ok(report.updatedModelIds.includes('qwen3.8-flash'));
   });
 
-  it('enriches batch/long-context from LiteLLM and discovers new model from Vercel AI Gateway', async () => {
+  it('enriches batch/long-context from LiteLLM and genai-prices and discovers new model from Vercel AI Gateway', async () => {
     const litellmPayload = {
       'gemini/gemini-3.5-flash-lite': {
         litellm_provider: 'gemini',
@@ -376,8 +376,26 @@ describe('dynamic 1st-party model ingestion rules', () => {
         output_cost_per_token: 0.0000025,
         input_cost_per_token_batches: 0.00000015,
         input_cost_per_token_above_200k_tokens: 0.0000006,
+        output_cost_per_token_above_200k_tokens: 0.000005,
+        cache_read_input_token_cost_above_200k_tokens: 0.00000015,
       },
     };
+    const genaiPricesPayload = [
+      {
+        id: 'openai',
+        models: [
+          {
+            id: 'gpt-9-comet',
+            name: 'GPT-9 Comet',
+            prices: {
+              input_mtok: { base: 1, tiers: [{ start: 272000, price: 2 }] },
+              output_mtok: { base: 4, tiers: [{ start: 272000, price: 8 }] },
+              cache_read_mtok: { base: 0.1, tiers: [{ start: 272000, price: 0.2 }] },
+            },
+          },
+        ],
+      },
+    ];
     const vercelPayload = {
       data: [
         {
@@ -398,13 +416,16 @@ describe('dynamic 1st-party model ingestion rules', () => {
     const seedModels = clone(models).filter((m: Model) => m.id === 'gemini-3.5-flash-lite');
     seedModels[0].officialPricing.batchDiscountPercent = null;
     seedModels[0].officialPricing.longContextThreshold = null;
+    seedModels[0].officialPricing.longContextInputPer1M = null;
+    seedModels[0].officialPricing.longContextOutputPer1M = null;
+    seedModels[0].officialPricing.longContextCachedInputPer1M = null;
 
     const mockFetch: FetchFn = async (url) => {
       if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify(vercelPayload), { status: 200 });
       if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
       if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
-      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify(genaiPricesPayload), { status: 200 });
       return new Response('<html>ok</html>', { status: 200 });
     };
 
@@ -420,6 +441,15 @@ describe('dynamic 1st-party model ingestion rules', () => {
     const g = outModels.find((m) => m.id === 'gemini-3.5-flash-lite')!;
     assert.equal(g.officialPricing.batchDiscountPercent, 50);
     assert.equal(g.officialPricing.longContextThreshold, 200000);
+    assert.equal(g.officialPricing.longContextInputPer1M, 0.6);
+    assert.equal(g.officialPricing.longContextOutputPer1M, 5);
+    assert.equal(g.officialPricing.longContextCachedInputPer1M, 0.15);
+
+    const comet = outModels.find((m) => m.id === 'openai-gpt-9-comet')!;
+    assert.equal(comet.officialPricing.longContextThreshold, 272000);
+    assert.equal(comet.officialPricing.longContextInputPer1M, 2);
+    assert.equal(comet.officialPricing.longContextOutputPer1M, 8);
+    assert.equal(comet.officialPricing.longContextCachedInputPer1M, 0.2);
     assert.deepEqual(report.addedModelIds, ['openai-gpt-9-comet']);
   });
 

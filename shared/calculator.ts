@@ -1,9 +1,10 @@
 import type { Model, Plan, TaskPreset } from './schema';
-import { costPerTaskFromPreset } from './pricing';
+import { costPerTaskFromPreset, isLongContextTask, type BillingMode } from './pricing';
 
 export interface BreakevenInput {
   preset: TaskPreset;
   monthlyRuns: number;
+  billingMode?: BillingMode;
 }
 
 export interface ModelApiEstimate {
@@ -13,6 +14,8 @@ export interface ModelApiEstimate {
   performanceTier: string;
   costPerTask: number | null;
   monthlyApiUsd: number | null;
+  isLongContext: boolean;
+  longContextUndisclosed: boolean;
 }
 
 export interface PlanBreakeven {
@@ -26,6 +29,7 @@ export interface PlanBreakeven {
 
 export function estimateModelApi(models: Model[], input: BreakevenInput): ModelApiEstimate[] {
   const out: ModelApiEstimate[] = [];
+  const billingMode = input.billingMode ?? 'standard';
   const allowed =
     input.preset.modality === null
       ? ['audio', 'image', 'video']
@@ -33,7 +37,12 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
   for (const m of models) {
     if (m.status !== 'active') continue;
     if (!allowed.includes(m.modality)) continue;
-    const perTask = costPerTaskFromPreset(m, input.preset);
+    const isLongContext = isLongContextTask(m, input.preset);
+    const longContextUndisclosed =
+      isLongContext &&
+      (m.officialPricing.longContextInputPer1M === null ||
+        m.officialPricing.longContextOutputPer1M === null);
+    const perTask = costPerTaskFromPreset(m, input.preset, billingMode);
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -41,11 +50,19 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
       performanceTier: m.performanceTier,
       costPerTask: perTask,
       monthlyApiUsd: perTask === null ? null : perTask * input.monthlyRuns,
+      isLongContext,
+      longContextUndisclosed,
     });
   }
-  return out
-    .filter((r) => r.monthlyApiUsd !== null)
-    .sort((a, b) => (a.monthlyApiUsd ?? 0) - (b.monthlyApiUsd ?? 0));
+  return out.sort((a, b) => {
+    if (a.monthlyApiUsd !== null && b.monthlyApiUsd !== null) {
+      return a.monthlyApiUsd - b.monthlyApiUsd;
+    }
+    if ((a.monthlyApiUsd === null) !== (b.monthlyApiUsd === null)) {
+      return a.monthlyApiUsd === null ? 1 : -1;
+    }
+    return a.modelName.localeCompare(b.modelName);
+  });
 }
 
 export function breakevenForPlan(
@@ -53,7 +70,8 @@ export function breakevenForPlan(
   plan: Plan,
   input: BreakevenInput
 ): PlanBreakeven {
-  const perTask = costPerTaskFromPreset(model, input.preset);
+  const billingMode = input.billingMode ?? 'standard';
+  const perTask = costPerTaskFromPreset(model, input.preset, billingMode);
   const breakeven =
     perTask !== null && perTask > 0 ? plan.monthlyPriceUsd / perTask : null;
   return {

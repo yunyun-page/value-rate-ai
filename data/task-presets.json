@@ -53,5 +53,16 @@
     "runsPerMonthLight": 100,
     "runsPerMonthHeavy": 1000,
     "modality": null
+  },
+  {
+    "id": "long-context",
+    "label": "장문 문서 분석 (300K)",
+    "description": "대규모 코드베이스·계약서·보고서 전체 분석. 200K~272K 장문 컨텍스트 할증 구간을 초과하는 대용량 입력 작업.",
+    "inputTokens": 180000,
+    "cachedInputTokens": 120000,
+    "outputTokens": 4000,
+    "runsPerMonthLight": 30,
+    "runsPerMonthHeavy": 300,
+    "modality": "text"
   }
 ]

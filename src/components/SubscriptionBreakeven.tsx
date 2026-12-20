@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Info } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type { BillingMode } from '../../shared/pricing';
 import {
   breakevenForPlan,
   estimateModelApi,
   type BreakevenInput,
 } from '../../shared/calculator';
-import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import { formatTokenThreshold, formatUsdRate, formatMonthlyUsd } from '../lib/format';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -24,12 +25,13 @@ export function SubscriptionBreakeven({
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [dailyRuns, setDailyRuns] = useState<number>(10);
   const [comparePlanId, setComparePlanId] = useState<string>('');
+  const [billingMode, setBillingMode] = useState<BillingMode>('standard');
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const monthlyRuns = dailyRuns * 30;
 
   const input: BreakevenInput = useMemo(
-    () => ({ preset, monthlyRuns }),
-    [preset, monthlyRuns]
+    () => ({ preset, monthlyRuns, billingMode }),
+    [preset, monthlyRuns, billingMode]
   );
 
   const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
@@ -74,7 +76,28 @@ export function SubscriptionBreakeven({
       {/* Structured Interactive Control Deck */}
       <section aria-label="손익분기 계산기 입력" className="surface-frame p-5 sm:p-6 space-y-5">
         <div className="space-y-2">
-          <span className="ledger-label block">1. 작업 유형 선택</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="ledger-label">1. 작업 유형 선택</span>
+            <div className="flex items-center gap-1" role="group" aria-label="API 과금 방식 선택">
+              <span className="tnum text-xs text-ink-variant mr-1">과금</span>
+              <button
+                type="button"
+                aria-pressed={billingMode === 'standard'}
+                onClick={() => setBillingMode('standard')}
+                className={`vr-sort-seg ${billingMode === 'standard' ? 'vr-sort-seg--active' : ''}`}
+              >
+                표준 API
+              </button>
+              <button
+                type="button"
+                aria-pressed={billingMode === 'batch'}
+                onClick={() => setBillingMode('batch')}
+                className={`vr-sort-seg ${billingMode === 'batch' ? 'vr-sort-seg--active' : ''}`}
+              >
+                배치 API
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="작업 프리셋 선택">
             {presets.map((p) => {
               const active = presetId === p.id;
@@ -170,7 +193,7 @@ export function SubscriptionBreakeven({
                 apiFavoredOverall === false ? 'text-primary' : 'text-accent-ink'
               }`}
             >
-              INSTANT VERDICT · 손익분기 판정
+              INSTANT VERDICT · 손익분기 판정{billingMode === 'batch' ? ' · 배치 API' : ''}
             </span>
           </div>
 
@@ -272,14 +295,40 @@ export function SubscriptionBreakeven({
                 return (
                   <tr key={row.modelId} className="vr-row">
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <span className="font-semibold text-carbon">{row.modelName}</span>
-                      <span className="ml-1.5 tnum text-xs font-normal text-ink-variant">
-                        · {row.provider}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-carbon">{row.modelName}</span>
+                        <span className="tnum text-xs font-normal text-ink-variant">
+                          · {row.provider}
+                        </span>
+                        {billingMode === 'batch' &&
+                          model.officialPricing.batchDiscountPercent !== null &&
+                          model.officialPricing.batchDiscountPercent > 0 && (
+                            <span className="vr-badge vr-badge--accent text-[10px] py-0 px-1.5 tnum">
+                              배치 -{model.officialPricing.batchDiscountPercent}%
+                            </span>
+                          )}
+                        {row.isLongContext && !row.longContextUndisclosed && (
+                          <span
+                            className="vr-badge vr-badge--signal text-[10px] py-0 px-1.5 tnum"
+                            title={`입력 ${formatTokenThreshold(model.officialPricing.longContextThreshold)} 초과 장문 할증 단가 적용`}
+                          >
+                            장문 할증
+                          </span>
+                        )}
+                      </div>
                     </th>
                     <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
                       {row.costPerTask === null ? (
-                        <span className="text-caution-ink">미공개</span>
+                        <span
+                          className="text-caution-ink"
+                          title={
+                            row.longContextUndisclosed
+                              ? `장문 컨텍스트(${formatTokenThreshold(model.officialPricing.longContextThreshold)} 초과) 단가 미공개`
+                              : '공식 단가 미확인'
+                          }
+                        >
+                          {row.longContextUndisclosed ? '장문 미공개' : '미공개'}
+                        </span>
                       ) : (
                         formatUsdRate(row.costPerTask)
                       )}
@@ -308,7 +357,9 @@ export function SubscriptionBreakeven({
                     </td>
                     <td data-col="5" className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
                       {row.monthlyApiUsd === null ? (
-                        <span className="vr-badge vr-badge--caution">미공개</span>
+                        <span className="vr-badge vr-badge--caution">
+                          {row.longContextUndisclosed ? '장문 미공개' : '미공개'}
+                        </span>
                       ) : cmp.subscriptionCheaper ? (
                         <a
                           href={`/plans?open=${encodeURIComponent(comparePlan.id)}`}

@@ -5,6 +5,7 @@ import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '..
 import {
   formatContextTokens,
   formatMonthlyUsd,
+  formatTokenThreshold,
   formatUsdRate,
   MODEL_MODALITY_LABELS,
   OVERAGE_POLICY_LABELS,
@@ -192,6 +193,48 @@ export function CompareView({ plans, models }: CompareViewProps) {
             : ''}
         </span>
       ),
+    },
+    {
+      label: '배치 API 할인',
+      render: (m) =>
+        m.officialPricing.batchDiscountPercent !== null ? (
+          <span className="font-semibold text-accent-ink">
+            -{m.officialPricing.batchDiscountPercent}%
+          </span>
+        ) : (
+          <span className="text-ink-variant">미공개</span>
+        ),
+    },
+    {
+      label: '장문 할증 기준',
+      render: (m) =>
+        m.officialPricing.longContextThreshold !== null ? (
+          <span>
+            {formatTokenThreshold(m.officialPricing.longContextThreshold)} 초과 (
+            {m.officialPricing.longContextThreshold.toLocaleString()} tok)
+          </span>
+        ) : (
+          <span className="text-ink-variant">단일 구간</span>
+        ),
+    },
+    {
+      label: '장문 1M 단가 (입력 / 캐시 / 출력)',
+      render: (m) => {
+        if (m.officialPricing.longContextThreshold === null) {
+          return <span className="text-ink-variant">—</span>;
+        }
+        const { longContextInputPer1M, longContextCachedInputPer1M, longContextOutputPer1M } =
+          m.officialPricing;
+        if (longContextInputPer1M === null && longContextOutputPer1M === null) {
+          return <span className="text-caution-ink">미공개</span>;
+        }
+        return (
+          <span>
+            {formatUsdRate(longContextInputPer1M)} / {formatUsdRate(longContextCachedInputPer1M)} /{' '}
+            {formatUsdRate(longContextOutputPer1M)}
+          </span>
+        );
+      },
     },
     { label: '성능 티어', render: (m) => m.performanceTier },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
