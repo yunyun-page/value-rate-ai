@@ -12,6 +12,7 @@ import {
   type Plan,
   type TaskPreset,
 } from '../../shared/schema';
+import { isRecordStale, STALE_THRESHOLD_DAYS } from './format';
 
 export function getVerifiedPlans(): Plan[] {
   return PlansDatasetSchema.parse(plansJson);
@@ -29,6 +30,71 @@ export function getVerifiedBriefings(): Briefing[] {
 
 export function getTaskPresets(): TaskPreset[] {
   return TaskPresetsDatasetSchema.parse(taskPresetsJson);
+}
+
+export interface FreshnessSummary {
+  latestVerifiedAt: string;
+  oldestVerifiedAt: string;
+  referenceAt: string;
+  staleThresholdDays: number;
+  totalRecords: number;
+  staleCount: number;
+  stalePlanCount: number;
+  staleModelCount: number;
+  cautionCount: number;
+  cautionPlanCount: number;
+  cautionModelCount: number;
+}
+
+export function getFreshnessSummary(
+  plans: Plan[],
+  models: Model[],
+  referenceTime: Date | string = new Date(),
+  thresholdDays = STALE_THRESHOLD_DAYS
+): FreshnessSummary {
+  const nonRetiredPlans = plans.filter((p) => p.status !== 'retired');
+  const nonRetiredModels = models.filter((m) => m.status !== 'retired');
+  const allTimestamps = [...plans, ...models]
+    .map((r) => r.lastVerifiedAt)
+    .sort();
+  const latestVerifiedAt = allTimestamps.at(-1) ?? new Date().toISOString();
+  const oldestVerifiedAt = allTimestamps[0] ?? latestVerifiedAt;
+
+  const rawRefMs =
+    typeof referenceTime === 'string' ? Date.parse(referenceTime) : referenceTime.getTime();
+  const latestMs = Date.parse(latestVerifiedAt);
+  const effectiveRefMs =
+    Number.isNaN(rawRefMs)
+      ? latestMs
+      : Number.isNaN(latestMs)
+        ? rawRefMs
+        : Math.max(rawRefMs, latestMs);
+  const referenceAt = Number.isNaN(effectiveRefMs)
+    ? latestVerifiedAt
+    : new Date(effectiveRefMs).toISOString();
+
+  const stalePlanCount = nonRetiredPlans.filter((p) =>
+    isRecordStale(p.lastVerifiedAt, referenceAt, thresholdDays)
+  ).length;
+  const staleModelCount = nonRetiredModels.filter((m) =>
+    isRecordStale(m.lastVerifiedAt, referenceAt, thresholdDays)
+  ).length;
+  const cautionPlanCount = plans.filter((p) => p.status === 'caution').length;
+  const cautionModelCount = models.filter((m) => m.status === 'caution').length;
+
+  return {
+    latestVerifiedAt,
+    oldestVerifiedAt,
+    referenceAt,
+    staleThresholdDays: thresholdDays,
+    totalRecords: nonRetiredPlans.length + nonRetiredModels.length,
+    staleCount: stalePlanCount + staleModelCount,
+    stalePlanCount,
+    staleModelCount,
+    cautionCount: cautionPlanCount + cautionModelCount,
+    cautionPlanCount,
+    cautionModelCount,
+  };
 }
 
 export function getPlanKpis(plans: Plan[]) {

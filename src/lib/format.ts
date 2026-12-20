@@ -67,6 +67,32 @@ export function formatContextTokens(tokens: number | null): string {
   return `${Math.round(tokens / 1024)}K`;
 }
 
+export const STALE_THRESHOLD_DAYS = 7;
+
+export function formatUtcDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  } catch {
+    return iso;
+  }
+}
+
+export function isRecordStale(
+  lastVerifiedAt: string,
+  referenceTime: Date | string = new Date(),
+  thresholdDays = STALE_THRESHOLD_DAYS
+): boolean {
+  const verifiedMs = Date.parse(lastVerifiedAt);
+  const refMs = typeof referenceTime === 'string' ? Date.parse(referenceTime) : referenceTime.getTime();
+  if (Number.isNaN(verifiedMs) || Number.isNaN(refMs)) return false;
+  return refMs - verifiedMs > thresholdDays * 24 * 60 * 60 * 1000;
+}
+
 export function formatUtcTimestamp(iso: string): string {
   try {
     const d = new Date(iso);

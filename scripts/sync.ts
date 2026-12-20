@@ -772,7 +772,8 @@ async function runStructuredPricingCatalogs(
   now: Date,
   nowIso: string,
   addedModelIds: string[],
-  updatedModelIds: string[]
+  updatedModelIds: string[],
+  verifiedModelIds: string[]
 ): Promise<StructuredCatalogResult> {
   const [mdRes, orRes, lmRes, vgRes, gpRes] = await Promise.all([
     fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
@@ -1123,6 +1124,17 @@ async function runStructuredPricingCatalogs(
   let updatedPricingCount = 0;
   let enrichedMetaCount = 0;
   const priceConflicts: PriceConflict[] = [];
+  const matchesCatalogPrice = (
+    entry: { inputPer1M: number | null; outputPer1M: number | null } | null,
+    curIn: number,
+    curOut: number
+  ): boolean =>
+    entry !== null &&
+    entry.inputPer1M !== null &&
+    entry.outputPer1M !== null &&
+    Math.abs(curIn - entry.inputPer1M) <= 0.001 &&
+    Math.abs(curOut - entry.outputPer1M) <= 0.001;
+
   for (const model of models) {
     const mdHit = findEntry(mdEntries, mdByKey, model);
     const vgHit = findEntry(vgEntries, vgByKey, model);
@@ -1131,6 +1143,7 @@ async function runStructuredPricingCatalogs(
     const gpHit = findGeneric(gpById, gpByKey, model);
     if (!mdHit && !vgHit && !orHit && !lmHit && !gpHit) continue;
     let changed = false;
+    let verifiedByCatalog = false;
     const p = model.officialPricing;
 
     const mdHasPaid = mdHit !== null && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
@@ -1174,31 +1187,64 @@ async function runStructuredPricingCatalogs(
         changed = true;
         filledPricingCount++;
       }
-    } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
-      const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
-      const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
-      if (inputChanged || outputChanged) {
+    } else if (model.status !== 'retired') {
+      if (mdHasPaid && mdHit) {
+        const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
+        const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
         const agreed =
           (orHasPaid && orHit !== null && isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1)) ||
           (vgHasPaid && vgHit !== null && isWithinTolerance(mdHit.inputPer1M!, vgHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, vgHit.outputPer1M!, 0.1));
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (
-          mdHit.cachedInputPer1M !== null &&
-          (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
-        ) {
-          p.cachedInputPer1M = mdHit.cachedInputPer1M;
-        }
-        p.unitNote = agreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
-          : 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        updatedPricingCount++;
-      } else if (p.cachedInputPer1M === null) {
-        const nextCache = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
-        if (nextCache !== null) {
-          p.cachedInputPer1M = nextCache;
+        if (inputChanged || outputChanged) {
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (
+            mdHit.cachedInputPer1M !== null &&
+            (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
+          ) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M;
+          }
+          p.unitNote = agreed
+            ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
+            : 'models.dev 공식 스펙 동기화 단가';
+          if (model.status === 'caution' && agreed) {
+            model.status = 'active';
+            model.cautionReason = null;
+          }
           changed = true;
+          updatedPricingCount++;
+        } else {
+          verifiedByCatalog = true;
+          if (model.status === 'caution' && agreed) {
+            model.status = 'active';
+            model.cautionReason = null;
+            changed = true;
+          }
+          if (p.cachedInputPer1M === null) {
+            const nextCache = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+            if (nextCache !== null) {
+              p.cachedInputPer1M = nextCache;
+              changed = true;
+            }
+          }
+        }
+      } else {
+        const mdMatches = matchesCatalogPrice(mdHit, p.inputPer1M, p.outputPer1M);
+        const vgMatches = matchesCatalogPrice(vgHit, p.inputPer1M, p.outputPer1M);
+        const orMatches = matchesCatalogPrice(orHit, p.inputPer1M, p.outputPer1M);
+        if (mdMatches || vgMatches || orMatches) {
+          verifiedByCatalog = true;
+          if (model.status === 'caution' && vgHasPaid && orHasPaid && vgMatches && orMatches) {
+            model.status = 'active';
+            model.cautionReason = null;
+            changed = true;
+          }
+        }
+        if (p.cachedInputPer1M === null) {
+          const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
+          if (nextCache !== null) {
+            p.cachedInputPer1M = nextCache;
+            changed = true;
+          }
         }
       }
     } else if (p.cachedInputPer1M === null) {
@@ -1265,6 +1311,9 @@ async function runStructuredPricingCatalogs(
     if (changed) {
       model.lastVerifiedAt = nowIso;
       if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
+    } else if (verifiedByCatalog) {
+      model.lastVerifiedAt = nowIso;
+      if (!verifiedModelIds.includes(model.id)) verifiedModelIds.push(model.id);
     }
   }
   notes.push(
@@ -1659,7 +1708,7 @@ async function fetchWithFingerprint(
   timeoutMs: number,
   nowIso: string
 ): Promise<
-  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint }
+  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint; fingerprintUpdated?: boolean }
   | { ok: false; failure: SourceFailure }
 > {
   const prev = fingerprints[url];
@@ -1677,7 +1726,12 @@ async function fetchWithFingerprint(
       clearTimeout(timer);
     }
     if (response.status === 304) {
-      return { ok: true, changed: false, text: null };
+      let fingerprintUpdated = false;
+      if (prev && prev.lastCheckedAt !== nowIso) {
+        fingerprints[url] = { ...prev, lastCheckedAt: nowIso };
+        fingerprintUpdated = true;
+      }
+      return { ok: true, changed: false, text: null, fingerprintUpdated };
     }
     if (!response.ok) {
       return {
@@ -1691,7 +1745,12 @@ async function fetchWithFingerprint(
     const etag = response.headers.get('etag');
     const lastModified = response.headers.get('last-modified');
     if (prev?.contentHash === contentHash) {
-      return { ok: true, changed: false, text: null };
+      let fingerprintUpdated = false;
+      if (prev.lastCheckedAt !== nowIso) {
+        fingerprints[url] = { ...prev, lastCheckedAt: nowIso };
+        fingerprintUpdated = true;
+      }
+      return { ok: true, changed: false, text: null, fingerprintUpdated };
     }
     return {
       ok: true,
@@ -1724,6 +1783,7 @@ async function runTier1Models(
   notes: string[],
   nowIso: string,
   updatedModelIds: string[],
+  verifiedModelIds: string[],
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null
 ): Promise<boolean> {
@@ -1740,6 +1800,15 @@ async function runTier1Models(
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
+      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (!res.changed) {
+        for (const m of models) {
+          if (m.status !== 'retired' && m.sourceUrls.includes(url)) {
+            m.lastVerifiedAt = nowIso;
+            if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
+          }
+        }
+      }
       skippedUnchanged++;
       continue;
     }
@@ -1788,27 +1857,44 @@ async function runTier1Models(
       const p = target.officialPricing;
       let changed = false;
       let priceChanged = false;
-      if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
-        p.inputPer1M = entry.inputPer1M;
-        changed = true;
-        priceChanged = true;
+      let confirmedExisting = false;
+      if (entry.inputPer1M !== null) {
+        if (entry.inputPer1M !== p.inputPer1M) {
+          p.inputPer1M = entry.inputPer1M;
+          changed = true;
+          priceChanged = true;
+        } else {
+          confirmedExisting = true;
+        }
       }
-      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
-        p.cachedInputPer1M = entry.cachedInputPer1M;
-        changed = true;
-        priceChanged = true;
+      if (entry.cachedInputPer1M !== null) {
+        if (entry.cachedInputPer1M !== p.cachedInputPer1M) {
+          p.cachedInputPer1M = entry.cachedInputPer1M;
+          changed = true;
+          priceChanged = true;
+        } else {
+          confirmedExisting = true;
+        }
       }
-      if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
-        p.outputPer1M = entry.outputPer1M;
-        changed = true;
-        priceChanged = true;
+      if (entry.outputPer1M !== null) {
+        if (entry.outputPer1M !== p.outputPer1M) {
+          p.outputPer1M = entry.outputPer1M;
+          changed = true;
+          priceChanged = true;
+        } else {
+          confirmedExisting = true;
+        }
       }
       if (priceChanged) {
         p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
       }
-      if (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) {
-        target.contextWindow = entry.contextWindow;
-        changed = true;
+      if (entry.contextWindow !== null) {
+        if (entry.contextWindow !== target.contextWindow) {
+          target.contextWindow = entry.contextWindow;
+          changed = true;
+        } else {
+          confirmedExisting = true;
+        }
       }
       if (entry.isDeprecatedOrRetired && target.status !== 'retired') {
         target.status = 'retired';
@@ -1818,6 +1904,9 @@ async function runTier1Models(
       if (changed) {
         target.lastVerifiedAt = nowIso;
         if (!updatedModelIds.includes(target.id)) updatedModelIds.push(target.id);
+      } else if (confirmedExisting) {
+        target.lastVerifiedAt = nowIso;
+        if (!verifiedModelIds.includes(target.id)) verifiedModelIds.push(target.id);
       }
     }
     if (parsed.data.results.length > 0 && !anyVerified) {
@@ -1842,6 +1931,7 @@ async function runTier2Plans(
   failures: SourceFailure[],
   notes: string[],
   nowIso: string,
+  verifiedPlanIds: string[],
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null
 ): Promise<{ extractions: Map<string, PlanExtractionWithId>; fingerprintChanged: boolean }> {
@@ -1858,6 +1948,15 @@ async function runTier2Plans(
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
+      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (!res.changed) {
+        for (const plan of plans) {
+          if (plan.status !== 'retired' && plan.sourceUrls.includes(url)) {
+            plan.lastVerifiedAt = nowIso;
+            if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
+          }
+        }
+      }
       skippedUnchanged++;
       continue;
     }
@@ -2373,8 +2472,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const tier2Notes: string[] = [];
   const addedModelIds: string[] = [];
   const updatedModelIds: string[] = [];
+  const verifiedModelIds: string[] = [];
   const enrichedSummaryModelIds: string[] = [];
   const updatedPlanIds: string[] = [];
+  const verifiedPlanIds: string[] = [];
   const quotaChanges: string[] = [];
   const newBriefings: Briefing[] = [];
   const existingBriefingIds = new Set(briefings.map((b) => b.id));
@@ -2424,7 +2525,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       now,
       nowIso,
       addedModelIds,
-      updatedModelIds
+      updatedModelIds,
+      verifiedModelIds
     );
     priceConflicts = catalogRes.priceConflicts;
 
@@ -2437,6 +2539,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       tier2Notes,
       nowIso,
       updatedModelIds,
+      verifiedModelIds,
       fingerprints,
       geminiClient
     );
@@ -2450,6 +2553,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       failures,
       tier2Notes,
       nowIso,
+      verifiedPlanIds,
       fingerprints,
       geminiClient
     );
@@ -2500,28 +2604,47 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       const beforeAnnual = plan.annualMonthlyPriceUsd;
       const beforeQuota = plan.quotaSummary;
       let planChanged = false;
+      let confirmedCurrentValue = false;
 
-      if (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) {
-        if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
-          tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+      if (extraction.monthlyPriceUsd !== null) {
+        if (extraction.monthlyPriceUsd !== before) {
+          if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
+            tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+          } else {
+            plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
+            planChanged = true;
+          }
         } else {
-          plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
+          confirmedCurrentValue = true;
+        }
+      }
+      if (extraction.annualMonthlyPriceUsd !== null) {
+        if (extraction.annualMonthlyPriceUsd !== beforeAnnual) {
+          plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
           planChanged = true;
+        } else {
+          confirmedCurrentValue = true;
         }
       }
-      if (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) {
-        plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
-        planChanged = true;
-      }
-      if (extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota) {
-        if (plan.quotaType === 'undisclosed') {
-          plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+      if (extraction.quotaSummary !== null) {
+        if (extraction.quotaSummary !== beforeQuota) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+          }
+          plan.quotaSummary = extraction.quotaSummary;
+          planChanged = true;
+        } else {
+          confirmedCurrentValue = true;
         }
-        plan.quotaSummary = extraction.quotaSummary;
-        planChanged = true;
       }
 
-      if (!planChanged) continue;
+      if (!planChanged) {
+        if (confirmedCurrentValue) {
+          plan.lastVerifiedAt = nowIso;
+          if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
+        }
+        continue;
+      }
       plan.lastVerifiedAt = nowIso;
       if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
       const priceChanged = before !== plan.monthlyPriceUsd;
@@ -2648,10 +2771,15 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   BriefingsDatasetSchema.parse(finalBriefings);
   if (!dryRun) {
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
-    if (updatedPlanIds.length > 0) {
+    if (updatedPlanIds.length > 0 || verifiedPlanIds.length > 0) {
       writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
     }
-    if (addedModelIds.length > 0 || updatedModelIds.length > 0 || enrichedSummaryModelIds.length > 0) {
+    if (
+      addedModelIds.length > 0 ||
+      updatedModelIds.length > 0 ||
+      enrichedSummaryModelIds.length > 0 ||
+      verifiedModelIds.length > 0
+    ) {
       writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
     }
     if (newBriefings.length > 0) {

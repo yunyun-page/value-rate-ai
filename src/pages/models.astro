@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getTaskPresets, getFreshnessSummary } from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
 const presets = getTaskPresets();
+const freshness = getFreshnessSummary(plans, models);
 ---
 
 <BaseLayout
@@ -27,6 +28,12 @@ const presets = getTaskPresets();
         </p>
       </div>
     </section>
-    <ModelsCatalog client:load models={models} plans={plans} presets={presets} />
+    <ModelsCatalog
+      client:load
+      models={models}
+      plans={plans}
+      presets={presets}
+      referenceTime={freshness.referenceAt}
+    />
   </div>
 </BaseLayout>

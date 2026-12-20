@@ -4,6 +4,9 @@ import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
   formatUsdRate,
+  formatUtcDate,
+  formatUtcTimestamp,
+  isRecordStale,
   MODEL_MODALITY_LABELS,
 } from '../lib/format';
 import {
@@ -16,6 +19,7 @@ interface ModelsCatalogProps {
   models: Model[];
   plans: Plan[];
   presets: TaskPreset[];
+  referenceTime?: string;
 }
 
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
@@ -28,7 +32,7 @@ function hasOfficialRate(model: Model): boolean {
   return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
 }
 
-export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
+export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsCatalogProps) {
   const [modality, setModality] = useState<ModalityTab>('all');
   const [minContext, setMinContext] = useState<number>(0);
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
@@ -38,6 +42,16 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+
+  const effectiveReferenceTime = useMemo(() => {
+    if (referenceTime) return referenceTime;
+    return (
+      [...plans, ...models]
+        .map((r) => r.lastVerifiedAt)
+        .sort()
+        .at(-1) ?? new Date().toISOString()
+    );
+  }, [referenceTime, plans, models]);
 
   const planByModel = useMemo(() => {
     const map = new Map<string, Plan[]>();
@@ -111,6 +125,15 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
     if (inRate === null && outRate === null) return '미공개';
     return `${formatUsdRate(inRate)} / ${formatUsdRate(cacheRate)} / ${formatUsdRate(outRate)}`;
   };
+
+  const verifiedActiveCount = useMemo(
+    () => filteredModels.filter((m) => m.status === 'active').length,
+    [filteredModels]
+  );
+  const cautionCount = useMemo(
+    () => filteredModels.filter((m) => m.status === 'caution').length,
+    [filteredModels]
+  );
 
   const visibleModels = useMemo(
     () => filteredModels.slice(0, visibleCount),
@@ -242,9 +265,23 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       </section>
 
-      <div className="flex items-center justify-between px-0.5">
-        <p className="tnum text-xs text-ink-variant">
-          검증 모델 <strong className="text-carbon">{filteredModels.length}</strong>종 · 작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <p className="tnum text-xs text-ink-variant flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>
+            검증 활성 <strong className="text-carbon">{verifiedActiveCount}</strong>종
+          </span>
+          {cautionCount > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="vr-badge vr-badge--caution">
+                주의 · 미검증 {cautionCount}종
+              </span>
+            </>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>
+            작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+          </span>
         </p>
       </div>
 
@@ -255,6 +292,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
             const priced = hasOfficialRate(model);
+            const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
 
             return (
               <article key={model.id} className="ledger-card p-5 flex flex-col justify-between gap-4 h-full">
@@ -367,10 +405,21 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
 
                 {/* Footer Actions */}
                 <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
-                  <span className="tnum text-xs text-ink-variant">
-                    {model.performanceTier}
-                    {model.isReasoning ? ' · 추론' : ''}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 tnum text-xs text-ink-variant">
+                    <span>
+                      {model.performanceTier}
+                      {model.isReasoning ? ' · 추론' : ''}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
+                      검증 {formatUtcDate(model.lastVerifiedAt)}
+                    </span>
+                    {stale && (
+                      <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                        7일+ 경과
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 ml-auto">
                     <a
                       href={model.sourceUrls[0]}
@@ -410,6 +459,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 '--label-4': '"공식 단가"',
                 '--label-5': '"작업당 비용"',
                 '--label-6': '"플랜"',
+                '--label-7': '"검증 일시"',
               } as React.CSSProperties
             }
           >
@@ -425,6 +475,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 <th className="px-4 py-3 ledger-label">제조사 공식 단가 (입/캐시/출)</th>
                 <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label">제공 플랜</th>
+                <th className="px-4 py-3 ledger-label">검증 일시</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -432,16 +483,24 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
+                const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
                 return (
                   <tr key={model.id} className="vr-row">
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-start gap-2.5">
                         <ModelLogo model={model} size="sm" boxed />
-                        <div>
+                        <div className="min-w-0">
                           <div className="font-semibold text-carbon">{model.name}</div>
                           <div className="tnum text-xs font-normal text-ink-variant">
                             {model.provider} · {MODEL_MODALITY_LABELS[model.modality]}
                           </div>
+                          {model.status === 'caution' && (
+                            <div className="mt-1">
+                              <span className="vr-badge vr-badge--caution whitespace-normal">
+                                주의 · 미검증{model.cautionReason ? ` — ${model.cautionReason}` : ''}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </th>
@@ -455,16 +514,23 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       {formatContextTokens(model.contextWindow)}
                     </td>
                     <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
-                      {hasOfficialRate(model) ? (
-                        formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
-                        )
-                      ) : (
-                        <span className="font-medium text-caution-ink" title="공식 단가 미확인">
-                          미공개
-                        </span>
+                      <div>
+                        {hasOfficialRate(model) ? (
+                          formatTriple(
+                            model.officialPricing.inputPer1M,
+                            model.officialPricing.cachedInputPer1M,
+                            model.officialPricing.outputPer1M
+                          )
+                        ) : (
+                          <span className="vr-badge vr-badge--caution" title="공식 단가 미확인">
+                            단가 미공개
+                          </span>
+                        )}
+                      </div>
+                      {model.officialPricing.unitNote && (
+                        <div className="text-[11px] font-normal font-sans text-ink-variant mt-0.5 max-w-[220px] leading-snug">
+                          {model.officialPricing.unitNote}
+                        </div>
                       )}
                     </td>
                     <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
@@ -481,6 +547,18 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                             {plan.name}
                           </a>
                         ))}
+                      </div>
+                    </td>
+                    <td data-col="7" className="px-4 py-3.5 tnum text-xs text-ink-variant whitespace-nowrap">
+                      <div className="flex flex-col items-end sm:items-start gap-1">
+                        <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
+                          {formatUtcDate(model.lastVerifiedAt)}
+                        </span>
+                        {stale && (
+                          <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                            7일+ 경과
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>

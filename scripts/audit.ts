@@ -272,6 +272,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   }
 
   let fixedAny = false;
+  let refreshedAny = false;
   for (const model of models) {
     const verifiedList = verifiedByModel.get(model.id) ?? [];
     const mismatches: ModelAuditResult['mismatches'] = [];
@@ -302,23 +303,27 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
         }
       }
     }
+    const verdict = mismatches.length > 0 ? 'mismatch' : 'ok';
     if (modelChanged) {
       model.lastVerifiedAt = nowIso;
       p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
       fixedAny = true;
+    } else if (verdict === 'ok' && !offline) {
+      model.lastVerifiedAt = nowIso;
+      refreshedAny = true;
     }
     results.push({
       modelId: model.id,
       name: model.name,
       foundIn: verifiedList.map((v) => v.url),
       mismatches,
-      verdict: mismatches.length > 0 ? 'mismatch' : 'ok',
+      verdict,
     });
   }
 
   const report: AuditReport = {
     ranAt: nowIso,
-    fixApplied: fix && fixedAny,
+    fixApplied: fix && !offline && (fixedAny || refreshedAny),
     sources,
     docCoverage,
     results,
@@ -330,7 +335,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     },
   };
 
-  if (fix && !offline && fixedAny) {
+  if (fix && !offline && (fixedAny || refreshedAny)) {
     ModelsDatasetSchema.parse(models);
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
