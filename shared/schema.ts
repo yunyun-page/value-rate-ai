@@ -316,7 +316,7 @@ export const PlanDocExtractionSchema = z.object({
   monthlyPriceUsd: z.number().min(0).nullable(),
   annualMonthlyPriceUsd: z.number().min(0).nullable(),
   quotaSummary: z.string().nullable(),
-  overagePolicy: z.string().nullable(),
+  overagePolicy: OveragePolicySchema.nullable(),
   isDeprecatedOrRetired: z.boolean(),
   evidenceQuote: z.string().nullable(),
 });

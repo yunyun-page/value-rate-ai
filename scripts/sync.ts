@@ -1728,8 +1728,7 @@ async function runTier1Models(
   geminiClient: GeminiClient | null
 ): Promise<boolean> {
   const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
-    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u))
-    .slice(0, 20);
+    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
@@ -1810,6 +1809,15 @@ async function runTier1Models(
         target.contextWindow = entry.contextWindow;
         changed = true;
       }
+      if (
+        entry.maxOutputTokens !== null &&
+        Number.isInteger(entry.maxOutputTokens) &&
+        entry.maxOutputTokens > 0 &&
+        entry.maxOutputTokens !== target.maxOutputTokens
+      ) {
+        target.maxOutputTokens = entry.maxOutputTokens;
+        changed = true;
+      }
       if (entry.isDeprecatedOrRetired && target.status !== 'retired') {
         target.status = 'retired';
         target.cautionReason = target.cautionReason ?? '공식 문서 단종 확인 (Tier 1)';
@@ -1888,7 +1896,7 @@ async function runTier2Plans(
     [
       'You extract per-plan subscription pricing facts from official provider pricing pages.',
       'Return ONLY JSON matching this shape:',
-      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
       'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
       ...pages.map((p) => {
         const targetPlans = plansByUrl.get(p.url) ?? [];
@@ -1921,6 +1929,7 @@ async function runTier2Plans(
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
         item.quotaSummary !== null ||
+        (item.overagePolicy !== null && item.overagePolicy !== 'unknown') ||
         item.isDeprecatedOrRetired;
       if (hasAnyValue && !quoteVerified) {
         invalidUrls.add(item.url);
@@ -2492,13 +2501,19 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         continue;
       }
 
-      if (extraction.monthlyPriceUsd === null && extraction.annualMonthlyPriceUsd === null && extraction.quotaSummary === null) {
+      if (
+        extraction.monthlyPriceUsd === null &&
+        extraction.annualMonthlyPriceUsd === null &&
+        extraction.quotaSummary === null &&
+        (extraction.overagePolicy === null || extraction.overagePolicy === 'unknown')
+      ) {
         continue;
       }
 
       const before = plan.monthlyPriceUsd;
       const beforeAnnual = plan.annualMonthlyPriceUsd;
       const beforeQuota = plan.quotaSummary;
+      const beforeOveragePolicy = plan.overagePolicy;
       let planChanged = false;
 
       if (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) {
@@ -2518,6 +2533,14 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
           plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
         }
         plan.quotaSummary = extraction.quotaSummary;
+        planChanged = true;
+      }
+      if (
+        extraction.overagePolicy !== null &&
+        extraction.overagePolicy !== 'unknown' &&
+        extraction.overagePolicy !== beforeOveragePolicy
+      ) {
+        plan.overagePolicy = extraction.overagePolicy;
         planChanged = true;
       }
 
