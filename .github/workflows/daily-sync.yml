@@ -1,9 +1,9 @@
-name: Daily Sync (1st-party pricing ledger)
+name: Hourly Sync (1st-party pricing ledger)
 
 on:
   schedule:
-    # 매일 00:00 UTC
-    - cron: '0 0 * * *'
+    # 매시간 정각 (변동 없는 실행은 커밋·배포 생략)
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -28,6 +28,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS_MID: ${{ vars.GEMINI_MODELS_MID }}
+      GEMINI_MODELS_FL: ${{ vars.GEMINI_MODELS_FL }}
       ARTIFICIAL_ANALYSIS_API_KEY: ${{ secrets.ARTIFICIAL_ANALYSIS_API_KEY }}
     steps:
       - name: Checkout
@@ -99,7 +101,10 @@ jobs:
           git config user.name "valuerate-bot"
           git config user.email "valuerate-bot@users.noreply.github.com"
           git add data/plans.json data/models.json data/briefings.json
-          git commit -m "chore(data): daily 1st-party sync $(date -u +%Y-%m-%d)"
+          if [ -f data/source-fingerprints.json ]; then
+            git add data/source-fingerprints.json
+          fi
+          git commit -m "chore(data): hourly 1st-party sync $(date -u +%Y-%m-%dT%H:00Z)"
           git push
 
       # GITHUB_TOKEN 푸시는 push 이벤트를 트리거하지 않으므로 배포를 명시 호출

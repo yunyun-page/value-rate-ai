@@ -14,6 +14,7 @@ import {
   type Model,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -100,19 +101,11 @@ export async function runDocAudit(
   models: Model[],
   fetchFn: FetchFn,
   timeoutMs: number,
-  offline: boolean
+  offline: boolean,
+  geminiClient?: GeminiClient
 ): Promise<DocCoverageEntry[]> {
   const apiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
-  let client: unknown = null;
-  let clientError: string | null = null;
-  if (!offline && apiKey) {
-    try {
-      const mod = await import('@google/genai');
-      client = new (mod as { GoogleGenAI: new (opts: { apiKey: string }) => unknown }).GoogleGenAI({ apiKey });
-    } catch (err) {
-      clientError = err instanceof Error ? err.message : String(err);
-    }
-  }
+  const client = geminiClient ?? (apiKey ? new GeminiClient({ apiKey }) : null);
 
   const out: DocCoverageEntry[] = [];
   for (const url of DOC_AUDIT_URLS) {
@@ -121,12 +114,8 @@ export async function runDocAudit(
       out.push({ url, ok: false, error: 'offline mode', checked: empty });
       continue;
     }
-    if (!apiKey) {
-      out.push({ url, ok: false, error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)', checked: empty });
-      continue;
-    }
     if (!client) {
-      out.push({ url, ok: false, error: `LLM 클라이언트 로드 실패: ${clientError}`, checked: empty });
+      out.push({ url, ok: false, error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)', checked: empty });
       continue;
     }
 
@@ -164,9 +153,6 @@ export async function runDocAudit(
     }
 
     try {
-      const ai = client as {
-        models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
-      };
       const list = models
         .map((m) => {
           return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
@@ -182,14 +168,9 @@ export async function runDocAudit(
         list,
         text,
       ].join('\n');
-      const result = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
-        contents: prompt,
-        config: { responseMimeType: 'application/json' },
-      });
-      const parsed = DocExtractionSchema.safeParse(JSON.parse(result.text ?? ''));
-      if (!parsed.success) {
-        out.push({ url, ok: false, error: '문서 추출 스키마 검증 실패', checked: empty });
+      const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
+      if (!parsed.ok) {
+        out.push({ url, ok: false, error: parsed.error, checked: empty });
         continue;
       }
       const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));

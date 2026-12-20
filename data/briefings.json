@@ -1,5 +1,27 @@
 [
   {
+    "id": "brief-2026-12-20-new-google-gemini-decision-2",
+    "date": "2026-12-20",
+    "detectedAt": "2026-12-20T10:34:06Z",
+    "type": "new-model",
+    "severity": "info",
+    "title": "Gemini Decision 2 카탈로그 신규 편입",
+    "summary": "google의 Gemini Decision 2 모델이 1차 공식 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "google-gemini-decision-2"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": null,
+      "after": "$0.1 / $0 per 1M"
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing"
+    ]
+  },
+  {
     "id": "brief-2026-12-09-muse-ember-price",
     "date": "2026-12-09",
     "detectedAt": "2026-12-09T00:05:12Z",

@@ -40,19 +40,17 @@ npm run build          # 정적 빌드 (dist/)
 
 ## 자동 운영 파이프라인
 
-### 일일 동기화 — `.github/workflows/daily-sync.yml` (매일 00:00 UTC)
+### 정기 동기화 — `.github/workflows/daily-sync.yml` (매시간 정각)
 
 `scripts/sync.ts` 실행 순서:
 
-1. **Tier 1 (제조사 공식 모델 단가·컨텍스트·단종)** — 공식 모델 카탈로그·문서 기준 신규 저비용 모델 편입·갱신
-2. **Tier 2 (공식 요금제·한도 문서 + LLM 구조화 추출)** — 화이트리스트 공식 `/pricing`·한도 페이지를 가져와
-   `GEMINI_API_KEY`가 있을 때만 Zod 스키마 기반 Structured Output으로 구독료·한도 변경분 추출
-   (`PlanDocExtractionSchema`, 미확인 값은 `null`, 인용 검증 필수)
-3. **구독료 급변·한도 변경 감지** — `plan-price-change`·`quota-change` 브리핑 자동 발행
-4. **실패 격리 & 이상치 가드** — 개별 소스 403/429/타임아웃 시 기존 데이터를 유지하고 실패 로그만 기록
-   - 모델 가격 50% 이상 급변 / **구독료 50% 이상 급변** / 전체 항목 30% 이상 동시 변경 / retired 전환 시
-     자동 커밋 중단 → `reports/sync-report.json` + GitHub PR 생성 (이상치 가드 그대로 연결)
-   - 일반 업데이트는 자동 커밋 → Cloudflare Pages 자동 재배포
+1. **Tier 1 (5중 구조화 카탈로그 + Epoch AI + Artificial Analysis)** — `models.dev` · `OpenRouter` · `LiteLLM` · `Vercel AI Gateway` · `pydantic/genai-prices` 교차 수집으로 신규 1차 모델 자동 편입, 1차 단가 갱신, `batchDiscountPercent`·`longContextThreshold` 보강, 출처 간 단가 충돌 감지
+2. **해시 기반 변경 감지 (`data/source-fingerprints.json`)** — 공식 가격 문서 및 구독 요금제 페이지의 `ETag`·`Last-Modified`·본문 SHA-256 해시를 비교해 **변경 없는 페이지는 AI 호출 0회**로 스킵
+3. **Gemini FL급 / 미들급 역할 분담 (`scripts/gemini-client.ts`)**
+   - **FL급** (`gemini-3.5-flash-lite`, 15 RPM / 500 RPD / 250k TPM): 변경된 공식 문서 1차 추출, 신규/템플릿 모델 한국어 요약·특징 보강
+   - **미들급 폴백 체인** (`gemini-4-hydrogen` → `gemini-helium` → `gemini-3.8-flash` → `gemini-3.6-flash`, 각 5 RPM / 20 RPD / 250k TPM): 한도 초과 시 즉시 다음 모델 폴백, FL 추출 실패 재시도, 변경분 **최종 검수**(`approved=false` 시 리뷰 PR 전환)
+   - 한도 이외 오류는 10초 간격 최대 3회 재시도
+4. **브리핑 자동 발행 · 실패 격리 · 이상치 가드** — 신규 모델/단가 변동 브리핑 자동 발행, 변경 없으면 커밋·배포 생략, 급변·검수 보류 시 PR 생성
 
 로컬 확인:
 
@@ -104,5 +102,6 @@ npx wrangler pages deploy dist --project-name=valuerate-ai --branch=main
 | 변수 | 용도 |
 |---|---|
 | `ARTIFICIAL_ANALYSIS_API_KEY` | Artificial Analysis 공식 Data API 동기화 활성화 |
-| `GEMINI_API_KEY` (또는 `GOOGLE_GENERATIVE_AI_API_KEY`) | Tier 1/2 LLM 구조화 추출 및 주간 감사 활성화 |
-| `GEMINI_MODEL` | LLM 추출 모델 (기본 `gemini-2.5-flash`) |
+| `GEMINI_API_KEY` (또는 `GOOGLE_GENERATIVE_AI_API_KEY`) | FL/미들급 Gemini 추출·요약·최종 검수 및 주간 감사 활성화 |
+| `GEMINI_MODELS_MID` | 미들급 폴백 체인 오버라이드 (기본 `gemini-4-hydrogen,gemini-helium,gemini-3.8-flash,gemini-3.6-flash`) |
+| `GEMINI_MODELS_FL` | FL급 모델 오버라이드 (기본 `gemini-3.5-flash-lite`) |

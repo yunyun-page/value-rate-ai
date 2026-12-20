@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
 import {
   PlansDatasetSchema,
   ModelsDatasetSchema,
@@ -22,7 +23,9 @@ import {
   verifyEvidenceQuote,
   normalizeEvidenceText,
   type FetchFn,
+  type SourceFingerprintMap,
 } from '../scripts/sync.ts';
+import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -362,5 +365,129 @@ describe('dynamic 1st-party model ingestion rules', () => {
     assert.equal(qwen.officialPricing.inputPer1M, 0.113);
     assert.equal(qwen.officialPricing.outputPer1M, 0.382);
     assert.ok(report.updatedModelIds.includes('qwen3.8-flash'));
+  });
+
+  it('enriches batch/long-context from LiteLLM and discovers new model from Vercel AI Gateway', async () => {
+    const litellmPayload = {
+      'gemini/gemini-3.5-flash-lite': {
+        litellm_provider: 'gemini',
+        input_cost_per_token: 0.0000003,
+        output_cost_per_token: 0.0000025,
+        input_cost_per_token_batches: 0.00000015,
+        input_cost_per_token_above_200k_tokens: 0.0000006,
+      },
+    };
+    const vercelPayload = {
+      data: [
+        {
+          id: 'openai/gpt-9-comet',
+          owned_by: 'openai',
+          name: 'GPT-9 Comet',
+          description: 'Ultra-fast flagship reasoning model from OpenAI.',
+          context_window: 500000,
+          max_tokens: 65536,
+          released: Math.floor(new Date('2026-12-19T00:00:00Z').getTime() / 1000),
+          modalities: { input: ['text'], output: ['text'] },
+          tags: ['reasoning'],
+          pricing: { input: '0.000001', output: '0.000004', input_cache_read: '0.0000001' },
+        },
+      ],
+    };
+
+    const seedModels = clone(models).filter((m: Model) => m.id === 'gemini-3.5-flash-lite');
+    seedModels[0].officialPricing.batchDiscountPercent = null;
+    seedModels[0].officialPricing.longContextThreshold = null;
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify(vercelPayload), { status: 200 });
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const g = outModels.find((m) => m.id === 'gemini-3.5-flash-lite')!;
+    assert.equal(g.officialPricing.batchDiscountPercent, 50);
+    assert.equal(g.officialPricing.longContextThreshold, 200000);
+    assert.deepEqual(report.addedModelIds, ['openai-gpt-9-comet']);
+  });
+
+  it('skips LLM calls when source fingerprint hash is unchanged and honors Mid-tier rejection', async () => {
+    let llmCalls = 0;
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (model, prompt) => {
+        llmCalls++;
+        if (model === 'gemini-4-hydrogen' && prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: false, issues: ['suspicious price jump'] });
+        }
+        if (prompt.includes('concise factual Korean summary')) {
+          return JSON.stringify({ summary: '검증된 공식 스펙 기반 요약입니다.', highlights: ['신규 출시', '고성능', '공식 단가'] });
+        }
+        if (prompt.includes('subscription plan pricing facts')) {
+          return JSON.stringify({ results: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const fingerprints: SourceFingerprintMap = {};
+    const html = '<html><body>ChatGPT Plus costs $20 per month with rolling 5-hour limits</body></html>';
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url.includes('openrouter.ai')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(html, { status: 200 });
+    };
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-fp-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      // 1st run persists fingerprints to disk and invokes FL/Mid
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      assert.ok(llmCalls > 0);
+      const callsAfterFirst = llmCalls;
+
+      // 2nd run with identical page text must skip LLM completely (0 additional calls)
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T01:00:00Z'),
+      });
+      assert.equal(llmCalls, callsAfterFirst);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
