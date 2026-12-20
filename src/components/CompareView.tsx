@@ -248,7 +248,8 @@ export function CompareView({ plans, models }: CompareViewProps) {
     if (!q) return allItems;
     return allItems.filter((item) => {
       const vendor = 'vendor' in item ? item.vendor : '';
-      return `${item.name} ${item.id} ${vendor}`.toLowerCase().includes(q);
+      const provider = 'provider' in item ? item.provider : '';
+      return `${item.name} ${item.id} ${vendor} ${provider}`.toLowerCase().includes(q);
     });
   }, [allItems, pickerQuery]);
 

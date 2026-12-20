@@ -5,9 +5,12 @@ import { resolve } from 'node:path';
 import {
   PlanSchema,
   PlansDatasetSchema,
+  ModelSchema,
+  ModelProviderSchema,
   ModelsDatasetSchema,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
+  normalizeProviderName,
 } from '../shared/schema.ts';
 import {
   allowedModalitiesForPreset,
@@ -175,6 +178,72 @@ describe('plan schema cross-field invariants', () => {
     bad.quotaType = 'undisclosed';
     bad.quotaSummary = 'some limit';
     assert.equal(PlanSchema.safeParse(bad).success, false);
+  });
+});
+
+describe('canonical model provider schema & normalization', () => {
+  it('rejects raw provider slugs in ModelSchema and accepts all 12 canonical names', () => {
+    for (const rawSlug of ['openai', 'anthropic', 'google', 'meta', 'z-ai', 'x-ai', 'mistralai', 'moonshotai', 'alibaba', 'unknown']) {
+      const bad = JSON.parse(JSON.stringify(models[0]));
+      bad.provider = rawSlug;
+      assert.equal(ModelSchema.safeParse(bad).success, false, `Expected raw slug "${rawSlug}" to be rejected`);
+    }
+
+    for (const canonical of ModelProviderSchema.options) {
+      const good = JSON.parse(JSON.stringify(models[0]));
+      good.provider = canonical;
+      assert.equal(ModelSchema.safeParse(good).success, true, `Expected canonical "${canonical}" to be accepted`);
+    }
+  });
+
+  it('validates that data/models.json uses only the 12 canonical provider names', () => {
+    const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'));
+    const parsed = ModelsDatasetSchema.parse(raw);
+    const providers = new Set(parsed.map((m) => m.provider));
+    assert.equal(providers.size, 12);
+    for (const p of providers) {
+      assert.equal(ModelProviderSchema.safeParse(p).success, true, `Unexpected provider: ${p}`);
+    }
+  });
+
+  it('maps every canonical name and supported alias via normalizeProviderName and returns null for unmapped values', () => {
+    const cases: [string, string][] = [
+      ['openai', 'OpenAI'],
+      ['OpenAI', 'OpenAI'],
+      ['anthropic', 'Anthropic'],
+      ['google', 'Google DeepMind'],
+      ['Google DeepMind', 'Google DeepMind'],
+      ['deepmind', 'Google DeepMind'],
+      ['meta', 'Meta AI'],
+      ['Meta AI', 'Meta AI'],
+      ['meta-llama', 'Meta AI'],
+      ['deepseek', 'DeepSeek'],
+      ['qwen', 'Qwen'],
+      ['alibaba', 'Qwen'],
+      ['Alibaba Cloud', 'Qwen'],
+      ['z.ai', 'Z.ai'],
+      ['z-ai', 'Z.ai'],
+      ['zai', 'Z.ai'],
+      ['zhipu', 'Z.ai'],
+      ['xai', 'xAI'],
+      ['x-ai', 'xAI'],
+      ['cohere', 'Cohere'],
+      ['minimax', 'MiniMax'],
+      ['mistral', 'Mistral AI'],
+      ['mistralai', 'Mistral AI'],
+      ['Mistral AI', 'Mistral AI'],
+      ['moonshot', 'Moonshot AI'],
+      ['moonshotai', 'Moonshot AI'],
+      ['Moonshot AI', 'Moonshot AI'],
+      ['kimi', 'Moonshot AI'],
+      ['  GOOGLE   DEEPMIND  ', 'Google DeepMind'],
+    ];
+
+    for (const [input, expected] of cases) {
+      assert.equal(normalizeProviderName(input), expected, `normalizeProviderName("${input}")`);
+    }
+    assert.equal(normalizeProviderName('unknown-lab'), null);
+    assert.equal(normalizeProviderName(''), null);
   });
 });
 

@@ -22,6 +22,7 @@ import {
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
+  normalizeProviderName,
   type Briefing,
   type Model,
   type Plan,
@@ -310,8 +311,10 @@ const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
   'meta ai': 'https://ai.meta.com',
   mistral: 'https://mistral.ai/pricing',
   mistralai: 'https://mistral.ai/pricing',
+  'mistral ai': 'https://mistral.ai/pricing',
   moonshotai: 'https://platform.moonshot.ai',
   moonshot: 'https://platform.moonshot.ai',
+  'moonshot ai': 'https://platform.moonshot.ai',
 };
 
 const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
@@ -1401,6 +1404,8 @@ async function runStructuredPricingCatalogs(
 
     const sourceUrl = officialSourceForProvider(canonicalProvider);
     if (!sourceUrl) continue;
+    const normalizedProvider = normalizeProviderName(canonicalProvider);
+    if (!normalizedProvider) continue;
 
     const mdAgreed =
       mdHit &&
@@ -1418,7 +1423,7 @@ async function runStructuredPricingCatalogs(
       id: modelId,
       apiModelId: targetId,
       name: displayName,
-      provider: canonicalProvider,
+      provider: normalizedProvider,
       modality: 'text',
       status: 'active',
       performanceTier: inferTier(epochHit?.general ?? null, pricing.inputPer1M),
@@ -1598,11 +1603,13 @@ async function runArtificialAnalysis(
     } else if (major && (input !== null || output !== null)) {
       const slug = nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
       if (!slug || models.some((m) => m.id === slug)) continue;
+      const normalizedProvider = normalizeProviderName(providerRaw);
+      if (!normalizedProvider) continue;
       const newModel: Model = {
         id: slug,
         apiModelId: nameRaw,
         name: nameRaw,
-        provider: providerRaw || 'unknown',
+        provider: normalizedProvider,
         modality: 'text',
         status: 'active',
         performanceTier: 'balanced',
@@ -1624,7 +1631,7 @@ async function runArtificialAnalysis(
           unitNote: 'Artificial Analysis 공식 Data API 동기화 단가',
         },
         highlights: ['공식 Data API 동기화'],
-        summary: `${providerRaw}의 ${nameRaw}. Artificial Analysis 공식 Data API에서 동기화되었습니다.`,
+        summary: `${normalizedProvider}의 ${nameRaw}. Artificial Analysis 공식 Data API에서 동기화되었습니다.`,
         cautionReason: null,
         sourceUrls: [AA_URL],
         lastVerifiedAt: nowIso,

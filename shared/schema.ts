@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  CANONICAL_MODEL_PROVIDERS,
+  normalizeProviderName,
+  type ModelProvider,
+} from './providers';
+
+export { CANONICAL_MODEL_PROVIDERS, normalizeProviderName, type ModelProvider };
 
 /**
  * 1차 공식 출처(1st-Party) 허용 도메인 화이트리스트
@@ -222,12 +229,14 @@ export const OfficialPricingSchema = z.object({
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
 
+export const ModelProviderSchema = z.enum(CANONICAL_MODEL_PROVIDERS);
+
 export const ModelSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9.-]+$/),
     apiModelId: z.string().min(1),
     name: z.string().min(1),
-    provider: z.string().min(1),
+    provider: ModelProviderSchema,
     modality: ModelModalitySchema,
     status: RecordStatusSchema,
     performanceTier: ModelPerformanceTierSchema,
