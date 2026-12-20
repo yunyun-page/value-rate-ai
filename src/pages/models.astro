@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
 
@@ -14,19 +15,12 @@ const presets = getTaskPresets();
   currentPath="/models"
 >
   <div class="space-y-8">
-    <section aria-labelledby="models-title" class="subpage-header">
-      <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
-        MODEL CATALOG · 1ST-PARTY OFFICIAL RATES
-      </span>
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <h1 id="models-title" class="display-h1 text-3xl sm:text-[32px] text-carbon">
-          AI 모델 카탈로그
-        </h1>
-        <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
-          제조사 공식 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 비교합니다.
-        </p>
-      </div>
-    </section>
+    <SubpageHeader
+      eyebrow="MODEL CATALOG · 1ST-PARTY OFFICIAL RATES"
+      title="AI 모델 카탈로그"
+      titleId="models-title"
+      description="제조사 공식 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 비교합니다."
+    />
     <ModelsCatalog client:load models={models} plans={plans} presets={presets} />
   </div>
 </BaseLayout>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, Minus, Scale, Search, X } from 'lucide-react';
+import { ArrowRight, Check, Minus, Scale, X } from 'lucide-react';
 import type { Model, Plan } from '../../shared/schema';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
@@ -13,6 +13,9 @@ import {
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import { SearchInput } from './SearchInput';
+import { EmptyState } from './EmptyState';
+import { PlanChip } from './PlanChip';
 
 interface CompareViewProps {
   plans: Plan[];
@@ -304,17 +307,13 @@ export function CompareView({ plans, models }: CompareViewProps) {
 
         {allItems.length > 20 && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant" aria-hidden="true" />
-              <input
-                type="search"
-                value={pickerQuery}
-                onChange={(e) => setPickerQuery(e.target.value)}
-                placeholder="비교할 플랜·모델명 검색..."
-                aria-label="비교할 항목 검색"
-                className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
-              />
-            </div>
+            <SearchInput
+              value={pickerQuery}
+              onChange={setPickerQuery}
+              placeholder="비교할 플랜·모델명 검색..."
+              ariaLabel="비교할 항목 검색"
+              className="w-full sm:w-72"
+            />
             <span className="tnum text-xs text-ink-variant">
               표시 중 <strong className="text-carbon">{filteredPickerItems.length}</strong> / 전체 {allItems.length}
             </span>
@@ -354,21 +353,20 @@ export function CompareView({ plans, models }: CompareViewProps) {
       </section>
 
       {activeItems.length === 0 ? (
-        <div className="surface-frame p-10 text-center space-y-3">
-          <Scale className="mx-auto h-6 w-6 text-ink-variant" aria-hidden="true" />
-          <p className="text-base font-medium text-carbon">
-            {type === 'plans'
+        <EmptyState
+          icon={<Scale className="h-6 w-6" />}
+          title={
+            type === 'plans'
               ? '비교할 구독 플랜을 위에서 선택하세요 (최대 4개).'
-              : '비교할 모델을 위에서 선택하세요 (최대 4개).'}
-          </p>
-          <p className="text-sm text-ink-variant">
-            디렉토리 카드의 &lsquo;비교&rsquo; 버튼으로 선택하면 이 페이지로 바로 연결됩니다.
-          </p>
-          <a href={type === 'plans' ? '/plans' : '/models'} className="vr-btn-primary text-xs px-4 py-2">
-            <span>{type === 'plans' ? '플랜 원장으로 이동' : '모델 카탈로그로 이동'}</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-        </div>
+              : '비교할 모델을 위에서 선택하세요 (최대 4개).'
+          }
+          description="디렉토리 카드의 ‘비교’ 버튼으로 선택하면 이 페이지로 바로 연결됩니다."
+          action={{
+            label: type === 'plans' ? '플랜 원장으로 이동' : '모델 카탈로그로 이동',
+            href: type === 'plans' ? '/plans' : '/models',
+            icon: <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />,
+          }}
+        />
       ) : (
         <div tabIndex={0} role="region" aria-label="나란히 비교표" className="ledger-table-region">
           <table className="ledger-table">
@@ -385,7 +383,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                         type="button"
                         aria-label={`${item.name} 비교에서 제거`}
                         onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] border border-hairline bg-paper text-ink-variant hover:text-carbon hover:bg-stone-low"
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-tag border border-hairline bg-paper text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -414,12 +412,9 @@ export function CompareView({ plans, models }: CompareViewProps) {
                   </th>
                   {selectedPlans.map((p) => (
                     <td key={p.id} className="px-4 py-3">
-                      <a
-                        href={`/plans?open=${encodeURIComponent(p.id)}`}
-                        className="inline-flex items-center gap-1 rounded-[8px] border border-hairline bg-paper px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-stone-low transition-colors"
-                      >
+                      <PlanChip planId={p.id} variant="action">
                         원장 · 출처 <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                      </a>
+                      </PlanChip>
                     </td>
                   ))}
                 </tr>
@@ -435,13 +430,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                       <td key={m.id} className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {holder.slice(0, 4).map((p) => (
-                            <a
-                              key={p.id}
-                              href={`/plans?open=${encodeURIComponent(p.id)}`}
-                              className="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-xs text-carbon hover:border-primary"
-                            >
-                              {p.name}
-                            </a>
+                            <PlanChip key={p.id} planId={p.id} label={p.name} />
                           ))}
                         </div>
                       </td>

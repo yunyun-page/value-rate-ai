@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "tsc --noEmit",
+    "check:tokens": "tsx scripts/check-tokens.ts",
     "validate:data": "tsx scripts/validate-data.ts",
     "sync": "tsx scripts/sync.ts",
     "sync:dry-run": "tsx scripts/sync.ts --dry-run",

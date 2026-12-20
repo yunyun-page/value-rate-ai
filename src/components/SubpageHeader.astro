@@ -1,0 +1,24 @@
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  titleId: string;
+  description: string;
+}
+
+const { eyebrow, title, titleId, description } = Astro.props;
+---
+
+<section aria-labelledby={titleId} class="subpage-header">
+  <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
+    {eyebrow}
+  </span>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h1 id={titleId} class="display-h1 text-3xl sm:text-subpage text-carbon">
+      {title}
+    </h1>
+    <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
+      {description}
+    </p>
+  </div>
+</section>

@@ -7,6 +7,7 @@ import {
   type BreakevenInput,
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import { PlanChip } from './PlanChip';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -134,7 +135,7 @@ export function SubscriptionBreakeven({
               id="breakeven-plan"
               value={comparePlanId || defaultPlan.id}
               onChange={(e) => setComparePlanId(e.target.value)}
-              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
+              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
             >
               {paidPlans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
@@ -149,7 +150,7 @@ export function SubscriptionBreakeven({
       {/* High-Clarity Instant Verdict Summary Banner */}
       <section
         aria-label="손익분기 판정 요약"
-        className={`rounded-[12px] border p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center ${
+        className={`rounded-card border p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center ${
           apiFavoredOverall === false
             ? 'bg-signal-tint border-caution-border'
             : 'bg-accent-tint border-accent/30'
@@ -198,7 +199,7 @@ export function SubscriptionBreakeven({
           </p>
         </div>
 
-        <div className="lg:col-span-4 grid grid-cols-2 gap-3 rounded-[8px] border border-hairline bg-paper p-4">
+        <div className="lg:col-span-4 grid grid-cols-2 gap-3 rounded-btn border border-hairline bg-paper p-4">
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="tnum text-xs text-ink-variant">최저가 API 월 비용</span>
             <span className="tnum text-lg font-semibold text-accent">
@@ -310,12 +311,7 @@ export function SubscriptionBreakeven({
                       {row.monthlyApiUsd === null ? (
                         <span className="vr-badge vr-badge--caution">미공개</span>
                       ) : cmp.subscriptionCheaper ? (
-                        <a
-                          href={`/plans?open=${encodeURIComponent(comparePlan.id)}`}
-                          className="vr-badge vr-badge--signal hover:bg-signal hover:text-carbon transition-colors"
-                        >
-                          구독 플랜 유리
-                        </a>
+                        <PlanChip planId={comparePlan.id} variant="signal" label="구독 플랜 유리" />
                       ) : (
                         <span className="vr-badge vr-badge--accent">API 종량제 유리</span>
                       )}
@@ -347,7 +343,7 @@ export function SubscriptionBreakeven({
                 key={plan.id}
                 type="button"
                 onClick={() => setComparePlanId(plan.id)}
-                className={`cursor-pointer rounded-[12px] p-4 flex items-center justify-between gap-2 text-left transition-colors ${
+                className={`cursor-pointer rounded-card p-4 flex items-center justify-between gap-2 text-left transition-colors ${
                   selected
                     ? 'bg-paper border-2 border-primary'
                     : 'bg-paper border border-hairline hover:border-outline-strong'

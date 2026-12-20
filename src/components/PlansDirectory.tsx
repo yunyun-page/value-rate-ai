@@ -15,6 +15,8 @@ import {
   STATUS_LABELS,
 } from '../lib/format';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
+import { SearchInput } from './SearchInput';
+import { EmptyState } from './EmptyState';
 
 type TabFilter =
   | 'all'
@@ -166,7 +168,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         <article className="surface-frame p-4 flex flex-col gap-1">
           <span className="ledger-label">활성 플랜 수</span>
           <div className="flex items-baseline gap-2">
-            <span className="tnum text-[28px] leading-tight font-semibold text-carbon">
+            <span className="kpi-value text-carbon">
               {kpis.activeCount}
             </span>
             <span className="text-xs text-ink-variant">/ 전체 {kpis.totalCount}개</span>
@@ -176,7 +178,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         <article className="surface-frame p-4 flex flex-col gap-1">
           <span className="ledger-label">무료 플랜</span>
           <div className="flex items-baseline gap-2">
-            <span className="tnum text-[28px] leading-tight font-semibold text-accent">
+            <span className="kpi-value text-accent">
               {kpis.freeCount}
             </span>
             <span className="text-xs text-ink-variant">$0 진입 티어</span>
@@ -186,7 +188,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         <article className="surface-frame p-4 flex flex-col gap-1">
           <span className="ledger-label">가장 저렴한 유료</span>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="tnum text-[28px] leading-tight font-semibold text-carbon">
+            <span className="kpi-value text-carbon">
               {cheapestPaidPlan ? formatMonthlyUsd(cheapestPaidPlan.monthlyPriceUsd) : '—'}
               {cheapestPaidPlan && (
                 <span className="text-xs font-normal font-sans text-ink-variant">/월</span>
@@ -210,7 +212,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       <section aria-label="플랜 카테고리 및 가격대 필터" className="surface-frame p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="pill-scroller min-w-0"
             role="group"
             aria-label="카테고리 필터 탭"
           >
@@ -230,20 +232,13 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
             })}
           </div>
 
-          <div className="relative w-full md:w-72 shrink-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-variant"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="플랜명, 벤더, 용도 검색..."
-              aria-label="구독 플랜 검색"
-              className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="플랜명, 벤더, 용도 검색..."
+            ariaLabel="구독 플랜 검색"
+            className="w-full md:w-72 shrink-0"
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
@@ -281,11 +276,13 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
 
       {/* Price-first 2-Column Plan Cards */}
       {filteredPlans.length === 0 ? (
-        <div className="surface-frame p-10 text-center space-y-3">
-          <p className="text-base text-carbon">선택한 필터 조건과 일치하는 플랜이 없습니다.</p>
-          <button
-            type="button"
-            onClick={() => {
+        <EmptyState
+          icon={<Search className="h-6 w-6" />}
+          title="선택한 필터 조건과 일치하는 플랜이 없습니다."
+          description="검색어를 지우거나 가격대·카테고리 필터를 초기화해 전체 구독 플랜을 확인하세요."
+          action={{
+            label: '필터 초기화',
+            onClick: () => {
               setActiveTab('all');
               setSearchQuery('');
               setBands({
@@ -295,12 +292,9 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                 power: false,
                 includeCautionRetired: true,
               });
-            }}
-            className="vr-btn-primary text-xs px-4 py-2"
-          >
-            필터 초기화
-          </button>
-        </div>
+            },
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {filteredPlans.map((plan) => {
@@ -369,7 +363,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   </div>
 
                   {plan.cautionReason && (
-                    <div className="rounded-[8px] border border-caution-border bg-caution-bg px-3 py-2 text-xs text-caution-ink flex items-start gap-2">
+                    <div className="rounded-btn border border-caution-border bg-caution-bg px-3 py-2 text-xs text-caution-ink flex items-start gap-2">
                       <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>{plan.cautionReason}</span>
                     </div>
@@ -403,7 +397,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                     onClick={(e) => toggleCompare(plan.id, e)}
                     aria-pressed={inCompare}
                     title="최대 4개 비교함에 추가"
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-btn px-3 py-1.5 text-xs font-semibold transition-colors ${
                       inCompare
                         ? 'bg-signal-tint text-carbon border border-caution-border'
                         : 'bg-stone-low text-carbon hover:bg-stone-hover border border-transparent'
@@ -431,8 +425,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       {/* High-Contrast Floating Compare Dock */}
       {compareIds.length > 0 && (
         <div
-          className="sticky bottom-5 z-20 mx-auto max-w-2xl rounded-full bg-carbon text-paper px-5 py-3 border border-outline-strong flex flex-wrap items-center justify-between gap-3"
-          style={{ boxShadow: 'var(--shadow-overlay)' }}
+          className="sticky bottom-5 z-20 mx-auto max-w-2xl rounded-full bg-carbon text-paper px-5 py-3 border border-outline-strong shadow-overlay flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 text-xs min-w-0">
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-signal tnum font-bold text-carbon">

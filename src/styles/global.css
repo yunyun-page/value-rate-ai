@@ -12,7 +12,6 @@
   --color-stone-hover: #F7EED0;
   --color-stone-high: #EFE4C4;
   --color-carbon: #2A2110;
-  --color-carbon-soft: #3D321C;
   --color-carbon-hover: #4A3A20;
   --color-ink-variant: #5C4F38;
   --color-outline-strong: #7E715B;
@@ -26,15 +25,28 @@
   --color-accent-tint: #E4F0E7;
   --color-accent-ink: #174D36;
   --color-hairline: #E9DFC3;
+  --color-highlight-row: #FDF6E8;
   --color-caution-bg: #FFF1DA;
   --color-caution-ink: #98500D;
-  --color-caution-ink-hover: #783D09;
   --color-caution-border: #EBC895;
 
   --radius-tag: 4px;
   --radius-btn: 8px;
   --radius-card: 12px;
   --radius-pill: 9999px;
+
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-nav: 0.8125rem;
+  --text-nav--line-height: 1.25rem;
+  --text-subpage: 2rem;
+  --text-subpage--line-height: 1.15;
+  --text-hero: 2.5rem;
+  --text-hero--line-height: 1.15;
+
+  --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
 
   /* Latin display face + Korean body face (Pretendard, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
@@ -46,7 +58,9 @@
   --ink-subtle: rgba(42, 33, 16, 0.66);
   --border-strong: rgba(42, 33, 16, 0.24);
   --slider-track: #E7DAB8;
-  --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
+  --backdrop-scrim: rgba(42, 33, 16, 0.36);
+  --shadow-drawer: -8px 0 28px rgba(42, 33, 16, 0.14);
+  --shadow-slider-thumb: 0 1px 4px rgba(42, 33, 16, 0.25);
 }
 
 @property --fade-start {
@@ -84,6 +98,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.kpi-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
 .ledger-label {
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -117,19 +139,9 @@ body {
   padding-bottom: 1.5rem;
 }
 
-.two-tone-muted {
-  color: var(--ink-muted);
-}
-
 /* Surface Primitives */
 .surface-frame {
   background-color: var(--color-paper);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-card);
-}
-
-.surface-stone-card {
-  background-color: var(--color-stone-low);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
 }
@@ -190,32 +202,6 @@ body {
     background-color: var(--color-primary-hover);
     border-color: var(--color-primary-hover);
     color: var(--color-paper);
-  }
-
-  .vr-underline-tab {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    padding: 0.5rem 0.875rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--color-ink-variant);
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: border-color 120ms ease-out, color 120ms ease-out;
-    background: transparent;
-  }
-
-  .vr-underline-tab:hover:not(:disabled) {
-    color: var(--color-carbon);
-    border-bottom-color: var(--color-outline-strong);
-  }
-
-  .vr-underline-tab--active {
-    color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    font-weight: 600;
   }
 
   /* Tier Filter Chip — warm deep citrus active state (replaces cool #1F2937) */
@@ -397,16 +383,6 @@ body {
     background-color: var(--color-primary-hover);
   }
 
-  .vr-pill--idle {
-    background-color: var(--color-stone-low);
-    color: var(--color-ink-variant);
-  }
-
-  .vr-pill--idle:hover:not(:disabled) {
-    background-color: var(--color-stone-hover);
-    color: var(--color-carbon);
-  }
-
   .vr-pill--outline {
     background-color: var(--color-paper);
     border-color: var(--color-hairline);
@@ -417,16 +393,6 @@ body {
     background-color: var(--color-stone-low);
     border-color: var(--color-outline-strong);
     color: var(--color-carbon);
-  }
-
-  .vr-pill--signal {
-    background-color: var(--color-signal);
-    border-color: var(--color-signal);
-    color: var(--color-carbon);
-  }
-
-  .vr-pill--signal:hover:not(:disabled) {
-    background-color: var(--color-signal-hover);
   }
 
   .vr-pill--selected {
@@ -487,23 +453,44 @@ body {
     color: var(--color-ink-variant);
   }
 
-  .vr-badge--outline {
-    background-color: var(--color-paper);
-    border-color: var(--color-hairline);
-    color: var(--color-ink-variant);
-  }
-
-  .vr-badge--solid {
-    background-color: var(--color-carbon);
-    border-color: var(--color-carbon);
-    color: var(--color-paper);
-  }
-
   .vr-badge--caution {
     background-color: var(--color-caution-bg);
     border-color: var(--color-caution-border);
     color: var(--color-caution-ink);
     font-weight: 600;
+  }
+
+  /* Inline Code Span */
+  .vr-inline-code {
+    border-radius: var(--radius-tag);
+    border: 1px solid var(--color-hairline);
+    background-color: var(--color-stone-low);
+    padding: 0.125rem 0.375rem;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.875em;
+    color: var(--color-carbon);
+  }
+
+  /* Plan Chip Link */
+  .vr-plan-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-tag);
+    border: 1px solid var(--color-hairline);
+    background-color: var(--color-stone-low);
+    padding: 0.125rem 0.5rem;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--color-carbon);
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  .vr-plan-chip:hover {
+    border-color: var(--color-primary);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -512,7 +499,8 @@ body {
     .vr-tier-chip,
     .vr-sort-seg,
     .vr-btn-primary,
-    .vr-btn-secondary {
+    .vr-btn-secondary,
+    .vr-plan-chip {
       transition: none;
     }
   }
@@ -535,7 +523,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(42, 33, 16, 0.36);
+  background-color: var(--backdrop-scrim);
 }
 
 dialog.plan-drawer[open] {
@@ -553,7 +541,7 @@ dialog.plan-drawer[open] {
   padding: 0;
   display: flex;
   flex-direction: column;
-  box-shadow: -8px 0 28px rgba(42, 33, 16, 0.14);
+  box-shadow: var(--shadow-drawer);
 }
 
 /* ============================================================================
@@ -577,8 +565,9 @@ dialog.plan-drawer[open] {
     linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
     linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
   animation: reveal-fade-start linear both, hide-fade-end linear both;
+  animation-duration: auto;
   animation-timeline: scroll(self inline);
-  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  animation-range: 0px var(--fade-size), calc(100% - var(--fade-size)) 100%;
 }
 
 .pill-scroller::-webkit-scrollbar {
@@ -586,6 +575,9 @@ dialog.plan-drawer[open] {
 }
 
 @keyframes reveal-fade-start {
+  from {
+    --fade-start: 0px;
+  }
   to {
     --fade-start: var(--fade-size);
   }
@@ -594,6 +586,9 @@ dialog.plan-drawer[open] {
 @keyframes hide-fade-end {
   from {
     --fade-end: var(--fade-size);
+  }
+  to {
+    --fade-end: 0px;
   }
 }
 
@@ -622,7 +617,7 @@ input[type="range"].ramp-slider::-webkit-slider-thumb {
   border-radius: 999px;
   background: var(--color-primary);
   border: 2.5px solid var(--color-paper);
-  box-shadow: 0 1px 4px rgba(42, 33, 16, 0.25);
+  box-shadow: var(--shadow-slider-thumb);
   transition: transform 120ms ease-out;
 }
 
@@ -636,7 +631,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   border-radius: 999px;
   background: var(--color-primary);
   border: 2.5px solid var(--color-paper);
-  box-shadow: 0 1px 4px rgba(42, 33, 16, 0.25);
+  box-shadow: var(--shadow-slider-thumb);
 }
 
 /* ============================================================================
@@ -683,7 +678,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
 
 .ledger-table tbody tr.ledger-row-highlight,
 .ledger-table tbody tr.ledger-row-highlight th {
-  background-color: #FDF6E8;
+  background-color: var(--color-highlight-row);
 }
 
 .ledger-table tbody tr.ledger-row-highlight:hover,
