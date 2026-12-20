@@ -645,8 +645,18 @@ input[type="range"].ramp-slider::-moz-range-thumb {
 .ledger-table-region {
   overflow: auto;
   max-inline-size: 100%;
+  max-block-size: min(72vh, calc(100dvh - 8rem));
   container-type: inline-size;
   background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, var(--color-paper) 30%, rgba(255, 255, 255, 0)),
+    linear-gradient(to left, var(--color-paper) 30%, rgba(255, 255, 255, 0)),
+    radial-gradient(farthest-side at 0 50%, rgba(42, 33, 16, 0.14), rgba(42, 33, 16, 0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(42, 33, 16, 0.14), rgba(42, 33, 16, 0));
+  background-position: left center, right center, left center, right center;
+  background-repeat: no-repeat;
+  background-size: 32px 100%, 32px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
 }
@@ -667,6 +677,19 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
+  background-color: var(--color-stone-low);
+}
+
+.ledger-table thead th {
+  background-color: var(--color-stone-low);
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+.ledger-table thead th:first-child {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 3;
   background-color: var(--color-stone-low);
 }
 
@@ -691,6 +714,13 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   background-color: var(--color-signal-tint);
 }
 
+@media (max-width: 639.98px) {
+  .ledger-table-region:has(.ledger-table-stacked) {
+    max-block-size: none;
+    background-image: none;
+  }
+}
+
 @container (width < 640px) {
   .ledger-table-stacked,
   .ledger-table-stacked thead,
@@ -712,6 +742,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
 
   .ledger-table-stacked tbody th {
     position: static;
+    max-width: none;
     padding: 0 0 0.5rem 0;
     border: none;
     background: transparent !important;

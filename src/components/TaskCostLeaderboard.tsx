@@ -309,29 +309,29 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label text-left min-w-[230px]">순위 · 모델 · 제공사</th>
-                <th className="px-4 py-3 ledger-label text-right whitespace-nowrap min-w-[120px]">
+                <th className="px-3 py-3 ledger-label text-left min-w-[200px]">순위 · 모델 · 제공사</th>
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[104px]">
                   <div>종합 점수</div>
                   <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
                     (0–100 · 가성비)
                   </div>
                 </th>
-                <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">
                   <div>성능 점수</div>
                   <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
                     (Epoch AI)
                   </div>
                 </th>
-                <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
-                <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">
                   <div>1M 토큰 단가</div>
                   <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
                     (입력 / 캐시 / 출력)
                   </div>
                 </th>
-                <th className="px-4 py-3 ledger-label text-right min-w-[130px]">상대 비용</th>
-                {showPlansColumn && <th className="px-4 py-3 ledger-label">포함 플랜</th>}
-                <th className="px-4 py-3 ledger-label text-right w-20">비교</th>
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[108px]">상대 비용</th>
+                {showPlansColumn && <th className="px-3 py-3 ledger-label whitespace-nowrap">포함 플랜</th>}
+                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap w-[72px]">비교</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -374,8 +374,8 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     key={m.id}
                     className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                   >
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon vr-th-model">
-                      <div className="flex items-center gap-3">
+                    <th className="px-3 py-3.5 text-left font-medium text-carbon vr-th-model sm:max-w-[320px]">
+                      <div className="flex items-center gap-2.5">
                         <span
                           title={rank === null ? pendingReason ?? '평가 지표 미확인으로 순위 미산정' : undefined}
                           className={`tnum text-xs font-semibold w-5 shrink-0 text-center ${
@@ -389,9 +389,9 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           {rank === null ? '—' : String(rank).padStart(2, '0')}
                         </span>
                         <ModelLogo model={m} size="sm" boxed />
-                        <div className="min-w-0">
+                        <div className="min-w-0 sm:max-w-[228px]">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-carbon truncate">{m.name}</span>
+                            <span className="font-semibold text-carbon truncate max-w-full">{m.name}</span>
                             {hasOfficialRate ? (
                               <span className={`${tierBadge} uppercase text-[10px] py-0 px-1.5`}>
                                 {m.performanceTier}
@@ -414,7 +414,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       </div>
                     </th>
 
-                    <td data-col={valueCol} className="px-4 py-3.5 text-right tnum vr-num whitespace-nowrap" title={scoreTooltip}>
+                    <td data-col={valueCol} className="px-3 py-3.5 text-right tnum vr-num whitespace-nowrap" title={scoreTooltip}>
                       {row.value === null ? (
                         <span className="vr-badge vr-badge--soft text-[11px] font-normal text-ink-variant">
                           {pendingReason}
@@ -437,7 +437,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       )}
                     </td>
 
-                    <td data-col={intelligenceCol} className="px-4 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
+                    <td data-col={intelligenceCol} className="px-3 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
                       {row.intelligence === null ? (
                         <span title="벤치마크 점수 미집계" className="text-ink-variant">미집계</span>
                       ) : (
@@ -456,7 +456,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td
                       data-col={costCol}
-                      className={`px-4 py-3.5 text-right tnum vr-num whitespace-nowrap ${
+                      className={`px-3 py-3.5 text-right tnum vr-num whitespace-nowrap ${
                         row.cost === null
                           ? 'text-ink-variant text-sm'
                           : 'text-carbon font-semibold text-sm'
@@ -465,7 +465,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       {row.cost === null ? <span title="공식 단가 미확인">미공개</span> : fixedCost(row.cost)}
                     </td>
 
-                    <td data-col={rateCol} className="px-4 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
+                    <td data-col={rateCol} className="px-3 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
                       {hasOfficialRate ? (
                         `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.cachedInputPer1M)} / ${rateOrDash(p.outputPer1M)}`
                       ) : (
@@ -475,15 +475,15 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       )}
                     </td>
 
-                    <td data-col={relativeCol} className="px-4 py-3.5 text-right tnum text-xs text-ink-variant vr-num">
+                    <td data-col={relativeCol} className="px-3 py-3.5 text-right tnum text-xs text-ink-variant vr-num whitespace-nowrap">
                       {relative === null ? (
-                        <div className="inline-flex items-center gap-2 w-full justify-end">
-                          <div className="h-2 w-16 rounded-full bg-stone-low" aria-hidden="true" />
+                        <div className="inline-flex items-center gap-1.5 w-full justify-end">
+                          <div className="h-2 w-12 rounded-full bg-stone-low" aria-hidden="true" />
                           <span className="w-10 text-right">—</span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-2 w-full justify-end">
-                          <div className="relative h-2 w-16 overflow-hidden rounded-full bg-stone-low">
+                        <div className="inline-flex items-center gap-1.5 w-full justify-end">
+                          <div className="relative h-2 w-12 overflow-hidden rounded-full bg-stone-low">
                             <div
                               className={`absolute inset-y-0 left-0 rounded-full ${barColorClass}`}
                               style={{ width: `${Math.max(6, Math.min(100, Math.round(relative * 16)))}%` }}
@@ -497,7 +497,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     </td>
 
                     {showPlansColumn && (
-                      <td data-col={plansCol} className="px-4 py-3.5 text-xs">
+                      <td data-col={plansCol} className="px-3 py-3.5 text-xs">
                         <div className="flex flex-wrap gap-1">
                           {row.plans.slice(0, 2).map((plan) => (
                             <a
@@ -518,7 +518,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       </td>
                     )}
 
-                    <td data-col={compareCol} className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <td data-col={compareCol} className="px-3 py-3.5 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
                         aria-label={`${m.name} 모델 비교에서 보기`}
