@@ -1,33 +1,61 @@
 /**
- * ValueRate AI — 전 모델 실측 감사 (bulk factual audit)
+ * ValueRate AI — 전 모델·구독 요금제 실측 감사 (bulk factual audit)
  *
- * 목적: 시드 데이터의 수치가 실제 1차 공식 문서와 맞는지 일괄 대조한다.
- * 소스: 제조사 공식 가격 문서 (화이트리스트 도메인) + LLM 구조화 추출 (인용 검증 필수)
+ * 목적: 시드 데이터(모델 단가·컨텍스트·최대출력 및 구독 요금제)가 실제 1차 공식 문서와 맞는지 일괄 대조한다.
+ * 소스: 제조사·벤더별 큐레이션 공식 문서 레지스트리(1st-Party 화이트리스트) + LLM 구조화 추출 (인용 검증 필수)
  *
- * --fix 시에도 문서에서 찾지 못한 모델은 건드리지 않고 unverified로만 보고한다.
+ * --fix 시에도 문서에서 찾지 못한 레코드와 다중 URL 충돌 필드는 건드리지 않고 리포트에만 남긴다.
+ * 확인 일치(ok) 또는 정정 적용된 레코드는 lastVerifiedAt을 갱신한다.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import {
   ModelsDatasetSchema,
+  OveragePolicySchema,
+  PlanDocExtractionSchema,
+  PlansDatasetSchema,
   type Model,
+  type OveragePolicy,
+  type Plan,
 } from '../shared/schema';
+import {
+  MODEL_AUDIT_REGISTRY,
+  PLAN_AUDIT_REGISTRY,
+  normalizeProviderKey,
+} from '../shared/audit-registry';
 import { verifyEvidenceQuote } from '../shared/evidence';
 import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface AuditFieldConflict {
+  field: string;
+  values: { url: string; value: unknown }[];
+}
 
 export interface ModelAuditResult {
   modelId: string;
   name: string;
   foundIn: string[];
   mismatches: { field: string; ours: unknown; doc: unknown }[];
-  verdict: 'ok' | 'mismatch' | 'not-found';
+  conflicts: AuditFieldConflict[];
+  verdict: 'ok' | 'mismatch' | 'conflict' | 'not-found';
+}
+
+export interface PlanAuditResult {
+  planId: string;
+  vendor: string;
+  name: string;
+  foundIn: string[];
+  mismatches: { field: string; ours: unknown; doc: unknown }[];
+  conflicts: AuditFieldConflict[];
+  verdict: 'ok' | 'mismatch' | 'conflict' | 'not-found';
 }
 
 export interface DocCoverageEntry {
   url: string;
+  provider?: string;
   ok: boolean;
   error?: string;
   checked: {
@@ -38,13 +66,37 @@ export interface DocCoverageEntry {
   }[];
 }
 
+export interface PlanDocCoverageEntry {
+  url: string;
+  vendor: string;
+  ok: boolean;
+  error?: string;
+  checked: {
+    planId: string;
+    verdict: 'ok' | 'mismatch' | 'not-in-doc' | 'unverified';
+    ours: string | null;
+    doc: string | null;
+  }[];
+}
+
+export interface AuditSummary {
+  total: number;
+  ok: number;
+  mismatch: number;
+  conflict: number;
+  notFound: number;
+}
+
 export interface AuditReport {
   ranAt: string;
   fixApplied: boolean;
   sources: { url: string; ok: boolean; error?: string }[];
   docCoverage: DocCoverageEntry[];
+  planDocCoverage: PlanDocCoverageEntry[];
   results: ModelAuditResult[];
-  summary: { total: number; ok: number; mismatch: number; notFound: number };
+  planResults: PlanAuditResult[];
+  summary: AuditSummary;
+  planSummary: AuditSummary;
 }
 
 /** 이름 정규화: "Meta: Muse Ember 1.1 (free)" / "Meta Muse Ember 1.1" → "muse ember 1 1" */
@@ -72,41 +124,111 @@ const DocExtractionSchema = z.preprocess(
   (val) => (Array.isArray(val) ? { results: val } : val),
   z.object({
     results: z.array(
-      z.object({
-        modelId: z.string(),
-        inputPer1M: z.number().min(0).nullable(),
-        outputPer1M: z.number().min(0).nullable(),
-        cachedInputPer1M: z.number().min(0).nullable(),
-        evidenceQuote: z.string().nullable(),
-      }).passthrough()
+      z
+        .object({
+          modelId: z.string(),
+          inputPer1M: z.number().min(0).nullable(),
+          outputPer1M: z.number().min(0).nullable(),
+          cachedInputPer1M: z.number().min(0).nullable(),
+          contextWindow: z.number().int().positive().nullable().optional().default(null),
+          maxOutputTokens: z.number().int().positive().nullable().optional().default(null),
+          evidenceQuote: z.string().nullable(),
+        })
+        .passthrough()
     ),
   })
 );
 
-/**
- * 문서 기반 감사: 제조사 공식 가격 문서에서 LLM 추출, 인용 검증 없이는 값을 인정하지 않는다.
- */
-const DOC_AUDIT_URLS = [
-  'https://ai.google.dev/gemini-api/docs/pricing',
-  'https://docs.z.ai',
-  'https://api-docs.deepseek.com/quick_start/pricing',
-  'https://qwen.ai',
-  'https://platform.minimax.io/docs/pricing/overview',
-  'https://docs.cohere.com',
-  'https://cohere.com/pricing',
-  'https://docs.mistral.ai',
-  'https://mistral.ai/pricing',
-  'https://www.anthropic.com/pricing',
-  'https://platform.openai.com/docs/pricing',
-];
+const PlanAuditExtractionSchema = z.preprocess(
+  (val) => (Array.isArray(val) ? { results: val } : val),
+  z.object({
+    results: z.array(
+      PlanDocExtractionSchema.extend({
+        planId: z.string(),
+      }).passthrough()
+    ),
+  })
+);
 
 export interface VerifiedDocPricing {
   url: string;
   inputPer1M: number | null;
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
 }
 
+export interface VerifiedPlanDoc {
+  url: string;
+  monthlyPriceUsd: number | null;
+  annualMonthlyPriceUsd: number | null;
+  quotaSummary: string | null;
+  overagePolicy: OveragePolicy | null;
+  isDeprecatedOrRetired: boolean;
+}
+
+async function fetchDocumentText(
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetchFn(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const html = await res.text();
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 60000);
+}
+
+function resolveFieldAcrossUrls<T>(
+  entries: { url: string; value: T | null }[],
+  isEqual: (a: T, b: T) => boolean
+):
+  | { status: 'absent' }
+  | { status: 'agreed'; value: T }
+  | { status: 'conflict'; values: { url: string; value: T }[] } {
+  const present = entries.filter((e): e is { url: string; value: T } => e.value !== null);
+  if (present.length === 0) return { status: 'absent' };
+  const first = present[0].value;
+  for (let i = 1; i < present.length; i++) {
+    if (!isEqual(first, present[i].value)) {
+      return { status: 'conflict', values: present };
+    }
+  }
+  return { status: 'agreed', value: first };
+}
+
+const isPriceEqual = (a: number, b: number): boolean => Math.abs(a - b) <= 0.001;
+const isIntEqual = (a: number, b: number): boolean => a === b;
+const isTextEqual = (a: string, b: string): boolean => a.trim() === b.trim();
+const isBoolEqual = (a: boolean, b: boolean): boolean => a === b;
+
+function parseOveragePolicy(raw: string | null): OveragePolicy | null {
+  if (!raw) return null;
+  const parsed = OveragePolicySchema.safeParse(raw.trim());
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * 모델 문서 기반 감사: 제조사별 큐레이션 공식 문서에서 해당 제조사 모델만 스코핑하여 추출.
+ * 인용 검증(verifyEvidenceQuote) 없이는 값을 인정하지 않는다.
+ */
 export async function runDocAudit(
   models: Model[],
   fetchFn: FetchFn,
@@ -120,114 +242,285 @@ export async function runDocAudit(
   const apiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
   const client = geminiClient ?? (apiKey ? new GeminiClient({ apiKey }) : null);
 
+  const modelsByProvider = new Map<string, Model[]>();
+  for (const model of models) {
+    const key = normalizeProviderKey(model.provider);
+    const list = modelsByProvider.get(key) ?? [];
+    list.push(model);
+    modelsByProvider.set(key, list);
+  }
+
   const out: DocCoverageEntry[] = [];
   const verifiedByModel = new Map<string, VerifiedDocPricing[]>();
-  for (const url of DOC_AUDIT_URLS) {
-    const empty: DocCoverageEntry['checked'] = [];
-    if (offline) {
-      out.push({ url, ok: false, error: 'offline mode', checked: empty });
-      continue;
-    }
-    if (!client) {
-      out.push({ url, ok: false, error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)', checked: empty });
-      continue;
-    }
 
-    let text = '';
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let res: Response;
-      try {
-        res = await fetchFn(url, {
-          signal: controller.signal,
-          headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = await res.text();
-      text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/\s+/g, ' ')
-        .slice(0, 60000);
-    } catch (err) {
-      out.push({
-        url,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-        checked: empty,
-      });
-      continue;
-    }
+  for (const [providerKey, urls] of Object.entries(MODEL_AUDIT_REGISTRY)) {
+    const scopedModels = modelsByProvider.get(providerKey) ?? [];
+    if (scopedModels.length === 0) continue;
 
-    try {
-      const list = models
-        .map((m) => {
-          return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens`;
-        })
-        .join('\n');
-      const prompt = [
-        'You extract per-1M-token USD pricing from an official provider pricing document.',
-        'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"evidenceQuote":string|null}]}',
-        'Use null for prices not explicitly stated for that model. Never guess or convert units into token prices.',
-        'evidenceQuote must be a verbatim short quote from the document supporting the price.',
-        `Document URL: ${url}`,
-        'Models to check:',
-        list,
-        text,
-      ].join('\n');
-      const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
-      if (!parsed.ok) {
-        out.push({ url, ok: false, error: parsed.error, checked: empty });
+    for (const url of urls) {
+      const empty: DocCoverageEntry['checked'] = [];
+      if (offline) {
+        out.push({ url, provider: providerKey, ok: false, error: 'offline mode', checked: empty });
         continue;
       }
-      const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
-      const checked = models.map((m) => {
-        const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M}`;
-        const doc = byModel.get(m.id);
-        if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
-        const docStr =
-          doc.inputPer1M !== null || doc.outputPer1M !== null || doc.cachedInputPer1M !== null
-            ? `$${doc.inputPer1M}/$${doc.cachedInputPer1M}/$${doc.outputPer1M}`
-            : null;
-        if (
-          (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
-          !verifyEvidenceQuote(text, doc.evidenceQuote)
-        ) {
-          return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
-        }
-        const entry: VerifiedDocPricing = {
+      if (!client) {
+        out.push({
           url,
-          inputPer1M: doc.inputPer1M,
-          outputPer1M: doc.outputPer1M,
-          cachedInputPer1M: doc.cachedInputPer1M,
-        };
-        const listForModel = verifiedByModel.get(m.id) ?? [];
-        listForModel.push(entry);
-        verifiedByModel.set(m.id, listForModel);
-        const mismatch =
-          (doc.inputPer1M !== null && (m.officialPricing.inputPer1M === null || Math.abs(m.officialPricing.inputPer1M - doc.inputPer1M) > 0.001)) ||
-          (doc.outputPer1M !== null && (m.officialPricing.outputPer1M === null || Math.abs(m.officialPricing.outputPer1M - doc.outputPer1M) > 0.001)) ||
-          (doc.cachedInputPer1M !== null && (m.officialPricing.cachedInputPer1M === null || Math.abs(m.officialPricing.cachedInputPer1M - doc.cachedInputPer1M) > 0.001));
-        return { modelId: m.id, verdict: mismatch ? ('mismatch' as const) : ('ok' as const), ours, doc: docStr };
-      });
-      out.push({ url, ok: true, checked });
-    } catch (err) {
-      out.push({
-        url,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-        checked: empty,
-      });
+          provider: providerKey,
+          ok: false,
+          error: 'LLM 미설정 — 문서 감사 생략 (GEMINI_API_KEY 필요)',
+          checked: empty,
+        });
+        continue;
+      }
+
+      let text = '';
+      try {
+        text = await fetchDocumentText(url, fetchFn, timeoutMs);
+      } catch (err) {
+        out.push({
+          url,
+          provider: providerKey,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+          checked: empty,
+        });
+        continue;
+      }
+
+      try {
+        const list = scopedModels
+          .map((m) => {
+            return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens contextWindow=${m.contextWindow} maxOutputTokens=${m.maxOutputTokens}`;
+          })
+          .join('\n');
+        const prompt = [
+          'You extract per-1M-token USD pricing and token limits from an official provider pricing/specification document.',
+          'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"evidenceQuote":string|null}]}',
+          'Use null for any price or token limit not explicitly stated for that model. Never guess or convert units into token prices.',
+          'contextWindow and maxOutputTokens must be positive integers (exact token count, e.g. 128000 for 128K) or null.',
+          'evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
+          `Provider: ${providerKey}`,
+          `Document URL: ${url}`,
+          'Models to check:',
+          list,
+          text,
+        ].join('\n');
+        const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
+        if (!parsed.ok) {
+          out.push({ url, provider: providerKey, ok: false, error: parsed.error, checked: empty });
+          continue;
+        }
+        const byModel = new Map(parsed.data.results.map((r) => [r.modelId, r]));
+        const checked = scopedModels.map((m) => {
+          const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} ctx=${m.contextWindow} out=${m.maxOutputTokens}`;
+          const doc = byModel.get(m.id);
+          if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
+          const hasAnyValue =
+            doc.inputPer1M !== null ||
+            doc.outputPer1M !== null ||
+            doc.cachedInputPer1M !== null ||
+            doc.contextWindow !== null ||
+            doc.maxOutputTokens !== null;
+          const docStr = hasAnyValue
+            ? `$${doc.inputPer1M}/$${doc.cachedInputPer1M}/$${doc.outputPer1M} ctx=${doc.contextWindow} out=${doc.maxOutputTokens}`
+            : null;
+          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+            return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
+          }
+          const entry: VerifiedDocPricing = {
+            url,
+            inputPer1M: doc.inputPer1M,
+            outputPer1M: doc.outputPer1M,
+            cachedInputPer1M: doc.cachedInputPer1M,
+            contextWindow: doc.contextWindow,
+            maxOutputTokens: doc.maxOutputTokens,
+          };
+          const listForModel = verifiedByModel.get(m.id) ?? [];
+          listForModel.push(entry);
+          verifiedByModel.set(m.id, listForModel);
+          const mismatch =
+            (doc.inputPer1M !== null &&
+              (m.officialPricing.inputPer1M === null ||
+                !isPriceEqual(m.officialPricing.inputPer1M, doc.inputPer1M))) ||
+            (doc.outputPer1M !== null &&
+              (m.officialPricing.outputPer1M === null ||
+                !isPriceEqual(m.officialPricing.outputPer1M, doc.outputPer1M))) ||
+            (doc.cachedInputPer1M !== null &&
+              (m.officialPricing.cachedInputPer1M === null ||
+                !isPriceEqual(m.officialPricing.cachedInputPer1M, doc.cachedInputPer1M))) ||
+            (doc.contextWindow !== null && m.contextWindow !== doc.contextWindow) ||
+            (doc.maxOutputTokens !== null && m.maxOutputTokens !== doc.maxOutputTokens);
+          return {
+            modelId: m.id,
+            verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
+            ours,
+            doc: docStr,
+          };
+        });
+        out.push({ url, provider: providerKey, ok: true, checked });
+      } catch (err) {
+        out.push({
+          url,
+          provider: providerKey,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+          checked: empty,
+        });
+      }
     }
   }
   return { docCoverage: out, verifiedByModel };
+}
+
+/**
+ * 구독 요금제 문서 기반 감사: 벤더별 큐레이션 공식 문서에서 해당 벤더 플랜만 스코핑하여 추출.
+ * PlanDocExtractionSchema + 인용 검증(verifyEvidenceQuote) 필수.
+ */
+export async function runPlanDocAudit(
+  plans: Plan[],
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  offline: boolean,
+  geminiClient?: GeminiClient
+): Promise<{
+  planDocCoverage: PlanDocCoverageEntry[];
+  verifiedByPlan: Map<string, VerifiedPlanDoc[]>;
+}> {
+  const apiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
+  const client = geminiClient ?? (apiKey ? new GeminiClient({ apiKey }) : null);
+
+  const plansByVendor = new Map<string, Plan[]>();
+  for (const plan of plans) {
+    const key = normalizeProviderKey(plan.vendor);
+    const list = plansByVendor.get(key) ?? [];
+    list.push(plan);
+    plansByVendor.set(key, list);
+  }
+
+  const out: PlanDocCoverageEntry[] = [];
+  const verifiedByPlan = new Map<string, VerifiedPlanDoc[]>();
+
+  for (const [vendorKey, urls] of Object.entries(PLAN_AUDIT_REGISTRY)) {
+    const scopedPlans = plansByVendor.get(vendorKey) ?? [];
+    if (scopedPlans.length === 0) continue;
+
+    for (const url of urls) {
+      const empty: PlanDocCoverageEntry['checked'] = [];
+      if (offline) {
+        out.push({ url, vendor: vendorKey, ok: false, error: 'offline mode', checked: empty });
+        continue;
+      }
+      if (!client) {
+        out.push({
+          url,
+          vendor: vendorKey,
+          ok: false,
+          error: 'LLM 미설정 — 플랜 문서 감사 생략 (GEMINI_API_KEY 필요)',
+          checked: empty,
+        });
+        continue;
+      }
+
+      let text = '';
+      try {
+        text = await fetchDocumentText(url, fetchFn, timeoutMs);
+      } catch (err) {
+        out.push({
+          url,
+          vendor: vendorKey,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+          checked: empty,
+        });
+        continue;
+      }
+
+      try {
+        const list = scopedPlans
+          .map((p) => {
+            return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
+          })
+          .join('\n');
+        const prompt = [
+          'You extract subscription plan pricing, quota summary, overage policy, and retirement status from an official vendor pricing page.',
+          'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+          'Return entries using ONLY the exact planId values listed below. Never assign paid prices to priceTier=free plans.',
+          'Use null for any field not explicitly stated for that plan. evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
+          `Vendor: ${vendorKey}`,
+          `Document URL: ${url}`,
+          'Plans to check:',
+          list,
+          text,
+        ].join('\n');
+        const parsed = await client.generateJson('mid', prompt, PlanAuditExtractionSchema);
+        if (!parsed.ok) {
+          out.push({ url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty });
+          continue;
+        }
+        const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
+        const checked = scopedPlans.map((p) => {
+          const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
+          const doc = byPlan.get(p.id);
+          if (!doc) return { planId: p.id, verdict: 'not-in-doc' as const, ours, doc: null };
+          const validOverage = parseOveragePolicy(doc.overagePolicy);
+          const trimmedQuota =
+            doc.quotaSummary !== null && doc.quotaSummary.trim().length > 0
+              ? doc.quotaSummary.trim()
+              : null;
+          const hasAnyValue =
+            doc.monthlyPriceUsd !== null ||
+            doc.annualMonthlyPriceUsd !== null ||
+            trimmedQuota !== null ||
+            validOverage !== null ||
+            doc.isDeprecatedOrRetired;
+          const docStr = hasAnyValue
+            ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
+            : null;
+          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+            return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
+          }
+          const entry: VerifiedPlanDoc = {
+            url,
+            monthlyPriceUsd: doc.monthlyPriceUsd,
+            annualMonthlyPriceUsd: doc.annualMonthlyPriceUsd,
+            quotaSummary: trimmedQuota,
+            overagePolicy: validOverage,
+            isDeprecatedOrRetired: doc.isDeprecatedOrRetired,
+          };
+          const listForPlan = verifiedByPlan.get(p.id) ?? [];
+          listForPlan.push(entry);
+          verifiedByPlan.set(p.id, listForPlan);
+          const mismatch =
+            (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
+            (entry.annualMonthlyPriceUsd !== null &&
+              (p.annualMonthlyPriceUsd === null ||
+                !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
+            (entry.quotaSummary !== null &&
+              (p.quotaSummary === null || !isTextEqual(p.quotaSummary, entry.quotaSummary))) ||
+            (entry.overagePolicy !== null && p.overagePolicy !== entry.overagePolicy) ||
+            (entry.isDeprecatedOrRetired && p.status !== 'retired');
+          return {
+            planId: p.id,
+            verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
+            ours,
+            doc: docStr,
+          };
+        });
+        out.push({ url, vendor: vendorKey, ok: true, checked });
+      } catch (err) {
+        out.push({
+          url,
+          vendor: vendorKey,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+          checked: empty,
+        });
+      }
+    }
+  }
+
+  return { planDocCoverage: out, verifiedByPlan };
 }
 
 export interface RunAuditOptions {
@@ -236,6 +529,7 @@ export interface RunAuditOptions {
   fetchFn?: FetchFn;
   now?: Date;
   models?: Model[];
+  plans?: Plan[];
   geminiClient?: GeminiClient;
   rootDir?: string;
   timeoutMs?: number;
@@ -244,6 +538,7 @@ export interface RunAuditOptions {
 export async function runAudit(options: RunAuditOptions = {}): Promise<{
   report: AuditReport;
   models: Model[];
+  plans: Plan[];
 }> {
   const fix = options.fix ?? false;
   const offline = options.offline ?? false;
@@ -256,9 +551,18 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   const loadedModels: Model[] =
     options.models ??
     ModelsDatasetSchema.parse(JSON.parse(readFileSync(resolve(rootDir, 'data/models.json'), 'utf-8')));
+  const plansPath = resolve(rootDir, 'data/plans.json');
+  const loadedPlans: Plan[] =
+    options.plans ??
+    (existsSync(plansPath)
+      ? PlansDatasetSchema.parse(JSON.parse(readFileSync(plansPath, 'utf-8')))
+      : []);
+
   const models: Model[] = JSON.parse(JSON.stringify(loadedModels));
+  const plans: Plan[] = JSON.parse(JSON.stringify(loadedPlans));
   const sources: AuditReport['sources'] = [];
   const results: ModelAuditResult[] = [];
+  const planResults: PlanAuditResult[] = [];
 
   const { docCoverage, verifiedByModel } = await runDocAudit(
     models,
@@ -271,71 +575,287 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
 
-  let fixedAny = false;
+  const { planDocCoverage, verifiedByPlan } = await runPlanDocAudit(
+    plans,
+    fetchFn,
+    timeoutMs,
+    offline,
+    options.geminiClient
+  );
+  for (const d of planDocCoverage) {
+    sources.push({ url: d.url, ok: d.ok, error: d.error });
+  }
+
+  let modelsModified = false;
   for (const model of models) {
     const verifiedList = verifiedByModel.get(model.id) ?? [];
     const mismatches: ModelAuditResult['mismatches'] = [];
+    const conflicts: AuditFieldConflict[] = [];
     if (verifiedList.length === 0) {
       results.push({
         modelId: model.id,
         name: model.name,
         foundIn: [],
         mismatches,
+        conflicts,
         verdict: 'not-found',
       });
       continue;
     }
 
-    const chosen = verifiedList[0];
     const p = model.officialPricing;
     let modelChanged = false;
-    const fields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
-    for (const field of fields) {
-      const docVal = chosen[field];
+    let pricingChanged = false;
+
+    const pricingFields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
+    for (const field of pricingFields) {
+      const resolved = resolveFieldAcrossUrls(
+        verifiedList.map((v) => ({ url: v.url, value: v[field] })),
+        isPriceEqual
+      );
+      if (resolved.status === 'absent') continue;
+      if (resolved.status === 'conflict') {
+        conflicts.push({ field, values: resolved.values });
+        continue;
+      }
+      const docVal = resolved.value;
       const curVal = p[field];
-      if (docVal === null) continue;
-      if (curVal === null || Math.abs(curVal - docVal) > 0.001) {
+      if (curVal === null || !isPriceEqual(curVal, docVal)) {
         mismatches.push({ field, ours: curVal, doc: docVal });
         if (fix && !offline) {
           p[field] = docVal;
           modelChanged = true;
+          pricingChanged = true;
         }
       }
     }
-    if (modelChanged) {
-      model.lastVerifiedAt = nowIso;
-      p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
-      fixedAny = true;
+
+    const specFields = ['contextWindow', 'maxOutputTokens'] as const;
+    for (const field of specFields) {
+      const resolved = resolveFieldAcrossUrls(
+        verifiedList.map((v) => ({ url: v.url, value: v[field] })),
+        isIntEqual
+      );
+      if (resolved.status === 'absent') continue;
+      if (resolved.status === 'conflict') {
+        conflicts.push({ field, values: resolved.values });
+        continue;
+      }
+      const docVal = resolved.value;
+      const curVal = model[field];
+      if (curVal !== docVal) {
+        mismatches.push({ field, ours: curVal, doc: docVal });
+        if (fix && !offline) {
+          model[field] = docVal;
+          modelChanged = true;
+        }
+      }
     }
+
+    const verdict: ModelAuditResult['verdict'] =
+      conflicts.length > 0 ? 'conflict' : mismatches.length > 0 ? 'mismatch' : 'ok';
+
+    if (fix && !offline) {
+      if (pricingChanged) {
+        p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+      }
+      if (modelChanged || verdict === 'ok') {
+        model.lastVerifiedAt = nowIso;
+        modelsModified = true;
+      }
+    }
+
     results.push({
       modelId: model.id,
       name: model.name,
       foundIn: verifiedList.map((v) => v.url),
       mismatches,
-      verdict: mismatches.length > 0 ? 'mismatch' : 'ok',
+      conflicts,
+      verdict,
     });
   }
 
+  let plansModified = false;
+  for (const plan of plans) {
+    const verifiedList = verifiedByPlan.get(plan.id) ?? [];
+    const mismatches: PlanAuditResult['mismatches'] = [];
+    const conflicts: AuditFieldConflict[] = [];
+    if (verifiedList.length === 0) {
+      planResults.push({
+        planId: plan.id,
+        vendor: plan.vendor,
+        name: plan.name,
+        foundIn: [],
+        mismatches,
+        conflicts,
+        verdict: 'not-found',
+      });
+      continue;
+    }
+
+    let planChanged = false;
+
+    const monthlyResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.monthlyPriceUsd })),
+      isPriceEqual
+    );
+    if (monthlyResolved.status === 'conflict') {
+      conflicts.push({ field: 'monthlyPriceUsd', values: monthlyResolved.values });
+    } else if (monthlyResolved.status === 'agreed') {
+      const docVal = monthlyResolved.value;
+      if (!isPriceEqual(plan.monthlyPriceUsd, docVal)) {
+        mismatches.push({ field: 'monthlyPriceUsd', ours: plan.monthlyPriceUsd, doc: docVal });
+        if (fix && !offline && !(plan.priceTier === 'free' && docVal !== 0)) {
+          plan.monthlyPriceUsd = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const annualResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.annualMonthlyPriceUsd })),
+      isPriceEqual
+    );
+    if (annualResolved.status === 'conflict') {
+      conflicts.push({ field: 'annualMonthlyPriceUsd', values: annualResolved.values });
+    } else if (annualResolved.status === 'agreed') {
+      const docVal = annualResolved.value;
+      if (plan.annualMonthlyPriceUsd === null || !isPriceEqual(plan.annualMonthlyPriceUsd, docVal)) {
+        mismatches.push({
+          field: 'annualMonthlyPriceUsd',
+          ours: plan.annualMonthlyPriceUsd,
+          doc: docVal,
+        });
+        if (fix && !offline) {
+          plan.annualMonthlyPriceUsd = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const quotaResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.quotaSummary })),
+      isTextEqual
+    );
+    if (quotaResolved.status === 'conflict') {
+      conflicts.push({ field: 'quotaSummary', values: quotaResolved.values });
+    } else if (quotaResolved.status === 'agreed') {
+      const docVal = quotaResolved.value;
+      if (plan.quotaSummary === null || !isTextEqual(plan.quotaSummary, docVal)) {
+        mismatches.push({ field: 'quotaSummary', ours: plan.quotaSummary, doc: docVal });
+        if (fix && !offline) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = /credit/i.test(docVal) ? 'credits' : 'rolling-window';
+          }
+          plan.quotaSummary = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const overageResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.overagePolicy })),
+      isTextEqual
+    );
+    if (overageResolved.status === 'conflict') {
+      conflicts.push({ field: 'overagePolicy', values: overageResolved.values });
+    } else if (overageResolved.status === 'agreed') {
+      const docVal = overageResolved.value;
+      if (plan.overagePolicy !== docVal) {
+        mismatches.push({ field: 'overagePolicy', ours: plan.overagePolicy, doc: docVal });
+        if (fix && !offline) {
+          plan.overagePolicy = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const retiredResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.isDeprecatedOrRetired })),
+      isBoolEqual
+    );
+    if (retiredResolved.status === 'conflict') {
+      conflicts.push({
+        field: 'status',
+        values: retiredResolved.values.map((v) => ({
+          url: v.url,
+          value: v.value ? 'retired' : 'active',
+        })),
+      });
+    } else if (retiredResolved.status === 'agreed' && retiredResolved.value) {
+      if (plan.status !== 'retired') {
+        mismatches.push({ field: 'status', ours: plan.status, doc: 'retired' });
+        if (fix && !offline) {
+          plan.status = 'retired';
+          plan.cautionReason = plan.cautionReason ?? '주간 공식 문서 감사 단종 확인';
+          planChanged = true;
+        }
+      }
+    }
+
+    const verdict: PlanAuditResult['verdict'] =
+      conflicts.length > 0 ? 'conflict' : mismatches.length > 0 ? 'mismatch' : 'ok';
+
+    if (fix && !offline && (planChanged || verdict === 'ok')) {
+      plan.lastVerifiedAt = nowIso;
+      plansModified = true;
+    }
+
+    planResults.push({
+      planId: plan.id,
+      vendor: plan.vendor,
+      name: plan.name,
+      foundIn: verifiedList.map((v) => v.url),
+      mismatches,
+      conflicts,
+      verdict,
+    });
+  }
+
+  const fixedAny = modelsModified || plansModified;
   const report: AuditReport = {
     ranAt: nowIso,
-    fixApplied: fix && fixedAny,
+    fixApplied: fix && !offline && fixedAny,
     sources,
     docCoverage,
+    planDocCoverage,
     results,
+    planResults,
     summary: {
       total: results.length,
       ok: results.filter((r) => r.verdict === 'ok').length,
       mismatch: results.filter((r) => r.verdict === 'mismatch').length,
+      conflict: results.filter((r) => r.verdict === 'conflict').length,
       notFound: results.filter((r) => r.verdict === 'not-found').length,
+    },
+    planSummary: {
+      total: planResults.length,
+      ok: planResults.filter((r) => r.verdict === 'ok').length,
+      mismatch: planResults.filter((r) => r.verdict === 'mismatch').length,
+      conflict: planResults.filter((r) => r.verdict === 'conflict').length,
+      notFound: planResults.filter((r) => r.verdict === 'not-found').length,
     },
   };
 
-  if (fix && !offline && fixedAny) {
+  if (fix && !offline && modelsModified) {
     ModelsDatasetSchema.parse(models);
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
   }
-  if (!fix || report.summary.mismatch + report.summary.notFound > 0) {
+  if (fix && !offline && plansModified && plans.length > 0) {
+    PlansDatasetSchema.parse(plans);
+    mkdirSync(resolve(rootDir, 'data'), { recursive: true });
+    writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
+  }
+  const hasFindings =
+    report.summary.mismatch +
+      report.summary.conflict +
+      report.summary.notFound +
+      report.planSummary.mismatch +
+      report.planSummary.conflict +
+      report.planSummary.notFound >
+    0;
+  if (!fix || hasFindings) {
     mkdirSync(resolve(rootDir, 'reports'), { recursive: true });
     writeFileSync(
       resolve(rootDir, 'reports/audit-report.json'),
@@ -344,7 +864,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     );
   }
 
-  return { report, models };
+  return { report, models, plans };
 }
 
 const isMain =

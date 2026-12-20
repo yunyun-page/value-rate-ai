@@ -6,6 +6,7 @@ import {
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
 } from '../shared/schema';
+import { assertAuditRegistryCoverage } from '../shared/audit-registry';
 
 export function loadAndValidateDatasets(rootDir = process.cwd()) {
   const plansRaw = JSON.parse(
@@ -91,6 +92,8 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
       }
     }
   }
+
+  assertAuditRegistryCoverage(models, plans);
 
   return { plans, models, briefings, presets };
 }
