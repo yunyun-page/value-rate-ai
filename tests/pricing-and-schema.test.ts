@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  BriefingsDatasetSchema,
   PlanSchema,
   PlansDatasetSchema,
   ModelsDatasetSchema,
@@ -18,7 +19,17 @@ import {
   intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
-import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
+import {
+  BRIEFING_TYPE_LABELS,
+  classifyPriceBand,
+  formatUsdRate,
+  splitInlineCode,
+  type PlanPriceBand,
+} from '../src/lib/format.ts';
+
+const briefings = BriefingsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8'))
+);
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -191,5 +202,35 @@ describe('formatUsdRate precision & UI formatting', () => {
       { text: ':free', isCode: true },
       { text: ' 모델', isCode: false },
     ]);
+  });
+
+  it('classifies plan price bands across boundaries including $100+ plans', () => {
+    assert.equal(classifyPriceBand(0), 'free');
+    assert.equal(classifyPriceBand(15), 'budget');
+    assert.equal(classifyPriceBand(16), 'standard');
+    assert.equal(classifyPriceBand(40), 'standard');
+    assert.equal(classifyPriceBand(50), null);
+    assert.equal(classifyPriceBand(100), 'power');
+    assert.equal(classifyPriceBand(200), 'power');
+    assert.equal(classifyPriceBand(500), 'power');
+  });
+
+  it('covers all active plans across the four price bands', () => {
+    const activePlans = plans.filter((p) => p.status === 'active');
+    const bands: PlanPriceBand[] = ['free', 'budget', 'standard', 'power'];
+    const total = bands.reduce(
+      (sum, band) =>
+        sum + activePlans.filter((p) => classifyPriceBand(p.monthlyPriceUsd) === band).length,
+      0
+    );
+    assert.equal(total, activePlans.length);
+  });
+
+  it('provides Korean briefing type labels for every briefing in data/briefings.json', () => {
+    for (const briefing of briefings) {
+      const label = BRIEFING_TYPE_LABELS[briefing.type];
+      assert.ok(typeof label === 'string' && label.length > 0, `missing label for ${briefing.type}`);
+      assert.notEqual(label, briefing.type);
+    }
   });
 });

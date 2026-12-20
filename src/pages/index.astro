@@ -7,7 +7,15 @@ import {
   getPlanKpis,
   getTaskPresets,
 } from '../lib/data';
-import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
+import {
+  BRIEFING_TYPE_LABELS,
+  classifyPriceBand,
+  formatMonthlyUsd,
+  formatUsdRate,
+  formatUtcTimestamp,
+  splitInlineCode,
+  type PlanPriceBand,
+} from '../lib/format';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
@@ -97,11 +105,11 @@ const latestVerifiedAt =
     .at(-1) ?? new Date().toISOString();
 const recentBriefings = briefings.slice(0, 3);
 
-const tierBands = [
+const tierBands: { band: PlanPriceBand; label: string; accentClass: string }[] = [
   { band: 'free', label: '$0 무료', accentClass: 'text-accent-ink' },
   { band: 'budget', label: '$1–$15 라이트', accentClass: 'text-primary' },
   { band: 'standard', label: '$16–$40 스탠다드', accentClass: 'text-primary' },
-  { band: 'power', label: '$100–$200 프로', accentClass: 'text-ink-variant' },
+  { band: 'power', label: '$100+ 프로', accentClass: 'text-ink-variant' },
 ];
 ---
 
@@ -217,13 +225,9 @@ const tierBands = [
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
         {tierBands.map(({ band, label, accentClass }) => {
-          const matching = activePlans.filter((p) => {
-            const m = p.monthlyPriceUsd;
-            if (band === 'free') return m === 0;
-            if (band === 'budget') return m > 0 && m <= 15;
-            if (band === 'standard') return m > 15 && m <= 40;
-            return m >= 100 && m <= 200;
-          });
+          const matching = activePlans.filter(
+            (p) => classifyPriceBand(p.monthlyPriceUsd) === band
+          );
           const rep = matching.sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0];
           if (!rep) return null;
           return (
@@ -315,7 +319,7 @@ const tierBands = [
                         : 'vr-badge--accent',
                   ]}
                 >
-                  {b.type}
+                  {BRIEFING_TYPE_LABELS[b.type] ?? b.type}
                 </span>
               </div>
               <h3 class="text-[15px] font-semibold leading-snug text-carbon">

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { Plan } from '../../shared/schema';
 import {
+  classifyPriceBand,
   formatMonthlyUsd,
   formatUtcTimestamp,
   PLAN_CATEGORY_LABELS,
@@ -50,25 +51,18 @@ const PILL_TABS: { id: TabFilter; label: string }[] = [
   { id: 'team', label: PLAN_CATEGORY_LABELS.team },
 ];
 
-const priceBand = (p: Plan): 'free' | 'budget' | 'standard' | 'power' | null => {
-  const m = p.monthlyPriceUsd;
-  if (m === 0) return 'free';
-  if (m > 0 && m <= 15) return 'budget';
-  if (m > 15 && m <= 40) return 'standard';
-  if (m >= 100 && m <= 200) return 'power';
-  return null;
+const DEFAULT_BANDS: BandFilter = {
+  free: false,
+  budget: false,
+  standard: false,
+  power: false,
+  includeCautionRetired: false,
 };
 
 export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [bands, setBands] = useState<BandFilter>({
-    free: false,
-    budget: false,
-    standard: false,
-    power: false,
-    includeCautionRetired: false,
-  });
+  const [bands, setBands] = useState<BandFilter>(DEFAULT_BANDS);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
 
@@ -114,7 +108,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       const anyBand =
         bands.free || bands.budget || bands.standard || bands.power;
       if (anyBand) {
-        const band = priceBand(plan);
+        const band = classifyPriceBand(plan.monthlyPriceUsd);
         const inBand =
           (bands.free && band === 'free') ||
           (bands.budget && band === 'budget') ||
@@ -143,7 +137,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
     { key: 'free', label: '$0 무료' },
     { key: 'budget', label: '$1–$15' },
     { key: 'standard', label: '$16–$40' },
-    { key: 'power', label: '$100–$200' },
+    { key: 'power', label: '$100+' },
     {
       key: 'includeCautionRetired',
       label: `종료·주의 포함 (${kpis.cautionOrRetiredCount})`,
@@ -288,13 +282,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
             onClick={() => {
               setActiveTab('all');
               setSearchQuery('');
-              setBands({
-                free: false,
-                budget: false,
-                standard: false,
-                power: false,
-                includeCautionRetired: true,
-              });
+              setBands(DEFAULT_BANDS);
             }}
             className="vr-btn-primary text-xs px-4 py-2"
           >

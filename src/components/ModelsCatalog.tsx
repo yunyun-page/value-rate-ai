@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
@@ -36,6 +36,19 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [modality, minContext, presetId, sortBy, searchQuery]);
+
+  const resetFilters = () => {
+    setModality('all');
+    setMinContext(0);
+    setPresetId(presets[0]?.id ?? 'coding');
+    setSortBy('value-desc');
+    setSearchQuery('');
+    setVisibleCount(PAGE_SIZE);
+  };
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -248,7 +261,18 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </p>
       </div>
 
-      {viewMode === 'cards' ? (
+      {filteredModels.length === 0 ? (
+        <div className="surface-frame p-10 text-center space-y-3">
+          <p className="text-base text-carbon">선택한 필터 조건과 일치하는 모델이 없습니다.</p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="vr-btn-primary text-xs px-4 py-2"
+          >
+            필터 초기화
+          </button>
+        </div>
+      ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
             const b = breakdownOf(model);

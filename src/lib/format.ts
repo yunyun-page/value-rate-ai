@@ -125,6 +125,16 @@ export const STATUS_LABELS: Record<RecordStatus, string> = {
   retired: '종료 · 단종',
 };
 
+export type PlanPriceBand = 'free' | 'budget' | 'standard' | 'power';
+
+export function classifyPriceBand(monthlyUsd: number): PlanPriceBand | null {
+  if (monthlyUsd === 0) return 'free';
+  if (monthlyUsd > 0 && monthlyUsd <= 15) return 'budget';
+  if (monthlyUsd > 15 && monthlyUsd <= 40) return 'standard';
+  if (monthlyUsd >= 100) return 'power';
+  return null;
+}
+
 export const BRIEFING_TYPE_LABELS: Record<BriefingType, string> = {
   'price-drop': '가격 인하',
   'new-model': '신규 모델 출시',
