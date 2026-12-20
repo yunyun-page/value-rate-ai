@@ -1,12 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Info } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Info, X } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   breakevenForPlan,
   estimateModelApi,
   type BreakevenInput,
 } from '../../shared/calculator';
+import { allowedModalitiesForPreset } from '../../shared/pricing';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import {
+  buildCalculatorUrl,
+  buildCompareUrl,
+  CALCULATOR_DEFAULT_DAILY_RUNS,
+  parseCalculatorUrlState,
+  replaceUrlParams,
+  serializeCalculatorUrlState,
+} from '../lib/url-state';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -21,9 +30,51 @@ export function SubscriptionBreakeven({
   presets,
   compactPreview = false,
 }: SubscriptionBreakevenProps) {
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
-  const [dailyRuns, setDailyRuns] = useState<number>(10);
+  const defaultPresetId = presets[0]?.id ?? 'coding';
+  const paidPlans = useMemo(
+    () => plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0),
+    [plans]
+  );
+  const defaultPlan =
+    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
+  const defaultPlanId = defaultPlan?.id ?? '';
+
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
+  const [dailyRuns, setDailyRuns] = useState<number>(CALCULATOR_DEFAULT_DAILY_RUNS);
   const [comparePlanId, setComparePlanId] = useState<string>('');
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const validPresetIds = useMemo(() => new Set(presets.map((p) => p.id)), [presets]);
+  const validPaidPlanIds = useMemo(() => new Set(paidPlans.map((p) => p.id)), [paidPlans]);
+  const validModelIds = useMemo(
+    () => new Set(models.filter((m) => m.status !== 'retired').map((m) => m.id)),
+    [models]
+  );
+
+  useEffect(() => {
+    if (compactPreview) return;
+    const parsed = parseCalculatorUrlState(window.location.search, {
+      validPresetIds,
+      defaultPresetId,
+      validPaidPlanIds,
+      defaultPlanId,
+      validModelIds,
+    });
+    setPresetId(parsed.presetId);
+    setDailyRuns(parsed.dailyRuns);
+    setComparePlanId(parsed.planId === defaultPlanId ? '' : parsed.planId);
+    setSelectedModelId(parsed.modelId);
+    setHydrated(true);
+  }, [
+    compactPreview,
+    validPresetIds,
+    defaultPresetId,
+    validPaidPlanIds,
+    defaultPlanId,
+    validModelIds,
+  ]);
+
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const monthlyRuns = dailyRuns * 30;
 
@@ -33,11 +84,57 @@ export function SubscriptionBreakeven({
   );
 
   const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
-  const paidPlans = plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
-  const defaultPlan =
-    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
   const comparePlan =
     plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan;
+
+  useEffect(() => {
+    if (compactPreview || !hydrated) return;
+    replaceUrlParams(
+      serializeCalculatorUrlState(
+        {
+          presetId,
+          dailyRuns,
+          planId: comparePlan?.id ?? defaultPlanId,
+          modelId: selectedModelId,
+        },
+        {
+          presetId: defaultPresetId,
+          planId: defaultPlanId,
+          dailyRuns: CALCULATOR_DEFAULT_DAILY_RUNS,
+        }
+      )
+    );
+  }, [
+    compactPreview,
+    hydrated,
+    presetId,
+    dailyRuns,
+    comparePlan?.id,
+    selectedModelId,
+    defaultPresetId,
+    defaultPlanId,
+  ]);
+
+  const selectedModel = useMemo(
+    () => (selectedModelId ? models.find((m) => m.id === selectedModelId) ?? null : null),
+    [models, selectedModelId]
+  );
+  const selectedModelInRows = useMemo(
+    () => (selectedModelId ? rows.some((r) => r.modelId === selectedModelId) : false),
+    [rows, selectedModelId]
+  );
+  const orderedRows = useMemo(() => {
+    if (!selectedModelId || !selectedModelInRows) return rows;
+    const pinned = rows.find((r) => r.modelId === selectedModelId);
+    if (!pinned) return rows;
+    return [pinned, ...rows.filter((r) => r.modelId !== selectedModelId)];
+  }, [rows, selectedModelId, selectedModelInRows]);
+  const matchingPresetForSelectedModel = useMemo(() => {
+    if (!selectedModel) return null;
+    return (
+      presets.find((p) => allowedModalitiesForPreset(p).includes(selectedModel.modality)) ?? null
+    );
+  }, [selectedModel, presets]);
 
   const verdict = useMemo(() => {
     const priced = rows.filter((r) => r.monthlyApiUsd !== null);
@@ -66,7 +163,7 @@ export function SubscriptionBreakeven({
     };
   }, [rows, comparePlan]);
 
-  const visibleRows = compactPreview ? rows.slice(0, 6) : rows;
+  const visibleRows = compactPreview ? orderedRows.slice(0, 6) : orderedRows;
   const apiFavoredOverall = verdict.bestDiff === null ? null : verdict.bestDiff >= 0;
 
   return (
@@ -225,13 +322,62 @@ export function SubscriptionBreakeven({
       {/* Breakeven Comparison Table */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
-            모델별 손익분기 비교표
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
+              모델별 손익분기 비교표
+            </h3>
+            {!compactPreview && selectedModel && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedModelId(null)}
+                  className="vr-pill vr-pill--sm vr-pill--selected"
+                >
+                  <span>선택 모델: {selectedModel.name}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+                <a
+                  href={buildCompareUrl({
+                    type: 'models',
+                    ids: [selectedModel.id],
+                    preset: presetId,
+                  })}
+                  className="rounded-[6px] border border-hairline bg-paper px-2 py-0.5 text-xs font-semibold text-primary hover:bg-stone-low transition-colors"
+                >
+                  비교표에서 보기 →
+                </a>
+              </div>
+            )}
+          </div>
           <span className="tnum text-xs text-ink-variant">
             {preset.label} (입력 {preset.inputTokens.toLocaleString()} / 캐시 {preset.cachedInputTokens.toLocaleString()} / 출력 {preset.outputTokens.toLocaleString()})
           </span>
         </div>
+
+        {!compactPreview && selectedModel && !selectedModelInRows && (
+          <div
+            role="status"
+            className="rounded-[8px] border border-caution-border bg-caution-bg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-caution-ink"
+          >
+            <span>
+              {!allowedModalitiesForPreset(preset).includes(selectedModel.modality)
+                ? `선택 모델(${selectedModel.name})은 현재 프리셋(${preset.label})의 모달리티와 달라 표에 표시되지 않습니다.`
+                : `선택 모델(${selectedModel.name})의 공식 API 단가가 미공개이거나 활성 상태가 아니어서 손익분기를 산정할 수 없습니다.`}
+            </span>
+            <div className="flex items-center gap-2">
+              {!allowedModalitiesForPreset(preset).includes(selectedModel.modality) &&
+                matchingPresetForSelectedModel && (
+                  <button
+                    type="button"
+                    onClick={() => setPresetId(matchingPresetForSelectedModel.id)}
+                    className="rounded-[6px] border border-caution-border bg-paper px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer"
+                  >
+                    {matchingPresetForSelectedModel.label} 프리셋으로 전환
+                  </button>
+                )}
+            </div>
+          </div>
+        )}
 
         <div tabIndex={0} role="region" aria-labelledby="breakeven-caption" className="ledger-table-region">
           <table
@@ -269,13 +415,26 @@ export function SubscriptionBreakeven({
                     ? row.monthlyApiUsd - comparePlan.monthlyPriceUsd
                     : null;
 
+                const isTargetModel = !compactPreview && row.modelId === selectedModelId;
+
                 return (
-                  <tr key={row.modelId} className="vr-row">
+                  <tr
+                    key={row.modelId}
+                    data-highlighted={isTargetModel ? 'true' : undefined}
+                    className={isTargetModel ? 'ledger-row-highlight vr-row' : 'vr-row'}
+                  >
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <span className="font-semibold text-carbon">{row.modelName}</span>
-                      <span className="ml-1.5 tnum text-xs font-normal text-ink-variant">
-                        · {row.provider}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-carbon">{row.modelName}</span>
+                        <span className="tnum text-xs font-normal text-ink-variant">
+                          · {row.provider}
+                        </span>
+                        {isTargetModel && (
+                          <span className="vr-badge vr-badge--signal text-[10px] py-0 px-1.5">
+                            선택 모델
+                          </span>
+                        )}
+                      </div>
                     </th>
                     <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
                       {row.costPerTask === null ? (
@@ -330,7 +489,14 @@ export function SubscriptionBreakeven({
 
       {compactPreview && rows.length > 6 && (
         <div className="flex justify-end">
-          <a href="/calculator" className="vr-btn-primary text-xs px-4 py-2">
+          <a
+            href={buildCalculatorUrl({
+              preset: presetId,
+              daily: dailyRuns,
+              plan: comparePlan.id,
+            })}
+            className="vr-btn-primary text-xs px-4 py-2"
+          >
             <span>전체 {rows.length}개 모델 계산기 열기 →</span>
           </a>
         </div>

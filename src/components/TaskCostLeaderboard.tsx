@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
@@ -8,6 +8,14 @@ import {
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import { formatUsdRate } from '../lib/format';
+import {
+  buildCompareUrl,
+  parseLeaderboardUrlState,
+  replaceUrlParams,
+  serializeLeaderboardUrlState,
+  type LeaderboardSortMode,
+  type LeaderboardTierFilter,
+} from '../lib/url-state';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -16,8 +24,10 @@ interface TaskCostLeaderboardProps {
   presets: TaskPreset[];
 }
 
-type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
-type SortMode = 'value' | 'intelligence' | 'cost';
+type TierFilter = LeaderboardTierFilter;
+type SortMode = LeaderboardSortMode;
+
+const PAGE_SIZE = 30;
 
 const SORT_LABELS: Record<SortMode, string> = {
   value: '가성비 종합',
@@ -72,10 +82,42 @@ function fixedCost(value: number | null): string {
 }
 
 export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderboardProps) {
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
+  const defaultPresetId = presets[0]?.id ?? 'coding';
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const validPresetIds = useMemo(() => new Set(presets.map((p) => p.id)), [presets]);
+
+  useEffect(() => {
+    const parsed = parseLeaderboardUrlState(window.location.search, {
+      validPresetIds,
+      defaultPresetId,
+    });
+    setPresetId(parsed.presetId);
+    setTierFilter(parsed.tierFilter);
+    setSortMode(parsed.sortMode);
+    setOnlyComplete(parsed.onlyComplete);
+    setHydrated(true);
+  }, [validPresetIds, defaultPresetId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    replaceUrlParams(
+      serializeLeaderboardUrlState(
+        {
+          presetId,
+          tierFilter,
+          sortMode,
+          onlyComplete,
+        },
+        defaultPresetId
+      )
+    );
+  }, [hydrated, presetId, tierFilter, sortMode, onlyComplete, defaultPresetId]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
@@ -132,9 +174,9 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const pricedCount = rows.filter((r) => r.cost !== null).length;
   const effectiveOnlyComplete = onlyComplete && completeCount > 0;
 
-  const visibleRows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     const filtered = effectiveOnlyComplete ? rows.filter(isComplete) : rows;
-    const sorted = [...filtered].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       const ma = metricForSort(a, activeSort);
       const mb = metricForSort(b, activeSort);
       if (ma !== null && mb !== null && ma !== mb) {
@@ -153,8 +195,13 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
       }
       return a.model.name.localeCompare(b.model.name);
     });
-    return sorted.slice(0, 30);
   }, [rows, activeSort, effectiveOnlyComplete]);
+
+  const visibleRows = useMemo(
+    () => sortedRows.slice(0, visibleCount),
+    [sortedRows, visibleCount]
+  );
+  const remainingCount = Math.max(0, sortedRows.length - visibleRows.length);
 
   const rankedRows = useMemo(() => {
     let rank = 0;
@@ -184,11 +231,11 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
   const baseCost = useMemo(() => {
     let min: number | null = null;
-    for (const { row } of rankedRows) {
+    for (const row of sortedRows) {
       if (row.cost !== null && (min === null || row.cost < min)) min = row.cost;
     }
     return min;
-  }, [rankedRows]);
+  }, [sortedRows]);
 
   const plansPopulated = visibleRows.filter((r) => r.plans.length > 0).length;
   const showPlansColumn = plansPopulated > 0;
@@ -228,7 +275,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                   key={p.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setPresetId(p.id)}
+                  onClick={() => {
+                    setPresetId(p.id);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
                 >
                   {p.label}
@@ -247,7 +297,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     key={t}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setTierFilter(t)}
+                    onClick={() => {
+                      setTierFilter(t);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                     title={TIER_LABEL_KO[t]}
                     className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
                   >
@@ -267,7 +320,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     : '비용과 성능 점수가 모두 있는 모델만 보기'
                 }
                 aria-pressed={effectiveOnlyComplete}
-                onClick={() => setOnlyComplete((v) => !v)}
+                onClick={() => {
+                  setOnlyComplete((v) => !v);
+                  setVisibleCount(PAGE_SIZE);
+                }}
                 className={`vr-pill vr-pill--sm ${effectiveOnlyComplete ? 'vr-pill--selected' : 'vr-pill--outline'}`}
               >
                 점수 확정 모델만 ({completeCount}개)
@@ -520,7 +576,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td data-col={compareCol} className="px-4 py-3.5 text-right whitespace-nowrap">
                       <a
-                        href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
+                        href={buildCompareUrl({ type: 'models', ids: [m.id], preset: presetId })}
                         aria-label={`${m.name} 모델 비교에서 보기`}
                         className="inline-flex items-center gap-1 rounded-[6px] border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
                       >
@@ -542,12 +598,31 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
         </div>
       )}
 
+      {remainingCount > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            className="vr-btn-primary text-xs px-4 py-2"
+          >
+            {Math.min(PAGE_SIZE, remainingCount)}개 더 보기 (남은 {remainingCount}종)
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibleCount(sortedRows.length)}
+            className="vr-btn-secondary text-xs px-4 py-2"
+          >
+            전체 {sortedRows.length}종 모두 보기
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-variant">
         <span>
           ValueRate 종합 점수(0–100) = 성능(65%) × 비용효율(35%) 기하평균 · 성능 출처: Epoch AI Benchmarking Hub
         </span>
         <span className="tnum">
-          전체 {rows.length}개 중 종합 산정 {completeCount}개 · 미집계/미공개 항목은 추측 없이 표기
+          표시 중 {visibleRows.length} / 전체 {sortedRows.length}개 · 종합 산정 {completeCount}개 · 미집계/미공개 항목은 추측 없이 표기
         </span>
       </div>
     </section>

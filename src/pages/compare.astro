@@ -1,10 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getVerifiedPlans, getVerifiedModels } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { CompareView } from '../components/CompareView';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
+const presets = getTaskPresets();
 ---
 
 <BaseLayout
@@ -26,6 +27,6 @@ const models = getVerifiedModels();
         </p>
       </div>
     </section>
-    <CompareView client:load plans={plans} models={models} />
+    <CompareView client:load plans={plans} models={models} presets={presets} />
   </div>
 </BaseLayout>

@@ -8,6 +8,7 @@ import {
   getTaskPresets,
 } from '../lib/data';
 import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
+import { buildBriefingUrl } from '../lib/url-state';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
@@ -299,7 +300,7 @@ const tierBands = [
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
         {recentBriefings.map((b) => (
           <a
-            href="/briefings"
+            href={buildBriefingUrl(b.id)}
             class="ledger-card p-5 flex flex-col justify-between gap-3 h-full hover:bg-stone-low"
           >
             <div class="space-y-2.5">

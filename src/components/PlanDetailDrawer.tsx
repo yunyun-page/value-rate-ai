@@ -15,6 +15,7 @@ import {
   OVERAGE_POLICY_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import { buildCalculatorUrl, buildModelsUrl } from '../lib/url-state';
 
 interface PlanDetailDrawerProps {
   plan: Plan | null;
@@ -207,7 +208,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                 {plan.includedModelIds.map((id) => (
                   <a
                     key={id}
-                    href="/models"
+                    href={buildModelsUrl({ model: id })}
                     className="rounded-[4px] border border-hairline bg-stone-low px-2.5 py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
                   >
                     {id}
@@ -245,7 +246,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
 
           <div className="border-t border-hairline bg-stone-low px-6 py-4 flex flex-wrap items-center justify-between gap-3">
             <a
-              href={`/calculator`}
+              href={buildCalculatorUrl({ plan: plan.id })}
               className="vr-btn-primary text-xs px-4 py-2 flex-1 sm:flex-none"
             >
               손익분기 계산하기

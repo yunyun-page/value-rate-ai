@@ -15,13 +15,15 @@ import {
   STATUS_LABELS,
 } from '../lib/format';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
+import {
+  parsePlansUrlState,
+  replaceUrlParams,
+  serializePlansUrlState,
+  type PlanPriceBandKey,
+  type PlansTabFilter,
+} from '../lib/url-state';
 
-type TabFilter =
-  | 'all'
-  | 'general'
-  | 'coding'
-  | 'multimodal'
-  | 'team';
+type TabFilter = PlansTabFilter;
 
 interface BandFilter {
   free: boolean;
@@ -71,24 +73,45 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   });
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const validPlanIds = useMemo(() => new Set(plans.map((p) => p.id)), [plans]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const openId = params.get('open');
-    const showCaution = params.get('caution') === '1';
-    if (showCaution) {
-      setBands((prev) => ({ ...prev, includeCautionRetired: true }));
-    }
-    if (openId) {
-      const target = plans.find((p) => p.id === openId);
-      if (target) {
-        if (target.status !== 'active') {
-          setBands((prev) => ({ ...prev, includeCautionRetired: true }));
-        }
-        setSelectedPlan(target);
-      }
-    }
-  }, [plans]);
+    const parsed = parsePlansUrlState(window.location.search, { validPlanIds });
+    setActiveTab(parsed.category);
+    setSearchQuery(parsed.searchQuery);
+    const target = parsed.openPlanId
+      ? plans.find((p) => p.id === parsed.openPlanId) ?? null
+      : null;
+    const includeCaution =
+      parsed.includeCautionRetired || (target !== null && target.status !== 'active');
+    setBands({
+      free: parsed.bands.includes('free'),
+      budget: parsed.bands.includes('budget'),
+      standard: parsed.bands.includes('standard'),
+      power: parsed.bands.includes('power'),
+      includeCautionRetired: includeCaution,
+    });
+    setSelectedPlan(target);
+    setHydrated(true);
+  }, [plans, validPlanIds]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const activeBands: PlanPriceBandKey[] = (
+      ['free', 'budget', 'standard', 'power'] as const
+    ).filter((key) => bands[key]);
+    replaceUrlParams(
+      serializePlansUrlState({
+        openPlanId: selectedPlan?.id ?? null,
+        includeCautionRetired: bands.includeCautionRetired,
+        category: activeTab,
+        bands: activeBands,
+        searchQuery,
+      })
+    );
+  }, [hydrated, selectedPlan, bands, activeTab, searchQuery]);
 
   const toggleBand = (key: keyof BandFilter) => {
     setBands((prev) => ({ ...prev, [key]: !prev[key] }));

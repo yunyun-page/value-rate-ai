@@ -1,11 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowUpDown, LayoutGrid, Search, Table2, X } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
   formatUsdRate,
   MODEL_MODALITY_LABELS,
 } from '../lib/format';
+import {
+  buildCalculatorUrl,
+  buildCompareUrl,
+  parseModelsCatalogUrlState,
+  replaceUrlParams,
+  serializeModelsCatalogUrlState,
+  type CatalogModalityTab,
+  type CatalogSortKey,
+  type CatalogViewMode,
+} from '../lib/url-state';
 import {
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
@@ -18,8 +28,8 @@ interface ModelsCatalogProps {
   presets: TaskPreset[];
 }
 
-type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
-type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
+type ModalityTab = CatalogModalityTab;
+type SortKey = CatalogSortKey;
 
 const PAGE_SIZE = 50;
 
@@ -29,15 +39,75 @@ function hasOfficialRate(model: Model): boolean {
 }
 
 export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
+  const defaultPresetId = presets[0]?.id ?? 'coding';
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [modality, setModality] = useState<ModalityTab>('all');
   const [minContext, setMinContext] = useState<number>(0);
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
   const [sortBy, setSortBy] = useState<SortKey>('value-desc');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [viewMode, setViewMode] = useState<CatalogViewMode>('cards');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const validModelIds = useMemo(
+    () => new Set(models.filter((m) => m.status !== 'retired').map((m) => m.id)),
+    [models]
+  );
+  const validPresetIds = useMemo(
+    () => new Set(presets.map((p) => p.id)),
+    [presets]
+  );
+
+  useEffect(() => {
+    const parsed = parseModelsCatalogUrlState(window.location.search, {
+      validModelIds,
+      validPresetIds,
+      defaultPresetId,
+    });
+    setSelectedModelId(parsed.modelId);
+    setModality(parsed.modality);
+    setMinContext(parsed.minContext);
+    setPresetId(parsed.presetId);
+    setSortBy(parsed.sortBy);
+    setSearchQuery(parsed.searchQuery);
+    setViewMode(parsed.viewMode);
+    setHydrated(true);
+  }, [validModelIds, validPresetIds, defaultPresetId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    replaceUrlParams(
+      serializeModelsCatalogUrlState(
+        {
+          modelId: selectedModelId,
+          modality,
+          minContext,
+          presetId,
+          sortBy,
+          searchQuery,
+          viewMode,
+        },
+        defaultPresetId
+      )
+    );
+  }, [
+    hydrated,
+    selectedModelId,
+    modality,
+    minContext,
+    presetId,
+    sortBy,
+    searchQuery,
+    viewMode,
+    defaultPresetId,
+  ]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+  const selectedModel = useMemo(
+    () => (selectedModelId ? models.find((m) => m.id === selectedModelId) ?? null : null),
+    [models, selectedModelId]
+  );
 
   const planByModel = useMemo(() => {
     const map = new Map<string, Plan[]>();
@@ -58,6 +128,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
     return models
       .filter((m) => {
         if (m.status === 'retired') return false;
+        if (selectedModelId) return m.id === selectedModelId;
         if (modality !== 'all' && m.modality !== modality) return false;
         if (minContext > 0 && (m.contextWindow ?? 0) < minContext) return false;
         if (q) {
@@ -105,7 +176,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         }
         return a.name.localeCompare(b.name);
       });
-  }, [models, modality, minContext, sortBy, searchQuery, preset]);
+  }, [models, selectedModelId, modality, minContext, sortBy, searchQuery, preset]);
 
   const formatTriple = (inRate: number | null, cacheRate: number | null, outRate: number | null) => {
     if (inRate === null && outRate === null) return '미공개';
@@ -143,7 +214,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   key={tab.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setModality(tab.id)}
+                  onClick={() => {
+                    setSelectedModelId(null);
+                    setModality(tab.id);
+                  }}
                   className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
                 >
                   {tab.label}
@@ -157,7 +231,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSelectedModelId(null);
+                  setSearchQuery(e.target.value);
+                }}
                 placeholder="모델명, 제조사 검색..."
                 aria-label="모델 카탈로그 검색"
                 className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
@@ -196,7 +273,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
             <select
               id="min-context-select"
               value={minContext}
-              onChange={(e) => setMinContext(Number(e.target.value))}
+              onChange={(e) => {
+                setSelectedModelId(null);
+                setMinContext(Number(e.target.value));
+              }}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 tnum text-xs text-carbon focus:border-primary"
             >
               <option value={0}>제한 없음 (전체)</option>
@@ -242,10 +322,20 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       </section>
 
-      <div className="flex items-center justify-between px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="tnum text-xs text-ink-variant">
           검증 모델 <strong className="text-carbon">{filteredModels.length}</strong>종 · 작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
         </p>
+        {selectedModel && (
+          <button
+            type="button"
+            onClick={() => setSelectedModelId(null)}
+            className="vr-pill vr-pill--sm vr-pill--selected"
+          >
+            <span>선택 모델: {selectedModel.name}</span>
+            <X className="h-3 w-3" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {viewMode === 'cards' ? (
@@ -381,13 +471,13 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       출처
                     </a>
                     <a
-                      href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`}
+                      href={buildCompareUrl({ type: 'models', ids: [model.id], preset: presetId })}
                       className="rounded-[6px] bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
                     >
                       비교
                     </a>
                     <a
-                      href="/calculator"
+                      href={buildCalculatorUrl({ model: model.id, preset: presetId })}
                       className="rounded-[6px] bg-primary px-2.5 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
                     >
                       손익분기

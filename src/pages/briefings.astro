@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getVerifiedBriefings, getVerifiedPlans, getVerifiedModels } from '../lib/data';
 import { formatUtcTimestamp, BRIEFING_TYPE_LABELS, splitInlineCode } from '../lib/format';
+import { buildModelsUrl } from '../lib/url-state';
 
 const briefings = getVerifiedBriefings();
 const plans = getVerifiedPlans();
@@ -44,7 +45,7 @@ const severityLabel: Record<string, string> = {
     <div class="space-y-4">
       {
         briefings.map((b) => (
-          <article class="ledger-card p-5 sm:p-6 space-y-3">
+          <article id={b.id} class="ledger-card p-5 sm:p-6 space-y-3 scroll-mt-24">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class:list={['vr-badge', severityStyle[b.severity]]}>
@@ -100,7 +101,7 @@ const severityLabel: Record<string, string> = {
                   </a>
                 ))}
                 {b.relatedModelIds.map((id) => (
-                  <a href="/models" class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
+                  <a href={buildModelsUrl({ model: id })} class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
                     {modelName.get(id) ?? id}
                   </a>
                 ))}

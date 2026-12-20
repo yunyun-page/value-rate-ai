@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Minus, Scale, Search, X } from 'lucide-react';
-import type { Model, Plan } from '../../shared/schema';
-import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
+import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import { valueRateBreakdownForPreset } from '../../shared/pricing';
 import {
   formatContextTokens,
   formatMonthlyUsd,
@@ -13,17 +13,17 @@ import {
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
+import {
+  parseCompareUrlState,
+  replaceUrlParams,
+  serializeCompareUrlState,
+  type CompareType,
+} from '../lib/url-state';
 
 interface CompareViewProps {
   plans: Plan[];
   models: Model[];
-}
-
-type CompareType = 'plans' | 'models';
-
-function parseIds(raw: string | null): string[] {
-  if (!raw) return [];
-  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 4);
+  presets: TaskPreset[];
 }
 
 function BoolCell({ value }: { value: boolean | null }) {
@@ -45,30 +45,49 @@ function BoolCell({ value }: { value: boolean | null }) {
   );
 }
 
-export function CompareView({ plans, models }: CompareViewProps) {
+export function CompareView({ plans, models, presets }: CompareViewProps) {
+  const defaultPresetId = presets[0]?.id ?? 'coding';
   const [type, setType] = useState<CompareType>('plans');
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
   const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const validPlanIds = useMemo(() => new Set(plans.map((p) => p.id)), [plans]);
+  const validModelIds = useMemo(() => new Set(models.map((m) => m.id)), [models]);
+  const validPresetIds = useMemo(() => new Set(presets.map((p) => p.id)), [presets]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get('type');
-    const ids = parseIds(params.get('ids'));
-    const validPlanIds = ids.filter((id) => plans.some((p) => p.id === id));
-    const validModelIds = ids.filter((id) => models.some((m) => m.id === id));
-    if (t === 'models') {
-      setType('models');
-      setModelIds(validModelIds);
-    } else {
-      setType('plans');
-      setPlanIds(validPlanIds.length ? validPlanIds : planIds);
-    }
-    const modelIdsParam = parseIds(params.get('modelIds')).filter((id) =>
-      models.some((m) => m.id === id)
+    const parsed = parseCompareUrlState(window.location.search, {
+      validPlanIds,
+      validModelIds,
+      validPresetIds,
+      defaultPresetId,
+    });
+    setType(parsed.type);
+    setPlanIds(parsed.planIds);
+    setModelIds(parsed.modelIds);
+    setPresetId(parsed.presetId);
+    setHydrated(true);
+  }, [validPlanIds, validModelIds, validPresetIds, defaultPresetId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    replaceUrlParams(
+      serializeCompareUrlState(
+        {
+          type,
+          planIds,
+          modelIds,
+          presetId,
+        },
+        defaultPresetId
+      )
     );
-    if (modelIdsParam.length) setModelIds(modelIdsParam);
-  }, [plans, models]);
+  }, [hydrated, type, planIds, modelIds, presetId, defaultPresetId]);
+
+  const activePreset = presets.find((p) => p.id === presetId) ?? presets[0];
 
   const selectedPlans = useMemo(
     () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as Plan[],
@@ -100,17 +119,16 @@ export function CompareView({ plans, models }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedModels]);
 
-  const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
-  const CODING_COMPARE_TOTAL = 15200;
-  const codingScoreOf = (m: Model): number | null => {
-    const perf = intelligenceForPreset(m, 'coding');
-    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
-    return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
+  const presetValueScoreOf = (m: Model): number | null => {
+    if (!activePreset) return null;
+    return valueRateBreakdownForPreset(m, activePreset).valueScore;
   };
-  const bestCodingValue = useMemo(() => {
-    const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
+  const bestPresetValue = useMemo(() => {
+    const vals = selectedModels
+      .map((m) => (activePreset ? valueRateBreakdownForPreset(m, activePreset).valueScore : null))
+      .filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
-  }, [selectedModels]);
+  }, [selectedModels, activePreset]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -196,11 +214,12 @@ export function CompareView({ plans, models }: CompareViewProps) {
     { label: '성능 티어', render: (m) => m.performanceTier },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
     {
-      label: '에이전트 코딩 가성비 점수 (0–100)',
+      label: activePreset ? `${activePreset.label} 가성비 점수 (0–100)` : '가성비 점수 (0–100)',
       render: (m) => {
-        const score = codingScoreOf(m);
+        const score = presetValueScoreOf(m);
         if (score === null) return <span className="text-ink-variant">미집계</span>;
-        const isBest = bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+        const isBest =
+          bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
         return (
           <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
             {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
@@ -284,6 +303,28 @@ export function CompareView({ plans, models }: CompareViewProps) {
             선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
           </span>
         </div>
+
+        {type === 'models' && presets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-hairline">
+            <span className="ledger-label mr-1">작업 프리셋</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="모델 비교 작업 프리셋 선택">
+              {presets.map((p) => {
+                const active = presetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPresetId(p.id)}
+                    className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {activeItems.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-hairline">
