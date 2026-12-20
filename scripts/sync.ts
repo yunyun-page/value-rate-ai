@@ -114,20 +114,23 @@ export interface RunSyncOptions {
 /**
  * Tier 1: 제조사 공식 모델 단가·컨텍스트·단종 여부 (공식 가격 문서 + LLM 구조화 추출)
  */
-const ModelDocExtractionSchema = z.object({
-  results: z.array(
-    z.object({
-      modelId: z.string(),
-      inputPer1M: z.number().min(0).nullable(),
-      cachedInputPer1M: z.number().min(0).nullable(),
-      outputPer1M: z.number().min(0).nullable(),
-      contextWindow: z.number().int().nullable(),
-      maxOutputTokens: z.number().int().nullable(),
-      isDeprecatedOrRetired: z.boolean(),
-      evidenceQuote: z.string().nullable(),
-    }).passthrough()
-  ),
-});
+const ModelDocExtractionSchema = z.preprocess(
+  (val) => (Array.isArray(val) ? { results: val } : val),
+  z.object({
+    results: z.array(
+      z.object({
+        modelId: z.string(),
+        inputPer1M: z.number().min(0).nullable(),
+        cachedInputPer1M: z.number().min(0).nullable(),
+        outputPer1M: z.number().min(0).nullable(),
+        contextWindow: z.number().int().nullable(),
+        maxOutputTokens: z.number().int().nullable(),
+        isDeprecatedOrRetired: z.boolean(),
+        evidenceQuote: z.string().nullable(),
+      }).passthrough()
+    ),
+  })
+);
 
 /**
  * Artificial Analysis 공식 Data API 수집 (벤치마크 + 주요 모델 공식 단가)
@@ -142,13 +145,16 @@ const LITELLM_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/mode
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/models';
 const GENAI_PRICES_URL = 'https://raw.githubusercontent.com/pydantic/genai-prices/main/prices/data.json';
 
-const BatchPlanDocExtractionSchema = z.object({
-  results: z.array(
-    PlanDocExtractionSchema.extend({
-      url: z.string(),
-    })
-  ),
-});
+const BatchPlanDocExtractionSchema = z.preprocess(
+  (val) => (Array.isArray(val) ? { results: val } : val),
+  z.object({
+    results: z.array(
+      PlanDocExtractionSchema.extend({
+        url: z.string(),
+      })
+    ),
+  })
+);
 
 const SummaryEnrichmentSchema = z.object({
   summary: z.string().min(10).max(320),

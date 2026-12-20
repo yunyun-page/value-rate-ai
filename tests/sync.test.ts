@@ -491,4 +491,59 @@ describe('dynamic 1st-party model ingestion rules', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('accepts top-level JSON array responses from FL-tier on Tier 2 plan extraction without Mid fallback', async () => {
+    const calledModels: string[] = [];
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (model, prompt) => {
+        calledModels.push(model);
+        if (prompt.includes('subscription plan pricing facts')) {
+          return JSON.stringify([
+            {
+              url: 'https://chatgpt.com/pricing',
+              monthlyPriceUsd: null,
+              annualMonthlyPriceUsd: null,
+              quotaSummary: null,
+              overagePolicy: null,
+              isDeprecatedOrRetired: false,
+              evidenceQuote: null,
+            },
+          ]);
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ChatGPT Free $0</body></html>', { status: 200 });
+    };
+
+    const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(
+      report.tier2Notes.some((n) => n.includes('Tier2 FL 묶음 추출 실패')),
+      false
+    );
+    assert.equal(
+      calledModels.includes('gemini-4-hydrogen'),
+      false
+    );
+  });
 });

@@ -75,7 +75,7 @@ jobs:
       # 이상치 가드: 모델 가격 50% 급변 / 구독료·한도 급변 / 30% 동시 변경 / retired 전환 시 자동 커밋 대신 PR 생성
       # sync가 exit 2로 종료해도 PR이 만들어지도록 always()로 실행한다
       - name: Create review PR when anomaly gate triggers
-        if: always() && steps.sync.outputs.requires_review == 'true'
+        if: always() && steps.sync.outputs.requires_review == 'true' && inputs.dry_run != true
         uses: peter-evans/create-pull-request@v8
         with:
           branch: bot/daily-sync-review
