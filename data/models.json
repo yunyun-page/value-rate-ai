@@ -17,12 +17,12 @@
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
     "officialPricing": {
-      "inputPer1M": 0.07,
-      "outputPer1M": 0.35,
-      "cachedInputPer1M": 0.002,
+      "inputPer1M": null,
+      "outputPer1M": null,
+      "cachedInputPer1M": null,
       "longContextThreshold": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
+      "unitNote": "1.1 유료 단가는 공식 카탈로그에 미등재 — 공개 카탈로그 :free 변형만 확인됨. 전작 Muse Ember 유료는 $0.10/$0.50 per 1M"
     },
     "highlights": [
       "1M Context",

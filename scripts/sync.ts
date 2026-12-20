@@ -22,6 +22,7 @@ import {
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
+  isFreeApiModelId,
   type Briefing,
   type Model,
   type Plan,
@@ -1132,80 +1133,84 @@ async function runStructuredPricingCatalogs(
     if (!mdHit && !vgHit && !orHit && !lmHit && !gpHit) continue;
     let changed = false;
     const p = model.officialPricing;
+    const isFreeVariant = isFreeApiModelId(model.apiModelId);
 
     const mdHasPaid = mdHit !== null && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
 
-    if (p.inputPer1M === null || p.outputPer1M === null) {
-      if (mdHasPaid && orHasPaid && mdHit && orHit) {
-        const agreed =
-          isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
-          isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1);
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (p.cachedInputPer1M === null) {
-          p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit.cachedInputPer1M;
+    // :free 변형 모델은 유료 카탈로그 단가를 덮어쓰지 않고 비가격 메타데이터(contextWindow/maxOutputTokens 등)만 보강한다
+    if (!isFreeVariant) {
+      if (p.inputPer1M === null || p.outputPer1M === null) {
+        if (mdHasPaid && orHasPaid && mdHit && orHit) {
+          const agreed =
+            isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
+            isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1);
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (p.cachedInputPer1M === null) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit.cachedInputPer1M;
+          }
+          p.unitNote = agreed
+            ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
+            : 'models.dev 공식 스펙 동기화 단가';
+          changed = true;
+          filledPricingCount++;
+        } else if (mdHasPaid && mdHit) {
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (p.cachedInputPer1M === null) p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? null;
+          p.unitNote = 'models.dev 공식 스펙 동기화 단가';
+          changed = true;
+          filledPricingCount++;
+        } else if (vgHasPaid && vgHit) {
+          p.inputPer1M = vgHit.inputPer1M;
+          p.outputPer1M = vgHit.outputPer1M;
+          if (p.cachedInputPer1M === null) p.cachedInputPer1M = vgHit.cachedInputPer1M;
+          p.unitNote = 'Vercel AI Gateway 카탈로그 동기화 단가';
+          changed = true;
+          filledPricingCount++;
+        } else if (orHasPaid && orHit) {
+          p.inputPer1M = orHit.inputPer1M;
+          p.outputPer1M = orHit.outputPer1M;
+          if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
+          p.unitNote = 'OpenRouter 0% 패스스루 카탈로그 동기화 단가';
+          changed = true;
+          filledPricingCount++;
         }
-        p.unitNote = agreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
-          : 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (mdHasPaid && mdHit) {
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? null;
-        p.unitNote = 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (vgHasPaid && vgHit) {
-        p.inputPer1M = vgHit.inputPer1M;
-        p.outputPer1M = vgHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = vgHit.cachedInputPer1M;
-        p.unitNote = 'Vercel AI Gateway 카탈로그 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (orHasPaid && orHit) {
-        p.inputPer1M = orHit.inputPer1M;
-        p.outputPer1M = orHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
-        p.unitNote = 'OpenRouter 0% 패스스루 카탈로그 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      }
-    } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
-      const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
-      const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
-      if (inputChanged || outputChanged) {
-        const agreed =
-          (orHasPaid && orHit !== null && isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1)) ||
-          (vgHasPaid && vgHit !== null && isWithinTolerance(mdHit.inputPer1M!, vgHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, vgHit.outputPer1M!, 0.1));
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (
-          mdHit.cachedInputPer1M !== null &&
-          (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
-        ) {
-          p.cachedInputPer1M = mdHit.cachedInputPer1M;
+      } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
+        const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
+        const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
+        if (inputChanged || outputChanged) {
+          const agreed =
+            (orHasPaid && orHit !== null && isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1)) ||
+            (vgHasPaid && vgHit !== null && isWithinTolerance(mdHit.inputPer1M!, vgHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, vgHit.outputPer1M!, 0.1));
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (
+            mdHit.cachedInputPer1M !== null &&
+            (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
+          ) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M;
+          }
+          p.unitNote = agreed
+            ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
+            : 'models.dev 공식 스펙 동기화 단가';
+          changed = true;
+          updatedPricingCount++;
+        } else if (p.cachedInputPer1M === null) {
+          const nextCache = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+          if (nextCache !== null) {
+            p.cachedInputPer1M = nextCache;
+            changed = true;
+          }
         }
-        p.unitNote = agreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
-          : 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        updatedPricingCount++;
       } else if (p.cachedInputPer1M === null) {
-        const nextCache = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+        const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
         if (nextCache !== null) {
           p.cachedInputPer1M = nextCache;
           changed = true;
         }
-      }
-    } else if (p.cachedInputPer1M === null) {
-      const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
-      if (nextCache !== null) {
-        p.cachedInputPer1M = nextCache;
-        changed = true;
       }
     }
 
@@ -1241,7 +1246,7 @@ async function runStructuredPricingCatalogs(
     }
 
     // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (미들급 최종 검수·판정 대상)
-    if (mdHasPaid && mdHit) {
+    if (!isFreeVariant && mdHasPaid && mdHit) {
       const alts: Array<[string, { inputPer1M: number | null; outputPer1M: number | null } | null]> = [
         ['litellm', lmHit],
         ['vercel-gateway', vgHit],
@@ -1563,17 +1568,19 @@ async function runArtificialAnalysis(
       nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
     if (existing) {
       let changed = false;
-      if (input !== null && existing.officialPricing.inputPer1M === null) {
-        existing.officialPricing.inputPer1M = input;
-        changed = true;
-      }
-      if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
-        existing.officialPricing.cachedInputPer1M = cached;
-        changed = true;
-      }
-      if (output !== null && existing.officialPricing.outputPer1M === null) {
-        existing.officialPricing.outputPer1M = output;
-        changed = true;
+      if (!isFreeApiModelId(existing.apiModelId)) {
+        if (input !== null && existing.officialPricing.inputPer1M === null) {
+          existing.officialPricing.inputPer1M = input;
+          changed = true;
+        }
+        if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
+          existing.officialPricing.cachedInputPer1M = cached;
+          changed = true;
+        }
+        if (output !== null && existing.officialPricing.outputPer1M === null) {
+          existing.officialPricing.outputPer1M = output;
+          changed = true;
+        }
       }
       if (benchGeneral !== null && existing.benchmarks.general === null) {
         existing.benchmarks.general = benchGeneral;
@@ -1788,23 +1795,25 @@ async function runTier1Models(
       const p = target.officialPricing;
       let changed = false;
       let priceChanged = false;
-      if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
-        p.inputPer1M = entry.inputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
-        p.cachedInputPer1M = entry.cachedInputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
-        p.outputPer1M = entry.outputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (priceChanged) {
-        p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+      if (!isFreeApiModelId(target.apiModelId)) {
+        if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
+          p.inputPer1M = entry.inputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
+        if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
+          p.cachedInputPer1M = entry.cachedInputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
+        if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
+          p.outputPer1M = entry.outputPer1M;
+          changed = true;
+          priceChanged = true;
+        }
+        if (priceChanged) {
+          p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+        }
       }
       if (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) {
         target.contextWindow = entry.contextWindow;

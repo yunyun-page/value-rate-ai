@@ -1,14 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
 import {
   PlanSchema,
+  ModelSchema,
   PlansDatasetSchema,
   ModelsDatasetSchema,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
 } from '../shared/schema.ts';
+import { loadAndValidateDatasets } from '../scripts/validate-data.ts';
 import {
   allowedModalitiesForPreset,
   computeCostEfficiencyScore,
@@ -175,6 +178,90 @@ describe('plan schema cross-field invariants', () => {
     bad.quotaType = 'undisclosed';
     bad.quotaSummary = 'some limit';
     assert.equal(PlanSchema.safeParse(bad).success, false);
+  });
+});
+
+describe('model schema :free pricing invariant & briefing consistency', () => {
+  it('rejects :free apiModelId with any non-zero officialPricing rate and allows null or 0', () => {
+    const freeModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'meta-muse-ember-1.1'))
+    );
+    assert.ok(freeModel);
+    assert.equal(ModelSchema.safeParse(freeModel).success, true);
+
+    const zeroPriced = JSON.parse(JSON.stringify(freeModel));
+    zeroPriced.officialPricing.inputPer1M = 0;
+    zeroPriced.officialPricing.outputPer1M = 0;
+    zeroPriced.officialPricing.cachedInputPer1M = 0;
+    assert.equal(ModelSchema.safeParse(zeroPriced).success, true);
+
+    const badInput = JSON.parse(JSON.stringify(freeModel));
+    badInput.officialPricing.inputPer1M = 0.07;
+    assert.equal(ModelSchema.safeParse(badInput).success, false);
+
+    const badOutput = JSON.parse(JSON.stringify(freeModel));
+    badOutput.officialPricing.outputPer1M = 0.35;
+    assert.equal(ModelSchema.safeParse(badOutput).success, false);
+
+    const badCached = JSON.parse(JSON.stringify(freeModel));
+    badCached.officialPricing.cachedInputPer1M = 0.002;
+    assert.equal(ModelSchema.safeParse(badCached).success, false);
+  });
+
+  it('loadAndValidateDatasets flags stale free-pricing briefings unless superseded by a newer paid briefing', () => {
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const presetsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-validate-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const paidModels = JSON.parse(JSON.stringify(models));
+      const muse = paidModels.find((m: { id: string }) => m.id === 'meta-muse-ember-1.1');
+      muse.apiModelId = 'meta/muse-ember-1.1';
+      muse.officialPricing.inputPer1M = 0.07;
+      muse.officialPricing.outputPer1M = 0.35;
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(plans, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(paidModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
+      writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
+
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir),
+        /무료 단가를 표기하지만 참조 모델 "meta-muse-ember-1\.1"은 유료 단가를 갖고 있습니다/
+      );
+
+      // Adding a newer briefing that records the paid pricing transition supersedes the historical free briefing
+      const updatedBriefings = [
+        {
+          id: 'brief-2026-12-15-muse-ember-paid',
+          date: '2026-12-15',
+          detectedAt: '2026-12-15T00:05:00Z',
+          type: 'price-drop',
+          severity: 'signal',
+          title: 'Meta Muse Ember 1.1 유료 API 정식 단가 공개',
+          summary: 'Meta Muse Ember 1.1의 유료 API 단가($0.07 / $0.35 per 1M)가 공식 카탈로그에 등록되었습니다.',
+          relatedPlanIds: [],
+          relatedModelIds: ['meta-muse-ember-1.1'],
+          metricsDelta: {
+            label: 'Input / Output 1M 단가',
+            before: '무료 $0 / $0',
+            after: '$0.07 / $0.35 per 1M',
+          },
+          verifiedBy: 'tier1-api',
+          sourceUrls: ['https://ai.meta.com'],
+        },
+        ...briefingsRaw,
+      ];
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(updatedBriefings, null, 2));
+      assert.doesNotThrow(() => loadAndValidateDatasets(tempDir));
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
 

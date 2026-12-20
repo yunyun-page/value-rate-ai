@@ -423,6 +423,76 @@ describe('dynamic 1st-party model ingestion rules', () => {
     assert.deepEqual(report.addedModelIds, ['openai-gpt-9-comet']);
   });
 
+  it('skips paid pricing writes and price conflicts for :free models while preserving contextWindow and maxOutputTokens enrichment', async () => {
+    const modelsDevPayload = {
+      meta: {
+        models: {
+          'muse-ember-1.1': {
+            name: 'Meta Muse Ember 1.1',
+            release_date: '2026-12-09',
+            reasoning: false,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.07, output: 0.35, cache_read: 0.002 },
+            limit: { context: 1048576, output: 524288 },
+          },
+        },
+      },
+    };
+    const openRouterPayload = {
+      data: [
+        {
+          id: 'meta/muse-ember-1.1',
+          name: 'Meta Muse Ember 1.1',
+          context_length: 1048576,
+          top_provider: { max_completion_tokens: 524288 },
+          pricing: { prompt: '0.00000007', completion: '0.00000035', input_cache_read: '0.000000002' },
+        },
+      ],
+    };
+    const litellmPayload = {
+      'meta/muse-ember-1.1': {
+        litellm_provider: 'meta',
+        input_cost_per_token: 0.0000002,
+        output_cost_per_token: 0.0000009,
+      },
+    };
+
+    const seedModels = clone(models).filter((m: Model) => m.id === 'meta-muse-ember-1.1');
+    const originalUnitNote = seedModels[0].officialPricing.unitNote;
+    seedModels[0].contextWindow = null;
+    seedModels[0].maxOutputTokens = null;
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify(openRouterPayload), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const muse = outModels.find((m) => m.id === 'meta-muse-ember-1.1')!;
+    assert.equal(muse.officialPricing.inputPer1M, null);
+    assert.equal(muse.officialPricing.outputPer1M, null);
+    assert.equal(muse.officialPricing.cachedInputPer1M, null);
+    assert.equal(muse.officialPricing.unitNote, originalUnitNote);
+    assert.equal(muse.contextWindow, 1048576);
+    assert.equal(muse.maxOutputTokens, 524288);
+    assert.equal(
+      report.tier2Notes.some((n) => n.includes('출처 간 15%+ 단가 충돌 감지')),
+      false
+    );
+  });
+
   it('skips LLM calls when source fingerprint hash is unchanged and honors Mid-tier rejection', async () => {
     let llmCalls = 0;
     const mockGemini = new GeminiClient({
