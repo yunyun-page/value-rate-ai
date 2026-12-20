@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { getVerifiedPlans, getPlanKpis } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
+import { buildDatasetJsonLd } from '../lib/machine-readable';
 
 interface Props {
   title: string;
@@ -17,6 +18,7 @@ const {
 
 const plans = getVerifiedPlans();
 const kpis = getPlanKpis(plans);
+const datasetJsonLd = JSON.stringify(buildDatasetJsonLd()).replaceAll('<', '\\u003c');
 
 const navItems = [
   { href: '/', label: '작업별 모델' },
@@ -40,7 +42,11 @@ function isActive(href: string) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="ValueRate AI — Verified Briefings RSS" />
+    <link rel="alternate" type="application/openapi+json" href="/api/v1/openapi.json" title="ValueRate AI OpenAPI Specification" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="ValueRate AI llms.txt" />
     <title>{title} — ValueRate AI</title>
+    <script type="application/ld+json" set:html={datasetJsonLd} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
