@@ -151,6 +151,7 @@ const BatchPlanDocExtractionSchema = z.preprocess(
     results: z.array(
       PlanDocExtractionSchema.extend({
         url: z.string(),
+        planId: z.string(),
       })
     ),
   })
@@ -1658,7 +1659,7 @@ async function fetchWithFingerprint(
   timeoutMs: number,
   nowIso: string
 ): Promise<
-  | { ok: true; changed: boolean; text: string | null }
+  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint }
   | { ok: false; failure: SourceFailure }
 > {
   const prev = fingerprints[url];
@@ -1692,13 +1693,17 @@ async function fetchWithFingerprint(
     if (prev?.contentHash === contentHash) {
       return { ok: true, changed: false, text: null };
     }
-    fingerprints[url] = {
-      etag: etag ?? prev?.etag ?? null,
-      lastModified: lastModified ?? prev?.lastModified ?? null,
-      contentHash,
-      lastCheckedAt: nowIso,
+    return {
+      ok: true,
+      changed: true,
+      text,
+      pendingFingerprint: {
+        etag: etag ?? prev?.etag ?? null,
+        lastModified: lastModified ?? prev?.lastModified ?? null,
+        contentHash,
+        lastCheckedAt: nowIso,
+      },
     };
-    return { ok: true, changed: true, text };
   } catch (err) {
     return {
       ok: false,
@@ -1734,20 +1739,24 @@ async function runTier1Models(
       failures.push(res.failure);
       continue;
     }
-    if (!res.changed || !res.text) {
+    if (!res.changed || !res.text || !res.pendingFingerprint) {
       skippedUnchanged++;
       continue;
     }
-    fingerprintChanged = true;
     const text = res.text;
     if (!geminiClient) {
+      fingerprints[url] = res.pendingFingerprint;
+      fingerprintChanged = true;
       notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
       continue;
     }
+    const urlModels = models.filter((m) => m.sourceUrls.includes(url));
     const prompt = [
       'You extract per-1M-token USD pricing facts from an official model pricing document.',
       'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
       'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
+      'Target models for this document (use ONLY these exact modelId values):',
+      ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
       `Document URL: ${url}`,
       text.slice(0, 40000),
     ].join('\n');
@@ -1758,28 +1767,44 @@ async function runTier1Models(
       parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
     }
     if (!parsed.ok) {
+      // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
       failures.push({ source: 'tier1-llm', url, error: parsed.error });
       continue;
     }
+    fingerprints[url] = res.pendingFingerprint;
+    fingerprintChanged = true;
+
     let anyVerified = false;
     for (const entry of parsed.data.results) {
       if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
       anyVerified = true;
-      const target = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
+      const entryKey = normalizeBenchmarkKey(entry.modelId);
+      const exactTarget = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
+      const nameMatches = !exactTarget && entryKey
+        ? urlModels.filter((m) => normalizeBenchmarkKey(m.name) === entryKey)
+        : [];
+      const target = exactTarget ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
       if (!target) continue;
       const p = target.officialPricing;
       let changed = false;
+      let priceChanged = false;
       if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
         p.inputPer1M = entry.inputPer1M;
         changed = true;
+        priceChanged = true;
       }
       if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
         p.cachedInputPer1M = entry.cachedInputPer1M;
         changed = true;
+        priceChanged = true;
       }
       if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
         p.outputPer1M = entry.outputPer1M;
         changed = true;
+        priceChanged = true;
+      }
+      if (priceChanged) {
+        p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
       }
       if (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) {
         target.contextWindow = entry.contextWindow;
@@ -1805,6 +1830,11 @@ async function runTier1Models(
   return fingerprintChanged;
 }
 
+type PlanExtractionWithId = z.infer<typeof PlanDocExtractionSchema> & {
+  url: string;
+  planId: string;
+};
+
 async function runTier2Plans(
   plans: Plan[],
   fetchFn: FetchFn,
@@ -1814,29 +1844,30 @@ async function runTier2Plans(
   nowIso: string,
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null
-): Promise<{ extractions: Map<string, z.infer<typeof PlanDocExtractionSchema>>; fingerprintChanged: boolean }> {
-  const extractions = new Map<string, z.infer<typeof PlanDocExtractionSchema>>();
+): Promise<{ extractions: Map<string, PlanExtractionWithId>; fingerprintChanged: boolean }> {
+  const extractions = new Map<string, PlanExtractionWithId>();
   const docUrls = [...new Set(plans.flatMap((p) => p.sourceUrls))].filter(isFirstPartyUrl);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
-  const changedPages: Array<{ url: string; text: string }> = [];
+  const changedPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
   for (const url of docUrls) {
     const res = await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
     if (!res.ok) {
       failures.push(res.failure);
       continue;
     }
-    if (!res.changed || !res.text) {
+    if (!res.changed || !res.text || !res.pendingFingerprint) {
       skippedUnchanged++;
       continue;
     }
-    fingerprintChanged = true;
     if (!geminiClient) {
+      fingerprints[url] = res.pendingFingerprint;
+      fingerprintChanged = true;
       notes.push(`Tier2 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
       continue;
     }
-    changedPages.push({ url, text: res.text });
+    changedPages.push({ url, text: res.text, pendingFingerprint: res.pendingFingerprint });
   }
   if (skippedUnchanged > 0) {
     notes.push(`Tier2 변경 없음 스킵 (${skippedUnchanged}개 URL — AI 호출 0회)`);
@@ -1845,36 +1876,59 @@ async function runTier2Plans(
     return { extractions, fingerprintChanged };
   }
 
-  const pageMap = new Map(changedPages.map((p) => [p.url, p.text]));
+  const pageMap = new Map(changedPages.map((p) => [p.url, p]));
+  const plansByUrl = new Map<string, Plan[]>();
+  for (const p of changedPages) {
+    plansByUrl.set(
+      p.url,
+      plans.filter((pl) => pl.sourceUrls.includes(p.url))
+    );
+  }
   const buildBatchPrompt = (pages: Array<{ url: string; text: string }>) =>
     [
-      'You extract subscription plan pricing facts from official provider pricing pages.',
+      'You extract per-plan subscription pricing facts from official provider pricing pages.',
       'Return ONLY JSON matching this shape:',
-      '{"results":[{"url":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Return one entry per document URL below. Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
-      ...pages.map((p) => `--- URL: ${p.url} ---\n${p.text.slice(0, 14000)}`),
+      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
+      ...pages.map((p) => {
+        const targetPlans = plansByUrl.get(p.url) ?? [];
+        const planList = targetPlans
+          .map(
+            (pl) =>
+              `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
+          )
+          .join('\n');
+        return `--- URL: ${p.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${p.text.slice(0, 14000)}`;
+      }),
     ].join('\n\n');
 
   const processBatch = (
     results: z.infer<typeof BatchPlanDocExtractionSchema>['results'],
-    targetPages: Array<{ url: string; text: string }>
-  ): Array<{ url: string; text: string }> => {
-    const failedPages: Array<{ url: string; text: string }> = [];
+    targetPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }>
+  ): Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> => {
+    const failedUrlSet = new Set<string>();
     const seenUrls = new Set<string>();
+    const invalidUrls = new Set<string>();
+
     for (const item of results) {
-      const sourceText = pageMap.get(item.url);
-      if (!sourceText) continue;
+      const page = pageMap.get(item.url);
+      if (!page) continue;
+      const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
+      if (!targetPlan) continue;
       seenUrls.add(item.url);
-      const quoteVerified = verifyEvidenceQuote(sourceText, item.evidenceQuote);
+      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
         item.quotaSummary !== null ||
         item.isDeprecatedOrRetired;
       if (hasAnyValue && !quoteVerified) {
-        failedPages.push({ url: item.url, text: sourceText });
+        invalidUrls.add(item.url);
+        failedUrlSet.add(item.url);
       } else {
-        extractions.set(item.url, {
+        extractions.set(item.planId, {
+          url: item.url,
+          planId: item.planId,
           monthlyPriceUsd: item.monthlyPriceUsd,
           annualMonthlyPriceUsd: item.annualMonthlyPriceUsd,
           quotaSummary: item.quotaSummary,
@@ -1885,15 +1939,18 @@ async function runTier2Plans(
       }
     }
     for (const page of targetPages) {
-      if (!seenUrls.has(page.url) && !failedPages.some((f) => f.url === page.url)) {
-        failedPages.push(page);
+      if (!seenUrls.has(page.url)) {
+        failedUrlSet.add(page.url);
+      } else if (!invalidUrls.has(page.url)) {
+        fingerprints[page.url] = page.pendingFingerprint;
+        fingerprintChanged = true;
       }
     }
-    return failedPages;
+    return targetPages.filter((p) => failedUrlSet.has(p.url));
   };
 
   const flRes = await geminiClient.generateJson('fl', buildBatchPrompt(changedPages), BatchPlanDocExtractionSchema);
-  let retryPages: Array<{ url: string; text: string }> = [];
+  let retryPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
   if (!flRes.ok) {
     notes.push(`Tier2 FL 묶음 추출 실패 — 미들급 폴백 재시도 (${flRes.error})`);
     retryPages = changedPages;
@@ -1904,6 +1961,7 @@ async function runTier2Plans(
   if (retryPages.length > 0) {
     const midRes = await geminiClient.generateJson('mid', buildBatchPrompt(retryPages), BatchPlanDocExtractionSchema);
     if (!midRes.ok) {
+      // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
       failures.push({
         source: 'tier2-llm',
         url: retryPages.map((p) => p.url).join(','),
@@ -1926,7 +1984,7 @@ async function runSummaryEnrichment(
   geminiClient: GeminiClient | null,
   notes: string[],
   nowIso: string,
-  updatedModelIds: string[]
+  enrichedSummaryModelIds: string[]
 ): Promise<void> {
   if (!geminiClient) return;
   const isBoilerplate = (summary: string) =>
@@ -1965,8 +2023,8 @@ async function runSummaryEnrichment(
       model.highlights = res.data.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 4);
     }
     model.lastVerifiedAt = nowIso;
-    if (!addedModelIds.includes(model.id) && !updatedModelIds.includes(model.id)) {
-      updatedModelIds.push(model.id);
+    if (!enrichedSummaryModelIds.includes(model.id)) {
+      enrichedSummaryModelIds.push(model.id);
     }
     enriched++;
   }
@@ -2067,8 +2125,11 @@ async function runMidTierFinalReview(
   params: {
     beforeModels: Model[];
     afterModels: Model[];
+    beforePlans: Plan[];
+    afterPlans: Plan[];
     addedModelIds: string[];
     updatedModelIds: string[];
+    enrichedSummaryModelIds: string[];
     updatedPlanIds: string[];
     priceConflicts: PriceConflict[];
   },
@@ -2076,28 +2137,70 @@ async function runMidTierFinalReview(
   notes: string[]
 ): Promise<{ approved: boolean; issues: string[] }> {
   if (!geminiClient) return { approved: true, issues: [] };
-  const beforeMap = new Map(params.beforeModels.map((m) => [m.id, m]));
+  const beforeModelMap = new Map(params.beforeModels.map((m) => [m.id, m]));
+  const beforePlanMap = new Map(params.beforePlans.map((p) => [p.id, p]));
   const diffPayload = {
     addedModels: params.addedModelIds.slice(0, 20).map((id) => {
       const m = params.afterModels.find((x) => x.id === id);
-      return m ? { id: m.id, name: m.name, apiModelId: m.apiModelId, pricing: m.officialPricing, contextWindow: m.contextWindow } : { id };
+      return m
+        ? {
+            id: m.id,
+            name: m.name,
+            apiModelId: m.apiModelId,
+            pricing: m.officialPricing,
+            contextWindow: m.contextWindow,
+            summary: m.summary,
+            highlights: m.highlights,
+          }
+        : { id };
     }),
     updatedModels: params.updatedModelIds.slice(0, 20).map((id) => {
-      const prev = beforeMap.get(id);
+      const prev = beforeModelMap.get(id);
       const cur = params.afterModels.find((x) => x.id === id);
       return {
         id,
         beforePricing: prev?.officialPricing ?? null,
         afterPricing: cur?.officialPricing ?? null,
+        beforeSummary: prev?.summary ?? null,
+        afterSummary: cur?.summary ?? null,
       };
     }),
-    updatedPlanIds: params.updatedPlanIds.slice(0, 20),
+    enrichedSummaries: params.enrichedSummaryModelIds.slice(0, 15).map((id) => {
+      const cur = params.afterModels.find((x) => x.id === id);
+      return cur ? { id, name: cur.name, summary: cur.summary, highlights: cur.highlights } : { id };
+    }),
+    updatedPlans: params.updatedPlanIds.slice(0, 20).map((id) => {
+      const prev = beforePlanMap.get(id);
+      const cur = params.afterPlans.find((x) => x.id === id);
+      return {
+        id,
+        name: cur?.name ?? id,
+        before: prev
+          ? {
+              monthlyPriceUsd: prev.monthlyPriceUsd,
+              annualMonthlyPriceUsd: prev.annualMonthlyPriceUsd,
+              quotaType: prev.quotaType,
+              quotaSummary: prev.quotaSummary,
+              status: prev.status,
+            }
+          : null,
+        after: cur
+          ? {
+              monthlyPriceUsd: cur.monthlyPriceUsd,
+              annualMonthlyPriceUsd: cur.annualMonthlyPriceUsd,
+              quotaType: cur.quotaType,
+              quotaSummary: cur.quotaSummary,
+              status: cur.status,
+            }
+          : null,
+      };
+    }),
     priceConflicts: params.priceConflicts.slice(0, 15),
   };
 
   const prompt = [
     'You are the final QA reviewer for an AI model pricing ledger.',
-    'Check the diff below for: (1) 1K vs 1M unit mistakes, (2) swapped input/output prices, (3) obvious duplicate or derivative model additions, (4) severe contradictions.',
+    'Check the diff below for: (1) 1K vs 1M unit mistakes, (2) swapped input/output prices, (3) obvious duplicate or derivative model additions, (4) fabricated numbers in summaries/highlights, (5) wrong subscription plan prices or quotas.',
     'Return ONLY JSON: {"approved":boolean,"issues":["..."]}',
     'Approve if everything looks plausible and consistent. Set approved=false only for concrete suspicious issues.',
     JSON.stringify(diffPayload),
@@ -2270,9 +2373,11 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const tier2Notes: string[] = [];
   const addedModelIds: string[] = [];
   const updatedModelIds: string[] = [];
+  const enrichedSummaryModelIds: string[] = [];
   const updatedPlanIds: string[] = [];
   const quotaChanges: string[] = [];
   const newBriefings: Briefing[] = [];
+  const existingBriefingIds = new Set(briefings.map((b) => b.id));
   const fingerprints: SourceFingerprintMap = options.fingerprints
     ? JSON.parse(JSON.stringify(options.fingerprints))
     : loadFingerprints(rootDir);
@@ -2350,17 +2455,22 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     );
     fingerprintChanged = fingerprintChanged || t2Res.fingerprintChanged;
     const extractions = t2Res.extractions;
-    for (const [url, extraction] of extractions) {
+    for (const [planId, extraction] of extractions) {
+      const plan = plans.find((p) => p.id === planId && p.sourceUrls.includes(extraction.url));
+      if (!plan) continue;
+
       if (extraction.isDeprecatedOrRetired) {
-        for (const plan of plans) {
-          if (plan.sourceUrls.includes(url) && plan.status !== 'retired') {
-            plan.status = 'retired';
-            plan.cautionReason = plan.cautionReason ?? '공식 문서 단종 확인 (Tier 2)';
-            plan.lastVerifiedAt = nowIso;
-            updatedPlanIds.push(plan.id);
-            tier2Notes.push(`retired 전환 후보 감지 (수동 확인 게이트): ${plan.id} via ${url}`);
+        if (plan.status !== 'retired') {
+          plan.status = 'retired';
+          plan.cautionReason = plan.cautionReason ?? '공식 문서 단종 확인 (Tier 2)';
+          plan.lastVerifiedAt = nowIso;
+          if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
+          tier2Notes.push(`retired 전환 후보 감지 (수동 확인 게이트): ${plan.id} via ${extraction.url}`);
+          const bId = `brief-${nowDate}-${plan.id}-retire`;
+          if (!existingBriefingIds.has(bId)) {
+            existingBriefingIds.add(bId);
             newBriefings.push({
-              id: `brief-${nowDate}-${plan.id}-retire`,
+              id: bId,
               date: nowDate,
               detectedAt: nowIso,
               type: 'deprecation',
@@ -2375,63 +2485,80 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
                 after: 'retired',
               },
               verifiedBy: 'tier2-llm-doc',
-              sourceUrls: [url],
+              sourceUrls: [extraction.url],
             });
           }
         }
         continue;
       }
-      if (extraction.monthlyPriceUsd !== null || extraction.annualMonthlyPriceUsd !== null || extraction.quotaSummary !== null) {
-        for (const plan of plans) {
-          if (!plan.sourceUrls.includes(url)) continue;
-          const before = plan.monthlyPriceUsd;
-          const beforeAnnual = plan.annualMonthlyPriceUsd;
-          const beforeQuota = plan.quotaSummary;
-          if (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== plan.monthlyPriceUsd) {
-            plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
-          }
-          if (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) {
-            plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
-          }
-          if (extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota) {
-            plan.quotaSummary = extraction.quotaSummary;
-          }
-          plan.lastVerifiedAt = nowIso;
-          updatedPlanIds.push(plan.id);
-          const priceChanged = before !== plan.monthlyPriceUsd;
-          const quotaChanged =
-            extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota;
-          if (quotaChanged && !quotaChanges.includes(plan.id)) quotaChanges.push(plan.id);
-          if (priceChanged || quotaChanged) {
-            newBriefings.push({
-              id: `brief-${nowDate}-${plan.id}-${priceChanged ? 'price' : 'quota'}`,
-              date: nowDate,
-              detectedAt: nowIso,
-              type: priceChanged ? 'plan-price-change' : 'quota-change',
-              severity: 'info',
-              title: `${plan.vendor} ${plan.name} ${priceChanged ? '구독료' : '한도'} 변경 감지`,
-              summary: `공식 문서 구조화 추출로 ${plan.vendor} ${plan.name}의 ${priceChanged ? '구독료' : '공식 한도 요약'}이 갱신되었습니다.`,
-              relatedPlanIds: [plan.id],
-              relatedModelIds: [],
-              metricsDelta: priceChanged
-                ? {
-                    label: '월 요금',
-                    before: `$${before}`,
-                    after: `$${plan.monthlyPriceUsd}`,
-                  }
-                : {
-                    label: '공식 한도 요약',
-                    before: beforeQuota ?? '미공개',
-                    after: plan.quotaSummary ?? '미공개',
-                  },
-              verifiedBy: 'tier2-llm-doc',
-              sourceUrls: [url],
-            });
-          }
+
+      if (extraction.monthlyPriceUsd === null && extraction.annualMonthlyPriceUsd === null && extraction.quotaSummary === null) {
+        continue;
+      }
+
+      const before = plan.monthlyPriceUsd;
+      const beforeAnnual = plan.annualMonthlyPriceUsd;
+      const beforeQuota = plan.quotaSummary;
+      let planChanged = false;
+
+      if (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) {
+        if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
+          tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+        } else {
+          plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
+          planChanged = true;
+        }
+      }
+      if (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) {
+        plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
+        planChanged = true;
+      }
+      if (extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota) {
+        if (plan.quotaType === 'undisclosed') {
+          plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+        }
+        plan.quotaSummary = extraction.quotaSummary;
+        planChanged = true;
+      }
+
+      if (!planChanged) continue;
+      plan.lastVerifiedAt = nowIso;
+      if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
+      const priceChanged = before !== plan.monthlyPriceUsd;
+      const quotaChanged = extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota;
+      if (quotaChanged && !quotaChanges.includes(plan.id)) quotaChanges.push(plan.id);
+      if (priceChanged || quotaChanged) {
+        const bId = `brief-${nowDate}-${plan.id}-${priceChanged ? 'price' : 'quota'}`;
+        if (!existingBriefingIds.has(bId)) {
+          existingBriefingIds.add(bId);
+          newBriefings.push({
+            id: bId,
+            date: nowDate,
+            detectedAt: nowIso,
+            type: priceChanged ? 'plan-price-change' : 'quota-change',
+            severity: 'info',
+            title: `${plan.vendor} ${plan.name} ${priceChanged ? '구독료' : '한도'} 변경 감지`,
+            summary: `공식 문서 구조화 추출로 ${plan.vendor} ${plan.name}의 ${priceChanged ? '구독료' : '공식 한도 요약'}이 갱신되었습니다.`,
+            relatedPlanIds: [plan.id],
+            relatedModelIds: [],
+            metricsDelta: priceChanged
+              ? {
+                  label: '월 요금',
+                  before: `$${before}`,
+                  after: `$${plan.monthlyPriceUsd}`,
+                }
+              : {
+                  label: '공식 한도 요약',
+                  before: beforeQuota ?? '미공개',
+                  after: plan.quotaSummary ?? '미공개',
+                },
+            verifiedBy: 'tier2-llm-doc',
+            sourceUrls: [extraction.url],
+          });
         }
       }
     }
-    // ---------- FL급 한국어 요약·특징 보강 ----------
+    // ---------- FL급 한국어 요약·특징 보강 (30% 수치 변경 게이트와 분리) ----------
     await runSummaryEnrichment(
       models,
       addedModelIds,
@@ -2439,7 +2566,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       geminiClient,
       tier2Notes,
       nowIso,
-      updatedModelIds
+      enrichedSummaryModelIds
     );
 
     // ---------- 신규 모델·단가 변동 브리핑 자동 발행 ----------
@@ -2470,22 +2597,27 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     totalCount,
   });
 
-  if (!offline && changedTotal > 0 && geminiClient) {
+  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0) && geminiClient) {
     const midReview = await runMidTierFinalReview(
       {
         beforeModels,
         afterModels: models,
+        beforePlans,
+        afterPlans: plans,
         addedModelIds,
         updatedModelIds,
+        enrichedSummaryModelIds,
         updatedPlanIds,
         priceConflicts,
       },
       geminiClient,
       tier2Notes
     );
-    if (!midReview.approved && midReview.issues.length > 0) {
+    if (!midReview.approved) {
       gate.requiresReview = true;
-      gate.reasons.push(`미들급 최종 검수 보류: ${midReview.issues.join(' / ')}`);
+      const reasonText =
+        midReview.issues.length > 0 ? midReview.issues.join(' / ') : '상세 사유 미기재';
+      gate.reasons.push(`미들급 최종 검수 보류: ${reasonText}`);
     }
   }
 
@@ -2519,7 +2651,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     if (updatedPlanIds.length > 0) {
       writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
     }
-    if (addedModelIds.length > 0 || updatedModelIds.length > 0) {
+    if (addedModelIds.length > 0 || updatedModelIds.length > 0 || enrichedSummaryModelIds.length > 0) {
       writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
     }
     if (newBriefings.length > 0) {
@@ -2565,9 +2697,10 @@ if (isMain) {
     'utf-8'
   );
   if (process.env.GITHUB_OUTPUT) {
+    const reasonsLine = report.reviewReasons.join(' | ').replace(/[\r\n]+/g, ' ').slice(0, 600);
     writeFileSync(
       process.env.GITHUB_OUTPUT,
-      `requires_review=${report.requiresReview}\nchanged_count=${report.changedCount}\nfailures=${report.failures.length}\n`,
+      `requires_review=${report.requiresReview}\nchanged_count=${report.changedCount}\nfailures=${report.failures.length}\nreview_reasons=${reasonsLine}\n`,
       { encoding: 'utf-8', flag: 'a' }
     );
   }

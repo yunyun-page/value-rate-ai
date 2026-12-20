@@ -68,6 +68,7 @@ interface ModelRuntimeState {
   windowEntries: { ts: number; tokens: number }[];
   rpdUsed: number;
   exhausted: boolean;
+  degradedUntil: number;
 }
 
 function parseModelOverride(
@@ -178,7 +179,7 @@ export class GeminiClient {
   private getState(modelId: string): ModelRuntimeState {
     let s = this.states.get(modelId);
     if (!s) {
-      s = { windowEntries: [], rpdUsed: 0, exhausted: false };
+      s = { windowEntries: [], rpdUsed: 0, exhausted: false, degradedUntil: 0 };
       this.states.set(modelId, s);
     }
     return s;
@@ -243,6 +244,11 @@ export class GeminiClient {
 
     let lastError = 'No Gemini models available for tier';
     let allExhausted = true;
+    const nowStart = this.nowFn();
+    const hasHealthyModel = models.some((spec) => {
+      const s = this.getState(spec.id);
+      return !s.exhausted && s.rpdUsed < spec.rpd && s.degradedUntil <= nowStart;
+    });
 
     for (const spec of models) {
       const state = this.getState(spec.id);
@@ -251,9 +257,14 @@ export class GeminiClient {
         lastError = `${spec.id}: RPD/quota exhausted`;
         continue;
       }
+      if (hasHealthyModel && state.degradedUntil > this.nowFn()) {
+        lastError = `${spec.id}: transient cooldown active`;
+        continue;
+      }
       allExhausted = false;
 
       let hitQuotaOnModel = false;
+      let transientExhaustedOnModel = false;
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         await this.waitForWindow(spec, state, estTokens);
         if (state.rpdUsed >= spec.rpd) {
@@ -262,7 +273,6 @@ export class GeminiClient {
           lastError = `${spec.id}: RPD limit reached (${spec.rpd})`;
           break;
         }
-        state.rpdUsed++;
         state.windowEntries.push({ ts: this.nowFn(), tokens: estTokens });
         if (tier === 'mid') this.midCalls++;
         else this.flCalls++;
@@ -270,6 +280,8 @@ export class GeminiClient {
 
         try {
           const text = await this.invoke(spec.id, safePrompt);
+          state.rpdUsed++;
+          state.degradedUntil = 0;
           return { ok: true, text, model: spec.id };
         } catch (err) {
           const msg = formatGeminiError(err);
@@ -286,6 +298,7 @@ export class GeminiClient {
           }
           lastError = `${spec.id}: ${msg}`;
           if (kind === 'quota') {
+            state.rpdUsed++;
             state.exhausted = true;
             hitQuotaOnModel = true;
             break;
@@ -295,10 +308,15 @@ export class GeminiClient {
           }
           if (attempt < this.maxRetries) {
             await this.sleepFn(this.retryDelayMs);
+          } else {
+            transientExhaustedOnModel = true;
           }
         }
       }
 
+      if (transientExhaustedOnModel) {
+        state.degradedUntil = this.nowFn() + 5 * 60_000;
+      }
       if (hitQuotaOnModel) {
         continue;
       }

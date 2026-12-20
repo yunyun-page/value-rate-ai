@@ -436,8 +436,21 @@ describe('dynamic 1st-party model ingestion rules', () => {
         if (prompt.includes('concise factual Korean summary')) {
           return JSON.stringify({ summary: '검증된 공식 스펙 기반 요약입니다.', highlights: ['신규 출시', '고성능', '공식 단가'] });
         }
-        if (prompt.includes('subscription plan pricing facts')) {
-          return JSON.stringify({ results: [] });
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
         }
         return JSON.stringify({ results: [] });
       },
@@ -499,10 +512,11 @@ describe('dynamic 1st-party model ingestion rules', () => {
       sleepFn: async () => {},
       invokeFn: async (model, prompt) => {
         calledModels.push(model);
-        if (prompt.includes('subscription plan pricing facts')) {
+        if (prompt.includes('per-plan subscription pricing facts')) {
           return JSON.stringify([
             {
               url: 'https://chatgpt.com/pricing',
+              planId: 'chatgpt-free',
               monthlyPriceUsd: null,
               annualMonthlyPriceUsd: null,
               quotaSummary: null,
@@ -545,5 +559,138 @@ describe('dynamic 1st-party model ingestion rules', () => {
       calledModels.includes('gemini-4-hydrogen'),
       false
     );
+    assert.deepEqual(report.updatedPlanIds, []);
+  });
+
+  it('applies Tier 2 updates per planId, fixes quotaType invariant, and protects free tier', async () => {
+    const sharedPlans = clone(plans).filter((p: { id: string }) =>
+      ['chatgpt-free', 'chatgpt-go'].includes(p.id)
+    );
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: 99,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Go includes expanded message credits',
+              },
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-go',
+                monthlyPriceUsd: 8,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'Expanded message credits',
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Go includes expanded message credits',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ChatGPT Go includes expanded message credits</body></html>', { status: 200 });
+    };
+
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const { report, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: sharedPlans,
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const freePlan = outPlans.find((p) => p.id === 'chatgpt-free')!;
+    const goPlan = outPlans.find((p) => p.id === 'chatgpt-go')!;
+    assert.equal(freePlan.monthlyPriceUsd, 0);
+    assert.equal(goPlan.quotaSummary, 'Expanded message credits');
+    assert.equal(goPlan.quotaType, 'credits');
+    assert.deepEqual(report.updatedPlanIds, ['chatgpt-go']);
+  });
+
+  it('defers fingerprint save on LLM failure and triggers review when Mid returns approved=false with empty issues', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-fp-fail-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      seedModels[0].summary = 'Gemini 3.5 Flash-Lite — 공식 모델 카탈로그에 등재된 모델입니다.';
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      let capturedReviewPayload = '';
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts') || prompt.includes('per-1M-token USD pricing facts')) {
+            throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+          }
+          if (prompt.includes('concise factual Korean summary')) {
+            return JSON.stringify({ summary: '초경량 고속 텍스트 모델입니다.', highlights: ['초경량', '고속', '1M 컨텍스트'] });
+          }
+          if (prompt.includes('final QA reviewer')) {
+            capturedReviewPayload = prompt;
+            return JSON.stringify({ approved: false, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>pricing page changed v2</body></html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      // Summary-only enrichment must NOT inflate changedCount / 30% gate
+      assert.equal(report.changedCount, 0);
+      // Mid-tier QA must still receive enrichedSummaries and honor approved=false even with empty issues
+      assert.ok(capturedReviewPayload.includes('enrichedSummaries'));
+      assert.equal(report.requiresReview, true);
+      assert.ok(report.reviewReasons.some((r) => r.includes('미들급 최종 검수 보류')));
+      // Failed LLM URLs must NOT have persisted fingerprints
+      let savedFp: Record<string, unknown> = {};
+      try {
+        savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+      } catch {
+        savedFp = {};
+      }
+      assert.equal(Object.keys(savedFp).length, 0);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

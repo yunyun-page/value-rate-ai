@@ -124,4 +124,42 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     assert.equal(summary.errors[0].kind, 'non-retryable');
     assert.equal(summary.errors[0].model, 'gemini-4-hydrogen');
   });
+
+  it('cools down degraded model after transient exhaustion and does not burn RPD on failed 503 attempts', async () => {
+    const called: string[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [
+        { id: 'gemini-4-hydrogen', rpm: 5, rpd: 1, tpm: 250_000 },
+        { id: 'gemini-helium', rpm: 5, rpd: 5, tpm: 250_000 },
+      ],
+      sleepFn: async () => {},
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+        }
+        return '{"ok":true}';
+      },
+    });
+
+    const r1 = await client.generateText('mid', 'first');
+    assert.equal(r1.ok && r1.model, 'gemini-helium');
+    assert.deepEqual(called, [
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-helium',
+    ]);
+
+    // Subsequent call within cooldown must skip degraded gemini-4-hydrogen immediately
+    const callsBeforeSecond = called.length;
+    const r2 = await client.generateText('mid', 'second');
+    assert.equal(r2.ok && r2.model, 'gemini-helium');
+    assert.deepEqual(called.slice(callsBeforeSecond), ['gemini-helium']);
+    // Failed 503 attempts must NOT mark gemini-4-hydrogen RPD exhausted
+    assert.equal(client.getUsageSummary().exhaustedModels.includes('gemini-4-hydrogen'), false);
+  });
 });

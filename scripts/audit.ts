@@ -68,17 +68,20 @@ export function normalizeModelName(raw: string, providerHint?: string): string {
     .trim();
 }
 
-const DocExtractionSchema = z.object({
-  results: z.array(
-    z.object({
-      modelId: z.string(),
-      inputPer1M: z.number().min(0).nullable(),
-      outputPer1M: z.number().min(0).nullable(),
-      cachedInputPer1M: z.number().min(0).nullable(),
-      evidenceQuote: z.string().nullable(),
-    }).passthrough()
-  ),
-});
+const DocExtractionSchema = z.preprocess(
+  (val) => (Array.isArray(val) ? { results: val } : val),
+  z.object({
+    results: z.array(
+      z.object({
+        modelId: z.string(),
+        inputPer1M: z.number().min(0).nullable(),
+        outputPer1M: z.number().min(0).nullable(),
+        cachedInputPer1M: z.number().min(0).nullable(),
+        evidenceQuote: z.string().nullable(),
+      }).passthrough()
+    ),
+  })
+);
 
 /**
  * 문서 기반 감사: 제조사 공식 가격 문서에서 LLM 추출, 인용 검증 없이는 값을 인정하지 않는다.
@@ -97,17 +100,28 @@ const DOC_AUDIT_URLS = [
   'https://platform.openai.com/docs/pricing',
 ];
 
+export interface VerifiedDocPricing {
+  url: string;
+  inputPer1M: number | null;
+  outputPer1M: number | null;
+  cachedInputPer1M: number | null;
+}
+
 export async function runDocAudit(
   models: Model[],
   fetchFn: FetchFn,
   timeoutMs: number,
   offline: boolean,
   geminiClient?: GeminiClient
-): Promise<DocCoverageEntry[]> {
+): Promise<{
+  docCoverage: DocCoverageEntry[];
+  verifiedByModel: Map<string, VerifiedDocPricing[]>;
+}> {
   const apiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
   const client = geminiClient ?? (apiKey ? new GeminiClient({ apiKey }) : null);
 
   const out: DocCoverageEntry[] = [];
+  const verifiedByModel = new Map<string, VerifiedDocPricing[]>();
   for (const url of DOC_AUDIT_URLS) {
     const empty: DocCoverageEntry['checked'] = [];
     if (offline) {
@@ -188,7 +202,20 @@ export async function runDocAudit(
         ) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }
-        return { modelId: m.id, verdict: 'ok' as const, ours, doc: docStr };
+        const entry: VerifiedDocPricing = {
+          url,
+          inputPer1M: doc.inputPer1M,
+          outputPer1M: doc.outputPer1M,
+          cachedInputPer1M: doc.cachedInputPer1M,
+        };
+        const listForModel = verifiedByModel.get(m.id) ?? [];
+        listForModel.push(entry);
+        verifiedByModel.set(m.id, listForModel);
+        const mismatch =
+          (doc.inputPer1M !== null && (m.officialPricing.inputPer1M === null || Math.abs(m.officialPricing.inputPer1M - doc.inputPer1M) > 0.001)) ||
+          (doc.outputPer1M !== null && (m.officialPricing.outputPer1M === null || Math.abs(m.officialPricing.outputPer1M - doc.outputPer1M) > 0.001)) ||
+          (doc.cachedInputPer1M !== null && (m.officialPricing.cachedInputPer1M === null || Math.abs(m.officialPricing.cachedInputPer1M - doc.cachedInputPer1M) > 0.001));
+        return { modelId: m.id, verdict: mismatch ? ('mismatch' as const) : ('ok' as const), ours, doc: docStr };
       });
       out.push({ url, ok: true, checked });
     } catch (err) {
@@ -200,7 +227,7 @@ export async function runDocAudit(
       });
     }
   }
-  return out;
+  return { docCoverage: out, verifiedByModel };
 }
 
 export interface RunAuditOptions {
@@ -209,6 +236,7 @@ export interface RunAuditOptions {
   fetchFn?: FetchFn;
   now?: Date;
   models?: Model[];
+  geminiClient?: GeminiClient;
   rootDir?: string;
   timeoutMs?: number;
 }
@@ -232,25 +260,65 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   const sources: AuditReport['sources'] = [];
   const results: ModelAuditResult[] = [];
 
-  const docCoverage = await runDocAudit(models, fetchFn, timeoutMs, offline);
+  const { docCoverage, verifiedByModel } = await runDocAudit(
+    models,
+    fetchFn,
+    timeoutMs,
+    offline,
+    options.geminiClient
+  );
   for (const d of docCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
 
+  let fixedAny = false;
   for (const model of models) {
+    const verifiedList = verifiedByModel.get(model.id) ?? [];
     const mismatches: ModelAuditResult['mismatches'] = [];
+    if (verifiedList.length === 0) {
+      results.push({
+        modelId: model.id,
+        name: model.name,
+        foundIn: [],
+        mismatches,
+        verdict: 'not-found',
+      });
+      continue;
+    }
+
+    const chosen = verifiedList[0];
+    const p = model.officialPricing;
+    let modelChanged = false;
+    const fields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
+    for (const field of fields) {
+      const docVal = chosen[field];
+      const curVal = p[field];
+      if (docVal === null) continue;
+      if (curVal === null || Math.abs(curVal - docVal) > 0.001) {
+        mismatches.push({ field, ours: curVal, doc: docVal });
+        if (fix && !offline) {
+          p[field] = docVal;
+          modelChanged = true;
+        }
+      }
+    }
+    if (modelChanged) {
+      model.lastVerifiedAt = nowIso;
+      p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+      fixedAny = true;
+    }
     results.push({
       modelId: model.id,
       name: model.name,
-      foundIn: docCoverage.filter((d) => d.ok).map((d) => d.url),
+      foundIn: verifiedList.map((v) => v.url),
       mismatches,
-      verdict: 'not-found',
+      verdict: mismatches.length > 0 ? 'mismatch' : 'ok',
     });
   }
 
   const report: AuditReport = {
     ranAt: nowIso,
-    fixApplied: fix,
+    fixApplied: fix && fixedAny,
     sources,
     docCoverage,
     results,
@@ -262,7 +330,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     },
   };
 
-  if (fix && !offline) {
+  if (fix && !offline && fixedAny) {
     ModelsDatasetSchema.parse(models);
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
