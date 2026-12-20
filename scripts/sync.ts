@@ -27,6 +27,7 @@ import {
   type Plan,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
 export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
@@ -169,18 +170,6 @@ const FinalReviewSchema = z.object({
 
 export function hashNormalizedContent(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
-}
-
-function normalizeHtmlToText(html: string, maxLen = 60000): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
 }
 
 function normalizeLiteLlmProvider(raw: string): string | null {
@@ -1671,21 +1660,22 @@ async function fetchWithFingerprint(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
+    let html: string;
     try {
       response = await fetchFn(url, { signal: controller.signal, headers });
+      if (response.status === 304) {
+        return { ok: true, changed: false, text: null };
+      }
+      if (!response.ok) {
+        return {
+          ok: false,
+          failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
+        };
+      }
+      html = await readBoundedResponseText(response, undefined, controller.signal);
     } finally {
       clearTimeout(timer);
     }
-    if (response.status === 304) {
-      return { ok: true, changed: false, text: null };
-    }
-    if (!response.ok) {
-      return {
-        ok: false,
-        failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
-      };
-    }
-    const html = await response.text();
     const text = normalizeHtmlToText(html, 60000);
     const contentHash = hashNormalizedContent(text);
     const etag = response.headers.get('etag');
