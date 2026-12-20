@@ -210,7 +210,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       <section aria-label="플랜 카테고리 및 가격대 필터" className="surface-frame p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-safe-scroller"
             role="group"
             aria-label="카테고리 필터 탭"
           >

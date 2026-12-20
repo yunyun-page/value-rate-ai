@@ -54,6 +54,7 @@ function isActive(href: string) {
     />
   </head>
   <body class="min-h-screen flex flex-col">
+    <a href="#main-content" class="skip-link">본문으로 건너뛰기</a>
     <!-- Citrus Ledger Sticky Navigation Shell -->
     <header class="sticky top-0 z-30 border-b border-hairline bg-paper">
       <div class="mx-auto max-w-[1240px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -108,7 +109,7 @@ function isActive(href: string) {
         </div>
 
         <!-- Desktop Navigation -->
-        <nav aria-label="주요 디렉토리 메뉴" class="hidden sm:flex items-center gap-1 md:gap-5 overflow-x-auto">
+        <nav aria-label="주요 디렉토리 메뉴" class="hidden sm:flex items-center gap-1 md:gap-5 overflow-x-auto focus-safe-scroller">
           {
             navItems.map((item) => {
               const active = isActive(item.href);
@@ -170,7 +171,7 @@ function isActive(href: string) {
       </div>
     </header>
 
-    <main class="flex-1 mx-auto w-full max-w-[1240px] px-4 sm:px-6 py-8 sm:py-10">
+    <main id="main-content" tabindex="-1" class="flex-1 mx-auto w-full max-w-[1240px] px-4 sm:px-6 py-8 sm:py-10">
       <slot />
     </main>
 

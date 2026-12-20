@@ -214,12 +214,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
       {/* Unified Toolbar + Embedded Table Card */}
       <div className="surface-frame overflow-hidden">
-        <div className="bg-stone-low border-b border-hairline p-4 space-y-3">
+        <div className="bg-stone-low border-b border-hairline p-4 flex flex-col gap-3">
           {/* Row 1: 5 Task Preset Tabs */}
           <div
             role="group"
             aria-label="작업 프리셋 선택"
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-safe-scroller"
           >
             {presets.map((p) => {
               const active = presetId === p.id;

@@ -124,7 +124,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
       <section aria-label="모델 필터 및 정렬" className="surface-frame p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-safe-scroller"
             role="group"
             aria-label="모달리티 필터"
           >
