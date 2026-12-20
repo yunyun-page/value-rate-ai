@@ -43,9 +43,12 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
       monthlyApiUsd: perTask === null ? null : perTask * input.monthlyRuns,
     });
   }
-  return out
-    .filter((r) => r.monthlyApiUsd !== null)
-    .sort((a, b) => (a.monthlyApiUsd ?? 0) - (b.monthlyApiUsd ?? 0));
+  return out.sort((a, b) => {
+    if (a.monthlyApiUsd === null && b.monthlyApiUsd === null) return 0;
+    if (a.monthlyApiUsd === null) return 1;
+    if (b.monthlyApiUsd === null) return -1;
+    return a.monthlyApiUsd - b.monthlyApiUsd;
+  });
 }
 
 export function breakevenForPlan(
@@ -53,6 +56,16 @@ export function breakevenForPlan(
   plan: Plan,
   input: BreakevenInput
 ): PlanBreakeven {
+  if (!plan.includedModelIds.includes(model.id)) {
+    return {
+      planId: plan.id,
+      vendor: plan.vendor,
+      name: plan.name,
+      monthlyPriceUsd: plan.monthlyPriceUsd,
+      breakevenRunsPerMonth: null,
+      subscriptionCheaper: false,
+    };
+  }
   const perTask = costPerTaskFromPreset(model, input.preset);
   const breakeven =
     perTask !== null && perTask > 0 ? plan.monthlyPriceUsd / perTask : null;
