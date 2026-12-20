@@ -20,21 +20,78 @@ export function normalizeEvidenceText(text: string): string {
     .trim();
 }
 
+export const MIN_EVIDENCE_QUOTE_LENGTH = 12;
+export const MIN_EVIDENCE_DISTINCT_TOKENS = 3;
+
+function extractNormalizedNumericValues(normalizedText: string): number[] {
+  const values: number[] = [];
+  for (const token of normalizedText.split(' ')) {
+    if (!token) continue;
+    const match = token.match(/^\$?(\d+(?:\.\d+)?|\.\d+)(k|m|usd)?\.?$/);
+    if (!match) continue;
+    const base = Number(match[1]);
+    if (!Number.isFinite(base)) continue;
+    const suffix = match[2];
+    if (suffix === 'k') {
+      values.push(base * 1_000, base * 1_024);
+    } else if (suffix === 'm') {
+      values.push(base * 1_000_000, base * 1_048_576);
+    } else {
+      values.push(base);
+    }
+  }
+  return values;
+}
+
+function containsExpectedValues(
+  normalizedText: string,
+  expectedValues: ReadonlyArray<number | null | undefined>
+): boolean {
+  const required = expectedValues.filter(
+    (v): v is number => v !== null && v !== undefined
+  );
+  if (required.length === 0) return true;
+  if (required.some((v) => !Number.isFinite(v))) return false;
+  const extracted = extractNormalizedNumericValues(normalizedText);
+  if (extracted.length === 0) return false;
+  return required.every((expected) => {
+    const tol = Math.max(1e-9, Math.abs(expected) * 1e-9);
+    return extracted.some((candidate) => Math.abs(candidate - expected) <= tol);
+  });
+}
+
 /**
  * 인용문이 원문에 실제로 있는지 검증한다.
- * 전체 인용이 안 맞으면 앞부분 5단어 연속 구간(shingle)으로 재확인한다.
+ * 최소 정규화 길이(12자)와 최소 고유 토큰(3개)을 강제하며,
+ * expectedValues가 주어지면 모든 추출 수치가 검증된 인용 구간 안에 포함되어야 한다.
+ * 전체 인용이 안 맞으면 5단어 연속 구간(shingle)으로 재확인한다.
  */
-export function verifyEvidenceQuote(sourceText: string, quote: string | null): boolean {
+export function verifyEvidenceQuote(
+  sourceText: string,
+  quote: string | null,
+  expectedValues?: ReadonlyArray<number | null | undefined>
+): boolean {
   if (!quote) return false;
   const haystack = normalizeEvidenceText(sourceText);
   const needle = normalizeEvidenceText(quote);
-  if (!needle) return false;
-  if (haystack.includes(needle)) return true;
+  if (!needle || needle.length < MIN_EVIDENCE_QUOTE_LENGTH) return false;
   const words = needle.split(' ').filter(Boolean);
-  if (words.length < 5) return haystack.includes(needle);
-  const windowCount = Math.min(5, words.length - 4);
-  for (let i = 0; i < windowCount; i++) {
-    if (haystack.includes(words.slice(i, i + 5).join(' '))) return true;
+  if (new Set(words).size < MIN_EVIDENCE_DISTINCT_TOKENS) return false;
+
+  if (haystack.includes(needle)) {
+    return expectedValues ? containsExpectedValues(needle, expectedValues) : true;
   }
-  return false;
+
+  if (words.length < 5) return false;
+  const maxWindows = Math.min(50, words.length - 4);
+  const matchedShingles: string[] = [];
+  for (let i = 0; i < maxWindows; i++) {
+    const shingle = words.slice(i, i + 5).join(' ');
+    if (haystack.includes(shingle)) {
+      matchedShingles.push(shingle);
+    }
+  }
+  if (matchedShingles.length === 0) return false;
+  if (!expectedValues) return true;
+  return containsExpectedValues(matchedShingles.join(' '), expectedValues);
 }
