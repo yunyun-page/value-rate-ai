@@ -18,7 +18,14 @@ import {
   intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
-import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
+import {
+  formatPriceTierLabel,
+  formatPriceTierRange,
+  formatUsdRate,
+  groupPlansByPriceTier,
+  PRICE_TIER_ORDER,
+  splitInlineCode,
+} from '../src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -191,5 +198,55 @@ describe('formatUsdRate precision & UI formatting', () => {
       { text: ':free', isCode: true },
       { text: ' 모델', isCode: false },
     ]);
+  });
+});
+
+describe('price tier grouping & range formatting', () => {
+  it('groups all 19 active plans by priceTier without dropping or misclassifying plans', () => {
+    const activePlans = plans.filter((p) => p.status === 'active');
+    assert.equal(activePlans.length, 19);
+
+    const grouped = groupPlansByPriceTier(activePlans);
+    const totalGrouped = PRICE_TIER_ORDER.reduce(
+      (sum, tier) => sum + grouped[tier].length,
+      0
+    );
+    assert.equal(totalGrouped, activePlans.length);
+
+    const powerIds = grouped.power.map((p) => p.id);
+    assert.ok(powerIds.includes('chatgpt-pro-500'), 'chatgpt-pro-500 should map to power');
+    assert.ok(powerIds.includes('copilot-pro-plus'), 'copilot-pro-plus should map to power');
+    assert.equal(
+      grouped.standard.some((p) => p.id === 'copilot-pro-plus'),
+      false,
+      'copilot-pro-plus must not map to standard'
+    );
+    assert.equal(grouped.team.length, 0);
+  });
+
+  it('groups team plans when present and formats tier price ranges and labels', () => {
+    const activePlans = plans.filter((p) => p.status === 'active');
+    const grouped = groupPlansByPriceTier(activePlans);
+
+    assert.equal(formatPriceTierRange(grouped.free), '$0');
+    assert.equal(formatPriceTierLabel('free', grouped.free), '$0 무료');
+    assert.equal(formatPriceTierRange(grouped.budget), '$8–$10');
+    assert.equal(formatPriceTierLabel('budget', grouped.budget), '$8–$10 경량 유료');
+    assert.equal(formatPriceTierRange(grouped.standard), '$20–$30');
+    assert.equal(formatPriceTierLabel('standard', grouped.standard), '$20–$30 표준');
+    assert.equal(formatPriceTierRange(grouped.power), '$39–$500');
+    assert.equal(formatPriceTierLabel('power', grouped.power), '$39–$500 고용량');
+    assert.equal(formatPriceTierRange(grouped.team), null);
+    assert.equal(formatPriceTierLabel('team', grouped.team), '팀');
+
+    assert.equal(
+      formatPriceTierRange([{ monthlyPriceUsd: 9.5 }, { monthlyPriceUsd: 19.99 }]),
+      '$9.50–$19.99'
+    );
+
+    const syntheticTeam = { ...activePlans[0], id: 'acme-team', priceTier: 'team' as const, monthlyPriceUsd: 25 };
+    const withTeam = groupPlansByPriceTier([...activePlans, syntheticTeam]);
+    assert.equal(withTeam.team.length, 1);
+    assert.equal(formatPriceTierLabel('team', withTeam.team), '$25 팀');
   });
 });
