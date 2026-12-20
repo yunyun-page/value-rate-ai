@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
 } from '../lib/format';
 import { PlanDetailDrawer } from './PlanDetailDrawer';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 type TabFilter =
   | 'all'
@@ -247,7 +248,10 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <ToggleGroup
+            aria-label="가격대 및 상태 필터"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <span className="ledger-label mr-1">가격대</span>
             {bandToggleButtons.map(({ key, label }) => {
               const active = bands[key];
@@ -271,7 +275,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                 </button>
               );
             })}
-          </div>
+          </ToggleGroup>
 
           <p className="tnum text-xs text-ink-variant">
             표시 중 <strong className="text-carbon">{filteredPlans.length}</strong>개
@@ -411,6 +415,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   >
                     {inCompare && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                     <span>{inCompare ? '비교 담김' : '비교 담기'}</span>
+                    <SrOnlyContext>{plan.name}</SrOnlyContext>
                   </button>
 
                   <button
@@ -419,6 +424,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                     className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-carbon transition-colors"
                   >
                     <span>요금 원장</span>
+                    <SrOnlyContext>{plan.name}</SrOnlyContext>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>

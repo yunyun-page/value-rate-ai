@@ -7,6 +7,7 @@ import {
   type BreakevenInput,
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -75,7 +76,7 @@ export function SubscriptionBreakeven({
       <section aria-label="손익분기 계산기 입력" className="surface-frame p-5 sm:p-6 space-y-5">
         <div className="space-y-2">
           <span className="ledger-label block">1. 작업 유형 선택</span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="작업 프리셋 선택">
+          <ToggleGroup className="flex flex-wrap gap-2" aria-label="작업 프리셋 선택">
             {presets.map((p) => {
               const active = presetId === p.id;
               return (
@@ -90,7 +91,7 @@ export function SubscriptionBreakeven({
                 </button>
               );
             })}
-          </div>
+          </ToggleGroup>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-hairline items-center">
@@ -115,9 +116,9 @@ export function SubscriptionBreakeven({
               max={200}
               step={1}
               value={dailyRuns}
+              aria-valuetext={`${dailyRuns}회/일 (월 ${monthlyRuns.toLocaleString()}회)`}
               onChange={(e) => setDailyRuns(Number(e.target.value))}
               className="ramp-slider"
-              aria-label="하루 작업 횟수 슬라이더"
             />
             <div className="flex justify-between tnum text-xs text-ink-variant">
               <span>1회/일 (월 30회)</span>
@@ -315,6 +316,7 @@ export function SubscriptionBreakeven({
                           className="vr-badge vr-badge--signal hover:bg-signal hover:text-carbon transition-colors"
                         >
                           구독 플랜 유리
+                          <SrOnlyContext>{`${row.modelName} · ${comparePlan.name}`}</SrOnlyContext>
                         </a>
                       ) : (
                         <span className="vr-badge vr-badge--accent">API 종량제 유리</span>
@@ -339,13 +341,17 @@ export function SubscriptionBreakeven({
       {/* Quick Monthly Plan Reference Strip */}
       <section aria-label="빠른 월간 구독 기준선 참고" className="space-y-3">
         <span className="ledger-label block">빠른 월간 구독 기준선 참고</span>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <ToggleGroup
+          aria-label="빠른 월간 구독 기준선 선택"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+        >
           {paidPlans.slice(0, compactPreview ? 4 : 8).map((plan) => {
             const selected = plan.id === comparePlan.id;
             return (
               <button
                 key={plan.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => setComparePlanId(plan.id)}
                 className={`cursor-pointer rounded-[12px] p-4 flex items-center justify-between gap-2 text-left transition-colors ${
                   selected
@@ -365,7 +371,7 @@ export function SubscriptionBreakeven({
               </button>
             );
           })}
-        </div>
+        </ToggleGroup>
       </section>
     </div>
   );

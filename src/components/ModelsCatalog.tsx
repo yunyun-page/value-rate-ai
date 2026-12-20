@@ -11,6 +11,7 @@ import {
   type ValueRateBreakdown,
 } from '../../shared/pricing';
 import { ModelLogo } from './ModelLogo';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface ModelsCatalogProps {
   models: Model[];
@@ -163,7 +164,10 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 className="w-full rounded-[8px] border border-hairline bg-paper pl-9 pr-3 py-1.5 text-sm text-carbon placeholder:text-ink-variant/75 focus:border-primary"
               />
             </div>
-            <div className="inline-flex self-start sm:self-auto rounded-[8px] border border-hairline bg-stone-low p-0.5 shrink-0">
+            <ToggleGroup
+              aria-label="목록 표시 방식"
+              className="inline-flex self-start sm:self-auto rounded-[8px] border border-hairline bg-stone-low p-0.5 shrink-0"
+            >
               <button
                 type="button"
                 aria-pressed={viewMode === 'cards'}
@@ -186,7 +190,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>원장 표</span>
               </button>
-            </div>
+            </ToggleGroup>
           </div>
         </div>
 
@@ -379,18 +383,21 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                       className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
                     >
                       출처
+                      <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                     <a
                       href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`}
                       className="rounded-[6px] bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
                     >
                       비교
+                      <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                     <a
                       href="/calculator"
                       className="rounded-[6px] bg-primary px-2.5 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
                     >
                       손익분기
+                      <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                   </div>
                 </div>
