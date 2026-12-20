@@ -439,15 +439,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "105만 토큰 컨텍스트",
+      "텍스트 및 이미지 지원",
+      "비용 효율적 추론"
     ],
-    "summary": "OpenAI: GPT-6 Luna — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6 Luna는 105만 토큰의 컨텍스트 윈도우와 텍스트 및 이미지 모달리티를 지원하는 효율적인 추론 모델입니다. 구조화된 출력, 프롬프트 캐싱, 그리고 비용 효율적인 대규모 작업 처리를 위한 다양한 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-5-6-sol",
@@ -475,15 +476,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "GPT-5.6 플래그십 모델",
+      "장기 에이전트 작업 특화",
+      "1,050,000 토큰 컨텍스트"
     ],
-    "summary": "OpenAI: GPT-5.6 Sol — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-5.6 Sol은 코딩, 생물학, 사이버 보안 분야의 장기 에이전트 작업에 특화된 플래그십 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-3-astra",
@@ -511,15 +513,16 @@
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 모델",
+      "105만 토큰 컨텍스트",
+      "텍스트 및 이미지 지원"
     ],
-    "summary": "OpenAI: GPT-6.3 Astra — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.3 Astra는 복잡한 코딩, 시각적 디자인, 연구를 지원하는 플래그십 추론 모델입니다. 1,050,000 토큰의 컨텍스트 윈도우와 텍스트 및 이미지 입력 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-2-sol",
@@ -547,15 +550,16 @@
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 모델",
+      "105만 토큰 컨텍스트",
+      "다단계 워크플로우 지원"
     ],
-    "summary": "OpenAI: GPT-6.2 Sol — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.2 Sol은 텍스트, 이미지, 도구 사용을 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 최대 12만 8천 개의 출력 토큰을 제공합니다. 프롬프트 캐싱 및 웹 검색 등 다단계 워크플로우를 지원하는 기능을 갖추고 있습니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-1-terra",
@@ -583,15 +587,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "시각적 추론 및 컴퓨터 제어",
+      "105만 토큰 컨텍스트",
+      "구조화된 출력 및 도구 호출"
     ],
-    "summary": "OpenAI: GPT-6.1 Terra — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.1 Terra는 시각적 추론과 정밀한 컴퓨터 제어, 자연스러운 글쓰기를 지원하며 약 105만 토큰의 컨텍스트 윈도우를 제공하는 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-2-astra-pro",
@@ -619,15 +624,16 @@
       "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 모델",
+      "105만 컨텍스트 윈도우",
+      "12만 8천 최대 출력 토큰"
     ],
-    "summary": "OpenAI: GPT-6.2 Astra Pro — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI에서 개발한 GPT-6.2 Astra Pro는 텍스트 모달리티를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 12만 8천 토큰의 최대 출력 토큰을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-2-sol-pro",
@@ -655,15 +661,16 @@
       "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 모델",
+      "105만 컨텍스트 윈도우",
+      "12만 8천 최대 출력 토큰"
     ],
-    "summary": "OpenAI: GPT-6.2 Sol Pro — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.2 Sol Pro는 텍스트 모달리티를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 최대 12만 8천 토큰의 출력 토큰을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-2-astra",
@@ -691,15 +698,16 @@
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "105만 토큰 컨텍스트",
+      "추론 모델",
+      "코딩 및 문서 작업 지원"
     ],
-    "summary": "OpenAI: GPT-6.2 Astra — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.2 Astra는 코딩 및 전문 업무를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 웹 검색 등 다양한 도구를 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "openai-gpt-6-1-sol-pro",
@@ -727,15 +735,16 @@
       "unitNote": "OpenRouter 0% 패스스루 카탈로그 동기화 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론형 모델",
+      "105만 토큰 컨텍스트",
+      "최대 출력 12만 8천 토큰"
     ],
-    "summary": "OpenAI: GPT-6.1 Sol Pro — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "OpenAI의 GPT-6.1 Sol Pro는 텍스트 처리 능력을 갖춘 추론형 AI 모델로, 105만 토큰의 컨텍스트 윈도우와 12만 8천 토큰의 최대 출력 토큰을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-20T03:32:11Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "anthropic-claude-sonnet-5-5",
@@ -763,15 +772,16 @@
       "unitNote": "1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가"
     },
     "highlights": [
-      "공식 카탈로그 등재",
-      "API 카탈로그 등재"
+      "추론 기능 지원",
+      "100만 토큰 컨텍스트 창",
+      "12만 8천 토큰 최대 출력"
     ],
-    "summary": "Anthropic: Claude Sonnet 5.5 — 공식 모델 카탈로그에 등재된 모델입니다.",
+    "summary": "Anthropic의 Claude Sonnet 5.5는 일상적인 업무와 문서 작성에서 향상된 성능을 제공하는 추론 지원 텍스트 AI 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-20T10:34:06Z"
+    "lastVerifiedAt": "2026-12-20T10:44:40Z"
   },
   {
     "id": "anthropic-claude-haiku-5-5",

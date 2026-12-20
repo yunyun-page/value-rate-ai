@@ -18,10 +18,10 @@
     "lastCheckedAt": "2026-12-20T10:34:06Z"
   },
   "https://huggingface.co/Qwen": {
-    "etag": "W/\"92c5e-M/PtdyGFng+BZpi68p9rImpZ+lw\"",
+    "etag": "W/\"92d66-eNeIUuu8PKcFwL2au0nRUoBHK2c\"",
     "lastModified": null,
-    "contentHash": "96d93e4579bbcb0038db569d3f97067b49e68bc07df491b513bc9414bd7cea05",
-    "lastCheckedAt": "2026-12-20T10:34:06Z"
+    "contentHash": "091999138c76d5799e89dd87af909fed543c87ee77eb1561e6f176be359dca30",
+    "lastCheckedAt": "2026-12-20T10:44:40Z"
   },
   "https://api-docs.deepseek.com/quick_start/pricing": {
     "etag": "\"71dffb31d022496dc4c54cd27eb79b29\"",
@@ -56,8 +56,8 @@
   "https://cohere.com/pricing": {
     "etag": null,
     "lastModified": null,
-    "contentHash": "b1592450db3b6aaa841e14602cff10109d137f05d77e08b31aa3189e1709f794",
-    "lastCheckedAt": "2026-12-20T10:34:06Z"
+    "contentHash": "9b3f6e10e34e14fb3c5bd72a6f76c122b4994f2b8c3b6b7ae4520596b1d11559",
+    "lastCheckedAt": "2026-12-20T10:44:40Z"
   },
   "https://ai.google.dev/gemini-api/docs/image-generation": {
     "etag": null,
