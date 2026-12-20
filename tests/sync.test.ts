@@ -60,7 +60,59 @@ describe('anomaly guard', () => {
     assert.equal(jumps[0].planId, 'chatgpt-plus');
   });
 
-  it('review gate triggers on jumps, mass change, retired', () => {
+  it('flags $0-to-paid transitions on models and plans while ignoring $0-to-$0', () => {
+    const beforeModels = clone(models) as Model[];
+    const afterModels = clone(models) as Model[];
+    const m = afterModels.find((x) => x.id === 'glm-5.3-flash')!;
+    beforeModels.find((x) => x.id === 'glm-5.3-flash')!.officialPricing.inputPer1M = 0;
+    m.officialPricing.inputPer1M = 0.25;
+    const modelJumps = detectPriceJumps(beforeModels, afterModels);
+    assert.equal(modelJumps.length, 1);
+    assert.equal(modelJumps[0].before, 0);
+    assert.equal(modelJumps[0].after, 0.25);
+    assert.equal(Number.isFinite(modelJumps[0].changePercent), true);
+
+    // $0 -> $0 must not trigger
+    m.officialPricing.inputPer1M = 0;
+    assert.equal(detectPriceJumps(beforeModels, afterModels).length, 0);
+
+    const beforePlans = clone(plans);
+    const afterPlans = clone(plans);
+    const freePlan = afterPlans.find((p: { id: string }) => p.id === 'chatgpt-free')!;
+    freePlan.monthlyPriceUsd = 20;
+    const planJumps = detectPlanPriceJumps(beforePlans, afterPlans);
+    assert.equal(planJumps.length, 1);
+    assert.equal(planJumps[0].planId, 'chatgpt-free');
+    assert.equal(planJumps[0].before, 0);
+    assert.equal(planJumps[0].after, 20);
+    assert.equal(Number.isFinite(planJumps[0].changePercent), true);
+
+    // Gate triggers on both model and plan $0-to-paid jumps
+    assert.equal(
+      evaluateReviewGate({
+        priceJumps: modelJumps,
+        planPriceJumps: [],
+        quotaChanges: [],
+        retiredTransitions: [],
+        changedCount: 1,
+        totalCount: 100,
+      }).requiresReview,
+      true
+    );
+    assert.equal(
+      evaluateReviewGate({
+        priceJumps: [],
+        planPriceJumps: planJumps,
+        quotaChanges: [],
+        retiredTransitions: [],
+        changedCount: 1,
+        totalCount: 100,
+      }).requiresReview,
+      true
+    );
+  });
+
+  it('review gate triggers on jumps, mass change, retired, and 15% cross-catalog conflicts', () => {
     assert.equal(
       evaluateReviewGate({ priceJumps: [{ modelId: 'x', field: 'inputPer1M', before: 1, after: 2, changePercent: 100 }], planPriceJumps: [], quotaChanges: [], retiredTransitions: [], changedCount: 1, totalCount: 100 }).requiresReview,
       true
@@ -81,8 +133,27 @@ describe('anomaly guard', () => {
       evaluateReviewGate({ priceJumps: [], planPriceJumps: [], quotaChanges: ['chatgpt-plus'], retiredTransitions: [], changedCount: 1, totalCount: 100 }).requiresReview,
       true
     );
+    const conflictGate = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      changedCount: 1,
+      totalCount: 100,
+      priceConflicts: [
+        {
+          modelId: 'qwen3.8-flash',
+          name: 'Qwen3.8 Flash',
+          modelsDevPrice: { inputPer1M: 0.113, outputPer1M: 0.382 },
+          altSource: 'litellm',
+          altPrice: { inputPer1M: 0.5, outputPer1M: 1.5 },
+        },
+      ],
+    });
+    assert.equal(conflictGate.requiresReview, true);
+    assert.ok(conflictGate.reasons.some((r) => r.includes('15% 이상 단가 충돌') && r.includes('qwen3.8-flash')));
     assert.equal(
-      evaluateReviewGate({ priceJumps: [], planPriceJumps: [], quotaChanges: [], retiredTransitions: [], changedCount: 3, totalCount: 100 }).requiresReview,
+      evaluateReviewGate({ priceJumps: [], planPriceJumps: [], quotaChanges: [], retiredTransitions: [], changedCount: 3, totalCount: 100, priceConflicts: [] }).requiresReview,
       false
     );
   });
@@ -125,6 +196,26 @@ describe('evidence quote verification', () => {
     );
     assert.equal(verifyEvidenceQuote(source, 'input is completely free for all users forever'), false);
     assert.equal(normalizeEvidenceText('A&amp;B&#160;C'), 'a b c');
+  });
+
+  it('rejects fabricated numeric quotes reusing 5 genuine source words and mismatched expected prices', () => {
+    const source = 'the official pricing shows input at $0.15 per one million tokens for this model tier';
+    assert.equal(
+      verifyEvidenceQuote(source, 'the official pricing shows input at $99.00 per one million tokens'),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(source, 'the official pricing shows input at $300.00 per one million tokens'),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(source, 'the official pricing shows input at $0.15 per one million tokens', [99]),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(source, 'the official pricing shows input at $0.15 per one million tokens', [0.15]),
+      true
+    );
   });
 });
 
@@ -691,6 +782,176 @@ describe('dynamic 1st-party model ingestion rules', () => {
       assert.equal(Object.keys(savedFp).length, 0);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed (requiresReview=true) when Gemini client is unavailable or review call fails on changed records', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevAltKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    try {
+      const modelsDevPayload = {
+        alibaba: {
+          models: {
+            'qwen3.8-flash': {
+              name: 'Qwen3.8 Flash',
+              release_date: '2026-08-01',
+              reasoning: true,
+              modalities: { input: ['text'], output: ['text'] },
+              cost: { input: 0.12, output: 0.4, cache_read: 0.025 },
+              limit: { context: 1000000, output: 131072 },
+            },
+          },
+        },
+      };
+      const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
+      seedModels[0].officialPricing.inputPer1M = 0.11;
+      seedModels[0].officialPricing.outputPer1M = 0.38;
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://models.dev/api.json') {
+          return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+        }
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      // Case 1: geminiClient is null on a non-empty diff
+      const { report: noKeyReport } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: clone(plans),
+        models: clone(seedModels),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      assert.ok(noKeyReport.updatedModelIds.includes('qwen3.8-flash'));
+      assert.equal(noKeyReport.requiresReview, true);
+      assert.ok(noKeyReport.reviewReasons.some((r) => r.includes('미들급 최종 검수 보류')));
+
+      // Case 2: geminiClient fails during final QA review on a non-empty diff
+      const failingReviewGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+      const { report: errorReport } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: clone(plans),
+        models: clone(seedModels),
+        briefings: clone(briefings),
+        geminiClient: failingReviewGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      assert.ok(errorReport.updatedModelIds.includes('qwen3.8-flash'));
+      assert.equal(errorReport.requiresReview, true);
+      assert.ok(errorReport.reviewReasons.some((r) => r.includes('미들급 최종 검수 호출 실패')));
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+      if (prevAltKey !== undefined) process.env.GOOGLE_GENERATIVE_AI_API_KEY = prevAltKey;
+    }
+  });
+
+  it('triggers review gate on 15% cross-catalog conflict during runSync', async () => {
+    const modelsDevPayload = {
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            release_date: '2026-08-01',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.113, output: 0.382, cache_read: 0.025 },
+            limit: { context: 1000000, output: 131072 },
+          },
+        },
+      },
+    };
+    const litellmPayload = {
+      'dashscope/qwen3.8-flash': {
+        litellm_provider: 'dashscope',
+        input_cost_per_token: 0.0000005,
+        output_cost_per_token: 0.0000015,
+      },
+    };
+    const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://models.dev/api.json') return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    assert.ok((report.priceConflictsCount ?? 0) >= 1);
+    assert.equal(report.requiresReview, true);
+    assert.ok(report.reviewReasons.some((r) => r.includes('15% 이상 단가 충돌')));
+  });
+
+  it('checks all eligible first-party model URLs in runTier1Models even when >20 URLs exist', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const manyUrls = Array.from({ length: 24 }, (_, i) => `https://openai.com/api/pricing?tier=${i + 1}`);
+    const manyModels: Model[] = manyUrls.map((url, i) => ({
+      ...clone(baseModel),
+      id: `test-model-${i + 1}`,
+      apiModelId: `openai/test-model-${i + 1}`,
+      name: `Test Model ${i + 1}`,
+      sourceUrls: [url],
+    }));
+
+    const requestedUrls = new Set<string>();
+    const mockFetch: FetchFn = async (url) => {
+      requestedUrls.add(url);
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>pricing</body></html>', { status: 200 });
+    };
+
+    await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans)[0]],
+      models: manyModels,
+      briefings: clone(briefings),
+      fingerprints: {},
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    for (const url of manyUrls) {
+      assert.equal(requestedUrls.has(url), true, `Expected Tier 1 URL to be fetched without truncation: ${url}`);
     }
   });
 });

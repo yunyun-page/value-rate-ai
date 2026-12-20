@@ -198,7 +198,11 @@ export async function runDocAudit(
             : null;
         if (
           (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
-          !verifyEvidenceQuote(text, doc.evidenceQuote)
+          !verifyEvidenceQuote(text, doc.evidenceQuote, [
+            doc.inputPer1M,
+            doc.cachedInputPer1M,
+            doc.outputPer1M,
+          ])
         ) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }

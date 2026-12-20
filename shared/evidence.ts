@@ -20,18 +20,54 @@ export function normalizeEvidenceText(text: string): string {
     .trim();
 }
 
+const NUMERIC_TOKEN_RE = /(?:^|\s)\$?(\d+(?:\.\d+)?|\.\d+)%?(?=\.*(?:\s|$))/g;
+
+function extractNumericTokens(normalizedText: string): Set<string> {
+  const nums = new Set<string>();
+  for (const match of normalizedText.matchAll(NUMERIC_TOKEN_RE)) {
+    const parsed = Number(match[1]);
+    if (Number.isFinite(parsed)) {
+      nums.add(String(parsed));
+    }
+  }
+  return nums;
+}
+
 /**
  * 인용문이 원문에 실제로 있는지 검증한다.
- * 전체 인용이 안 맞으면 앞부분 5단어 연속 구간(shingle)으로 재확인한다.
+ * 인용문 내 숫자 토큰 및 추출된 단가(expectedNumbers)가 인용문·원문 양쪽에
+ * 모두 존재하는지 확인한 뒤, 전체 인용 또는 앞부분 5단어 연속 구간(shingle)을 대조한다.
  */
-export function verifyEvidenceQuote(sourceText: string, quote: string | null): boolean {
+export function verifyEvidenceQuote(
+  sourceText: string,
+  quote: string | null,
+  expectedNumbers?: ReadonlyArray<number | null | undefined>
+): boolean {
   if (!quote) return false;
   const haystack = normalizeEvidenceText(sourceText);
   const needle = normalizeEvidenceText(quote);
   if (!needle) return false;
+
+  const sourceNumbers = extractNumericTokens(haystack);
+  const quoteNumbers = extractNumericTokens(needle);
+
+  for (const num of quoteNumbers) {
+    if (!sourceNumbers.has(num)) return false;
+  }
+
+  if (expectedNumbers && expectedNumbers.length > 0) {
+    for (const value of expectedNumbers) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      const canonical = String(Number(value));
+      if (!quoteNumbers.has(canonical) || !sourceNumbers.has(canonical)) {
+        return false;
+      }
+    }
+  }
+
   if (haystack.includes(needle)) return true;
   const words = needle.split(' ').filter(Boolean);
-  if (words.length < 5) return haystack.includes(needle);
+  if (words.length < 5) return false;
   const windowCount = Math.min(5, words.length - 4);
   for (let i = 0; i < windowCount; i++) {
     if (haystack.includes(words.slice(i, i + 5).join(' '))) return true;

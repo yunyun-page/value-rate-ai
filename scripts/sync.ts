@@ -1727,9 +1727,9 @@ async function runTier1Models(
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null
 ): Promise<boolean> {
-  const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
-    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u))
-    .slice(0, 20);
+  const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))].filter(
+    (u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u)
+  );
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
@@ -1776,7 +1776,15 @@ async function runTier1Models(
 
     let anyVerified = false;
     for (const entry of parsed.data.results) {
-      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
+      if (
+        !entry.evidenceQuote ||
+        !verifyEvidenceQuote(text, entry.evidenceQuote, [
+          entry.inputPer1M,
+          entry.cachedInputPer1M,
+          entry.outputPer1M,
+        ])
+      )
+        continue;
       anyVerified = true;
       const entryKey = normalizeBenchmarkKey(entry.modelId);
       const exactTarget = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
@@ -1916,7 +1924,15 @@ async function runTier2Plans(
       const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seenUrls.add(item.url);
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote);
+      const changedPlanPrices = [
+        item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd
+          ? item.monthlyPriceUsd
+          : null,
+        item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
+          ? item.annualMonthlyPriceUsd
+          : null,
+      ];
+      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote, changedPlanPrices);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
@@ -2136,7 +2152,10 @@ async function runMidTierFinalReview(
   geminiClient: GeminiClient | null,
   notes: string[]
 ): Promise<{ approved: boolean; issues: string[] }> {
-  if (!geminiClient) return { approved: true, issues: [] };
+  if (!geminiClient) {
+    notes.push('미들급 최종 검수 보류 (Gemini 클라이언트 미설정)');
+    return { approved: false, issues: ['Gemini API 키 미설정으로 미들급 최종 검수 불가'] };
+  }
   const beforeModelMap = new Map(params.beforeModels.map((m) => [m.id, m]));
   const beforePlanMap = new Map(params.beforePlans.map((p) => [p.id, p]));
   const diffPayload = {
@@ -2208,8 +2227,8 @@ async function runMidTierFinalReview(
 
   const res = await geminiClient.generateJson('mid', prompt, FinalReviewSchema);
   if (!res.ok) {
-    notes.push(`미들급 최종 검수 생략 (${res.error})`);
-    return { approved: true, issues: [] };
+    notes.push(`미들급 최종 검수 실패 — 보류 전환 (${res.error})`);
+    return { approved: false, issues: [`미들급 최종 검수 호출 실패: ${res.error}`] };
   }
   notes.push(`미들급 최종 검수 완료 (${res.model}: ${res.data.approved ? '통과' : `보류 ${res.data.issues.length}건`})`);
   return res.data;
@@ -2275,7 +2294,13 @@ export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
     for (const field of fields) {
       const b = prev.officialPricing[field];
       const a = model.officialPricing[field];
-      if (b === null || a === null || b === 0) continue;
+      if (b === null || a === null) continue;
+      if (b === 0) {
+        if (a > 0) {
+          jumps.push({ modelId: model.id, field, before: b, after: a, changePercent: 100 });
+        }
+        continue;
+      }
       const changePercent = Math.abs(((a - b) / b) * 100);
       if (changePercent >= 50) {
         jumps.push({ modelId: model.id, field, before: b, after: a, changePercent });
@@ -2293,7 +2318,12 @@ export function detectPlanPriceJumps(before: Plan[], after: Plan[]): PlanPriceJu
     if (!prev) continue;
     const b = prev.monthlyPriceUsd;
     const a = plan.monthlyPriceUsd;
-    if (b === 0) continue;
+    if (b === 0) {
+      if (a > 0) {
+        jumps.push({ planId: plan.id, before: b, after: a, changePercent: 100 });
+      }
+      continue;
+    }
     const changePercent = Math.abs(((a - b) / b) * 100);
     if (changePercent >= 50) {
       jumps.push({ planId: plan.id, before: b, after: a, changePercent });
@@ -2316,6 +2346,7 @@ export function evaluateReviewGate(params: {
   retiredTransitions: string[];
   changedCount: number;
   totalCount: number;
+  priceConflicts?: PriceConflict[];
 }): { requiresReview: boolean; reasons: string[] } {
   const reasons: string[] = [];
   if (params.priceJumps.length > 0) {
@@ -2342,6 +2373,17 @@ export function evaluateReviewGate(params: {
   }
   if (params.retiredTransitions.length > 0) {
     reasons.push(`retired 전환 발생: ${params.retiredTransitions.join(', ')}`);
+  }
+  if (params.priceConflicts && params.priceConflicts.length > 0) {
+    reasons.push(
+      `출처 간 15% 이상 단가 충돌 ${params.priceConflicts.length}건: ${params.priceConflicts
+        .slice(0, 10)
+        .map(
+          (c) =>
+            `${c.modelId} (models.dev $${c.modelsDevPrice.inputPer1M}/$${c.modelsDevPrice.outputPer1M} vs ${c.altSource} $${c.altPrice.inputPer1M}/$${c.altPrice.outputPer1M})`
+        )
+        .join(', ')}`
+    );
   }
   return { requiresReview: reasons.length > 0, reasons };
 }
@@ -2595,9 +2637,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     retiredTransitions,
     changedCount: changedTotal,
     totalCount,
+    priceConflicts,
   });
 
-  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0) && geminiClient) {
+  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0)) {
     const midReview = await runMidTierFinalReview(
       {
         beforeModels,
