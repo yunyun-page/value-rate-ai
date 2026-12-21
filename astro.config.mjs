@@ -8,5 +8,11 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      assetsInlineLimit: (filePath) => {
+        if (/\.(woff2?|ttf|otf|eot)$/i.test(filePath)) return false;
+        return undefined;
+      },
+    },
   },
 });

@@ -50,7 +50,7 @@
 
   --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
 
-  /* Latin display face + Korean body face (Pretendard, loaded in BaseLayout) */
+  /* Latin display face + Korean body face (self-hosted WOFF2, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
