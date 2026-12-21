@@ -15,7 +15,7 @@
     "sync:dry-run": "tsx scripts/sync.ts --dry-run",
     "audit": "tsx scripts/audit.ts",
     "audit:fix": "tsx scripts/audit.ts --fix",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "astro sync && tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",

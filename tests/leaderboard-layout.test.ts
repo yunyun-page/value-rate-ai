@@ -1,85 +1,22 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { chromium, type Browser } from 'playwright';
-
-async function getFreePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (!address || typeof address === 'string') {
-        server.close(() => reject(new Error('Failed to allocate free port')));
-        return;
-      }
-      const { port } = address;
-      server.close(() => resolvePort(port));
-    });
-  });
-}
-
-async function waitForServer(url: string, timeoutMs = 30_000): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // Server still starting up.
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Timed out waiting for Astro server at ${url}`);
-}
-
-async function launchBrowser(): Promise<Browser> {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch (err) {
-    const systemChrome = '/usr/bin/google-chrome';
-    if (existsSync(systemChrome)) {
-      return await chromium.launch({
-        headless: true,
-        executablePath: systemChrome,
-        args: ['--no-sandbox'],
-      });
-    }
-    throw err;
-  }
-}
+import type { Browser } from 'playwright';
+import { launchTestBrowser, startAstroTestServer, type AstroTestServer } from './helpers/astro-test-server.ts';
 
 describe('leaderboard layout and sticky table headers', () => {
-  let serverProc: ChildProcess | undefined;
+  let server: AstroTestServer | undefined;
   let browser: Browser | undefined;
   let baseUrl = '';
 
   before(async () => {
-    const port = await getFreePort();
-    baseUrl = `http://127.0.0.1:${port}`;
-    const astroEntry = resolve(process.cwd(), 'node_modules/astro/bin/astro.mjs');
-
-    serverProc = spawn(process.execPath, [astroEntry, 'dev', '--host', '127.0.0.1', '--port', String(port)], {
-      cwd: process.cwd(),
-      stdio: 'ignore',
-      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-    });
-
-    await waitForServer(`${baseUrl}/`);
-    browser = await launchBrowser();
+    server = await startAstroTestServer();
+    baseUrl = server.baseUrl;
+    browser = await launchTestBrowser();
   });
 
   after(async () => {
-    if (browser) {
-      await browser.close();
-    }
-    if (serverProc && !serverProc.killed) {
-      serverProc.kill('SIGTERM');
-    }
+    await browser?.close();
+    await server?.close();
   });
 
   it('fits all 8 leaderboard columns within 1280x800 desktop without horizontal overflow', async () => {

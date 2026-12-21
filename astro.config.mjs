@@ -7,6 +7,7 @@ export default defineConfig({
   output: 'static',
   integrations: [react()],
   vite: {
+    ...(process.env.ASTRO_TEST_VITE_CACHE_DIR ? { cacheDir: process.env.ASTRO_TEST_VITE_CACHE_DIR } : {}),
     plugins: [tailwindcss()],
     build: {
       assetsInlineLimit: (filePath) => {

@@ -1,65 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { resolve } from 'node:path';
-import { existsSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { chromium, type Browser, type Page } from 'playwright';
-
-async function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      if (!addr || typeof addr === 'string') {
-        server.close(() => reject(new Error('Failed to allocate a free TCP port')));
-        return;
-      }
-      const { port } = addr;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-async function waitForServer(url: string, timeoutMs = 45_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  let lastError: unknown;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-      lastError = new Error(`HTTP ${res.status}`);
-    } catch (err) {
-      lastError = err;
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`Timed out waiting for dev server at ${url}: ${String(lastError)}`);
-}
-
-async function launchChromium(): Promise<Browser> {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch (err) {
-    const candidates = [
-      '/usr/bin/google-chrome',
-      '/usr/bin/chromium',
-      '/usr/bin/chromium-browser',
-    ];
-    for (const executablePath of candidates) {
-      if (existsSync(executablePath)) {
-        return await chromium.launch({
-          headless: true,
-          executablePath,
-          args: ['--no-sandbox', '--disable-setuid-sandbox'],
-        });
-      }
-    }
-    throw err;
-  }
-}
+import type { Browser, Page } from 'playwright';
+import { launchTestBrowser, startAstroTestServer, type AstroTestServer } from './helpers/astro-test-server.ts';
 
 async function tabToElement(page: Page, selector: string, maxTabs = 25): Promise<void> {
   const target = page.locator(selector).first();
@@ -77,24 +19,14 @@ async function tabToElement(page: Page, selector: string, maxTabs = 25): Promise
 }
 
 describe('TaskCostLeaderboard InfoTooltip accessibility', () => {
-  let serverProc: ChildProcess | null = null;
+  let server: AstroTestServer | undefined;
   let browser: Browser | null = null;
   let baseUrl = '';
 
   before(async () => {
-    const port = await getFreePort();
-    baseUrl = `http://127.0.0.1:${port}`;
-
-    const astroEntry = resolve(process.cwd(), 'node_modules/astro/bin/astro.mjs');
-
-    serverProc = spawn(process.execPath, [astroEntry, 'dev', '--host', '127.0.0.1', '--port', String(port)], {
-      cwd: process.cwd(),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-    });
-
-    await waitForServer(`${baseUrl}/`);
-    browser = await launchChromium();
+    server = await startAstroTestServer();
+    baseUrl = server.baseUrl;
+    browser = await launchTestBrowser();
   });
 
   after(async () => {
@@ -102,14 +34,7 @@ describe('TaskCostLeaderboard InfoTooltip accessibility', () => {
       await browser.close();
       browser = null;
     }
-    if (serverProc && !serverProc.killed) {
-      serverProc.kill('SIGTERM');
-      await new Promise((r) => setTimeout(r, 300));
-      if (!serverProc.killed) {
-        serverProc.kill('SIGKILL');
-      }
-      serverProc = null;
-    }
+    await server?.close();
   });
 
   it('removes title attributes from all non-focusable td and span elements in TaskCostLeaderboard', async () => {

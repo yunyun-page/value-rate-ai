@@ -1,86 +1,14 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { launchTestBrowser, startAstroTestServer, type AstroTestServer } from './helpers/astro-test-server.ts';
 
 const ROUTES = ['/', '/models', '/plans', '/calculator', '/compare', '/briefings'] as const;
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },
 ] as const;
-
-const SYSTEM_CHROMIUM_PATHS = [
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-];
-
-async function getFreePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (!address || typeof address === 'string') {
-        server.close(() => reject(new Error('Failed to allocate free port')));
-        return;
-      }
-      const { port } = address;
-      server.close(() => resolvePort(port));
-    });
-  });
-}
-
-async function waitForServer(url: string, proc: ChildProcess, timeoutMs = 30_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (proc.exitCode !== null) {
-      throw new Error(`Astro dev server exited early with code ${proc.exitCode}`);
-    }
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // Server not ready yet
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Timed out waiting for Astro dev server at ${url}`);
-}
-
-async function launchBrowser(): Promise<Browser> {
-  const envExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  if (envExecutable) {
-    return chromium.launch({
-      headless: true,
-      executablePath: envExecutable,
-      args: ['--no-sandbox'],
-    });
-  }
-
-  try {
-    return await chromium.launch({
-      headless: true,
-      args: ['--no-sandbox'],
-    });
-  } catch (err) {
-    const systemPath = SYSTEM_CHROMIUM_PATHS.find((p) => existsSync(p));
-    if (!systemPath) {
-      throw err;
-    }
-    return chromium.launch({
-      headless: true,
-      executablePath: systemPath,
-      args: ['--no-sandbox'],
-    });
-  }
-}
 
 async function getAccessibleName(page: Page, selector: string, index = 0): Promise<string> {
   const snapshot = await page.locator(selector).nth(index).ariaSnapshot();
@@ -90,40 +18,19 @@ async function getAccessibleName(page: Page, selector: string, index = 0): Promi
 }
 
 describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
-  let serverProc: ChildProcess | undefined;
+  let server: AstroTestServer | undefined;
   let browser: Browser | undefined;
   let baseUrl = '';
 
   before(async () => {
-    const port = await getFreePort();
-    baseUrl = `http://127.0.0.1:${port}`;
-    const astroBin = resolve(process.cwd(), 'node_modules/astro/bin/astro.mjs');
-    serverProc = spawn(process.execPath, [astroBin, 'dev', '--host', '127.0.0.1', '--port', String(port)], {
-      cwd: process.cwd(),
-      stdio: 'pipe',
-      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-    });
-
-    await waitForServer(`${baseUrl}/`, serverProc);
-    browser = await launchBrowser();
+    server = await startAstroTestServer();
+    baseUrl = server.baseUrl;
+    browser = await launchTestBrowser();
   });
 
   after(async () => {
     await browser?.close();
-    if (serverProc && serverProc.exitCode === null) {
-      serverProc.kill('SIGTERM');
-      await new Promise<void>((resolveExit) => {
-        const timer = setTimeout(() => {
-          serverProc?.kill('SIGKILL');
-          resolveExit();
-        }, 3_000);
-        timer.unref();
-        serverProc?.once('exit', () => {
-          clearTimeout(timer);
-          resolveExit();
-        });
-      });
-    }
+    await server?.close();
   });
 
   for (const viewport of VIEWPORTS) {
