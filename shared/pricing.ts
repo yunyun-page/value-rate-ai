@@ -1,4 +1,9 @@
-import type { Model as ModelT, TaskPreset } from './schema';
+import type {
+  Model as ModelT,
+  ModelModality,
+  NativePricingUnit,
+  TaskPreset,
+} from './schema';
 
 /**
  * 작업 1회당 가성비(Cost per Task) 계산 유틸
@@ -17,11 +22,34 @@ export interface TaskCostInput {
 
 /**
  * 프리셋이 대상으로 하는 모델 모달리티.
- * modality가 null인 멀티모달 프리셋은 텍스트 전용 모델을 제외한다.
+ * 모든 프리셋은 단일 명시 모달리티에만 매핑되며 서로 다른 모달리티를 혼합하지 않는다.
  */
-export function allowedModalitiesForPreset(preset: Pick<TaskPreset, 'modality'>): string[] {
-  if (preset.modality === null) return ['audio', 'image', 'video'];
+export function allowedModalitiesForPreset(
+  preset: Pick<TaskPreset, 'modality'>
+): ModelModality[] {
   return [preset.modality];
+}
+
+export function isModalityCompatible(
+  model: Pick<ModelT, 'modality'>,
+  preset: Pick<TaskPreset, 'modality'>
+): boolean {
+  return allowedModalitiesForPreset(preset).includes(model.modality);
+}
+
+export function expectedNativeUnitForModality(
+  modality: ModelModality
+): NativePricingUnit {
+  switch (modality) {
+    case 'text':
+      return 'per_1m_tokens';
+    case 'audio':
+      return 'per_audio_minute';
+    case 'image':
+      return 'per_image';
+    case 'video':
+      return 'per_video_second';
+  }
 }
 
 export function effectiveCachedInputRate(model: ModelT): number | null {
@@ -46,11 +74,32 @@ export function costPerTaskUsd(
 }
 
 export function costPerTaskFromPreset(model: ModelT, preset: TaskPreset): number | null {
-  return costPerTaskUsd(model, {
-    inputTokens: preset.inputTokens,
-    cachedInputTokens: preset.cachedInputTokens,
-    outputTokens: preset.outputTokens,
-  });
+  if (!isModalityCompatible(model, preset)) return null;
+
+  if (preset.modality === 'text') {
+    return costPerTaskUsd(model, {
+      inputTokens: preset.inputTokens,
+      cachedInputTokens: preset.cachedInputTokens,
+      outputTokens: preset.outputTokens,
+    });
+  }
+
+  // 비텍스트 모달리티는 네이티브 과금 단위로만 계산하며 cachedInputPer1M 폴백을 적용하지 않는다.
+  const np = model.officialPricing.nativePricing;
+  if (!np || np.rateUsd === null) return null;
+  if (np.unit !== expectedNativeUnitForModality(preset.modality)) return null;
+
+  let quantity: number | null | undefined = null;
+  if (preset.modality === 'audio') {
+    quantity = preset.audioMinutes;
+  } else if (preset.modality === 'image') {
+    quantity = preset.imageCount;
+  } else if (preset.modality === 'video') {
+    quantity = preset.videoSeconds;
+  }
+
+  if (quantity == null || quantity <= 0) return null;
+  return np.rateUsd * quantity;
 }
 
 /**
@@ -96,6 +145,7 @@ export function intelligenceDetailForPreset(
   model: ModelT,
   presetId: string
 ): PresetIntelligence | null {
+  if (model.modality !== 'text') return null;
   const b = model.benchmarks;
   if (!b) return null;
   if (presetId === 'coding') {
@@ -171,6 +221,8 @@ export function valueRateScoreForPreset(
   model: ModelT,
   preset: TaskPreset
 ): number | null {
+  if (!isModalityCompatible(model, preset)) return null;
+  if (preset.modality !== 'text') return null;
   const intelligence = intelligenceForPreset(model, preset.id);
   const cost = costPerTaskFromPreset(model, preset);
   return computeValueRateScore(intelligence, cost, presetTotalTokens(preset));
@@ -190,8 +242,33 @@ export function valueRateBreakdownForPreset(
   model: ModelT,
   preset: TaskPreset
 ): ValueRateBreakdown {
-  const detail = intelligenceDetailForPreset(model, preset.id);
+  if (!isModalityCompatible(model, preset)) {
+    return {
+      valueScore: null,
+      performanceScore: null,
+      costScore: null,
+      costPerTask: null,
+      effectiveRatePer1M: null,
+      metric: null,
+      usedGeneralFallback: false,
+    };
+  }
+
   const costPerTask = costPerTaskFromPreset(model, preset);
+
+  if (preset.modality !== 'text') {
+    return {
+      valueScore: null,
+      performanceScore: null,
+      costScore: null,
+      costPerTask,
+      effectiveRatePer1M: null,
+      metric: null,
+      usedGeneralFallback: false,
+    };
+  }
+
+  const detail = intelligenceDetailForPreset(model, preset.id);
   const totalTokens = presetTotalTokens(preset);
   const effectiveRatePer1M =
     costPerTask !== null && totalTokens > 0

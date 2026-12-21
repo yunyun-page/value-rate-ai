@@ -10,6 +10,8 @@ import {
   ModelProviderSchema,
   ModelsDatasetSchema,
   PricingProvenanceSchema,
+  TaskPresetSchema,
+  TaskPresetsDatasetSchema,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
   normalizeProviderName,
@@ -28,9 +30,18 @@ import {
   costPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
+  isModalityCompatible,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
-import { formatUsdRate, formatUtcDate, isRecordStale, splitInlineCode } from '../src/lib/format.ts';
+import { estimateModelApi } from '../shared/calculator.ts';
+import {
+  formatNativePricing,
+  formatPresetScenario,
+  formatUsdRate,
+  formatUtcDate,
+  isRecordStale,
+  splitInlineCode,
+} from '../src/lib/format.ts';
 import { getFreshnessSummary } from '../src/lib/data.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -163,9 +174,164 @@ describe('preset intelligence & value score', () => {
     }
   });
 
-  it('multimodal presets exclude text-only models', () => {
+  it('every preset maps to a single explicit modality and never pools non-text modalities', () => {
     assert.deepEqual(allowedModalitiesForPreset({ modality: 'text' }), ['text']);
-    assert.deepEqual(allowedModalitiesForPreset({ modality: null }), ['audio', 'image', 'video']);
+    assert.deepEqual(allowedModalitiesForPreset({ modality: 'audio' }), ['audio']);
+    assert.deepEqual(allowedModalitiesForPreset({ modality: 'image' }), ['image']);
+    assert.deepEqual(allowedModalitiesForPreset({ modality: 'video' }), ['video']);
+  });
+});
+
+describe('native unit pricing & single-modality presets', () => {
+  const presets = TaskPresetsDatasetSchema.parse(
+    JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+  );
+
+  it('has separate single-modality presets for audio, image, and video (total >= 5)', () => {
+    assert.ok(presets.length >= 5);
+    assert.equal(presets.some((p) => p.id === 'multimodal'), false);
+    assert.ok(presets.find((p) => p.modality === 'audio' && p.audioMinutes === 10));
+    assert.ok(presets.find((p) => p.modality === 'image' && (p.imageCount ?? 0) > 0));
+    assert.ok(presets.find((p) => p.modality === 'video' && (p.videoSeconds ?? 0) > 0));
+  });
+
+  it('rejects presets with missing modality or missing modality-specific workload quantity', () => {
+    assert.equal(
+      TaskPresetSchema.safeParse({
+        id: 'bad-audio',
+        label: 'Bad Audio',
+        description: null,
+        inputTokens: 0,
+        cachedInputTokens: 0,
+        outputTokens: 0,
+        runsPerMonthLight: 10,
+        runsPerMonthHeavy: 100,
+        modality: 'audio',
+      }).success,
+      false
+    );
+    assert.equal(
+      TaskPresetSchema.safeParse({
+        id: 'bad-null',
+        label: 'Bad Null',
+        description: null,
+        inputTokens: 1000,
+        cachedInputTokens: 0,
+        outputTokens: 500,
+        runsPerMonthLight: 10,
+        runsPerMonthHeavy: 100,
+        modality: null,
+      }).success,
+      false
+    );
+  });
+
+  it('enforces 1st-party domain whitelist and modality-unit consistency on nativePricing', () => {
+    const audioModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)
+    );
+    assert.equal(ModelSchema.safeParse(audioModel).success, true);
+
+    const wrongUnit = JSON.parse(JSON.stringify(audioModel));
+    wrongUnit.officialPricing.nativePricing.unit = 'per_image';
+    assert.equal(ModelSchema.safeParse(wrongUnit).success, false);
+
+    const badSource = JSON.parse(JSON.stringify(audioModel));
+    badSource.officialPricing.nativePricing.sourceUrl = 'https://medium.com/fake-pricing';
+    assert.equal(ModelSchema.safeParse(badSource).success, false);
+  });
+
+  it('computes native task costs without cached-token fallback and returns null on modality mismatch', () => {
+    const coding = presets.find((p) => p.id === 'coding')!;
+    const audioPreset = presets.find((p) => p.modality === 'audio')!;
+    const imagePreset = presets.find((p) => p.modality === 'image')!;
+    const videoPreset = presets.find((p) => p.modality === 'video')!;
+
+    const audioModel = models.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    const imageModel = models.find((m) => m.id === 'nano-banana-3')!;
+    const videoModel = models.find((m) => m.id === 'gemini-omni-1.2-flash')!;
+    const textModel = models.find((m) => m.id === 'qwen3.8-flash')!;
+
+    // Modality mismatch returns null
+    assert.equal(isModalityCompatible(audioModel, coding), false);
+    assert.equal(costPerTaskFromPreset(audioModel, coding), null);
+    assert.equal(costPerTaskFromPreset(imageModel, coding), null);
+    assert.equal(costPerTaskFromPreset(videoModel, coding), null);
+    assert.equal(costPerTaskFromPreset(textModel, audioPreset), null);
+    assert.equal(costPerTaskFromPreset(audioModel, imagePreset), null);
+
+    const mismatchBreakdown = valueRateBreakdownForPreset(audioModel, coding);
+    assert.equal(mismatchBreakdown.costPerTask, null);
+    assert.equal(mismatchBreakdown.valueScore, null);
+    assert.equal(mismatchBreakdown.performanceScore, null);
+
+    // Exact native unit calculation
+    assert.ok(
+      Math.abs(
+        costPerTaskFromPreset(audioModel, audioPreset)! -
+          audioModel.officialPricing.nativePricing!.rateUsd! * audioPreset.audioMinutes!
+      ) < 1e-9
+    );
+    assert.ok(
+      Math.abs(
+        costPerTaskFromPreset(imageModel, imagePreset)! -
+          imageModel.officialPricing.nativePricing!.rateUsd! * imagePreset.imageCount!
+      ) < 1e-9
+    );
+    assert.ok(
+      Math.abs(
+        costPerTaskFromPreset(videoModel, videoPreset)! -
+          videoModel.officialPricing.nativePricing!.rateUsd! * videoPreset.videoSeconds!
+      ) < 1e-9
+    );
+
+    // Never falls back to token/cached rates when nativePricing is missing
+    const undisclosedAudio = JSON.parse(JSON.stringify(audioModel));
+    undisclosedAudio.officialPricing.nativePricing = null;
+    undisclosedAudio.officialPricing.inputPer1M = 0.5;
+    undisclosedAudio.officialPricing.outputPer1M = 1.0;
+    assert.equal(costPerTaskFromPreset(undisclosedAudio, audioPreset), null);
+  });
+
+  it('estimateModelApi isolates each modality preset and computes native monthly API spend', () => {
+    const audioPreset = presets.find((p) => p.modality === 'audio')!;
+    const imagePreset = presets.find((p) => p.modality === 'image')!;
+    const videoPreset = presets.find((p) => p.modality === 'video')!;
+
+    const audioEstimates = estimateModelApi(models, { preset: audioPreset, monthlyRuns: 100 });
+    assert.ok(audioEstimates.length >= 1);
+    for (const est of audioEstimates) {
+      const m = models.find((x) => x.id === est.modelId)!;
+      assert.equal(m.modality, 'audio');
+    }
+
+    const imageEstimates = estimateModelApi(models, { preset: imagePreset, monthlyRuns: 100 });
+    assert.ok(imageEstimates.length >= 1);
+    for (const est of imageEstimates) {
+      const m = models.find((x) => x.id === est.modelId)!;
+      assert.equal(m.modality, 'image');
+      assert.ok(Math.abs(est.monthlyApiUsd! - est.costPerTask! * 100) < 1e-9);
+    }
+
+    const videoEstimates = estimateModelApi(models, { preset: videoPreset, monthlyRuns: 50 });
+    assert.ok(videoEstimates.length >= 1);
+    for (const est of videoEstimates) {
+      const m = models.find((x) => x.id === est.modelId)!;
+      assert.equal(m.modality, 'video');
+    }
+  });
+
+  it('formats native unit rates and modality preset scenarios clearly', () => {
+    const audioModel = models.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    const imageModel = models.find((m) => m.id === 'nano-banana-3')!;
+    const videoModel = models.find((m) => m.id === 'gemini-omni-1.2-flash')!;
+
+    assert.match(formatNativePricing(audioModel.officialPricing)!, /\/ 분$/);
+    assert.match(formatNativePricing(imageModel.officialPricing)!, /\/ 장$/);
+    assert.match(formatNativePricing(videoModel.officialPricing)!, /\/ 초$/);
+
+    const audioPreset = presets.find((p) => p.modality === 'audio')!;
+    assert.match(formatPresetScenario(audioPreset), /10분/);
   });
 });
 

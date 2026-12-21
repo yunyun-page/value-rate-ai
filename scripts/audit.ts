@@ -12,10 +12,13 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import {
   ModelsDatasetSchema,
+  NativePricingUnitSchema,
   OveragePolicySchema,
   PlanDocExtractionSchema,
   PlansDatasetSchema,
+  isFirstPartyUrl,
   type Model,
+  type NativePricingUnit,
   type OveragePolicy,
   type Plan,
 } from '../shared/schema';
@@ -27,6 +30,7 @@ import {
 import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
+import { expectedNativeUnitForModality } from '../shared/pricing';
 import { buildFirstPartyDocProvenance } from '../shared/provenance';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient } from './gemini-client';
@@ -137,6 +141,9 @@ const DocExtractionSchema = z.preprocess(
           cachedInputPer1M: z.number().min(0).nullable(),
           contextWindow: z.number().int().positive().nullable().optional().default(null),
           maxOutputTokens: z.number().int().positive().nullable().optional().default(null),
+          nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
+          nativePricingRateUsd: z.number().min(0).nullable().optional(),
+          nativePricingTierQualifier: z.string().nullable().optional(),
           evidenceQuote: z.string().nullable(),
         })
         .passthrough()
@@ -162,6 +169,11 @@ export interface VerifiedDocPricing {
   cachedInputPer1M: number | null;
   contextWindow: number | null;
   maxOutputTokens: number | null;
+  nativePricing?: {
+    unit: NativePricingUnit;
+    rateUsd: number;
+    tierQualifier: string | null;
+  } | null;
 }
 
 export interface VerifiedPlanDoc {
@@ -309,16 +321,20 @@ export async function runDocAudit(
     try {
       const list = scopedModels
         .map((m) => {
+          if (m.modality !== 'text') {
+            const np = m.officialPricing.nativePricing;
+            const oursNative = np && np.rateUsd !== null ? `${np.rateUsd} ${np.unit}` : 'null';
+            return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} modality=${m.modality} expectedUnit=${expectedNativeUnitForModality(m.modality)} oursNative=${oursNative}`;
+          }
           return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens contextWindow=${m.contextWindow} maxOutputTokens=${m.maxOutputTokens}`;
         })
         .join('\n');
       const prompt = [
-        'You extract per-1M-token USD pricing and token limits from an official provider pricing/specification document.',
-        'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"evidenceQuote":string|null}]}',
+        'You extract per-1M-token USD pricing and token limits (for text models) or native unit pricing (for audio/image/video models) from an official provider pricing/specification document.',
+        'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"nativePricingUnit":"per_audio_minute"|"per_image"|"per_video_second"|null,"nativePricingRateUsd":number|null,"nativePricingTierQualifier":string|null,"evidenceQuote":string|null}]}',
         'Use null for any price or token limit not explicitly stated for that model. Never guess or convert units into token prices.',
         'contextWindow and maxOutputTokens must be positive integers (exact token count, e.g. 128000 for 128K) or null.',
         'evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
-        `Provider: ${providerKey}`,
         `Document URL: ${url}`,
         'Models to check:',
         list,
@@ -348,9 +364,54 @@ export async function runDocAudit(
       }
       const verified: Array<{ modelId: string; pricing: VerifiedDocPricing }> = [];
       const checked = scopedModels.map((m) => {
-        const ours = `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} ctx=${m.contextWindow} out=${m.maxOutputTokens}`;
+        const isNonText = m.modality !== 'text';
+        const ours = isNonText
+          ? m.officialPricing.nativePricing && m.officialPricing.nativePricing.rateUsd !== null
+            ? `${m.officialPricing.nativePricing.rateUsd} ${m.officialPricing.nativePricing.unit}`
+            : 'null'
+          : `${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} ctx=${m.contextWindow} out=${m.maxOutputTokens}`;
         const doc = byModel.get(m.id);
         if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
+
+        if (isNonText) {
+          const expectedUnit = expectedNativeUnitForModality(m.modality);
+          const hasNative =
+            doc.nativePricingUnit === expectedUnit &&
+            doc.nativePricingRateUsd !== null &&
+            doc.nativePricingRateUsd !== undefined;
+          const docStr = hasNative ? `${doc.nativePricingRateUsd} ${doc.nativePricingUnit}` : null;
+          const changedNative =
+            hasNative &&
+            (!m.officialPricing.nativePricing ||
+              m.officialPricing.nativePricing.rateUsd === null ||
+              !isPriceEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
+          if (!hasNative || !verifyQuote(doc.evidenceQuote, changedNative ? [doc.nativePricingRateUsd!] : [])) {
+            return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
+          }
+          verified.push({
+            modelId: m.id,
+            pricing: {
+              url,
+              inputPer1M: null,
+              outputPer1M: null,
+              cachedInputPer1M: null,
+              contextWindow: doc.contextWindow,
+              maxOutputTokens: doc.maxOutputTokens,
+              nativePricing: {
+                unit: expectedUnit!,
+                rateUsd: doc.nativePricingRateUsd!,
+                tierQualifier: doc.nativePricingTierQualifier?.trim() || null,
+              },
+            },
+          });
+          return {
+            modelId: m.id,
+            verdict: changedNative ? ('mismatch' as const) : ('ok' as const),
+            ours,
+            doc: docStr,
+          };
+        }
+
         const hasAnyValue =
           doc.inputPer1M !== null ||
           doc.outputPer1M !== null ||
@@ -358,7 +419,7 @@ export async function runDocAudit(
           doc.contextWindow !== null ||
           doc.maxOutputTokens !== null;
         const docStr = hasAnyValue
-          ? `$${doc.inputPer1M}/$${doc.cachedInputPer1M}/$${doc.outputPer1M} ctx=${doc.contextWindow} out=${doc.maxOutputTokens}`
+          ? `${doc.inputPer1M}/${doc.cachedInputPer1M}/${doc.outputPer1M} ctx=${doc.contextWindow} out=${doc.maxOutputTokens}`
           : null;
         const expectedValues = [
           doc.inputPer1M !== null &&
@@ -691,29 +752,61 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     let hasVerifiedDocPrice = false;
     let verifiedPricingUrl: string | null = null;
 
-    const pricingFields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
-    for (const field of pricingFields) {
-      const resolved = resolveFieldAcrossUrls(
-        verifiedList.map((v) => ({ url: v.url, value: v[field] })),
-        isPriceEqual
-      );
-      if (resolved.status === 'absent') continue;
-      hasVerifiedDocPrice = true;
-      if (!verifiedPricingUrl) {
-        verifiedPricingUrl = verifiedList.find((v) => v[field] !== null)?.url ?? null;
+    if (model.modality !== 'text') {
+      const nativeDoc = verifiedList.find((v) => v.nativePricing);
+      if (nativeDoc?.nativePricing) {
+        hasVerifiedDocPrice = true;
+        verifiedPricingUrl = nativeDoc.url;
+        const curNp = p.nativePricing ?? null;
+        const docNp = nativeDoc.nativePricing;
+        if (
+          !curNp ||
+          curNp.unit !== docNp.unit ||
+          curNp.rateUsd === null ||
+          !isPriceEqual(curNp.rateUsd, docNp.rateUsd)
+        ) {
+          mismatches.push({
+            field: 'nativePricing',
+            ours: curNp?.rateUsd ?? null,
+            doc: docNp.rateUsd,
+          });
+          if (fix && !offline) {
+            p.nativePricing = {
+              unit: docNp.unit,
+              rateUsd: docNp.rateUsd,
+              tierQualifier: docNp.tierQualifier ?? curNp?.tierQualifier ?? null,
+              sourceUrl: isFirstPartyUrl(nativeDoc.url) ? nativeDoc.url : (curNp?.sourceUrl ?? null),
+            };
+            modelChanged = true;
+            pricingChanged = true;
+          }
+        }
       }
-      if (resolved.status === 'conflict') {
-        conflicts.push({ field, values: resolved.values });
-        continue;
-      }
-      const docVal = resolved.value;
-      const curVal = p[field];
-      if (curVal === null || !isPriceEqual(curVal, docVal)) {
-        mismatches.push({ field, ours: curVal, doc: docVal });
-        if (fix && !offline) {
-          p[field] = docVal;
-          modelChanged = true;
-          pricingChanged = true;
+    } else {
+      const pricingFields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
+      for (const field of pricingFields) {
+        const resolved = resolveFieldAcrossUrls(
+          verifiedList.map((v) => ({ url: v.url, value: v[field] })),
+          isPriceEqual
+        );
+        if (resolved.status === 'absent') continue;
+        hasVerifiedDocPrice = true;
+        if (!verifiedPricingUrl) {
+          verifiedPricingUrl = verifiedList.find((v) => v[field] !== null)?.url ?? null;
+        }
+        if (resolved.status === 'conflict') {
+          conflicts.push({ field, values: resolved.values });
+          continue;
+        }
+        const docVal = resolved.value;
+        const curVal = p[field];
+        if (curVal === null || !isPriceEqual(curVal, docVal)) {
+          mismatches.push({ field, ours: curVal, doc: docVal });
+          if (fix && !offline) {
+            p[field] = docVal;
+            modelChanged = true;
+            pricingChanged = true;
+          }
         }
       }
     }

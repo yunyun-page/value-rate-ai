@@ -274,6 +274,22 @@ export const PricingProvenanceSchema = z
   });
 export type PricingProvenance = z.infer<typeof PricingProvenanceSchema>;
 
+export const NativePricingUnitSchema = z.enum([
+  'per_1m_tokens',
+  'per_audio_minute',
+  'per_image',
+  'per_video_second',
+]);
+export type NativePricingUnit = z.infer<typeof NativePricingUnitSchema>;
+
+export const NativePricingSchema = z.object({
+  unit: NativePricingUnitSchema,
+  rateUsd: z.number().min(0).nullable(),
+  tierQualifier: z.string().min(1).nullable().optional(),
+  sourceUrl: FirstPartyUrlSchema.nullable().optional(),
+});
+export type NativePricing = z.infer<typeof NativePricingSchema>;
+
 export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
@@ -281,6 +297,7 @@ export const OfficialPricingSchema = z.object({
   longContextThreshold: z.number().min(0).nullable(),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().nullable(),
+  nativePricing: NativePricingSchema.nullable().optional(),
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
 
@@ -335,20 +352,65 @@ export const ModelSchema = z
     if (model.officialPricing.longContextThreshold !== null && model.contextWindow === null) {
       issue(['officialPricing', 'longContextThreshold'], 'longContextThreshold가 있는데 contextWindow가 null 입니다.');
     }
+    // 네이티브 단위 단가가 지정된 경우 모달리티와 과금 단위가 일치해야 한다
+    const np = model.officialPricing.nativePricing;
+    if (np) {
+      const expectedUnitByModality: Record<ModelModality, NativePricingUnit> = {
+        text: 'per_1m_tokens',
+        audio: 'per_audio_minute',
+        image: 'per_image',
+        video: 'per_video_second',
+      };
+      const expected = expectedUnitByModality[model.modality];
+      if (np.unit !== expected) {
+        issue(
+          ['officialPricing', 'nativePricing', 'unit'],
+          `modality=${model.modality} 모델의 nativePricing.unit은 ${expected}이어야 합니다.`
+        );
+      }
+    }
   });
 export type Model = z.infer<typeof ModelSchema>;
 
-export const TaskPresetSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
-  label: z.string().min(1),
-  description: z.string().nullable(),
-  inputTokens: z.number().int().positive(),
-  cachedInputTokens: z.number().int().min(0),
-  outputTokens: z.number().int().positive(),
-  runsPerMonthLight: z.number().int().positive(),
-  runsPerMonthHeavy: z.number().int().positive(),
-  modality: ModelModalitySchema.nullable(),
-});
+export const TaskPresetSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    label: z.string().min(1),
+    description: z.string().nullable(),
+    inputTokens: z.number().int().min(0).default(0),
+    cachedInputTokens: z.number().int().min(0).default(0),
+    outputTokens: z.number().int().min(0).default(0),
+    audioMinutes: z.number().positive().nullable().optional(),
+    imageCount: z.number().int().positive().nullable().optional(),
+    videoSeconds: z.number().positive().nullable().optional(),
+    runsPerMonthLight: z.number().int().positive(),
+    runsPerMonthHeavy: z.number().int().positive(),
+    modality: ModelModalitySchema,
+  })
+  .superRefine((preset, ctx) => {
+    const issue = (path: string[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    if (preset.modality === 'text') {
+      if (preset.inputTokens <= 0) {
+        issue(['inputTokens'], 'text 프리셋은 inputTokens가 양수여야 합니다.');
+      }
+      if (preset.outputTokens <= 0) {
+        issue(['outputTokens'], 'text 프리셋은 outputTokens가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'audio') {
+      if (preset.audioMinutes == null || preset.audioMinutes <= 0) {
+        issue(['audioMinutes'], 'audio 프리셋은 audioMinutes가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'image') {
+      if (preset.imageCount == null || preset.imageCount <= 0) {
+        issue(['imageCount'], 'image 프리셋은 imageCount가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'video') {
+      if (preset.videoSeconds == null || preset.videoSeconds <= 0) {
+        issue(['videoSeconds'], 'video 프리셋은 videoSeconds가 양수여야 합니다.');
+      }
+    }
+  });
 export type TaskPreset = z.infer<typeof TaskPresetSchema>;
 
 export const BriefingTypeSchema = z.enum([

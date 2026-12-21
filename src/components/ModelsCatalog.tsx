@@ -3,10 +3,12 @@ import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { Model, Plan, PricingProvenanceTier, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
+  formatNativePricing,
   formatProvenanceSources,
   formatUsdRate,
   formatUtcDate,
   formatUtcTimestamp,
+  hasAnyOfficialRate,
   isRecordStale,
   MODEL_MODALITY_LABELS,
   PROVENANCE_TIER_BADGE_CLASS,
@@ -15,6 +17,7 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import {
+  isModalityCompatible,
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../shared/pricing';
@@ -32,11 +35,6 @@ type ProvenanceFilter = 'all' | PricingProvenanceTier;
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 
 const PAGE_SIZE = 50;
-
-function hasOfficialRate(model: Model): boolean {
-  const p = model.officialPricing;
-  return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
-}
 
 export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsCatalogProps) {
   const [modality, setModality] = useState<ModalityTab>('all');
@@ -311,11 +309,17 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
       {viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
+            const compatible = isModalityCompatible(model, preset);
             const b = breakdownOf(model);
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
-            const priced = hasOfficialRate(model);
+            const priced = hasAnyOfficialRate(model);
             const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+            const isNonText = model.modality !== 'text';
+            const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
+            const nativeTierNote = isNonText
+              ? (model.officialPricing.nativePricing?.tierQualifier ?? model.officialPricing.unitNote)
+              : model.officialPricing.unitNote;
 
             return (
               <article key={model.id} className="ledger-card p-5 flex flex-col justify-between gap-4 h-full">
@@ -341,7 +345,9 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
 
                     <div className="text-right shrink-0">
                       <span className="tnum text-[11px] text-ink-variant block">종합 가성비</span>
-                      {b.valueScore !== null ? (
+                      {!compatible || isNonText ? (
+                        <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
+                      ) : b.valueScore !== null ? (
                         <span className="tnum text-base font-semibold text-accent">
                           {b.valueScore.toFixed(1)}
                           <span className="text-[11px] font-normal text-ink-variant">/100</span>
@@ -356,18 +362,28 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tnum">
                     <span className="text-ink-variant">
                       성능:{' '}
-                      <strong className="text-carbon">
-                        {b.performanceScore !== null ? b.performanceScore.toFixed(1) : '미집계'}
+                      <strong className={!compatible || isNonText ? 'text-ink-variant font-normal' : 'text-carbon'}>
+                        {!compatible || isNonText
+                          ? '해당 없음'
+                          : b.performanceScore !== null
+                            ? b.performanceScore.toFixed(1)
+                            : '미집계'}
                       </strong>
                       {b.usedGeneralFallback && <span className="text-[10px] text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
                       작업당:{' '}
-                      <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
-                        {cost === null ? '미공개' : formatUsdRate(cost)}
-                      </strong>
+                      {!compatible ? (
+                        <strong className="text-ink-variant font-normal">
+                          해당 없음 ({MODEL_MODALITY_LABELS[model.modality]} 전용)
+                        </strong>
+                      ) : (
+                        <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
+                          {cost === null ? '미공개' : formatUsdRate(cost)}
+                        </strong>
+                      )}
                     </span>
-                    {b.costScore !== null && (
+                    {compatible && b.costScore !== null && (
                       <span className="text-ink-variant">
                         비용효율: <strong className="text-carbon">{b.costScore.toFixed(1)}</strong>
                       </span>
@@ -389,7 +405,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant">
-                          1M API 단가 (입력 / 캐시 / 출력)
+                          {isNonText ? '네이티브 단위 단가' : '1M API 단가 (입력 / 캐시 / 출력)'}
                         </span>
                         <span
                           className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
@@ -398,17 +414,19 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                           {PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}
                         </span>
                       </div>
-                      {model.officialPricing.unitNote && (
-                        <span className="text-[11px] text-ink-variant block">{model.officialPricing.unitNote}</span>
+                      {nativeTierNote && (
+                        <span className="text-[11px] text-ink-variant block">{nativeTierNote}</span>
                       )}
                     </div>
                     {priced ? (
                       <span className="tnum text-sm font-semibold text-carbon">
-                        {formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
-                        )}
+                        {isNonText
+                          ? nativeRateLabel
+                          : formatTriple(
+                              model.officialPricing.inputPer1M,
+                              model.officialPricing.cachedInputPer1M,
+                              model.officialPricing.outputPer1M
+                            )}
                       </span>
                     ) : (
                       <span className="vr-badge vr-badge--caution">단가 미공개</span>
@@ -525,10 +543,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
             </thead>
             <tbody className="divide-y divide-hairline">
               {visibleModels.map((model) => {
+                const compatible = isModalityCompatible(model, preset);
+                const isNonText = model.modality !== 'text';
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
                 const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+                const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
                 return (
                   <tr key={model.id} className="vr-row">
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
@@ -550,10 +571,22 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       </div>
                     </th>
                     <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
-                      {b.valueScore !== null ? `${b.valueScore.toFixed(1)}` : <span className="text-ink-variant font-normal">미집계</span>}
+                      {!compatible || isNonText ? (
+                        <span className="text-ink-variant font-normal">해당 없음</span>
+                      ) : b.valueScore !== null ? (
+                        `${b.valueScore.toFixed(1)}`
+                      ) : (
+                        <span className="text-ink-variant font-normal">미집계</span>
+                      )}
                     </td>
                     <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
-                      {b.performanceScore !== null ? `${b.performanceScore.toFixed(1)}` : <span className="text-ink-variant">미집계</span>}
+                      {!compatible || isNonText ? (
+                        <span className="text-ink-variant">해당 없음</span>
+                      ) : b.performanceScore !== null ? (
+                        `${b.performanceScore.toFixed(1)}`
+                      ) : (
+                        <span className="text-ink-variant">미집계</span>
+                      )}
                     </td>
                     <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon">
                       {formatContextTokens(model.contextWindow)}
@@ -561,11 +594,17 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
                       <div className="space-y-1">
                         <div>
-                          {hasOfficialRate(model) ? (
-                            formatTriple(
-                              model.officialPricing.inputPer1M,
-                              model.officialPricing.cachedInputPer1M,
-                              model.officialPricing.outputPer1M
+                          {hasAnyOfficialRate(model) ? (
+                            isNonText ? (
+                              <span title={model.officialPricing.nativePricing?.tierQualifier ?? undefined}>
+                                {nativeRateLabel}
+                              </span>
+                            ) : (
+                              formatTriple(
+                                model.officialPricing.inputPer1M,
+                                model.officialPricing.cachedInputPer1M,
+                                model.officialPricing.outputPer1M
+                              )
                             )
                           ) : (
                             <span className="vr-badge vr-badge--caution" title="API 단가 미확인">
@@ -597,7 +636,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       </div>
                     </td>
                     <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
-                      {cost === null ? '—' : formatUsdRate(cost)}
+                      {!compatible ? (
+                        <span className="font-normal text-ink-variant">해당 없음</span>
+                      ) : cost === null ? (
+                        '—'
+                      ) : (
+                        formatUsdRate(cost)
+                      )}
                     </td>
                     <td data-col="6" className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-1">

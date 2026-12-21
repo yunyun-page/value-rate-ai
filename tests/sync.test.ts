@@ -2714,7 +2714,12 @@ describe('verification date refresh on confirmed syncs', () => {
 
     for (const id of targetIds) {
       const m = outModels.find((x) => x.id === id)!;
-      assert.equal(m.lastVerifiedAt, targetIso, `expected ${id} lastVerifiedAt to be refreshed`);
+      if (m.modality === 'text') {
+        assert.equal(m.lastVerifiedAt, targetIso, `expected ${id} lastVerifiedAt to be refreshed`);
+      } else {
+        // PR #58: non-text models use native unit pricing and are guarded from token-catalog overwrites
+        assert.equal(m.lastVerifiedAt, '2026-12-10T00:00:00Z', `expected ${id} not to be updated by token catalog`);
+      }
     }
     // Single-catalog match must NOT clear caution status or cautionReason
     const glm = outModels.find((x) => x.id === 'glm-5.4-economy')!;
@@ -2724,5 +2729,87 @@ describe('verification date refresh on confirmed syncs', () => {
     assert.equal(nano.status, 'caution');
     assert.ok(nano.cautionReason);
     assert.deepEqual(report.updatedModelIds, []);
+  });
+});
+
+describe('native unit pricing sync', () => {
+  it('extracts and updates native unit pricing for non-text models in Tier 1 sync with verbatim evidence quotes', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-native-sync-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+      const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+      audioModel.officialPricing.nativePricing = {
+        unit: 'per_audio_minute',
+        rateUsd: 0.006,
+        tierQualifier: '표준 STT 전사 (분당)',
+        sourceUrl: 'https://cohere.com/pricing',
+      };
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([audioModel], null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'cohere-transcribe-2.0',
+                  inputPer1M: null,
+                  cachedInputPer1M: null,
+                  outputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.005,
+                  nativePricingTierQualifier: 'Standard STT per minute',
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Cohere Transcribe 2.0 pricing is $0.005 per audio minute',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://cohere.com/pricing') {
+          return new Response(
+            '<html><body>Cohere Transcribe 2.0 pricing is $0.005 per audio minute</body></html>',
+            { status: 200 }
+          );
+        }
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>no changes</body></html>', { status: 200 });
+      };
+
+      const { report, models: outModels } = await runSync({
+        dryRun: true,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.ok(report.updatedModelIds.includes('cohere-transcribe-2.0'));
+      const updated = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
+      assert.equal(updated.officialPricing.inputPer1M, null);
+      assert.equal(updated.officialPricing.nativePricing?.unit, 'per_audio_minute');
+      assert.equal(updated.officialPricing.nativePricing?.rateUsd, 0.005);
+      assert.equal(updated.officialPricing.nativePricing?.sourceUrl, 'https://cohere.com/pricing');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

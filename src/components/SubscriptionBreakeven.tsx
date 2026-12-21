@@ -6,7 +6,7 @@ import {
   estimateModelApi,
   type BreakevenInput,
 } from '../../shared/calculator';
-import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import { formatPresetScenario, formatUsdRate, formatMonthlyUsd } from '../lib/format';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -229,7 +229,7 @@ export function SubscriptionBreakeven({
             모델별 손익분기 비교표
           </h3>
           <span className="tnum text-xs text-ink-variant">
-            {preset.label} (입력 {preset.inputTokens.toLocaleString()} / 캐시 {preset.cachedInputTokens.toLocaleString()} / 출력 {preset.outputTokens.toLocaleString()})
+            {preset.label} ({formatPresetScenario(preset)})
           </span>
         </div>
 

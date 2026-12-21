@@ -19,6 +19,7 @@ import { z } from 'zod';
 import {
   BriefingsDatasetSchema,
   ModelsDatasetSchema,
+  NativePricingUnitSchema,
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
@@ -31,6 +32,7 @@ import {
 import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl } from '../shared/ownership';
+import { expectedNativeUnitForModality } from '../shared/pricing';
 import {
   buildCatalogProvenance,
   buildFirstPartyDocProvenance,
@@ -143,6 +145,9 @@ const ModelDocExtractionSchema = z.preprocess(
         inputPer1M: z.number().min(0).nullable(),
         cachedInputPer1M: z.number().min(0).nullable(),
         outputPer1M: z.number().min(0).nullable(),
+        nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
+        nativePricingRateUsd: z.number().min(0).nullable().optional(),
+        nativePricingTierQualifier: z.string().nullable().optional(),
         contextWindow: z.number().int().nullable(),
         maxOutputTokens: z.number().int().nullable(),
         isDeprecatedOrRetired: z.boolean(),
@@ -1298,8 +1303,8 @@ async function runStructuredPricingCatalogs(
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
 
-    // :free 변형 모델은 유료 카탈로그 단가를 덮어쓰지 않고 비가격 메타데이터(contextWindow/maxOutputTokens 등)만 보강한다
-    if (!isFreeVariant) {
+    // :free 변형 모델 및 비텍스트 모델은 유료 토큰 카탈로그 단가를 덮어쓰지 않고 비가격 메타데이터만 보강한다
+    if (!isFreeVariant && model.modality === 'text') {
       const agreeingMdSources = (): CatalogSourceId[] => {
         const agreedSources: CatalogSourceId[] = ['models.dev'];
         if (
@@ -1794,7 +1799,7 @@ async function runArtificialAnalysis(
       nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
     if (existing) {
       let changed = false;
-      if (!isFreeApiModelId(existing.apiModelId)) {
+      if (!isFreeApiModelId(existing.apiModelId) && existing.modality === 'text') {
         let filledPrice = false;
         if (input !== null && existing.officialPricing.inputPer1M === null) {
           existing.officialPricing.inputPer1M = input;
@@ -2087,7 +2092,35 @@ async function runTier1Models(
       const p = target.officialPricing;
       let changed = false;
       let confirmedExisting = false;
-      if (!isFreeApiModelId(target.apiModelId)) {
+      if (target.modality !== 'text') {
+        const expectedUnit = expectedNativeUnitForModality(target.modality);
+        if (
+          entry.nativePricingUnit === expectedUnit &&
+          entry.nativePricingRateUsd !== null &&
+          entry.nativePricingRateUsd !== undefined
+        ) {
+          const curNp = p.nativePricing ?? null;
+          const nextQualifier = entry.nativePricingTierQualifier?.trim() || curNp?.tierQualifier || null;
+          if (
+            !curNp ||
+            curNp.unit !== expectedUnit ||
+            curNp.rateUsd !== entry.nativePricingRateUsd ||
+            curNp.tierQualifier !== nextQualifier
+          ) {
+            p.nativePricing = {
+              unit: expectedUnit,
+              rateUsd: entry.nativePricingRateUsd,
+              tierQualifier: nextQualifier,
+              sourceUrl: isFirstPartyUrl(url) ? url : (curNp?.sourceUrl ?? null),
+            };
+            target.pricingProvenance = buildFirstPartyDocProvenance(url, nowIso);
+            p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+            changed = true;
+          } else {
+            confirmedExisting = true;
+          }
+        }
+      } else if (!isFreeApiModelId(target.apiModelId)) {
         const hasVerifiedDocPrice =
           entry.inputPer1M !== null ||
           entry.cachedInputPer1M !== null ||
@@ -2099,6 +2132,7 @@ async function runTier1Models(
         if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
           p.cachedInputPer1M = entry.cachedInputPer1M;
           changed = true;
+
         }
         if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
           p.outputPer1M = entry.outputPer1M;
