@@ -5,7 +5,28 @@ import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
+  type Model,
 } from '../shared/schema';
+import { assertAuditRegistryCoverage } from '../shared/audit-registry';
+import {
+  formatProvenanceSummaryLine,
+  summarizePricingProvenance,
+} from '../shared/provenance';
+
+const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
+
+function claimsFreePricing(afterText: string): boolean {
+  return FREE_PRICING_AFTER_RE.test(afterText);
+}
+
+function hasNonZeroOfficialPricing(model: Model): boolean {
+  const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+  return (
+    (inputPer1M !== null && inputPer1M > 0) ||
+    (outputPer1M !== null && outputPer1M > 0) ||
+    (cachedInputPer1M !== null && cachedInputPer1M > 0)
+  );
+}
 
 export function loadAndValidateDatasets(rootDir = process.cwd()) {
   const plansRaw = JSON.parse(
@@ -29,6 +50,7 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
   // 교차 참조 무결성 검증: 플랜의 includedModelIds, 브리핑의 relatedPlanIds/relatedModelIds 확인
   const planIds = new Set(plans.map((p) => p.id));
   const modelIds = new Set(models.map((m) => m.id));
+  const modelsById = new Map(models.map((m) => [m.id, m]));
   const presetIds = new Set(presets.map((p) => p.id));
 
   if (planIds.size !== plans.length) {
@@ -92,12 +114,39 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
     }
   }
 
+  // 무료 단가($0/$0·무료) 브리핑이 유료 단가 모델과 모순되는지 교차 검증 (후속 유료 전환 브리핑이 있으면 허용)
+  for (const brief of briefings) {
+    if (!brief.metricsDelta || !claimsFreePricing(brief.metricsDelta.after)) continue;
+    const briefMs = new Date(brief.detectedAt).getTime();
+    for (const mId of brief.relatedModelIds) {
+      const model = modelsById.get(mId);
+      if (!model || !hasNonZeroOfficialPricing(model)) continue;
+      const supersededByPaidBriefing = briefings.some(
+        (other) =>
+          other.id !== brief.id &&
+          other.relatedModelIds.includes(mId) &&
+          new Date(other.detectedAt).getTime() > briefMs &&
+          other.metricsDelta !== null &&
+          !claimsFreePricing(other.metricsDelta.after)
+      );
+      if (!supersededByPaidBriefing) {
+        throw new Error(
+          `브리핑 "${brief.id}"의 metricsDelta.after("${brief.metricsDelta.after}")가 무료 단가를 표기하지만 참조 모델 "${mId}"은 유료 단가를 갖고 있습니다.`
+        );
+      }
+    }
+  }
+
+  assertAuditRegistryCoverage(models, plans);
+
   return { plans, models, briefings, presets };
 }
 
 if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
   const { plans, models, briefings, presets } = loadAndValidateDatasets();
+  const provenanceSummary = formatProvenanceSummaryLine(summarizePricingProvenance(models));
   console.log(
-    `[OK] Zod 1차 공식 출처 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
+    `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
   );
+  console.log(`[OK] ${provenanceSummary}`);
 }

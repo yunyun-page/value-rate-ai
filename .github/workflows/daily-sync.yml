@@ -31,6 +31,7 @@ jobs:
       GEMINI_MODELS_MID: ${{ vars.GEMINI_MODELS_MID }}
       GEMINI_MODELS_FL: ${{ vars.GEMINI_MODELS_FL }}
       ARTIFICIAL_ANALYSIS_API_KEY: ${{ secrets.ARTIFICIAL_ANALYSIS_API_KEY }}
+      SYNC_FAILURE_ALERT_THRESHOLD: ${{ vars.SYNC_FAILURE_ALERT_THRESHOLD || '3' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -87,7 +88,7 @@ jobs:
 
             - 감지 사유: `${{ steps.sync.outputs.review_reasons }}`
             - 전체 상세 리포트: Actions 아티팩트 `sync-report-${{ github.run_number }}` (`reports/sync-report.json`은 `.gitignore` 대상)
-            - 사유 유형: PRICE_JUMP / PLAN_PRICE_JUMP / QUOTA_CHANGE / MASS_CHANGE(30%) / RETIRED_TRANSITION / 미들급 최종 검수 보류
+            - 사유 유형: PRICE_JUMP / PLAN_PRICE_JUMP / PRICE_CONFLICT / QUOTA_CHANGE / MASS_CHANGE(30%) / RETIRED_TRANSITION / 미들급 최종 검수 보류
 
             확인 후 Merge하면 다음 배포에 반영됩니다.
           commit-message: 'chore(sync): anomaly review snapshot'
@@ -122,15 +123,36 @@ jobs:
         run: gh workflow run deploy-cloudflare.yml --ref main
 
       - name: Open issue on repeated source failure
-        if: failure()
+        if: >-
+          always() &&
+          inputs.dry_run != true &&
+          (
+            failure() ||
+            (steps.sync.outcome == 'failure' && steps.sync.outputs.requires_review != 'true') ||
+            fromJSON(steps.sync.outputs.failures || '0') >= fromJSON(env.SYNC_FAILURE_ALERT_THRESHOLD)
+          )
         uses: actions/github-script@v9
+        env:
+          SYNC_FAILURES: ${{ steps.sync.outputs.failures }}
+          SYNC_OUTCOME: ${{ steps.sync.outcome }}
         with:
           script: |
             const today = new Date().toISOString().slice(0, 10);
+            const failures = Number(process.env.SYNC_FAILURES || '0');
+            const threshold = Number(process.env.SYNC_FAILURE_ALERT_THRESHOLD || '3');
+            const syncOutcome = process.env.SYNC_OUTCOME || 'unknown';
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title: `[Sync Alert] 일일 동기화 실패 ${today} — 실패 격리로 기존 데이터 유지됨`,
-              body: 'daily-sync 워크플로가 실패했습니다. reports/sync-report.json 과 failures 로그를 확인하세요. 3일 연속 실패 시 수동 개입이 필요합니다.',
+              title: `[Sync Alert] 일일 동기화 소스 실패 ${today} (${failures}건) — 실패 격리로 기존 데이터 유지됨`,
+              body: [
+                `daily-sync 워크플로에서 소스 실패 임계치(${threshold}건) 초과 또는 실행 오류가 감지되었습니다.`,
+                '',
+                `- sync outcome: \`${syncOutcome}\``,
+                `- source failures: \`${failures}\` (threshold: \`${threshold}\`)`,
+                `- 상세 리포트 아티팩트: \`sync-report-${context.runNumber}\` (\`reports/sync-report.json\`)`,
+                '',
+                '실패 격리로 기존 데이터는 유지되었으며, 3일 연속 실패 시 수동 개입이 필요합니다.',
+              ].join('\n'),
               labels: ['sync-alert'],
             });

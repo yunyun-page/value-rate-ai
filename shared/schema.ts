@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  CANONICAL_MODEL_PROVIDERS,
+  normalizeProviderName,
+  type ModelProvider,
+} from './providers';
+
+export { CANONICAL_MODEL_PROVIDERS, normalizeProviderName, type ModelProvider };
 
 /**
  * 1차 공식 출처(1st-Party) 허용 도메인 화이트리스트
@@ -169,6 +176,8 @@ export const PlanSchema = z
     quotaType: QuotaTypeSchema,
     quotaSummary: z.string().min(1).nullable(),
     overagePolicy: OveragePolicySchema,
+    monthlyCreditAllowanceUsd: z.number().min(0).nullable().default(null),
+    overageCreditMultiplier: z.number().min(0).nullable().default(null),
     includedModelIds: z.array(z.string().min(1)).min(1),
     bestForTasks: z.array(z.string().min(1)).min(1),
     status: RecordStatusSchema,
@@ -191,6 +200,9 @@ export const PlanSchema = z
     if (plan.quotaSummary !== null && plan.quotaType === 'undisclosed') {
       issue(['quotaType'], 'quotaSummary가 있는데 quotaType=undisclosed 입니다.');
     }
+    if (plan.monthlyCreditAllowanceUsd !== null && plan.quotaType === 'undisclosed') {
+      issue(['quotaType'], 'monthlyCreditAllowanceUsd가 있는데 quotaType=undisclosed 입니다.');
+    }
   });
 export type Plan = z.infer<typeof PlanSchema>;
 
@@ -212,22 +224,103 @@ export const ModelPerformanceTierSchema = z.enum([
 ]);
 export type ModelPerformanceTier = z.infer<typeof ModelPerformanceTierSchema>;
 
+export const PricingProvenanceTierSchema = z.enum([
+  'first-party-doc',
+  'multi-catalog',
+  'single-catalog',
+  'static-seed',
+]);
+export type PricingProvenanceTier = z.infer<typeof PricingProvenanceTierSchema>;
+
+export const PricingSourceUrlSchema = z
+  .string()
+  .url('유효한 HTTPS URL이어야 합니다.')
+  .refine((raw) => {
+    try {
+      return new URL(raw).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'HTTPS URL만 허용됩니다.');
+
+export const PricingProvenanceSchema = z
+  .object({
+    tier: PricingProvenanceTierSchema,
+    sources: z.array(z.string().min(1)).min(1),
+    pricingSourceUrl: PricingSourceUrlSchema.nullable(),
+    verifiedAt: IsoDateTimeSchema,
+  })
+  .superRefine((prov, ctx) => {
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    if (prov.tier === 'first-party-doc') {
+      if (!prov.pricingSourceUrl || !isFirstPartyUrl(prov.pricingSourceUrl)) {
+        issue(
+          ['pricingSourceUrl'],
+          'first-party-doc 티어는 1차 공식 도메인의 pricingSourceUrl이 필수입니다.'
+        );
+      }
+    }
+    if (prov.tier === 'multi-catalog' && prov.sources.length < 2) {
+      issue(
+        ['sources'],
+        'multi-catalog 티어는 최소 2개 이상의 카탈로그 출처가 필요합니다.'
+      );
+    }
+    if (
+      (prov.tier === 'multi-catalog' || prov.tier === 'single-catalog') &&
+      !prov.pricingSourceUrl
+    ) {
+      issue(
+        ['pricingSourceUrl'],
+        `${prov.tier} 티어는 실제 단가 출처 pricingSourceUrl이 필수입니다.`
+      );
+    }
+  });
+export type PricingProvenance = z.infer<typeof PricingProvenanceSchema>;
+
+export const NativePricingUnitSchema = z.enum([
+  'per_1m_tokens',
+  'per_audio_minute',
+  'per_image',
+  'per_video_second',
+]);
+export type NativePricingUnit = z.infer<typeof NativePricingUnitSchema>;
+
+export const NativePricingSchema = z.object({
+  unit: NativePricingUnitSchema,
+  rateUsd: z.number().min(0).nullable(),
+  tierQualifier: z.string().min(1).nullable().optional(),
+  sourceUrl: FirstPartyUrlSchema.nullable().optional(),
+});
+export type NativePricing = z.infer<typeof NativePricingSchema>;
+
 export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable(),
   longContextThreshold: z.number().min(0).nullable(),
+  longContextInputPer1M: z.number().min(0).nullable().default(null),
+  longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
+  longContextOutputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().nullable(),
+  nativePricing: NativePricingSchema.nullable().optional(),
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
+
+export function isFreeApiModelId(apiModelId: string): boolean {
+  return /:free$/i.test(apiModelId);
+}
+
+export const ModelProviderSchema = z.enum(CANONICAL_MODEL_PROVIDERS);
 
 export const ModelSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9.-]+$/),
     apiModelId: z.string().min(1),
     name: z.string().min(1),
-    provider: z.string().min(1),
+    provider: ModelProviderSchema,
     modality: ModelModalitySchema,
     status: RecordStatusSchema,
     performanceTier: ModelPerformanceTierSchema,
@@ -236,6 +329,7 @@ export const ModelSchema = z
     contextWindow: z.number().int().positive().nullable(),
     maxOutputTokens: z.number().int().positive().nullable(),
     officialPricing: OfficialPricingSchema,
+    pricingProvenance: PricingProvenanceSchema,
     highlights: z.array(z.string().min(1)).min(1),
     summary: z.string().min(1),
     // 감사에서 카탈로그 미발견 시 채워지는 사유 (기존 데이터 호환을 위해 default null)
@@ -249,28 +343,99 @@ export const ModelSchema = z
     if (model.status !== 'active' && !model.cautionReason) {
       issue(['cautionReason'], 'status가 active가 아닌데 cautionReason이 없습니다.');
     }
+    // :free 변형 모델은 0보다 큰 유료 단가를 가질 수 없다 (null 미공개 또는 0만 허용)
+    if (isFreeApiModelId(model.apiModelId)) {
+      const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+      if (inputPer1M !== null && inputPer1M > 0) {
+        issue(['officialPricing', 'inputPer1M'], ':free 변형 모델인데 officialPricing.inputPer1M이 0보다 큽니다.');
+      }
+      if (outputPer1M !== null && outputPer1M > 0) {
+        issue(['officialPricing', 'outputPer1M'], ':free 변형 모델인데 officialPricing.outputPer1M이 0보다 큽니다.');
+      }
+      if (cachedInputPer1M !== null && cachedInputPer1M > 0) {
+        issue(['officialPricing', 'cachedInputPer1M'], ':free 변형 모델인데 officialPricing.cachedInputPer1M이 0보다 큽니다.');
+      }
+    }
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
     if (model.officialPricing.longContextThreshold !== null && model.contextWindow === null) {
       issue(['officialPricing', 'longContextThreshold'], 'longContextThreshold가 있는데 contextWindow가 null 입니다.');
     }
+    // 네이티브 단위 단가가 지정된 경우 모달리티와 과금 단위가 일치해야 한다
+    const np = model.officialPricing.nativePricing;
+    if (np) {
+      const expectedUnitByModality: Record<ModelModality, NativePricingUnit> = {
+        text: 'per_1m_tokens',
+        audio: 'per_audio_minute',
+        image: 'per_image',
+        video: 'per_video_second',
+      };
+      const expected = expectedUnitByModality[model.modality];
+      if (np.unit !== expected) {
+        issue(
+          ['officialPricing', 'nativePricing', 'unit'],
+          `modality=${model.modality} 모델의 nativePricing.unit은 ${expected}이어야 합니다.`
+        );
+      }
+    }
+    // 장문 컨텍스트 초과 단가가 있으면 longContextThreshold도 함께 공개돼 있어야 한다
+    if (
+      model.officialPricing.longContextThreshold === null &&
+      (model.officialPricing.longContextInputPer1M !== null ||
+        model.officialPricing.longContextCachedInputPer1M !== null ||
+        model.officialPricing.longContextOutputPer1M !== null)
+    ) {
+      issue(
+        ['officialPricing', 'longContextThreshold'],
+        '장문 컨텍스트 단가가 있는데 longContextThreshold가 null 입니다.'
+      );
+    }
   });
 export type Model = z.infer<typeof ModelSchema>;
 
-export const TaskPresetSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
-  label: z.string().min(1),
-  description: z.string().nullable(),
-  inputTokens: z.number().int().positive(),
-  cachedInputTokens: z.number().int().min(0),
-  outputTokens: z.number().int().positive(),
-  runsPerMonthLight: z.number().int().positive(),
-  runsPerMonthHeavy: z.number().int().positive(),
-  modality: ModelModalitySchema.nullable(),
-});
+export const TaskPresetSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    label: z.string().min(1),
+    description: z.string().nullable(),
+    inputTokens: z.number().int().min(0).default(0),
+    cachedInputTokens: z.number().int().min(0).default(0),
+    outputTokens: z.number().int().min(0).default(0),
+    audioMinutes: z.number().positive().nullable().optional(),
+    imageCount: z.number().int().positive().nullable().optional(),
+    videoSeconds: z.number().positive().nullable().optional(),
+    runsPerMonthLight: z.number().int().positive(),
+    runsPerMonthHeavy: z.number().int().positive(),
+    modality: ModelModalitySchema,
+  })
+  .superRefine((preset, ctx) => {
+    const issue = (path: string[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    if (preset.modality === 'text') {
+      if (preset.inputTokens <= 0) {
+        issue(['inputTokens'], 'text 프리셋은 inputTokens가 양수여야 합니다.');
+      }
+      if (preset.outputTokens <= 0) {
+        issue(['outputTokens'], 'text 프리셋은 outputTokens가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'audio') {
+      if (preset.audioMinutes == null || preset.audioMinutes <= 0) {
+        issue(['audioMinutes'], 'audio 프리셋은 audioMinutes가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'image') {
+      if (preset.imageCount == null || preset.imageCount <= 0) {
+        issue(['imageCount'], 'image 프리셋은 imageCount가 양수여야 합니다.');
+      }
+    } else if (preset.modality === 'video') {
+      if (preset.videoSeconds == null || preset.videoSeconds <= 0) {
+        issue(['videoSeconds'], 'video 프리셋은 videoSeconds가 양수여야 합니다.');
+      }
+    }
+  });
 export type TaskPreset = z.infer<typeof TaskPresetSchema>;
 
 export const BriefingTypeSchema = z.enum([
   'price-drop',
+  'price-increase',
   'new-model',
   'plan-price-change',
   'quota-change',
@@ -316,7 +481,9 @@ export const PlanDocExtractionSchema = z.object({
   monthlyPriceUsd: z.number().min(0).nullable(),
   annualMonthlyPriceUsd: z.number().min(0).nullable(),
   quotaSummary: z.string().nullable(),
-  overagePolicy: z.string().nullable(),
+  overagePolicy: OveragePolicySchema.nullable(),
+  monthlyCreditAllowanceUsd: z.number().min(0).nullable().default(null),
+  overageCreditMultiplier: z.number().min(0).nullable().default(null),
   isDeprecatedOrRetired: z.boolean(),
   evidenceQuote: z.string().nullable(),
 });

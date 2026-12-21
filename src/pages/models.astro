@@ -1,32 +1,52 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
+import {
+  getVerifiedPlans,
+  getVerifiedModels,
+  getModelProvenanceSummary,
+  getTaskPresets,
+  getFreshnessSummary,
+} from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
 const presets = getTaskPresets();
+const provenance = getModelProvenanceSummary(models);
+const freshness = getFreshnessSummary(plans, models);
 ---
 
 <BaseLayout
   title="AI 모델 카탈로그"
-  description="제조사 공식 원가(입력·캐시·출력)와 작업 프리셋 기준 작업당 비용을 비교하는 AI 모델 카탈로그"
+  description="모델별 API 단가(입력·캐시·출력), 단가 출처 티어(1차 문서·복수/단일 카탈로그·정적 시드)와 작업당 비용을 비교하는 AI 모델 카탈로그"
   currentPath="/models"
 >
   <div class="space-y-4 sm:space-y-8">
     <section aria-labelledby="models-title" class="subpage-header">
       <span class="tnum text-[11px] sm:text-xs font-medium uppercase tracking-wider text-primary">
-        MODEL CATALOG · 1ST-PARTY OFFICIAL RATES
+        MODEL CATALOG · PRICING PROVENANCE LEDGER
       </span>
       <div class="flex flex-wrap items-end justify-between gap-1.5 sm:gap-4">
         <h1 id="models-title" class="display-h1 text-2xl sm:text-[32px] text-carbon">
           AI 모델 카탈로그
         </h1>
         <p class="text-xs sm:text-sm text-ink-variant max-w-xl leading-snug sm:leading-relaxed line-clamp-1 sm:line-clamp-none">
-          제조사 공식 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 비교합니다.
+          모델별 API 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 단가 출처 티어와 함께 비교합니다.
         </p>
       </div>
+      <div class="flex flex-wrap items-center gap-2 pt-2 tnum text-xs" aria-label="단가 출처 티어별 모델 수">
+        <span class="vr-badge vr-badge--accent">1차 문서 검증 {provenance['first-party-doc']}</span>
+        <span class="vr-badge vr-badge--soft">복수 카탈로그 교차 {provenance['multi-catalog']}</span>
+        <span class="vr-badge vr-badge--caution">단일 카탈로그 {provenance['single-catalog']}</span>
+        <span class="vr-badge vr-badge--outline">정적 시드 {provenance['static-seed']}</span>
+      </div>
     </section>
-    <ModelsCatalog client:load models={models} plans={plans} presets={presets} />
+    <ModelsCatalog
+      client:load
+      models={models}
+      plans={plans}
+      presets={presets}
+      referenceTime={freshness.referenceAt}
+    />
   </div>
 </BaseLayout>
