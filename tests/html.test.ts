@@ -297,7 +297,15 @@ describe('sync and audit ReDoS and body-timeout resilience', () => {
       return new Response('not found', { status: 404, statusText: 'Not Found' });
     };
 
-    const { docCoverage } = await runDocAudit([], auditFetch, 40, false, stubGemini);
+    const qwenOwnedModel: Model = {
+      ...sampleModel,
+      id: 'qwen-test-model',
+      provider: 'Qwen',
+      apiModelId: 'qwen/test-model',
+      name: 'Qwen Test Model',
+      sourceUrls: ['https://qwen.ai'],
+    };
+    const { docCoverage } = await runDocAudit([qwenOwnedModel], auditFetch, 40, false, stubGemini);
     const qwenEntry = docCoverage.find((e) => e.url === 'https://qwen.ai');
     assert.ok(qwenEntry, 'Expected runDocAudit to include https://qwen.ai entry');
     assert.equal(qwenEntry.ok, false);
