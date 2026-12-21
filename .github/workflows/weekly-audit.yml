@@ -28,10 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # 선택적 인증 소스: 시크릿이 없으면 해당 소스는 건너뛰고 리포트에 skipped로 남는다
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS_MID: ${{ vars.GEMINI_MODELS_MID }}
+      GEMINI_MODELS_FL: ${{ vars.GEMINI_MODELS_FL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -63,12 +62,12 @@ jobs:
           delete-branch: true
           title: '🩺 [Audit] 공식 카탈로그 실측 대조 정정 (주간 감사)'
           body: |
-            주간 실측 감사(`scripts/audit.ts`)가 제조사 공식 가격 문서와
-            전 모델의 가격·컨텍스트·최대출력을 대조해 실측과 다른 값만 정정했습니다.
+            주간 실측 감사(`scripts/audit.ts`)가 제조사 공식 가격·스펙 문서와
+            전 모델의 가격·컨텍스트·최대출력 및 구독 요금제(`data/plans.json`)를 대조해
+            인용 검증된 실측과 다른 값만 정정하고 검증 시각(`lastVerifiedAt`)을 갱신했습니다.
 
-            - 상세 리포트: `reports/audit-report.json`
-            - 문서에서 찾지 못한 모델은 자동 수정하지 않고 리포트에만 남습니다.
-            - 문서 감사는 `docCoverage`에 보고 전용으로 기록됩니다 (인용 검증 없이는 값을 인정하지 않음).
-            - 공식원가는 인용 검증된 문서 값일 때만 갱신됩니다.
+            - 상세 리포트: `reports/audit-report.json` (모델 `results`/`docCoverage` 및 플랜 `planResults`/`planDocCoverage`)
+            - 문서에서 찾지 못한 레코드와 다중 URL 간 충돌(`conflict`) 필드는 자동 수정하지 않고 리포트에만 남습니다.
+            - 공식 단가·스펙·요금제 필드는 원문 인용 검증(`verifyEvidenceQuote`)을 통과한 값일 때만 반영됩니다.
             - 확인 후 Merge하면 다음 배포에 반영됩니다.
           commit-message: 'fix(data): weekly bulk audit corrections from live catalogs'
