@@ -397,7 +397,68 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-export function extractZipFiles(buf: Buffer, wanted: string[]): Record<string, string> {
+export const MAX_ZIP_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_ZIP_ENTRY_BYTES = 20 * 1024 * 1024;
+export const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+
+export interface ExtractZipOptions {
+  maxEntryBytes?: number;
+  maxTotalBytes?: number;
+}
+
+export async function readResponseBufferWithLimit(
+  response: Response,
+  maxBytes: number
+): Promise<Buffer> {
+  const contentLengthHeader = response.headers.get('content-length');
+  if (contentLengthHeader !== null && contentLengthHeader.trim() !== '') {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error(
+        `ZIP response Content-Length (${contentLength} bytes) exceeds limit of ${maxBytes} bytes`
+      );
+    }
+  }
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error(`ZIP response size exceeds limit of ${maxBytes} bytes`);
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  const ab = await response.arrayBuffer();
+  if (ab.byteLength > maxBytes) {
+    throw new Error(
+      `ZIP response size (${ab.byteLength} bytes) exceeds limit of ${maxBytes} bytes`
+    );
+  }
+  return Buffer.from(ab);
+}
+
+export function extractZipFiles(
+  buf: Buffer,
+  wanted: string[],
+  options: ExtractZipOptions = {}
+): Record<string, string> {
+  const maxEntryBytes = options.maxEntryBytes ?? MAX_ZIP_ENTRY_BYTES;
+  const maxTotalBytes = options.maxTotalBytes ?? MAX_ZIP_TOTAL_BYTES;
   const out: Record<string, string> = {};
   const wantedSet = new Set(wanted);
   let eocd = -1;
@@ -412,24 +473,95 @@ export function extractZipFiles(buf: Buffer, wanted: string[]): Record<string, s
   }
   const cdOffset = buf.readUInt32LE(eocd + 16);
   const cdCount = buf.readUInt16LE(eocd + 10);
+  if (cdOffset > eocd || cdOffset > buf.length) {
+    throw new Error(`ZIP central directory offset (${cdOffset}) is out of bounds`);
+  }
   let p = cdOffset;
+  let totalExtractedBytes = 0;
   for (let i = 0; i < cdCount; i++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) break;
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) {
+      throw new Error(`ZIP central directory entry ${i} is out of bounds or invalid`);
+    }
     const method = buf.readUInt16LE(p + 10);
     const compSize = buf.readUInt32LE(p + 20);
+    const uncompSize = buf.readUInt32LE(p + 24);
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
     const localOffset = buf.readUInt32LE(p + 42);
+    const nextOffset = p + 46 + nameLen + extraLen + commentLen;
+    if (nextOffset > buf.length) {
+      throw new Error(`ZIP central directory entry ${i} exceeds archive bounds`);
+    }
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
-    p += 46 + nameLen + extraLen + commentLen;
+    p = nextOffset;
     if (!wantedSet.has(name)) continue;
+
+    if (localOffset + 30 > buf.length) {
+      throw new Error(
+        `ZIP local file header offset (${localOffset}) for "${name}" is out of bounds`
+      );
+    }
+    if (buf.readUInt32LE(localOffset) !== 0x04034b50) {
+      throw new Error(
+        `ZIP local file header signature invalid for "${name}" at offset ${localOffset}`
+      );
+    }
     const lNameLen = buf.readUInt16LE(localOffset + 26);
     const lExtraLen = buf.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    if (dataStart > buf.length || compSize > buf.length - dataStart) {
+      throw new Error(`ZIP entry data range for "${name}" exceeds archive bounds`);
+    }
+
+    const remainingBytes = maxTotalBytes - totalExtractedBytes;
+    const entryLimit = Math.min(maxEntryBytes, remainingBytes);
+    if (uncompSize > maxEntryBytes) {
+      throw new Error(
+        `ZIP entry "${name}" uncompressed size (${uncompSize} bytes) exceeds per-entry limit of ${maxEntryBytes} bytes`
+      );
+    }
+    if (uncompSize > remainingBytes) {
+      throw new Error(
+        `ZIP entry "${name}" uncompressed size (${uncompSize} bytes) exceeds total extraction limit of ${maxTotalBytes} bytes`
+      );
+    }
+
     const comp = buf.subarray(dataStart, dataStart + compSize);
-    const raw = method === 8 ? inflateRawSync(comp) : method === 0 ? comp : null;
+    let raw: Buffer | null = null;
+    if (method === 8) {
+      try {
+        raw = inflateRawSync(comp, { maxOutputLength: Math.max(1, entryLimit) });
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | null)?.code;
+        if (code === 'ERR_BUFFER_TOO_LARGE' || err instanceof RangeError) {
+          throw new Error(
+            `ZIP entry "${name}" decompressed size exceeds limit of ${entryLimit} bytes`
+          );
+        }
+        throw err;
+      }
+      if (raw.length > entryLimit) {
+        throw new Error(
+          `ZIP entry "${name}" decompressed size (${raw.length} bytes) exceeds limit of ${entryLimit} bytes`
+        );
+      }
+    } else if (method === 0) {
+      if (comp.length > maxEntryBytes) {
+        throw new Error(
+          `ZIP entry "${name}" stored size (${comp.length} bytes) exceeds per-entry limit of ${maxEntryBytes} bytes`
+        );
+      }
+      if (comp.length > remainingBytes) {
+        throw new Error(
+          `ZIP entry "${name}" stored size (${comp.length} bytes) exceeds total extraction limit of ${maxTotalBytes} bytes`
+        );
+      }
+      raw = comp;
+    }
+
     if (raw) {
+      totalExtractedBytes += raw.length;
       out[name] = raw.toString('utf8');
     }
   }
@@ -642,7 +774,7 @@ async function runEpochBenchmarks(
   }
   let index: Map<string, EpochBenchmarkEntry>;
   try {
-    const buf = Buffer.from(await res.response.arrayBuffer());
+    const buf = await readResponseBufferWithLimit(res.response, MAX_ZIP_DOWNLOAD_BYTES);
     const extracted = extractZipFiles(buf, [
       'epoch_capabilities_index/eci_scores.csv',
       'epoch_capabilities_index/processed_data_for_eci.csv',
