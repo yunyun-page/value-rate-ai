@@ -1,12 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   breakevenForPlan,
-  estimateModelApi,
+  resolvePlanMonthlyPrice,
+  summarizePlanBreakeven,
+  type BillingCycle,
   type BreakevenInput,
 } from '../../shared/calculator';
-import { formatPresetScenario, formatUsdRate, formatMonthlyUsd } from '../lib/format';
+import {
+  formatPresetScenario,
+  formatUsdRate,
+  formatMonthlyUsd,
+  OVERAGE_POLICY_LABELS,
+  QUOTA_TYPE_LABELS,
+} from '../lib/format';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -24,50 +32,42 @@ export function SubscriptionBreakeven({
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [dailyRuns, setDailyRuns] = useState<number>(10);
   const [comparePlanId, setComparePlanId] = useState<string>('');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [showAllModels, setShowAllModels] = useState<boolean>(false);
+
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const monthlyRuns = dailyRuns * 30;
 
   const input: BreakevenInput = useMemo(
-    () => ({ preset, monthlyRuns }),
-    [preset, monthlyRuns]
+    () => ({ preset, monthlyRuns, billingCycle }),
+    [preset, monthlyRuns, billingCycle]
   );
 
-  const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
-  const paidPlans = plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
+  const paidPlans = useMemo(
+    () => plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0),
+    [plans]
+  );
   const defaultPlan =
     paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
   const comparePlan =
     plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan;
 
-  const verdict = useMemo(() => {
-    const priced = rows.filter((r) => r.monthlyApiUsd !== null);
-    const undisclosedCount = rows.length - priced.length;
-    const cheapest = priced[0] ?? null;
-    let apiCheaperCount = 0;
-    let subCheaperCount = 0;
-    for (const r of priced) {
-      if ((r.monthlyApiUsd ?? 0) <= comparePlan.monthlyPriceUsd) {
-        apiCheaperCount += 1;
-      } else {
-        subCheaperCount += 1;
-      }
-    }
-    const bestDiff =
-      cheapest && cheapest.monthlyApiUsd !== null
-        ? comparePlan.monthlyPriceUsd - cheapest.monthlyApiUsd
-        : null;
-    return {
-      pricedCount: priced.length,
-      undisclosedCount,
-      cheapest,
-      apiCheaperCount,
-      subCheaperCount,
-      bestDiff,
-    };
-  }, [rows, comparePlan]);
+  const verdict = useMemo(
+    () => summarizePlanBreakeven(models, comparePlan, input),
+    [models, comparePlan, input]
+  );
 
-  const visibleRows = compactPreview ? rows.slice(0, 6) : rows;
+  const activeRows = showAllModels ? verdict.allRows : verdict.includedRows;
+  const visibleRows = compactPreview ? activeRows.slice(0, 6) : activeRows;
   const apiFavoredOverall = verdict.bestDiff === null ? null : verdict.bestDiff >= 0;
+  const annualSavingsPercent =
+    verdict.usedAnnualPrice && verdict.baseMonthlyPriceUsd > 0
+      ? Math.round(
+          ((verdict.baseMonthlyPriceUsd - verdict.effectiveMonthlyPriceUsd) /
+            verdict.baseMonthlyPriceUsd) *
+            100
+        )
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -93,8 +93,8 @@ export function SubscriptionBreakeven({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-hairline items-center">
-          <div className="lg:col-span-7 space-y-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-hairline items-start">
+          <div className="lg:col-span-6 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="breakeven-daily" className="ledger-label">
                 2. 하루 작업 횟수
@@ -126,23 +126,92 @@ export function SubscriptionBreakeven({
             </div>
           </div>
 
-          <div className="lg:col-span-5 space-y-2">
-            <label htmlFor="breakeven-plan" className="ledger-label block">
-              3. 비교 기준 구독 플랜
-            </label>
+          <div className="lg:col-span-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="breakeven-plan" className="ledger-label">
+                3. 비교 기준 구독 플랜
+              </label>
+              <div className="inline-flex" role="group" aria-label="결제 주기 선택">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('monthly')}
+                  aria-pressed={billingCycle === 'monthly'}
+                  className={`vr-sort-seg ${billingCycle === 'monthly' ? 'vr-sort-seg--active' : ''}`}
+                >
+                  월간 결제
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('annual')}
+                  aria-pressed={billingCycle === 'annual'}
+                  className={`vr-sort-seg ${billingCycle === 'annual' ? 'vr-sort-seg--active' : ''}`}
+                >
+                  연간 결제 (월 환산)
+                </button>
+              </div>
+            </div>
+
             <select
               id="breakeven-plan"
               value={comparePlanId || defaultPlan.id}
               onChange={(e) => setComparePlanId(e.target.value)}
               className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
             >
-              {paidPlans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.vendor} {plan.name} ({formatMonthlyUsd(plan.monthlyPriceUsd)}/월)
-                </option>
-              ))}
+              {paidPlans.map((plan) => {
+                const price = resolvePlanMonthlyPrice(plan, billingCycle);
+                const annualSuffix = price.usedAnnualPrice ? ' · 연간' : '';
+                return (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.vendor} {plan.name} ({formatMonthlyUsd(price.effectiveMonthlyPriceUsd)}/월{annualSuffix})
+                  </option>
+                );
+              })}
             </select>
+
+            {billingCycle === 'annual' && (
+              <p
+                className={`text-xs leading-relaxed ${
+                  verdict.usedAnnualPrice ? 'text-accent-ink font-medium' : 'text-caution-ink'
+                }`}
+              >
+                {verdict.usedAnnualPrice
+                  ? `연간 결제 월 환산가 ${formatMonthlyUsd(verdict.effectiveMonthlyPriceUsd)}/월 적용 (월간 ${formatMonthlyUsd(verdict.baseMonthlyPriceUsd)} 대비 ${annualSavingsPercent}% 절감)`
+                  : `${comparePlan.name}은(는) 공식 연간 할인 요금이 미공개(또는 미제공)로 월간 요금(${formatMonthlyUsd(verdict.baseMonthlyPriceUsd)}/월) 기준으로 계산합니다.`}
+              </p>
+            )}
           </div>
+        </div>
+
+        {/* Verified Quota & Overage Policy Disclosure */}
+        <div
+          aria-label="선택 플랜 한도 및 초과 정책"
+          className="rounded-[10px] border border-hairline bg-stone-low p-4 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ledger-label">선택 플랜 한도 · 초과 정책</span>
+              <span className="vr-badge vr-badge--outline tnum">
+                한도 유형: {QUOTA_TYPE_LABELS[verdict.quotaType]}
+              </span>
+              <span className="vr-badge vr-badge--outline tnum">
+                초과 정책: {OVERAGE_POLICY_LABELS[verdict.overagePolicy]}
+              </span>
+            </div>
+            <span className="tnum text-xs text-ink-variant">
+              포함 모델 {comparePlan.includedModelIds.length}개
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-carbon leading-relaxed">
+            {verdict.quotaSummary ?? '공식 세부 한도 요약이 미공개 상태입니다.'}
+          </p>
+          {verdict.hasQuotaLimit && (
+            <div className="flex items-start gap-2 rounded-[8px] border border-caution-border bg-caution-bg px-3 py-2 text-xs text-caution-ink">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                무제한 플랜이 아니므로 고빈도 실행(월 {monthlyRuns.toLocaleString()}회) 시 공식 사용 한도에 도달할 수 있으며, 구독 유리 판정은 허용 한도 내에서만 유효합니다.
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -155,8 +224,8 @@ export function SubscriptionBreakeven({
             : 'bg-accent-tint border-accent/30'
         }`}
       >
-        <div className="lg:col-span-8 space-y-1.5">
-          <div className="flex items-center gap-2">
+        <div className="lg:col-span-8 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             {apiFavoredOverall === null ? (
               <Info className="h-4 w-4 text-ink-variant" aria-hidden="true" />
             ) : (
@@ -170,8 +239,13 @@ export function SubscriptionBreakeven({
                 apiFavoredOverall === false ? 'text-primary' : 'text-accent-ink'
               }`}
             >
-              INSTANT VERDICT · 손익분기 판정
+              INSTANT VERDICT · 포함 모델 기준 손익분기 판정
             </span>
+            {verdict.quotaCaveat && (
+              <span className="vr-badge vr-badge--caution">
+                한도 조건부 · {QUOTA_TYPE_LABELS[verdict.quotaType]}
+              </span>
+            )}
           </div>
 
           <h2
@@ -179,11 +253,13 @@ export function SubscriptionBreakeven({
               apiFavoredOverall === false ? 'text-carbon' : 'text-accent-ink'
             }`}
           >
-            {verdict.cheapest === null || verdict.bestDiff === null
-              ? '공식 단가가 확인된 모델이 없어 손익분기를 산정할 수 없습니다'
-              : apiFavoredOverall
-                ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 API 종량제가 월 ${formatMonthlyUsd(verdict.bestDiff)} 더 유리합니다`
-                : `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 ${comparePlan.name} 구독이 월 ${formatMonthlyUsd(Math.abs(verdict.bestDiff))} 더 유리합니다`}
+            {verdict.includedRows.length === 0
+              ? `${comparePlan.name}에 '${preset.label}' 프리셋 대상 포함 모델이 없습니다`
+              : verdict.cheapest === null || verdict.bestDiff === null
+                ? '포함 모델 중 공식 단가가 확인된 모델이 없어 손익분기를 산정할 수 없습니다'
+                : apiFavoredOverall
+                  ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 포함 모델 기준 API 종량제가 월 ${formatMonthlyUsd(verdict.bestDiff)} 더 유리합니다`
+                  : `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 ${comparePlan.name} 구독이 월 ${formatMonthlyUsd(Math.abs(verdict.bestDiff))} 더 유리합니다`}
           </h2>
 
           <p
@@ -191,16 +267,26 @@ export function SubscriptionBreakeven({
               apiFavoredOverall === false ? 'text-carbon/85' : 'text-accent-ink'
             }`}
           >
-            단가 확인 모델 {verdict.pricedCount}개 중{' '}
+            {comparePlan.name} 포함 모델 중 단가 확인 {verdict.pricedCount}개:{' '}
             <strong className="font-semibold">{verdict.apiCheaperCount}개 모델</strong>이 API 종량제 유리,{' '}
             <strong className="font-semibold">{verdict.subCheaperCount}개 모델</strong>이 구독 플랜 유리
-            {verdict.undisclosedCount > 0 ? ` (미공개 ${verdict.undisclosedCount}개 제외)` : ''}
+            {verdict.includedUndisclosedCount > 0
+              ? ` (포함 모델 중 미공개 ${verdict.includedUndisclosedCount}개 제외)`
+              : verdict.undisclosedCount > 0
+                ? ` (전체 활성 모델 중 단가 미공개 ${verdict.undisclosedCount}개)`
+                : ''}
           </p>
+
+          {verdict.quotaCaveat && (
+            <p className="text-xs text-caution-ink font-medium">
+              ※ 한도 주의: {QUOTA_TYPE_LABELS[verdict.quotaType]} · 초과 시 {OVERAGE_POLICY_LABELS[verdict.overagePolicy]} 정책이 적용되므로 실제 절감액은 한도 소진 전 구간 기준입니다.
+            </p>
+          )}
         </div>
 
         <div className="lg:col-span-4 grid grid-cols-2 gap-3 rounded-[8px] border border-hairline bg-paper p-4">
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="tnum text-xs text-ink-variant">최저가 API 월 비용</span>
+            <span className="tnum text-xs text-ink-variant">포함 모델 최저 API</span>
             <span className="tnum text-lg font-semibold text-accent">
               {verdict.cheapest?.monthlyApiUsd !== null && verdict.cheapest?.monthlyApiUsd !== undefined
                 ? formatMonthlyUsd(verdict.cheapest.monthlyApiUsd)
@@ -211,9 +297,11 @@ export function SubscriptionBreakeven({
             </span>
           </div>
           <div className="flex flex-col gap-0.5 border-l border-hairline pl-3 min-w-0">
-            <span className="tnum text-xs text-ink-variant">선택 구독 월 요금</span>
+            <span className="tnum text-xs text-ink-variant">
+              {verdict.usedAnnualPrice ? '선택 구독 (연간 환산)' : '선택 구독 월 요금'}
+            </span>
             <span className="tnum text-lg font-semibold text-carbon">
-              {formatMonthlyUsd(comparePlan.monthlyPriceUsd)}
+              {formatMonthlyUsd(verdict.effectiveMonthlyPriceUsd)}
             </span>
             <span className="tnum text-xs text-ink-variant truncate">
               {comparePlan.name}
@@ -224,114 +312,172 @@ export function SubscriptionBreakeven({
 
       {/* Breakeven Comparison Table */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
-            모델별 손익분기 비교표
-          </h3>
-          <span className="tnum text-xs text-ink-variant">
-            {preset.label} ({formatPresetScenario(preset)})
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
+          <div className="space-y-0.5">
+            <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
+              모델별 손익분기 비교표
+            </h3>
+            <span className="tnum text-xs text-ink-variant block">
+              {preset.label} ({formatPresetScenario(preset)})
+            </span>
+          </div>
+
+          <div className="inline-flex" role="group" aria-label="비교 모델 범위 선택">
+            <button
+              type="button"
+              onClick={() => setShowAllModels(false)}
+              aria-pressed={!showAllModels}
+              className={`vr-sort-seg ${!showAllModels ? 'vr-sort-seg--active' : ''}`}
+            >
+              플랜 포함 모델 ({verdict.includedRows.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllModels(true)}
+              aria-pressed={showAllModels}
+              className={`vr-sort-seg ${showAllModels ? 'vr-sort-seg--active' : ''}`}
+            >
+              전체 활성 모델 ({verdict.allRows.length})
+            </button>
+          </div>
         </div>
 
-        <div tabIndex={0} role="region" aria-labelledby="breakeven-caption" className="ledger-table-region">
-          <table
-            className="ledger-table ledger-table-stacked"
-            style={
-              {
-                '--label-1': '"작업당 비용"',
-                '--label-2': '"월 API 예상액"',
-                '--label-3': '"손익분기 월 횟수"',
-                '--label-4': '"구독 대비 차액"',
-                '--label-5': '"판정"',
-              } as React.CSSProperties
-            }
-          >
-            <caption id="breakeven-caption" className="sr-only">
-              모델별 월간 API 종량제 예상액과 구독 플랜 손익분기 비교표
-            </caption>
-            <thead>
-              <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label">모델 · 제공사</th>
-                <th className="px-4 py-3 ledger-label text-right">1회당 비용</th>
-                <th className="px-4 py-3 ledger-label text-right">월 API 예상액</th>
-                <th className="px-4 py-3 ledger-label text-right">손익분기점 (월)</th>
-                <th className="px-4 py-3 ledger-label text-right">구독 대비 차액</th>
-                <th className="px-4 py-3 ledger-label text-right">판정</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {visibleRows.map((row) => {
-                const model = models.find((m) => m.id === row.modelId);
-                if (!model) return null;
-                const cmp = breakevenForPlan(model, comparePlan, input);
-                const diff =
-                  row.monthlyApiUsd !== null
-                    ? row.monthlyApiUsd - comparePlan.monthlyPriceUsd
-                    : null;
+        {visibleRows.length === 0 ? (
+          <div className="surface-frame p-6 text-center space-y-3">
+            <p className="text-sm text-ink-variant">
+              선택한 플랜({comparePlan.name})에 현재 작업 유형({preset.label})에 해당하는 포함 모델이 없습니다.
+            </p>
+            {verdict.allRows.length > 0 && !showAllModels && (
+              <button
+                type="button"
+                onClick={() => setShowAllModels(true)}
+                className="vr-btn-secondary text-xs px-4 py-2"
+              >
+                전체 활성 모델 {verdict.allRows.length}개 API 비용 보기
+              </button>
+            )}
+          </div>
+        ) : (
+          <div tabIndex={0} role="region" aria-labelledby="breakeven-caption" className="ledger-table-region">
+            <table
+              className="ledger-table ledger-table-stacked"
+              style={
+                {
+                  '--label-1': '"작업당 비용"',
+                  '--label-2': '"월 API 예상액"',
+                  '--label-3': '"손익분기 월 횟수"',
+                  '--label-4': '"구독 대비 차액"',
+                  '--label-5': '"판정"',
+                } as React.CSSProperties
+              }
+            >
+              <caption id="breakeven-caption" className="sr-only">
+                모델별 월간 API 종량제 예상액과 구독 플랜 손익분기 비교표
+              </caption>
+              <thead>
+                <tr className="border-b border-hairline text-left">
+                  <th className="px-4 py-3 ledger-label">모델 · 제공사</th>
+                  <th className="px-4 py-3 ledger-label text-right">1회당 비용</th>
+                  <th className="px-4 py-3 ledger-label text-right">월 API 예상액</th>
+                  <th className="px-4 py-3 ledger-label text-right">손익분기점 (월)</th>
+                  <th className="px-4 py-3 ledger-label text-right">구독 대비 차액</th>
+                  <th className="px-4 py-3 ledger-label text-right">판정</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {visibleRows.map((row) => {
+                  const model = models.find((m) => m.id === row.modelId);
+                  if (!model) return null;
+                  const cmp = breakevenForPlan(model, comparePlan, input);
+                  const diff =
+                    cmp.isIncluded && row.monthlyApiUsd !== null
+                      ? row.monthlyApiUsd - cmp.monthlyPriceUsd
+                      : null;
 
-                return (
-                  <tr key={row.modelId} className="vr-row">
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <span className="font-semibold text-carbon">{row.modelName}</span>
-                      <span className="ml-1.5 tnum text-xs font-normal text-ink-variant">
-                        · {row.provider}
-                      </span>
-                    </th>
-                    <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
-                      {row.costPerTask === null ? (
-                        <span className="text-caution-ink">미공개</span>
-                      ) : (
-                        formatUsdRate(row.costPerTask)
-                      )}
-                    </td>
-                    <td data-col="2" className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon">
-                      {row.monthlyApiUsd === null ? '—' : formatMonthlyUsd(row.monthlyApiUsd)}
-                    </td>
-                    <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
-                      {cmp.breakevenRunsPerMonth === null
-                        ? '—'
-                        : `${Math.round(cmp.breakevenRunsPerMonth).toLocaleString()}회/월`}
-                    </td>
-                    <td
-                      data-col="4"
-                      className={`px-4 py-3.5 text-right tnum text-xs font-medium ${
-                        diff === null
-                          ? 'text-ink-variant'
-                          : diff <= 0
-                            ? 'text-accent'
-                            : 'text-primary'
-                      }`}
+                  return (
+                    <tr
+                      key={row.modelId}
+                      className={`vr-row ${showAllModels && !cmp.isIncluded ? 'opacity-80' : ''}`}
                     >
-                      {diff === null
-                        ? '—'
-                        : `${diff <= 0 ? '-' : '+'}${formatMonthlyUsd(Math.abs(diff))}`}
-                    </td>
-                    <td data-col="5" className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
-                      {row.monthlyApiUsd === null ? (
-                        <span className="vr-badge vr-badge--caution">미공개</span>
-                      ) : cmp.subscriptionCheaper ? (
-                        <a
-                          href={`/plans?open=${encodeURIComponent(comparePlan.id)}`}
-                          className="vr-badge vr-badge--signal hover:bg-signal hover:text-carbon transition-colors"
-                        >
-                          구독 플랜 유리
-                        </a>
-                      ) : (
-                        <span className="vr-badge vr-badge--accent">API 종량제 유리</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <th className="px-4 py-3.5 text-left font-medium text-carbon">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-carbon">{row.modelName}</span>
+                          <span className="tnum text-xs font-normal text-ink-variant">
+                            · {row.provider}
+                          </span>
+                          {showAllModels && cmp.isIncluded && (
+                            <span className="vr-badge vr-badge--accent text-[11px]">포함</span>
+                          )}
+                        </div>
+                      </th>
+                      <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
+                        {row.costPerTask === null ? (
+                          <span className="text-caution-ink">미공개</span>
+                        ) : (
+                          formatUsdRate(row.costPerTask)
+                        )}
+                      </td>
+                      <td data-col="2" className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon">
+                        {row.monthlyApiUsd === null ? '—' : formatMonthlyUsd(row.monthlyApiUsd)}
+                      </td>
+                      <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
+                        {!cmp.isIncluded || cmp.breakevenRunsPerMonth === null
+                          ? '—'
+                          : `${Math.round(cmp.breakevenRunsPerMonth).toLocaleString()}회/월`}
+                      </td>
+                      <td
+                        data-col="4"
+                        className={`px-4 py-3.5 text-right tnum text-xs font-medium ${
+                          diff === null
+                            ? 'text-ink-variant'
+                            : diff <= 0
+                              ? 'text-accent'
+                              : 'text-primary'
+                        }`}
+                      >
+                        {diff === null
+                          ? '—'
+                          : `${diff <= 0 ? '-' : '+'}${formatMonthlyUsd(Math.abs(diff))}`}
+                      </td>
+                      <td data-col="5" className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
+                        {!cmp.isIncluded ? (
+                          <span className="vr-badge vr-badge--soft">플랜 미포함</span>
+                        ) : row.monthlyApiUsd === null ? (
+                          <span className="vr-badge vr-badge--caution">미공개</span>
+                        ) : cmp.subscriptionCheaper ? (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <a
+                              href={`/plans?open=${encodeURIComponent(comparePlan.id)}`}
+                              className="vr-badge vr-badge--signal hover:bg-signal hover:text-carbon transition-colors"
+                            >
+                              구독 플랜 유리
+                            </a>
+                            {cmp.quotaCaveat && (
+                              <span
+                                className="vr-badge vr-badge--caution"
+                                title={`${QUOTA_TYPE_LABELS[cmp.quotaType]} · ${OVERAGE_POLICY_LABELS[cmp.overagePolicy]}`}
+                              >
+                                한도 주의
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="vr-badge vr-badge--accent">API 종량제 유리</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {compactPreview && rows.length > 6 && (
+      {compactPreview && verdict.allRows.length > visibleRows.length && (
         <div className="flex justify-end">
           <a href="/calculator" className="vr-btn-primary text-xs px-4 py-2">
-            <span>전체 {rows.length}개 모델 계산기 열기 →</span>
+            <span>전체 {verdict.allRows.length}개 모델 계산기 열기 →</span>
           </a>
         </div>
       )}
@@ -342,6 +488,7 @@ export function SubscriptionBreakeven({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {paidPlans.slice(0, compactPreview ? 4 : 8).map((plan) => {
             const selected = plan.id === comparePlan.id;
+            const price = resolvePlanMonthlyPrice(plan, billingCycle);
             return (
               <button
                 key={plan.id}
@@ -359,9 +506,14 @@ export function SubscriptionBreakeven({
                     {selected ? '선택됨' : plan.vendor}
                   </div>
                 </div>
-                <span className="tnum text-sm font-semibold text-carbon shrink-0">
-                  {formatMonthlyUsd(plan.monthlyPriceUsd)}/월
-                </span>
+                <div className="text-right shrink-0">
+                  <span className="tnum text-sm font-semibold text-carbon block">
+                    {formatMonthlyUsd(price.effectiveMonthlyPriceUsd)}/월
+                  </span>
+                  {price.usedAnnualPrice && (
+                    <span className="tnum text-[11px] text-accent-ink">연간 할인</span>
+                  )}
+                </div>
               </button>
             );
           })}
