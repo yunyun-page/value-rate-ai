@@ -1,0 +1,1541 @@
+{
+  "ranAt": "2026-12-21T08:23:45Z",
+  "fixApplied": true,
+  "sources": [
+    {
+      "url": "https://platform.openai.com/docs/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://platform.openai.com/docs/models",
+      "ok": true
+    },
+    {
+      "url": "https://www.anthropic.com/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://ai.google.dev/gemini-api/docs/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://ai.meta.com",
+      "ok": true
+    },
+    {
+      "url": "https://docs.grok.com",
+      "ok": true
+    },
+    {
+      "url": "https://platform.moonshot.ai",
+      "ok": true
+    },
+    {
+      "url": "https://api-docs.deepseek.com/quick_start/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://qwen.ai",
+      "ok": true
+    },
+    {
+      "url": "https://docs.z.ai",
+      "ok": true
+    },
+    {
+      "url": "https://platform.minimax.io/docs/pricing/overview",
+      "ok": true
+    },
+    {
+      "url": "https://cohere.com/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://docs.cohere.com",
+      "ok": true
+    },
+    {
+      "url": "https://mistral.ai/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://docs.mistral.ai",
+      "ok": true
+    },
+    {
+      "url": "https://chatgpt.com/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+      "ok": true
+    },
+    {
+      "url": "https://www.anthropic.com/pricing",
+      "ok": true
+    },
+    {
+      "url": "https://github.com/features/copilot/plans",
+      "ok": true
+    },
+    {
+      "url": "https://grok.com/pricing",
+      "ok": true
+    }
+  ],
+  "docCoverage": [
+    {
+      "url": "https://platform.openai.com/docs/pricing",
+      "provider": "openai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "openai-gpt-6-luna",
+          "verdict": "ok",
+          "ours": "0.1/0.01/0.5 ctx=1050000 out=128000",
+          "doc": "0.1/0.01/0.5 ctx=null out=null"
+        },
+        {
+          "modelId": "openai-gpt-5-6-sol",
+          "verdict": "unverified",
+          "ours": "5/0.5/30 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-3-astra",
+          "verdict": "ok",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": "8/0.4/40 ctx=null out=null"
+        },
+        {
+          "modelId": "openai-gpt-6-2-sol",
+          "verdict": "ok",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": "2/0.1/10 ctx=null out=null"
+        },
+        {
+          "modelId": "openai-gpt-6-1-terra",
+          "verdict": "ok",
+          "ours": "1/0.05/5 ctx=1050000 out=128000",
+          "doc": "1/0.05/5 ctx=null out=null"
+        },
+        {
+          "modelId": "openai-gpt-6-2-astra-pro",
+          "verdict": "unverified",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-2-sol-pro",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-2-astra",
+          "verdict": "unverified",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-1-sol-pro",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6.1-sol",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-sol",
+          "verdict": "unverified",
+          "ours": "2/0.2/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-astra",
+          "verdict": "unverified",
+          "ours": "10/1/50 ctx=1050000 out=128000",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://platform.openai.com/docs/models",
+      "provider": "openai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "openai-gpt-6-luna",
+          "verdict": "ok",
+          "ours": "0.1/0.01/0.5 ctx=1050000 out=128000",
+          "doc": "0.1/null/0.5 ctx=1050000 out=128000"
+        },
+        {
+          "modelId": "openai-gpt-5-6-sol",
+          "verdict": "unverified",
+          "ours": "5/0.5/30 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-3-astra",
+          "verdict": "ok",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": "8/null/40 ctx=1050000 out=128000"
+        },
+        {
+          "modelId": "openai-gpt-6-2-sol",
+          "verdict": "ok",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": "2/null/10 ctx=1050000 out=128000"
+        },
+        {
+          "modelId": "openai-gpt-6-1-terra",
+          "verdict": "ok",
+          "ours": "1/0.05/5 ctx=1050000 out=128000",
+          "doc": "1/null/5 ctx=1050000 out=128000"
+        },
+        {
+          "modelId": "openai-gpt-6-2-astra-pro",
+          "verdict": "unverified",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-2-sol-pro",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-2-astra",
+          "verdict": "unverified",
+          "ours": "8/0.4/40 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-1-sol-pro",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6.1-sol",
+          "verdict": "unverified",
+          "ours": "2/0.1/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-sol",
+          "verdict": "unverified",
+          "ours": "2/0.2/10 ctx=1050000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "openai-gpt-6-astra",
+          "verdict": "unverified",
+          "ours": "10/1/50 ctx=1050000 out=128000",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://www.anthropic.com/pricing",
+      "provider": "anthropic",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "anthropic-claude-sonnet-5-5",
+          "verdict": "ok",
+          "ours": "2/0.1/10 ctx=1000000 out=128000",
+          "doc": "2/0.1/10 ctx=null out=null"
+        },
+        {
+          "modelId": "anthropic-claude-haiku-5-5",
+          "verdict": "ok",
+          "ours": "0.1/0.01/0.5 ctx=1000000 out=128000",
+          "doc": "0.1/0.01/0.5 ctx=null out=null"
+        },
+        {
+          "modelId": "anthropic-claude-opus-5-5",
+          "verdict": "ok",
+          "ours": "4/0.2/20 ctx=1000000 out=128000",
+          "doc": "4/0.2/20 ctx=null out=null"
+        },
+        {
+          "modelId": "anthropic-claude-fable-5-2",
+          "verdict": "ok",
+          "ours": "8/0.2/40 ctx=1000000 out=128000",
+          "doc": "8/0.2/40 ctx=null out=null"
+        },
+        {
+          "modelId": "anthropic-claude-mythos-5-2",
+          "verdict": "unverified",
+          "ours": "8/0.2/40 ctx=1000000 out=128000",
+          "doc": null
+        },
+        {
+          "modelId": "anthropic-claude-fable-5-1",
+          "verdict": "ok",
+          "ours": "10/0.25/50 ctx=1000000 out=128000",
+          "doc": "10/0.25/50 ctx=null out=null"
+        }
+      ]
+    },
+    {
+      "url": "https://ai.google.dev/gemini-api/docs/pricing",
+      "provider": "google",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "gemini-3.5-flash-lite",
+          "verdict": "unverified",
+          "ours": "0.3/0.025/2.5 ctx=1048576 out=65536",
+          "doc": null
+        },
+        {
+          "modelId": "nano-banana-3",
+          "verdict": "unverified",
+          "ours": "0.039 per_image",
+          "doc": null
+        },
+        {
+          "modelId": "gemini-omni-1.2-flash",
+          "verdict": "unverified",
+          "ours": "0.15 per_video_second",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-4-neon",
+          "verdict": "unverified",
+          "ours": "3/0.15/15 ctx=1048576 out=65536",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-4-carbon",
+          "verdict": "unverified",
+          "ours": "4/0.2/20 ctx=1048576 out=32768",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-4-hydrogen",
+          "verdict": "unverified",
+          "ours": "1.5/0.075/7.5 ctx=1048576 out=65536",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-4-argon",
+          "verdict": "unverified",
+          "ours": "4/0.2/20 ctx=1048576 out=32768",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-helium",
+          "verdict": "unverified",
+          "ours": "1.5/0.075/7.5 ctx=1048576 out=65536",
+          "doc": null
+        },
+        {
+          "modelId": "google-gemini-3.8-flash",
+          "verdict": "unverified",
+          "ours": "1.5/0.15/7.5 ctx=1048576 out=65536",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://ai.meta.com",
+      "provider": "meta",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "meta-muse-ember-1.1",
+          "verdict": "unverified",
+          "ours": "null/null/null ctx=1048576 out=524288",
+          "doc": null
+        },
+        {
+          "modelId": "meta-muse-wonder",
+          "verdict": "unverified",
+          "ours": "4/0.2/20 ctx=1048576 out=943718",
+          "doc": null
+        },
+        {
+          "modelId": "meta-muse-spark-1.3",
+          "verdict": "unverified",
+          "ours": "1.25/0.15/4.25 ctx=1048576 out=131072",
+          "doc": null
+        },
+        {
+          "modelId": "meta-muse-ember-1.0",
+          "verdict": "unverified",
+          "ours": "0.1/0.004/0.5 ctx=1048576 out=524288",
+          "doc": null
+        },
+        {
+          "modelId": "meta-muse-glimmer-1.5",
+          "verdict": "unverified",
+          "ours": "0.3/0.04/1.2 ctx=1048576 out=943718",
+          "doc": null
+        },
+        {
+          "modelId": "meta-muse-spark-open",
+          "verdict": "unverified",
+          "ours": "1.25/0.15/4.25 ctx=1048576 out=943718",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://docs.grok.com",
+      "provider": "x-ai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "x-ai-grok-4-7",
+          "verdict": "ok",
+          "ours": "2/0.5/6 ctx=500000 out=500000",
+          "doc": "2/null/6 ctx=500000 out=null"
+        }
+      ]
+    },
+    {
+      "url": "https://platform.moonshot.ai",
+      "provider": "moonshotai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "moonshotai-kimi-k3.1-pro",
+          "verdict": "mismatch",
+          "ours": "2/0.2/10 ctx=1048576 out=1048576",
+          "doc": "2/0.2/10 ctx=1000000 out=null"
+        }
+      ]
+    },
+    {
+      "url": "https://api-docs.deepseek.com/quick_start/pricing",
+      "provider": "deepseek",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "deepseek-v4.1-flash",
+          "verdict": "unverified",
+          "ours": "0.3/0.06/1.2 ctx=1048576 out=943718",
+          "doc": "0.3/0.006/1.2 ctx=1048576 out=393216"
+        },
+        {
+          "modelId": "deepseek-deepseek-v4-pro",
+          "verdict": "mismatch",
+          "ours": "0.66/0.022/1.98 ctx=1048576 out=393216",
+          "doc": "1.32/0.044/3.96 ctx=1048576 out=393216"
+        },
+        {
+          "modelId": "deepseek-deepseek-v4-flash",
+          "verdict": "unverified",
+          "ours": "0.15/0.003/0.6 ctx=1048576 out=393216",
+          "doc": "0.3/0.006/1.2 ctx=1048576 out=393216"
+        }
+      ]
+    },
+    {
+      "url": "https://qwen.ai",
+      "provider": "qwen",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "qwen3.8-flash",
+          "verdict": "unverified",
+          "ours": "0.113/0.014/0.382 ctx=1000000 out=131072",
+          "doc": null
+        },
+        {
+          "modelId": "qwen-qwen3.8-max-0902",
+          "verdict": "unverified",
+          "ours": "2/0.25/6 ctx=1000000 out=131072",
+          "doc": null
+        },
+        {
+          "modelId": "qwen-qwen4-max",
+          "verdict": "unverified",
+          "ours": "1.413/0.071/4.24 ctx=1000000 out=262144",
+          "doc": null
+        },
+        {
+          "modelId": "qwen-qwen4-35b-a3b",
+          "verdict": "unverified",
+          "ours": "0.06/0.003/0.36 ctx=1000000 out=262144",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://docs.z.ai",
+      "provider": "z-ai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "glm-5.3-flash",
+          "verdict": "unverified",
+          "ours": "0.15/0.04/0.5 ctx=1048576 out=943718",
+          "doc": null
+        },
+        {
+          "modelId": "glm-5.4-economy",
+          "verdict": "unverified",
+          "ours": "1.05/0.25/3.3 ctx=262144 out=65536",
+          "doc": null
+        },
+        {
+          "modelId": "z-ai-glm-5.4",
+          "verdict": "unverified",
+          "ours": "1.4/0.26/4.4 ctx=1000000 out=131072",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://platform.minimax.io/docs/pricing/overview",
+      "provider": "minimax",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "minimax-m4",
+          "verdict": "mismatch",
+          "ours": "0.8/0.16/3.1 ctx=1000000 out=524288",
+          "doc": "0.8/0.05/3.1 ctx=null out=null"
+        }
+      ]
+    },
+    {
+      "url": "https://cohere.com/pricing",
+      "provider": "cohere",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "cohere-transcribe-2.0",
+          "verdict": "unverified",
+          "ours": "0.006 per_audio_minute",
+          "doc": null
+        },
+        {
+          "modelId": "cohere-transcribe-nano",
+          "verdict": "unverified",
+          "ours": "0.002 per_audio_minute",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://docs.cohere.com",
+      "provider": "cohere",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "cohere-transcribe-2.0",
+          "verdict": "unverified",
+          "ours": "0.006 per_audio_minute",
+          "doc": null
+        },
+        {
+          "modelId": "cohere-transcribe-nano",
+          "verdict": "unverified",
+          "ours": "0.002 per_audio_minute",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://mistral.ai/pricing",
+      "provider": "mistralai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "mistralai-mistral-5-flash",
+          "verdict": "unverified",
+          "ours": "0.21/0.025/0.6 ctx=1048576 out=256000",
+          "doc": null
+        },
+        {
+          "modelId": "mistralai-mistral-large-4",
+          "verdict": "unverified",
+          "ours": "0.7/0.07/2.1 ctx=1048576 out=262144",
+          "doc": null
+        },
+        {
+          "modelId": "mistralai-mistral-5-nano",
+          "verdict": "unverified",
+          "ours": "0.105/0.0125/0.3 ctx=1048576 out=256000",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://docs.mistral.ai",
+      "provider": "mistralai",
+      "ok": true,
+      "checked": [
+        {
+          "modelId": "mistralai-mistral-5-flash",
+          "verdict": "unverified",
+          "ours": "0.21/0.025/0.6 ctx=1048576 out=256000",
+          "doc": null
+        },
+        {
+          "modelId": "mistralai-mistral-large-4",
+          "verdict": "unverified",
+          "ours": "0.7/0.07/2.1 ctx=1048576 out=262144",
+          "doc": null
+        },
+        {
+          "modelId": "mistralai-mistral-5-nano",
+          "verdict": "unverified",
+          "ours": "0.105/0.0125/0.3 ctx=1048576 out=256000",
+          "doc": null
+        }
+      ]
+    }
+  ],
+  "planDocCoverage": [
+    {
+      "url": "https://chatgpt.com/pricing",
+      "vendor": "openai",
+      "ok": true,
+      "checked": [
+        {
+          "planId": "chatgpt-free",
+          "verdict": "unverified",
+          "ours": "$0/mo annual=$null overage=hard-cap status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-go",
+          "verdict": "unverified",
+          "ours": "$8/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-plus",
+          "verdict": "unverified",
+          "ours": "$20/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-pro-100",
+          "verdict": "unverified",
+          "ours": "$100/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-pro-200",
+          "verdict": "unverified",
+          "ours": "$200/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-pro-500",
+          "verdict": "unverified",
+          "ours": "$500/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "url": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+      "vendor": "openai",
+      "ok": true,
+      "checked": [
+        {
+          "planId": "chatgpt-free",
+          "verdict": "unverified",
+          "ours": "$0/mo annual=$null overage=hard-cap status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-go",
+          "verdict": "unverified",
+          "ours": "$8/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-plus",
+          "verdict": "unverified",
+          "ours": "$20/mo annual=$null overage=topup-credits status=active",
+          "doc": null
+        },
+        {
+          "planId": "chatgpt-pro-100",
+          "verdict": "mismatch",
+          "ours": "$100/mo annual=$null overage=topup-credits status=active",
+          "doc": "$100/mo annual=$null overage=topup-credits retired=false"
+        },
+        {
+          "planId": "chatgpt-pro-200",
+          "verdict": "mismatch",
+          "ours": "$200/mo annual=$null overage=topup-credits status=active",
+          "doc": "$200/mo annual=$null overage=topup-credits retired=false"
+        },
+        {
+          "planId": "chatgpt-pro-500",
+          "verdict": "mismatch",
+          "ours": "$500/mo annual=$null overage=topup-credits status=active",
+          "doc": "$500/mo annual=$null overage=topup-credits retired=false"
+        }
+      ]
+    },
+    {
+      "url": "https://www.anthropic.com/pricing",
+      "vendor": "anthropic",
+      "ok": true,
+      "checked": [
+        {
+          "planId": "claude-free",
+          "verdict": "ok",
+          "ours": "$0/mo annual=$null overage=hard-cap status=active",
+          "doc": "$0/mo annual=$null overage=hard-cap retired=false"
+        },
+        {
+          "planId": "claude-pro",
+          "verdict": "mismatch",
+          "ours": "$20/mo annual=$17 overage=topup-credits status=active",
+          "doc": "$20/mo annual=$17 overage=topup-credits retired=false"
+        },
+        {
+          "planId": "claude-max",
+          "verdict": "ok",
+          "ours": "$100/mo annual=$null overage=topup-credits status=active",
+          "doc": "$100/mo annual=$null overage=topup-credits retired=false"
+        },
+        {
+          "planId": "claude-ultra",
+          "verdict": "mismatch",
+          "ours": "$200/mo annual=$null overage=topup-credits status=active",
+          "doc": "$200/mo annual=$null overage=topup-credits retired=false"
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/features/copilot/plans",
+      "vendor": "github",
+      "ok": true,
+      "checked": [
+        {
+          "planId": "copilot-free",
+          "verdict": "ok",
+          "ours": "$0/mo annual=$null overage=hard-cap status=active",
+          "doc": "$0/mo annual=$null overage=hard-cap retired=false"
+        },
+        {
+          "planId": "copilot-pro",
+          "verdict": "ok",
+          "ours": "$10/mo annual=$null overage=topup-credits status=active",
+          "doc": "$10/mo annual=$null overage=topup-credits retired=false"
+        },
+        {
+          "planId": "copilot-pro-plus",
+          "verdict": "mismatch",
+          "ours": "$39/mo annual=$null overage=topup-credits status=active",
+          "doc": "$39/mo annual=$null overage=topup-credits retired=false"
+        },
+        {
+          "planId": "copilot-max",
+          "verdict": "mismatch",
+          "ours": "$100/mo annual=$null overage=topup-credits status=active",
+          "doc": "$100/mo annual=$null overage=topup-credits retired=false"
+        }
+      ]
+    },
+    {
+      "url": "https://grok.com/pricing",
+      "vendor": "x-ai",
+      "ok": true,
+      "checked": [
+        {
+          "planId": "grok-free",
+          "verdict": "mismatch",
+          "ours": "$0/mo annual=$null overage=hard-cap status=active",
+          "doc": "$0/mo annual=$null overage=null retired=false"
+        },
+        {
+          "planId": "grok-plus",
+          "verdict": "ok",
+          "ours": "$8/mo annual=$null overage=unknown status=active",
+          "doc": "$8/mo annual=$null overage=null retired=false"
+        },
+        {
+          "planId": "grok-premium",
+          "verdict": "mismatch",
+          "ours": "$30/mo annual=$null overage=unknown status=active",
+          "doc": "$30/mo annual=$null overage=null retired=false"
+        },
+        {
+          "planId": "grok-super",
+          "verdict": "mismatch",
+          "ours": "$100/mo annual=$null overage=unknown status=active",
+          "doc": "$100/mo annual=$null overage=null retired=false"
+        },
+        {
+          "planId": "grok-ultra",
+          "verdict": "mismatch",
+          "ours": "$200/mo annual=$null overage=unknown status=active",
+          "doc": "$200/mo annual=$null overage=null retired=false"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "modelId": "meta-muse-ember-1.1",
+      "name": "Meta Muse Ember 1.1",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "glm-5.3-flash",
+      "name": "GLM 5.3 Flash",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "glm-5.4-economy",
+      "name": "GLM 5.4 Economy",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "qwen3.8-flash",
+      "name": "Qwen3.8 Flash",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "minimax-m4",
+      "name": "MiniMax M4",
+      "foundIn": [
+        "https://platform.minimax.io/docs/pricing/overview"
+      ],
+      "mismatches": [
+        {
+          "field": "cachedInputPer1M",
+          "ours": 0.16,
+          "doc": 0.05
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "modelId": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash-Lite",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "cohere-transcribe-2.0",
+      "name": "Cohere Transcribe 2.0",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "cohere-transcribe-nano",
+      "name": "Cohere Transcribe Nano",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "nano-banana-3",
+      "name": "Nano Banana 3",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "gemini-omni-1.2-flash",
+      "name": "Gemini Omni 1.2 Flash",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-luna",
+      "name": "OpenAI: GPT-6 Luna",
+      "foundIn": [
+        "https://platform.openai.com/docs/pricing",
+        "https://platform.openai.com/docs/models"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "openai-gpt-5-6-sol",
+      "name": "OpenAI: GPT-5.6 Sol",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-3-astra",
+      "name": "OpenAI: GPT-6.3 Astra",
+      "foundIn": [
+        "https://platform.openai.com/docs/pricing",
+        "https://platform.openai.com/docs/models"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "openai-gpt-6-2-sol",
+      "name": "OpenAI: GPT-6.2 Sol",
+      "foundIn": [
+        "https://platform.openai.com/docs/pricing",
+        "https://platform.openai.com/docs/models"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "openai-gpt-6-1-terra",
+      "name": "OpenAI: GPT-6.1 Terra",
+      "foundIn": [
+        "https://platform.openai.com/docs/pricing",
+        "https://platform.openai.com/docs/models"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "openai-gpt-6-2-astra-pro",
+      "name": "OpenAI: GPT-6.2 Astra Pro",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-2-sol-pro",
+      "name": "OpenAI: GPT-6.2 Sol Pro",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-2-astra",
+      "name": "OpenAI: GPT-6.2 Astra",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-1-sol-pro",
+      "name": "OpenAI: GPT-6.1 Sol Pro",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "anthropic-claude-sonnet-5-5",
+      "name": "Anthropic: Claude Sonnet 5.5",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "anthropic-claude-haiku-5-5",
+      "name": "Anthropic: Claude Haiku 5.5",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "anthropic-claude-opus-5-5",
+      "name": "Anthropic: Claude Opus 5.5",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "anthropic-claude-fable-5-2",
+      "name": "Anthropic: Claude Fable 5.2",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "anthropic-claude-mythos-5-2",
+      "name": "Anthropic: Claude Mythos 5.2",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "x-ai-grok-4-7",
+      "name": "SpaceXSI: Grok 4.7",
+      "foundIn": [
+        "https://docs.grok.com"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "google-gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "google-gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "google-gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "google-gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "mistralai-mistral-5-flash",
+      "name": "Mistral 5 Flash Preview",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "meta-muse-wonder",
+      "name": "Muse Wonder",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "z-ai-glm-5.4",
+      "name": "GLM-5.4",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "qwen-qwen3.8-max-0902",
+      "name": "Qwen3.8 Max (0902)",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "deepseek-deepseek-v4-pro",
+      "name": "DeepSeek V4 Pro 0813",
+      "foundIn": [
+        "https://api-docs.deepseek.com/quick_start/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "inputPer1M",
+          "ours": 0.66,
+          "doc": 1.32
+        },
+        {
+          "field": "outputPer1M",
+          "ours": 1.98,
+          "doc": 3.96
+        },
+        {
+          "field": "cachedInputPer1M",
+          "ours": 0.022,
+          "doc": 0.044
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "modelId": "openai-gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-sol",
+      "name": "GPT-6 Sol",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "openai-gpt-6-astra",
+      "name": "GPT-6 Astra",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "anthropic-claude-fable-5-1",
+      "name": "Claude Fable 5.1",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "modelId": "google-gemini-helium",
+      "name": "Gemini Helium",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "google-gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "deepseek-deepseek-v4-flash",
+      "name": "DeepSeek V4 Flash 0731",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "qwen-qwen4-max",
+      "name": "Qwen4-Max",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "qwen-qwen4-35b-a3b",
+      "name": "Qwen4-35B-A3B",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "meta-muse-spark-1.3",
+      "name": "Muse Spark 1.3",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "meta-muse-ember-1.0",
+      "name": "Muse Ember",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "mistralai-mistral-large-4",
+      "name": "Mistral Large 4 Preview",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "mistralai-mistral-5-nano",
+      "name": "Mistral 5 Nano",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "moonshotai-kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "foundIn": [
+        "https://platform.moonshot.ai"
+      ],
+      "mismatches": [
+        {
+          "field": "contextWindow",
+          "ours": 1048576,
+          "doc": 1000000
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "modelId": "meta-muse-glimmer-1.5",
+      "name": "Muse Glimmer 1.5",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "modelId": "meta-muse-spark-open",
+      "name": "Muse Spark Open",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    }
+  ],
+  "planResults": [
+    {
+      "planId": "chatgpt-free",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Free",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "planId": "chatgpt-go",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Go",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "planId": "chatgpt-plus",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Plus",
+      "foundIn": [],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "not-found"
+    },
+    {
+      "planId": "chatgpt-pro-100",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Pro 100",
+      "foundIn": [
+        "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "Weekly shared ChatGPT·Codex allowance, no 5-hour limit · Ultrafast not included",
+          "doc": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; lowest of the three Pro tiers); Ultrafast not included; Instant text chats unlimited"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "chatgpt-pro-200",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Pro 200",
+      "foundIn": [
+        "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "Weekly allowance higher than Pro 100 · Ultrafast GPT-6.2 Sol Work",
+          "doc": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; more than Pro 100); Ultrafast for GPT-6.2 Sol Work only; Instant text chats unlimited"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "chatgpt-pro-500",
+      "vendor": "OpenAI",
+      "name": "ChatGPT Pro 500",
+      "foundIn": [
+        "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "Highest weekly allowance · Ultrafast on up to 4 models · Skydive Fastest included",
+          "doc": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; highest of the three Pro tiers); Ultrafast for GPT-6.2 Sol Work and up to 3 additional models; Instant text chats unlimited"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "claude-free",
+      "vendor": "Anthropic",
+      "name": "Claude Free",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "planId": "claude-pro",
+      "vendor": "Anthropic",
+      "name": "Claude Pro",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "More usage than Free every 5 hours and every week · Claude Code · Fable paid with usage credits",
+          "doc": "More usage than Free every 5 hours and every week (at least 5x Free per 5-hour session) · Claude Code · Fable paid with usage credits"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "claude-max",
+      "vendor": "Anthropic",
+      "name": "Claude Max",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "planId": "claude-ultra",
+      "vendor": "Anthropic",
+      "name": "Claude Ultra",
+      "foundIn": [
+        "https://www.anthropic.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "No 5-hour limit (verified accounts) · 10x Pro usage every week · $200/mo API credits",
+          "doc": "No 5-hour limit (verified accounts) · 10x Pro usage every week · Fable up to half weekly limit · $200/mo API credits"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "copilot-free",
+      "vendor": "GitHub",
+      "name": "GitHub Copilot Free",
+      "foundIn": [
+        "https://github.com/features/copilot/plans"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "planId": "copilot-pro",
+      "vendor": "GitHub",
+      "name": "GitHub Copilot Pro",
+      "foundIn": [
+        "https://github.com/features/copilot/plans"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "planId": "copilot-pro-plus",
+      "vendor": "GitHub",
+      "name": "GitHub Copilot Pro+",
+      "foundIn": [
+        "https://github.com/features/copilot/plans"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · premium models incl. Opus",
+          "doc": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · unlimited completions · premium models incl. Opus · Copilot Fusion Standard, High, and Max"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "copilot-max",
+      "vendor": "GitHub",
+      "name": "GitHub Copilot Max",
+      "foundIn": [
+        "https://github.com/features/copilot/plans"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · Fusion High/Max",
+          "doc": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · unlimited completions · Copilot Fusion Standard, High, and Max"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "grok-free",
+      "vendor": "xAI",
+      "name": "Grok Free",
+      "foundIn": [
+        "https://grok.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "Limited chat requests · limited Grok Build agent requests",
+          "doc": "Limited AI usage · Limited Chat requests · Limited Grok Build agent requests"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "grok-plus",
+      "vendor": "xAI",
+      "name": "Grok Plus",
+      "foundIn": [
+        "https://grok.com/pricing"
+      ],
+      "mismatches": [],
+      "conflicts": [],
+      "verdict": "ok"
+    },
+    {
+      "planId": "grok-premium",
+      "vendor": "xAI",
+      "name": "Grok Premium",
+      "foundIn": [
+        "https://grok.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "4x usage vs Plus · Grok Bot · latest Grok models · image/video generation · code & app hosting",
+          "doc": "4x more usage compared to Plus · Grok Bot · Latest Grok models · AI images & videos · Code & app hosting"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "grok-super",
+      "vendor": "xAI",
+      "name": "Grok Super",
+      "foundIn": [
+        "https://grok.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "15x usage vs Plus · higher usage limits · early access · faster responses at peak",
+          "doc": "15x more usage compared to Plus · Higher usage limits · Early access to new features · Faster responses at peak times"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    },
+    {
+      "planId": "grok-ultra",
+      "vendor": "xAI",
+      "name": "Grok Ultra",
+      "foundIn": [
+        "https://grok.com/pricing"
+      ],
+      "mismatches": [
+        {
+          "field": "quotaSummary",
+          "ours": "50x usage vs Plus · highest usage limits · ad-free X · team of experts",
+          "doc": "50x more usage compared to Plus · Highest usage limits · Earliest access to new features · Priority access at peak times · Team of experts"
+        }
+      ],
+      "conflicts": [],
+      "verdict": "mismatch"
+    }
+  ],
+  "summary": {
+    "total": 51,
+    "ok": 10,
+    "mismatch": 3,
+    "conflict": 0,
+    "notFound": 38
+  },
+  "planSummary": {
+    "total": 19,
+    "ok": 5,
+    "mismatch": 11,
+    "conflict": 0,
+    "notFound": 3
+  }
+}
