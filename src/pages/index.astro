@@ -5,6 +5,8 @@ import {
   getVerifiedModels,
   getVerifiedBriefings,
   getPlanKpis,
+  getModelProvenanceSummary,
+  getFreshnessSummary,
   getTaskPresets,
 } from '../lib/data';
 import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
@@ -22,6 +24,7 @@ const models = getVerifiedModels();
 const briefings = getVerifiedBriefings();
 const presets = getTaskPresets();
 const kpis = getPlanKpis(plans);
+const provenance = getModelProvenanceSummary(models);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
@@ -91,11 +94,7 @@ const heroPick = topValueModel
         metricSuffix: '',
       };
 
-const latestVerifiedAt =
-  [...plans, ...models]
-    .map((r) => r.lastVerifiedAt)
-    .sort()
-    .at(-1) ?? new Date().toISOString();
+const freshness = getFreshnessSummary(plans, models);
 const recentBriefings = briefings.slice(0, 3);
 
 const tierBands = [
@@ -116,11 +115,29 @@ const tierBands = [
       <div class="lg:col-span-7 flex flex-col gap-5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
-            1ST-PARTY PRICING LEDGER · 매일 00:00 UTC 자동 확인
+            PRICING PROVENANCE LEDGER · 매일 00:00 UTC 자동 동기화
           </span>
           <span class="tnum text-xs text-ink-variant">
-            · {formatUtcTimestamp(latestVerifiedAt)}
+            · 최근 검증 {formatUtcTimestamp(freshness.latestVerifiedAt)}
           </span>
+          {freshness.staleCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+            >
+              7일+ 경과 {freshness.staleCount}건
+            </a>
+          )}
+          {freshness.cautionCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
+            >
+              주의 · 미검증 {freshness.cautionCount}건
+            </a>
+          )}
         </div>
         <h1
           id="hero-title"
@@ -153,10 +170,19 @@ const tierBands = [
       <div class="lg:col-span-5 surface-frame p-6 flex flex-col gap-5">
         <div class="grid grid-cols-2 gap-4 pb-5 border-b border-hairline">
           <div class="flex flex-col gap-1">
-            <span class="ledger-label">활성 검증 모델</span>
+            <span class="ledger-label">활성 모델 · 출처 현황</span>
             <div class="flex items-baseline gap-1.5">
               <span class="kpi-value text-carbon">{activeModels.length}</span>
               <span class="text-xs text-ink-variant">/ 전체 {models.length}개</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 pt-0.5 tnum text-micro text-ink-variant">
+              <span>1차 {provenance['first-party-doc']}</span>
+              <span>·</span>
+              <span>복수 {provenance['multi-catalog']}</span>
+              <span>·</span>
+              <span>단일 {provenance['single-catalog']}</span>
+              <span>·</span>
+              <span>시드 {provenance['static-seed']}</span>
             </div>
           </div>
           <div class="flex flex-col gap-1 border-l border-hairline pl-4">
@@ -283,7 +309,7 @@ const tierBands = [
             최근 자동 검증 브리핑
           </h2>
           <p class="text-sm text-ink-variant">
-            1차 공식 가격표 변동 사항을 자동으로 감지해 요약합니다.
+            공식 문서 및 API 카탈로그 단가·요금제 변동 사항을 자동으로 감지해 요약합니다.
           </p>
         </div>
         <a

@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { getVerifiedPlans, getPlanKpis } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getModelProvenanceSummary, getFreshnessSummary } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
 
 interface Props {
@@ -11,12 +11,15 @@ interface Props {
 
 const {
   title,
-  description = 'AI 모델 작업 1회당 가성비(Cost per Task)와 구독 요금제를 1차 공식 출처 기준으로 비교·자동 추적하는 원장 디렉토리',
+  description = 'AI 모델 작업 1회당 가성비(Cost per Task)와 구독 요금제를 단가 출처 티어와 함께 투명하게 비교·추적하는 원장 디렉토리',
   currentPath,
 } = Astro.props;
 
 const plans = getVerifiedPlans();
-const kpis = getPlanKpis(plans);
+const models = getVerifiedModels();
+const provenance = getModelProvenanceSummary(models);
+const catalogCount = provenance['multi-catalog'] + provenance['single-catalog'];
+const freshness = getFreshnessSummary(plans, models);
 
 const navItems = [
   { href: '/', label: '작업별 모델' },
@@ -101,8 +104,11 @@ function isActive(href: string) {
             <span class="whitespace-nowrap text-sm sm:text-base font-semibold tracking-[-0.02em] text-carbon">
               ValueRate <span class="text-primary">AI</span>
             </span>
-            <span class="hidden lg:inline-flex items-center gap-1 rounded-tag bg-accent-tint px-2 py-0.5 tnum text-micro font-medium tracking-wider uppercase text-accent-ink">
-              1ST-PARTY VERIFIED
+            <span
+              class="hidden lg:inline-flex items-center gap-1 rounded-tag border border-hairline bg-stone-low px-2 py-0.5 tnum text-micro font-medium text-ink-variant"
+              title={`모델 단가 출처 현황 — 1차 문서 검증 ${provenance['first-party-doc']} · 복수 카탈로그 ${provenance['multi-catalog']} · 단일 카탈로그 ${provenance['single-catalog']} · 정적 시드 ${provenance['static-seed']}`}
+            >
+              1차 검증 {provenance['first-party-doc']}/{provenance.total} · 카탈로그 {catalogCount}
             </span>
           </a>
         </div>
@@ -179,17 +185,35 @@ function isActive(href: string) {
           <div class="flex items-center gap-2">
             <span class="inline-block h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
             <span class="tnum text-xs font-medium uppercase tracking-wider text-carbon">
-              ValueRate AI · yunyun.page · 1st-Party Verified Ledger
+              ValueRate AI · yunyun.page · Pricing Provenance Ledger
             </span>
           </div>
           <p class="text-xs text-ink-variant max-w-2xl leading-relaxed">
-            2차 블로그·리뷰를 배제하고 제조사 공식 API·공식 문서 화이트리스트만 일일 검증합니다. 미확인 수치는 추측 없이 미공개로 표기합니다 (데이터 기준 <code class="tnum">null</code> 처리).
+            모든 모델에 실제 단가 출처 티어(1차 문서 검증 {provenance['first-party-doc']} · 복수 카탈로그 {provenance['multi-catalog']} · 단일 카탈로그 {provenance['single-catalog']} · 정적 시드 {provenance['static-seed']})와 검증 시각을 투명하게 표기합니다. 미확인 수치는 추측 없이 미공개로 표기합니다 (데이터 기준 <code class="tnum">null</code> 처리).
           </p>
         </div>
-        <div class="flex flex-wrap items-center gap-3 tnum text-xs text-ink-variant">
+        <div class="flex flex-wrap items-center gap-2.5 tnum text-xs text-ink-variant">
           <span class="rounded-tag bg-stone-low border border-hairline px-2.5 py-1">
-            마지막 검증: {formatUtcTimestamp(kpis.latestVerifiedAt)}
+            최근 검증: {formatUtcTimestamp(freshness.latestVerifiedAt)}
           </span>
+          {freshness.staleCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+            >
+              7일+ 경과 {freshness.staleCount}건
+            </a>
+          )}
+          {freshness.cautionCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
+            >
+              주의 · 미검증 {freshness.cautionCount}건
+            </a>
+          )}
           <a
             href="/briefings"
             class="rounded-btn bg-accent-tint text-accent-ink font-semibold px-3 py-1 hover:bg-accent hover:text-paper transition-colors"
