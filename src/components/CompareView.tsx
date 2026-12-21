@@ -476,7 +476,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                         type="button"
                         aria-label={`${item.name} 비교에서 제거`}
                         onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-tag border border-hairline bg-paper text-ink-variant hover:text-carbon hover:bg-stone-low"
+                        className="vr-icon-btn h-6 w-6 rounded-tag text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>

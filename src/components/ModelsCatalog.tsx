@@ -190,7 +190,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               ariaLabel="모델 카탈로그 검색"
               className="w-full sm:w-60"
             />
-            <div className="inline-flex self-start sm:self-auto rounded-btn border border-hairline bg-stone-low p-0.5 shrink-0">
+            <div className="inline-flex self-start sm:self-auto rounded-btn border border-control-border bg-stone-low p-0.5 shrink-0">
               <button
                 type="button"
                 aria-pressed={viewMode === 'cards'}
@@ -239,7 +239,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="min-context-select"
               value={minContext}
               onChange={(e) => setMinContext(Number(e.target.value))}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-1.5 tnum text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-1.5 tnum text-xs focus:border-primary"
             >
               <option value={0}>제한 없음 (전체)</option>
               <option value={131072}>128K 토큰 이상</option>
@@ -253,7 +253,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="preset-select"
               value={presetId}
               onChange={(e) => setPresetId(e.target.value)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
               {presets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -271,7 +271,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="model-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
               <option value="value-desc">종합 가성비 높은순 (0–100)</option>
               <option value="intelligence-desc">성능 점수 높은순 (Epoch AI)</option>

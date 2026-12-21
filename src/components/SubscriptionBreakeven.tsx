@@ -303,7 +303,7 @@ export function SubscriptionBreakeven({
               id="breakeven-plan"
               value={comparePlanId || defaultPlan.id}
               onChange={(e) => setComparePlanId(e.target.value)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2.5 text-sm text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-2.5 text-sm focus:border-primary"
             >
               {paidPlans.map((plan) => {
                 const resolved = resolvePlanBaseMonthlyPrice(plan, billingPeriod);
