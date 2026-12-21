@@ -2013,7 +2013,6 @@ async function runTier2Plans(
     return { extractions, fingerprintChanged };
   }
 
-  const pageMap = new Map(changedPages.map((p) => [p.url, p]));
   const plansByUrl = new Map<string, Plan[]>();
   for (const p of changedPages) {
     plansByUrl.set(
@@ -2021,57 +2020,54 @@ async function runTier2Plans(
       plans.filter((pl) => pl.sourceUrls.includes(p.url))
     );
   }
-  const buildBatchPrompt = (pages: Array<{ url: string; text: string }>) =>
-    [
-      'You extract per-plan subscription pricing facts from official provider pricing pages.',
+  const buildPlanPagePrompt = (
+    page: { url: string; text: string },
+    targetPlans: Plan[]
+  ) => {
+    const planList = targetPlans
+      .map(
+        (pl) =>
+          `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
+      )
+      .join('\n');
+    return [
+      'You extract per-plan subscription pricing facts from an official provider pricing page.',
       'Return ONLY JSON matching this shape:',
       '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
       'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
-      ...pages.map((p) => {
-        const targetPlans = plansByUrl.get(p.url) ?? [];
-        const planList = targetPlans
-          .map(
-            (pl) =>
-              `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
-          )
-          .join('\n');
-        return `--- URL: ${p.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${p.text.slice(0, 14000)}`;
-      }),
+      `--- URL: ${page.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${page.text.slice(0, 14000)}`,
     ].join('\n\n');
+  };
 
-  const processBatch = (
+  const processPageResults = (
     results: z.infer<typeof BatchPlanDocExtractionSchema>['results'],
-    targetPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }>
-  ): Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> => {
-    const failedUrlSet = new Set<string>();
-    const seenUrls = new Set<string>();
-    const invalidUrls = new Set<string>();
+    page: { url: string; text: string; pendingFingerprint: SourceFingerprint },
+    targetPlans: Plan[]
+  ): boolean => {
+    let seen = false;
+    let hasInvalid = false;
 
     for (const item of results) {
-      const page = pageMap.get(item.url);
-      if (!page) continue;
-      const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
+      if (item.url !== page.url) continue;
+      const targetPlan = targetPlans.find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
-      seenUrls.add(item.url);
-      const expectedPrices: number[] = [];
-      if (item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd) {
-        expectedPrices.push(item.monthlyPriceUsd);
-      }
-      if (
-        item.annualMonthlyPriceUsd !== null &&
-        item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
-      ) {
-        expectedPrices.push(item.annualMonthlyPriceUsd);
-      }
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote, expectedPrices);
+      seen = true;
+      const expectedValues = [
+        item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd
+          ? item.monthlyPriceUsd
+          : null,
+        item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
+          ? item.annualMonthlyPriceUsd
+          : null,
+      ];
+      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote, expectedValues);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
         item.quotaSummary !== null ||
         item.isDeprecatedOrRetired;
       if (hasAnyValue && !quoteVerified) {
-        invalidUrls.add(item.url);
-        failedUrlSet.add(item.url);
+        hasInvalid = true;
       } else {
         extractions.set(item.planId, {
           url: item.url,
@@ -2085,39 +2081,38 @@ async function runTier2Plans(
         });
       }
     }
-    for (const page of targetPages) {
-      if (!seenUrls.has(page.url)) {
-        failedUrlSet.add(page.url);
-      } else if (!invalidUrls.has(page.url)) {
-        fingerprints[page.url] = page.pendingFingerprint;
-        fingerprintChanged = true;
-      }
+
+    if (seen && !hasInvalid) {
+      fingerprints[page.url] = page.pendingFingerprint;
+      fingerprintChanged = true;
+      return true;
     }
-    return targetPages.filter((p) => failedUrlSet.has(p.url));
+    return false;
   };
 
-  const flRes = await geminiClient.generateJson('fl', buildBatchPrompt(changedPages), BatchPlanDocExtractionSchema);
-  let retryPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
-  if (!flRes.ok) {
-    notes.push(`Tier2 FL 묶음 추출 실패 — 미들급 폴백 재시도 (${flRes.error})`);
-    retryPages = changedPages;
-  } else {
-    retryPages = processBatch(flRes.data.results, changedPages);
-  }
-
-  if (retryPages.length > 0) {
-    const midRes = await geminiClient.generateJson('mid', buildBatchPrompt(retryPages), BatchPlanDocExtractionSchema);
-    if (!midRes.ok) {
-      // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
-      failures.push({
-        source: 'tier2-llm',
-        url: retryPages.map((p) => p.url).join(','),
-        error: midRes.error,
-      });
+  for (const page of changedPages) {
+    const targetPlans = plansByUrl.get(page.url) ?? [];
+    const prompt = buildPlanPagePrompt(page, targetPlans);
+    const flRes = await geminiClient.generateJson('fl', prompt, BatchPlanDocExtractionSchema);
+    let needsMidRetry = false;
+    if (!flRes.ok) {
+      notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flRes.error})`);
+      needsMidRetry = true;
     } else {
-      const stillFailed = processBatch(midRes.data.results, retryPages);
-      for (const f of stillFailed) {
-        notes.push(`Tier2 근거 인용 미검증으로 폐기: ${f.url}`);
+      needsMidRetry = !processPageResults(flRes.data.results, page, targetPlans);
+    }
+
+    if (needsMidRetry) {
+      const midRes = await geminiClient.generateJson('mid', prompt, BatchPlanDocExtractionSchema);
+      if (!midRes.ok) {
+        // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
+        failures.push({
+          source: 'tier2-llm',
+          url: page.url,
+          error: midRes.error,
+        });
+      } else if (!processPageResults(midRes.data.results, page, targetPlans)) {
+        notes.push(`Tier2 근거 인용 미검증으로 폐기: ${page.url}`);
       }
     }
   }

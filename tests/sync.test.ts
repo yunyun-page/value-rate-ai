@@ -131,6 +131,51 @@ describe('evidence quote verification', () => {
     assert.equal(verifyEvidenceQuote(source, 'input is completely free for all users forever'), false);
     assert.equal(normalizeEvidenceText('A&amp;B&#160;C'), 'a b c');
   });
+
+  it('rejects 1-character quotes, short quotes, and repeated-token quotes', () => {
+    const source = 'Official subscription pricing page for Standard Plan at $20 per month.';
+    assert.equal(verifyEvidenceQuote(source, 'a'), false);
+    assert.equal(verifyEvidenceQuote(source, '$'), false);
+    assert.equal(verifyEvidenceQuote(source, '$20 per mo'), false);
+    assert.equal(verifyEvidenceQuote('Standard $20 $20 $20 $20', '$20 $20 $20 $20'), false);
+    assert.equal(verifyEvidenceQuote(source, 'Standard Plan at $20 per month.'), true);
+  });
+
+  it('enforces numeric-value grounding when expectedValues are provided', () => {
+    const source =
+      'Official subscription pricing page for Standard Plan at $20.00 per month with 128K context window and 1M token limit.';
+    assert.equal(
+      verifyEvidenceQuote(source, 'Standard Plan at $20.00 per month', [20]),
+      true
+    );
+    assert.equal(
+      verifyEvidenceQuote(source, 'Standard Plan at $20.00 per month', [24]),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(source, 'with 128K context window and 1M token limit', [128000, 1000000]),
+      true
+    );
+    // Reject partial numeric substring matches ($200 != 20, 1M != 1)
+    const enterpriseSource = 'Enterprise Plan costs $200 per month for 1M tokens.';
+    assert.equal(
+      verifyEvidenceQuote(enterpriseSource, 'Enterprise Plan costs $200 per month', [20]),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(enterpriseSource, 'Enterprise Plan costs $200 per month for 1M tokens', [1]),
+      false
+    );
+    // Reject shingle prefix bypass with fabricated trailing price
+    assert.equal(
+      verifyEvidenceQuote(
+        source,
+        'Official subscription pricing page for Standard Plan at $24 per month',
+        [24]
+      ),
+      false
+    );
+  });
 });
 
 describe('Epoch AI benchmark parsing & strict matching', () => {
@@ -697,6 +742,192 @@ describe('dynamic 1st-party model ingestion rules', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it('rejects fabricated Tier 2 plan updates with trivial or mismatched-price quotes and isolates prompts per vendor URL', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-t2-harden-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const targetPlans = clone(plans).filter((p: { id: string }) =>
+        ['chatgpt-plus', 'copilot-pro'].includes(p.id)
+      );
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(targetPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const tier2Prompts: string[] = [];
+      let chatgptCallCount = 0;
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            tier2Prompts.push(prompt);
+            if (prompt.includes('https://chatgpt.com/pricing')) {
+              chatgptCallCount++;
+              // 1st attempt: 1-character quote bypass; 2nd attempt (Mid retry): quote containing only $20 for fabricated $24
+              return JSON.stringify({
+                results: [
+                  {
+                    url: 'https://chatgpt.com/pricing',
+                    planId: 'chatgpt-plus',
+                    monthlyPriceUsd: 24,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote:
+                      chatgptCallCount === 1
+                        ? 'a'
+                        : 'Official subscription pricing page for Standard Plan at $20 per month.',
+                  },
+                ],
+              });
+            }
+            if (prompt.includes('https://learn.chatgpt.com/docs/pricing')) {
+              return JSON.stringify({
+                results: [
+                  {
+                    url: 'https://learn.chatgpt.com/docs/pricing',
+                    planId: 'chatgpt-plus',
+                    monthlyPriceUsd: null,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: null,
+                  },
+                ],
+              });
+            }
+            if (prompt.includes('https://github.com/features/copilot/plans')) {
+              return JSON.stringify({
+                results: [
+                  {
+                    url: 'https://github.com/features/copilot/plans',
+                    planId: 'copilot-pro',
+                    monthlyPriceUsd: null,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: null,
+                  },
+                ],
+              });
+            }
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === 'https://chatgpt.com/pricing') {
+          return new Response(
+            '<html><body>Official subscription pricing page for Standard Plan at $20 per month.</body></html>',
+            { status: 200 }
+          );
+        }
+        if (url === 'https://github.com/features/copilot/plans') {
+          return new Response(
+            '<html><body>GitHub Copilot Pro is available for $10 per month.</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>Official documentation page.</body></html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      const savedPlans = PlansDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/plans.json'), 'utf-8'))
+      );
+      const savedChatgptPlus = savedPlans.find((p) => p.id === 'chatgpt-plus')!;
+      assert.equal(savedChatgptPlus.monthlyPriceUsd, 20);
+      assert.equal(report.updatedPlanIds.includes('chatgpt-plus'), false);
+
+      // Verify per-URL prompt isolation: no prompt ever contains two distinct vendor URLs
+      assert.ok(tier2Prompts.length >= 3);
+      for (const p of tier2Prompts) {
+        const urlSections = p.match(/--- URL: https?:\/\/[^\s]+ ---/g) ?? [];
+        assert.equal(urlSections.length, 1, `Expected exactly 1 URL section per Tier 2 prompt, got ${urlSections.length}`);
+        const hasOpenAi = p.includes('https://chatgpt.com/pricing') || p.includes('https://learn.chatgpt.com/docs/pricing');
+        const hasGithub = p.includes('https://github.com/features/copilot/plans');
+        assert.equal(hasOpenAi && hasGithub, false, 'Tier 2 prompt must never mix distinct vendor URLs');
+      }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects fabricated Tier 1 model pricing when extracted numbers are missing from evidenceQuote', async () => {
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const originalInput = seedModels[0].officialPricing.inputPer1M;
+    const targetUrl = seedModels[0].sourceUrls[0];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: seedModels[0].id,
+                inputPer1M: 9.99,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Gemini Flash Lite official pricing is $0.10 per 1M input tokens',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === targetUrl) {
+        return new Response(
+          '<html><body>Gemini Flash Lite official pricing is $0.10 per 1M input tokens</body></html>',
+          { status: 200 }
+        );
+      }
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!],
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outModels[0].officialPricing.inputPer1M, originalInput);
+    assert.equal(report.updatedModelIds.includes(seedModels[0].id), false);
   });
 });
 
