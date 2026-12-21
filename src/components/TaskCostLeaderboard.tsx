@@ -19,6 +19,8 @@ import {
   PROVENANCE_TIER_DESCRIPTIONS,
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
+import { Info } from 'lucide-react';
+import { InfoTooltip } from './InfoTooltip';
 import { ModelLogo } from './ModelLogo';
 import { PlanChip } from './PlanChip';
 import { EmptyState } from './EmptyState';
@@ -228,10 +230,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
             작업당 실제 API 비용과 Epoch AI 성능 벤치마크를 종합한 100점 만점 가성비 점수로 비교합니다.
           </p>
         </div>
-        <span
-          className="tnum text-xs text-ink-variant"
-          title={`프리셋 ${preset.label} — ${formatPresetScenario(preset)}`}
-        >
+        <span className="tnum text-xs text-ink-variant">
           기준 시나리오: {formatPresetScenario(preset)}
         </span>
       </div>
@@ -401,7 +400,6 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     <th scope="row" className="px-3 py-3.5 text-left font-medium text-carbon vr-th-model sm:max-w-[320px]">
                       <div className="flex items-center gap-2.5">
                         <span
-                          title={rank === null ? pendingReason ?? '평가 지표 미확인으로 순위 미산정' : undefined}
                           className={`tnum text-xs font-semibold w-5 shrink-0 text-center ${
                             rank === null
                               ? 'text-ink-variant'
@@ -410,7 +408,16 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                                 : 'text-carbon'
                           }`}
                         >
-                          {rank === null ? '—' : String(rank).padStart(2, '0')}
+                          {rank === null ? (
+                            <>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">
+                                {pendingReason ?? '평가 지표 미확인으로 순위 미산정'}
+                              </span>
+                            </>
+                          ) : (
+                            String(rank).padStart(2, '0')
+                          )}
                         </span>
                         <ModelLogo model={m} size="sm" boxed />
                         <div className="min-w-0 sm:max-w-[228px]">
@@ -426,29 +433,56 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                               </span>
                             )}
                             {isPareto && (
-                              <span className="vr-badge vr-badge--accent-solid text-xs py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
+                              <InfoTooltip
+                                content="동일 이하 비용 대비 최고 성능(파레토 최적)"
+                                ariaLabel={`${m.name} PARETO 최적 배지 설명`}
+                                dataTestId="pareto-tooltip-trigger"
+                                className="vr-badge vr-badge--accent-solid text-xs py-0 px-1.5 cursor-pointer hover:bg-accent-hover transition-colors"
+                              >
                                 PARETO
-                              </span>
+                              </InfoTooltip>
                             )}
                           </div>
                           <div className="tnum text-xs font-normal text-ink-variant flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="truncate">{m.provider} · {m.id}</span>
-                            <span
-                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-2xs py-0 px-1.5`}
-                              title={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
+                            <InfoTooltip
+                              content={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
+                              ariaLabel={`${m.name} 단가 출처 설명`}
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-xs py-0 px-1.5 cursor-pointer`}
                             >
                               {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
-                            </span>
+                            </InfoTooltip>
                           </div>
                         </div>
                       </div>
                     </th>
 
-                    <td data-col={valueCol} className="px-3 py-3.5 text-right tnum vr-num whitespace-nowrap" title={scoreTooltip}>
+                    <td data-col={valueCol} className="px-3 py-3.5 text-right tnum vr-num whitespace-nowrap">
                       {row.value === null ? (
                         <span className="vr-badge vr-badge--soft text-xs font-normal text-ink-variant">
                           {pendingReason}
                         </span>
+                      ) : scoreTooltip ? (
+                        <InfoTooltip
+                          content={scoreTooltip}
+                          ariaLabel={`${m.name} 종합 점수 ${row.value.toFixed(1)}점 상세 산출식`}
+                          dataTestId="score-tooltip-trigger"
+                          className="inline-flex flex-col items-end gap-1 rounded-tag bg-transparent p-0 text-right cursor-pointer group"
+                        >
+                          <div className="flex items-baseline gap-1">
+                            <span className={`text-sm font-semibold ${rank === 1 ? 'text-accent' : 'text-carbon'} group-hover:underline decoration-dotted underline-offset-2`}>
+                              {row.value.toFixed(1)}
+                            </span>
+                            <span className="text-xs text-ink-variant">/100</span>
+                            <Info className="h-3 w-3 self-center text-ink-variant/75 group-hover:text-carbon" aria-hidden="true" />
+                          </div>
+                          <div className="relative h-1.5 w-20 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
+                            <div
+                              className={`absolute inset-y-0 left-0 rounded-full ${scoreBarClass}`}
+                              style={{ width: `${Math.max(4, Math.min(100, Math.round(row.value)))}%` }}
+                            />
+                          </div>
+                        </InfoTooltip>
                       ) : (
                         <div className="inline-flex flex-col items-end gap-1">
                           <div className="flex items-baseline gap-1">
@@ -469,7 +503,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td data-col={intelligenceCol} className="px-3 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
                       {row.intelligence === null ? (
-                        <span title="벤치마크 점수 미집계" className="text-ink-variant">미집계</span>
+                        <span className="text-ink-variant">미집계</span>
                       ) : (
                         <div className="inline-flex flex-col items-end">
                           <span className="font-semibold text-carbon">{row.intelligence.toFixed(1)}</span>
@@ -492,7 +526,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           : 'text-carbon font-semibold text-sm'
                       }`}
                     >
-                      {row.cost === null ? <span title="공식 단가 미확인">미공개</span> : fixedCost(row.cost)}
+                      {row.cost === null ? <span>미공개</span> : fixedCost(row.cost)}
                     </td>
 
                     <td data-col={rateCol} className="px-3 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
@@ -508,7 +542,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.cachedInputPer1M)} / ${rateOrDash(p.outputPer1M)}`
                         )
                       ) : (
-                        <span className="text-caution-ink font-medium" title="공식 단가 미확인">
+                        <span className="text-caution-ink font-medium">
                           미공개
                         </span>
                       )}
