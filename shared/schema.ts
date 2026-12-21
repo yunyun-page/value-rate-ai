@@ -488,3 +488,90 @@ export const PlanDocExtractionSchema = z.object({
   evidenceQuote: z.string().nullable(),
 });
 export type PlanDocExtraction = z.infer<typeof PlanDocExtractionSchema>;
+
+/**
+ * 클라이언트 측 제약 최적화 및 2-티어 라우팅 정책 JSON 스키마 (v1.0.0)
+ */
+export const OptimizationObjectiveSchema = z.enum([
+  'min-cost',
+  'max-quality',
+  'composite',
+]);
+export type OptimizationObjective = z.infer<typeof OptimizationObjectiveSchema>;
+
+export const BenchmarkMetricSchema = z.enum(['coding', 'reasoning', 'general']);
+export type BenchmarkMetric = z.infer<typeof BenchmarkMetricSchema>;
+
+export const RoutingPolicyEndpointSchema = z.object({
+  modelId: z.string().min(1),
+  apiModelId: z.string().min(1),
+  modelName: z.string().min(1),
+  provider: z.string().min(1),
+  trafficRatio: z.number().min(0).max(1),
+  costPerTaskUsd: z.number().min(0),
+  estimatedMonthlyUsd: z.number().min(0),
+  benchmarkScore: z.number().min(0).max(100).nullable(),
+  benchmarkMetric: BenchmarkMetricSchema.nullable(),
+  usedGeneralFallback: z.boolean(),
+});
+export type RoutingPolicyEndpoint = z.infer<typeof RoutingPolicyEndpointSchema>;
+
+export const RoutingPolicySchema = z
+  .object({
+    schemaVersion: z.literal('1.0.0'),
+    generatedAt: IsoDateTimeSchema,
+    workload: z.object({
+      presetId: z.string().min(1),
+      inputTokens: z.number().int().min(0),
+      cachedInputTokens: z.number().int().min(0),
+      outputTokens: z.number().int().min(0),
+      monthlyRuns: z.number().int().positive(),
+      useBatchDiscount: z.boolean(),
+    }),
+    constraints: z.object({
+      objective: OptimizationObjectiveSchema,
+      minScore: z.number().min(0).max(100).nullable(),
+      maxMonthlyBudgetUsd: z.number().min(0).nullable(),
+      directBenchmarkOnly: z.boolean(),
+      performanceWeight: z.number().min(0).max(1),
+      costWeight: z.number().min(0).max(1),
+    }),
+    mode: z.enum(['single', 'two-tier']),
+    primary: RoutingPolicyEndpointSchema,
+    fallback: RoutingPolicyEndpointSchema.nullable(),
+    summary: z.object({
+      blendedCostPerTaskUsd: z.number().min(0),
+      blendedMonthlyUsd: z.number().min(0),
+      singleFallbackMonthlyUsd: z.number().min(0).nullable(),
+      savingsUsd: z.number().nullable(),
+      savingsPercent: z.number().nullable(),
+    }),
+  })
+  .superRefine((policy, ctx) => {
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+
+    const weightSum = policy.constraints.performanceWeight + policy.constraints.costWeight;
+    if (Math.abs(weightSum - 1) > 1e-4) {
+      issue(['constraints', 'performanceWeight'], 'performanceWeight + costWeight must equal 1.');
+    }
+
+    if (policy.mode === 'single') {
+      if (policy.fallback !== null) {
+        issue(['fallback'], 'fallback must be null when mode is single.');
+      }
+      if (Math.abs(policy.primary.trafficRatio - 1) > 1e-4) {
+        issue(['primary', 'trafficRatio'], 'primary.trafficRatio must equal 1 when mode is single.');
+      }
+    } else {
+      if (policy.fallback === null) {
+        issue(['fallback'], 'fallback is required when mode is two-tier.');
+      } else {
+        const ratioSum = policy.primary.trafficRatio + policy.fallback.trafficRatio;
+        if (Math.abs(ratioSum - 1) > 1e-4) {
+          issue(['primary', 'trafficRatio'], 'primary and fallback trafficRatio must sum to 1.');
+        }
+      }
+    }
+  });
+export type RoutingPolicy = z.infer<typeof RoutingPolicySchema>;
