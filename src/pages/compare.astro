@@ -15,8 +15,13 @@ const presets = getTaskPresets();
   description="최대 4개 구독 플랜·모델을 요금·한도·단가 항목별로 나란히 비교"
   currentPath="/compare"
 >
-  <div class="space-y-8">
-import SubpageHeader from '../components/SubpageHeader.astro';
-import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
+  <div class="space-y-6">
+    <SubpageHeader
+      eyebrow="SIDE-BY-SIDE LEDGER COMPARISON"
+      title="나란히 비교"
+      titleId="compare-title"
+      description="최대 4개의 구독 플랜 또는 모델을 선택해 월 요금·한도 구조·초과 과금·공식 단가를 항목별로 비교합니다."
+    />
+    <CompareView client:load plans={plans} models={models} presets={presets} />
   </div>
 </BaseLayout>

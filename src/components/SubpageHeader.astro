@@ -9,16 +9,17 @@ interface Props {
 const { eyebrow, title, titleId, description } = Astro.props;
 ---
 
-<section aria-labelledby={titleId} class="subpage-header">
-  <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
+<section aria-labelledby={titleId} class="subpage-header pb-3.5 sm:pb-4">
+  <span class="tnum text-xs font-semibold uppercase tracking-wider text-primary">
     {eyebrow}
   </span>
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <h1 id={titleId} class="display-h1 text-3xl sm:text-subpage text-carbon">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <h1 id={titleId} class="display-h1 text-2xl sm:text-subpage text-carbon">
       {title}
     </h1>
     <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
       {description}
     </p>
   </div>
+  <slot />
 </section>

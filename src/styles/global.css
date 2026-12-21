@@ -1,36 +1,38 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   ValueRate AI — Citrus Ledger (Stitch DESIGN.md)
-   Archival cream paper · deep citrus primary (WCAG AA) · leaf green verified
+   ValueRate AI — Halftone Tide (Stitch DESIGN.md)
+   Warm archival cream · deep navy ink · vermilion primary · sunflower signal
    ============================================================================ */
 
 @theme {
-  --color-paper: #FFFFFF;
-  --color-stone: #FAF8F5;
-  --color-stone-low: #F5F1E8;
-  --color-stone-hover: #F7EED0;
-  --color-stone-high: #EFE4C4;
-  --color-carbon: #2A2110;
-  --color-carbon-hover: #4A3A20;
-  --color-ink-variant: #5C4F38;
-  --color-outline-strong: #7E715B;
-  --color-primary: #944B00;
-  --color-primary-hover: #753B00;
-  --color-signal: #D9720B;
-  --color-signal-hover: #C76708;
-  --color-signal-bar: #C76708;
-  --color-signal-tint: #FBE8C7;
-  --color-accent: #2E7D5B;
-  --color-accent-hover: #246B4D;
-  --color-accent-tint: #E4F0E7;
-  --color-accent-ink: #174D36;
-  --color-hairline: #E9DFC3;
-  --color-highlight-row: #FDF6E8;
-  --color-control-border: #8E8068;
-  --color-caution-bg: #FFF1DA;
-  --color-caution-ink: #98500D;
-  --color-caution-border: #EBC895;
+  --color-paper: #FBF8F3;
+  --color-stone: #F3ECE0;
+  --color-stone-low: #EFE2CC;
+  --color-stone-hover: #E9DAC0;
+  --color-stone-high: #E4D3B6;
+  --color-carbon: #1A2440;
+  --color-carbon-hover: #262F4C;
+  --color-carbon-soft: #2E3959;
+  --color-ink-variant: #3C4664;
+  --color-outline-strong: #545D7D;
+  --color-primary: #B62513;
+  --color-primary-hover: #910A00;
+  --color-vermilion: #E2452F;
+  --color-signal: #FFD23F;
+  --color-signal-hover: #F5C324;
+  --color-signal-bar: #B08D00;
+  --color-signal-tint: #FFF3C4;
+  --color-accent: #006687;
+  --color-accent-hover: #004D66;
+  --color-accent-tint: #E1F3FF;
+  --color-accent-ink: #003548;
+  --color-hairline: #DDD0BA;
+  --color-highlight-row: #FFF6D6;
+  --color-control-border: #8E8473;
+  --color-caution-bg: #FFEFCC;
+  --color-caution-ink: #574500;
+  --color-caution-border: #EDC22E;
 
   --radius-tag: 4px;
   --radius-btn: 8px;
@@ -48,7 +50,7 @@
   --text-hero: 2.5rem;
   --text-hero--line-height: 1.15;
 
-  --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
+  --shadow-overlay: 0 8px 24px rgba(26, 36, 64, 0.14);
 
   /* Latin display face + Korean body face (self-hosted WOFF2, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
@@ -56,17 +58,19 @@
 }
 
 :root {
-  --ink-muted: #5C4F38;
-  --ink-subtle: rgba(42, 33, 16, 0.66);
-  --border-strong: rgba(42, 33, 16, 0.24);
+  --ink-muted: #3C4664;
+  --ink-subtle: rgba(26, 36, 64, 0.66);
+  --border-strong: rgba(26, 36, 64, 0.24);
   --slider-track: var(--color-control-border);
-  --backdrop-scrim: rgba(42, 33, 16, 0.36);
-  --shadow-drawer: -8px 0 28px rgba(42, 33, 16, 0.14);
-  --shadow-slider-thumb: 0 1px 4px rgba(42, 33, 16, 0.25);
-  --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
-  --scroll-fade-paper-clear: rgba(255, 255, 255, 0);
-  --scroll-shadow-ink: rgba(42, 33, 16, 0.14);
-  --scroll-shadow-clear: rgba(42, 33, 16, 0);
+  --backdrop-scrim: rgba(26, 36, 64, 0.36);
+  --shadow-drawer: -8px 0 28px rgba(26, 36, 64, 0.16);
+  --shadow-slider-thumb: 0 1px 4px rgba(26, 36, 64, 0.25);
+  --shadow-overlay: 0 8px 24px rgba(26, 36, 64, 0.14);
+  --scroll-fade-paper-clear: rgba(251, 248, 243, 0);
+  --scroll-shadow-ink: rgba(26, 36, 64, 0.14);
+  --scroll-shadow-clear: rgba(26, 36, 64, 0);
+  --halftone-dot-navy: rgba(26, 36, 64, 0.075);
+  --halftone-dot-vermilion: rgba(226, 69, 47, 0.065);
 }
 
 @property --fade-start {
@@ -166,6 +170,14 @@ body {
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
   transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.halftone-hero {
+  background-image:
+    radial-gradient(circle, var(--halftone-dot-navy) 1.1px, transparent 1.1px),
+    radial-gradient(circle, var(--halftone-dot-vermilion) 1px, transparent 1px);
+  background-size: 10px 10px, 16px 16px;
+  background-position: 0 0, 5px 5px;
 }
 
 .ledger-card:hover {
@@ -482,6 +494,12 @@ body {
     border-color: var(--color-caution-border);
     color: var(--color-caution-ink);
     font-weight: 600;
+  }
+
+  .vr-badge--outline {
+    background-color: var(--color-paper);
+    border-color: var(--color-hairline);
+    color: var(--color-ink-variant);
   }
 
   /* Inline Code Span */
@@ -803,6 +821,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
    Responsive Data Table Container (modern-web-guidance: responsive-table)
    ============================================================================ */
 .ledger-table-region {
+  position: relative;
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: min(72vh, calc(100dvh - 8rem));
@@ -826,11 +845,21 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   border-radius: 0;
 }
 
+.ledger-table-region--compact {
+  max-block-size: min(27rem, 54vh);
+}
+
 .ledger-table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .ledger-table {
+    min-width: 820px;
+  }
 }
 
 .ledger-table thead {

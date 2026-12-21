@@ -283,7 +283,7 @@ export function InfoTooltip({
               visibility: coords ? 'visible' : 'hidden',
               zIndex: 60,
             }}
-            className={`max-w-[280px] rounded-btn border border-carbon-soft bg-carbon px-3 py-2 text-left text-xs font-normal leading-relaxed text-paper whitespace-normal shadow-[var(--shadow-overlay)] ${popoverClassName}`}
+            className={`max-w-[280px] rounded-btn border border-carbon-soft bg-carbon px-3 py-2 text-left text-xs font-normal leading-relaxed text-paper whitespace-normal shadow-overlay ${popoverClassName}`}
           >
             {content}
           </div>,

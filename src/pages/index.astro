@@ -4,32 +4,20 @@ import {
   getVerifiedPlans,
   getVerifiedModels,
   getVerifiedBriefings,
-  getPlanKpis,
-  getModelProvenanceSummary,
-  getFreshnessSummary,
   getTaskPresets,
 } from '../lib/data';
-import type { PriceTier } from '../../shared/schema';
 import {
+  BRIEFING_TYPE_LABELS,
   formatMonthlyUsd,
-  formatPriceTierLabel,
-  formatUsdRate,
-  formatUtcTimestamp,
-  groupPlansByPriceTier,
-  PRICE_TIER_ORDER,
-  splitInlineCode, BRIEFING_TYPE_LABELS, } from '../lib/format';
+  splitInlineCode,
+} from '../lib/format';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
-  valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
-import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
-import { PlanChip } from '../components/PlanChip';
 import {
   projectActivePlanRefs,
-  projectBreakevenModels,
-  projectBreakevenPlans,
   projectLeaderboardModels,
   projectTaskPresets,
 } from '../lib/island-props';
@@ -38,370 +26,151 @@ const plans = getVerifiedPlans();
 const models = getVerifiedModels();
 const briefings = getVerifiedBriefings();
 const presets = getTaskPresets();
-const kpis = getPlanKpis(plans);
-const provenance = getModelProvenanceSummary(models);
 
 const projectedPresets = projectTaskPresets(presets);
 const leaderboardModels = projectLeaderboardModels(models);
 const leaderboardPlans = projectActivePlanRefs(plans);
-const breakevenModels = projectBreakevenModels(models);
-const breakevenPlans = projectBreakevenPlans(plans);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
-const codingPreset = presets.find((p) => p.id === 'coding');
+const codingPreset = presets.find((p) => p.id === 'coding') ?? presets[0];
 
-const valueRows = codingPreset
-  ? activeModels
-      .filter((m) => allowedModalitiesForPreset(codingPreset).includes(m.modality))
-      .map((m) => {
-        const b = valueRateBreakdownForPreset(m, codingPreset);
-        return {
-          model: m,
-          cost: b.costPerTask,
-          costScore: b.costScore,
-          intelligence: b.performanceScore,
-          value: b.valueScore,
-        };
-      })
-      .filter((r) => r.value !== null && r.cost !== null && r.intelligence !== null)
-      .sort(
-        (a, b) =>
-          (b.value ?? 0) - (a.value ?? 0) ||
-          (a.cost ?? Number.POSITIVE_INFINITY) - (b.cost ?? Number.POSITIVE_INFINITY) ||
-          a.model.name.localeCompare(b.model.name)
-      )
-  : [];
-const topValueModel = valueRows[0] ?? null;
-
-const costRows = codingPreset
+const cheapestCoding = codingPreset
   ? activeModels
       .filter((m) => allowedModalitiesForPreset(codingPreset).includes(m.modality))
       .map((m) => ({ model: m, cost: costPerTaskFromPreset(m, codingPreset) }))
       .filter((r): r is { model: (typeof activeModels)[number]; cost: number } => r.cost !== null)
-      .sort(
-        (a, b) => a.cost - b.cost || a.model.name.localeCompare(b.model.name)
-      )
-  : [];
-const topCostModel = costRows[0] ?? null;
+      .sort((a, b) => a.cost - b.cost || a.model.name.localeCompare(b.model.name))[0] ?? null
+  : null;
 
-const heroPick = topValueModel
-  ? {
-      badge: '종합 가성비 1위',
-      context: `${codingPreset?.label ?? '에이전트 코딩'} 기준`,
-      name: topValueModel.model.name,
-      rateLine: `성능 ${(topValueModel.intelligence ?? 0).toFixed(1)} · 1회 ${formatUsdRate(topValueModel.cost)} · 1M 입력 ${formatUsdRate(topValueModel.model.officialPricing.inputPer1M)} / 출력 ${formatUsdRate(topValueModel.model.officialPricing.outputPer1M)}`,
-      metricLabel: '종합 점수',
-      metricValue: `${(topValueModel.value ?? 0).toFixed(1)}`,
-      metricSuffix: '/100',
-    }
-  : topCostModel
-    ? {
-        badge: '최저 단가 추천',
-        context: `${codingPreset?.label ?? '에이전트 코딩'} 기준`,
-        name: topCostModel.model.name,
-        rateLine: `1M 입력 ${formatUsdRate(topCostModel.model.officialPricing.inputPer1M)} · 출력 ${formatUsdRate(topCostModel.model.officialPricing.outputPer1M)}`,
-        metricLabel: '작업당 비용',
-        metricValue: formatUsdRate(topCostModel.cost),
-        metricSuffix: '',
-      }
-    : {
-        badge: '프리셋 추천',
-        context: '검증 데이터 대기',
-        name: '—',
-        rateLine: '공식 단가 미공개',
-        metricLabel: '종합 점수',
-        metricValue: '—',
-        metricSuffix: '',
-      };
+const referenceMonthlyRuns = 300;
+const referencePlan =
+  activePlans.find((p) => p.monthlyPriceUsd === 20 && p.id.includes('claude')) ??
+  activePlans.find((p) => p.monthlyPriceUsd === 20) ??
+  activePlans.find((p) => p.monthlyPriceUsd > 0) ??
+  null;
 
-const freshness = getFreshnessSummary(plans, models);
-const recentBriefings = briefings.slice(0, 3);
+const apiMonthlyUsd = cheapestCoding ? cheapestCoding.cost * referenceMonthlyRuns : null;
+const apiSavingsUsd =
+  referencePlan && apiMonthlyUsd !== null
+    ? referencePlan.monthlyPriceUsd - apiMonthlyUsd
+    : null;
 
-const TIER_ACCENT_CLASSES: Record<PriceTier, string> = {
-  free: 'text-accent-ink',
-  budget: 'text-primary',
-  standard: 'text-primary',
-  power: 'text-ink-variant',
-  team: 'text-ink-variant',
-};
+const recentBriefings = briefings.slice(0, 2);
 
-const activePlansByTier = groupPlansByPriceTier(activePlans);
-const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
-  const matching = activePlansByTier[tier];
-  if (matching.length === 0) return [];
-  const rep = [...matching].sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0];
-  return [
-    {
-      tier,
-      label: formatPriceTierLabel(tier, matching),
-      accentClass: TIER_ACCENT_CLASSES[tier],
-      rep,
-      count: matching.length,
-    },
-  ];
-});
+function formatShortDate(iso: string): string {
+  const match = iso.match(/^\d{4}-(\d{2})-(\d{2})/);
+  return match ? `${match[1]}/${match[2]}` : iso;
+}
 ---
 
 <BaseLayout title="작업 1회당 가성비 AI 모델 비교 · 추천" currentPath="/">
-  <div class="space-y-6 sm:space-y-12">
-    <!-- Refined Editorial Compact Hero -->
-    <section
-      aria-labelledby="hero-title"
-      class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center border-b border-hairline pb-6 sm:pb-10"
-    >
-      <div class="lg:col-span-7 flex flex-col gap-3.5 sm:gap-5">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
-            PRICING PROVENANCE LEDGER · 매일 00:00 UTC 자동 동기화
-          </span>
-          <span class="tnum text-xs text-ink-variant">
-            · 최근 검증 {formatUtcTimestamp(freshness.latestVerifiedAt)}
-          </span>
-          {freshness.staleCount > 0 && (
-            <a
-              href="/models"
-              class="vr-badge vr-badge--caution"
-              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
-            >
-              7일+ 경과 {freshness.staleCount}건
-            </a>
-          )}
-          {freshness.cautionCount > 0 && (
-            <a
-              href="/models"
-              class="vr-badge vr-badge--caution"
-              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
-            >
-              주의 · 미검증 {freshness.cautionCount}건
-            </a>
-          )}
-        </div>
-        <h1
-          id="hero-title"
-          class="display-h1 text-3xl sm:text-hero text-carbon"
-        >
-          작업별 비용과 성능을 종합한 가성비 점수로 AI 모델을 비교하세요
-        </h1>
-        <p class="text-base text-ink-variant max-w-2xl leading-relaxed">
-          제공사 API 단가와 Epoch AI 성능 벤치마크를 결합해 100점 만점 가성비 점수를 계산합니다. 미집계·미공개 수치는 숨기거나 추정하지 않고{' '}
-          <span class="tnum font-medium text-carbon">미공개 · 미집계</span>로 투명하게 표시합니다.
-        </p>
-        <div class="flex flex-wrap items-center gap-3 pt-1">
-          <a href="#leaderboard" class="vr-btn-primary">
-            <span>작업별 비용 비교하기</span>
-            <span aria-hidden="true">↓</span>
-          </a>
-          <a href="/calculator#optimizer" class="vr-btn-secondary">
-            <span>워크로드 최적화 · 라우팅 플래너</span>
-          </a>
-          <a
-            href="/calculator#breakeven"
-            class="px-2 py-2 text-sm font-semibold text-ink-variant hover:text-primary underline underline-offset-4 transition-colors"
-          >
-            손익분기 계산기
-          </a>
-          <a
-            href="/plans"
-            class="px-2 py-2 text-sm font-semibold text-ink-variant hover:text-primary underline underline-offset-4 transition-colors"
-          >
-            구독 플랜 원장
-          </a>
-        </div>
-      </div>
-
-      <!-- KPI Hierarchy + Featured Model Pick -->
-      <div class="lg:col-span-5 surface-frame p-4 sm:p-6 flex flex-col gap-3.5 sm:gap-5">
-        <div class="grid grid-cols-2 gap-4 pb-3.5 sm:pb-5 border-b border-hairline">
-          <div class="flex flex-col gap-1">
-            <span class="ledger-label">활성 모델 · 출처 현황</span>
-            <div class="flex items-baseline gap-1.5">
-              <span class="kpi-value text-carbon">{activeModels.length}</span>
-              <span class="text-xs text-ink-variant">/ 전체 {models.length}개</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-1 pt-0.5 tnum text-micro text-ink-variant">
-              <span>1차 {provenance['first-party-doc']}</span>
-              <span>·</span>
-              <span>복수 {provenance['multi-catalog']}</span>
-              <span>·</span>
-              <span>단일 {provenance['single-catalog']}</span>
-              <span>·</span>
-              <span>시드 {provenance['static-seed']}</span>
-            </div>
-          </div>
-          <div class="flex flex-col gap-1 border-l border-hairline pl-4">
-            <span class="ledger-label">활성 구독 플랜</span>
-            <div class="flex items-baseline gap-1.5">
-              <span class="kpi-value text-carbon">{activePlans.length}</span>
-              <span class="text-xs text-ink-variant">무료 {kpis.freeCount}개 포함</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex items-start justify-between gap-4">
-          <div class="flex flex-col gap-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="vr-badge vr-badge--signal">{heroPick.badge}</span>
-              <span class="tnum text-xs text-ink-variant">{heroPick.context}</span>
-            </div>
-            <h2 class="text-lg font-semibold tracking-[-0.01em] text-carbon mt-1 truncate">
-              {heroPick.name}
-            </h2>
-            <p class="tnum text-xs text-ink-variant">{heroPick.rateLine}</p>
-          </div>
-          <div class="text-right shrink-0">
-            <span class="ledger-label block">{heroPick.metricLabel}</span>
-            <span class="tnum text-xl font-semibold text-accent">
-              {heroPick.metricValue}
-              {heroPick.metricSuffix && (
-                <span class="text-xs font-normal text-ink-variant ml-0.5">{heroPick.metricSuffix}</span>
-              )}
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Core: Unified-toolbar Task Cost-per-Task Leaderboard -->
+  <div class="space-y-4 sm:space-y-5">
     <div id="leaderboard" class="scroll-mt-20">
       <TaskCostLeaderboard
         client:load
         models={leaderboardModels}
         plans={leaderboardPlans}
         presets={projectedPresets}
+        activeModelCount={activeModels.length}
+        activePlanCount={activePlans.length}
       />
     </div>
 
-    <!-- Tier Representative Plan Cards -->
-    <section aria-labelledby="tiers-title" class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="space-y-1">
-          <h2 id="tiers-title" class="text-2xl font-semibold tracking-[-0.02em] text-carbon">
-            가격대별 대표 구독 플랜
-          </h2>
-          <p class="text-sm text-ink-variant">
-            활성 {activePlans.length}개 구독 플랜 중 월 요금 구간별 대표 상품입니다.
-          </p>
+    <!-- Compact 2-Card Bento Strip (replaces long embedded calculator & tier card wall) -->
+    <section aria-label="핵심 요약 및 바로가기" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+      <article class="surface-frame p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1 min-w-0">
+          <span class="tnum text-xs font-semibold text-ink-variant">
+            구독 vs API 빠른 판정
+          </span>
+          {referencePlan && apiSavingsUsd !== null ? (
+            <>
+              <h2 class="text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon">
+                {apiSavingsUsd >= 0 ? (
+                  <>
+                    월 {referenceMonthlyRuns}회 기준 API가{' '}
+                    <span class="tnum text-primary">{formatMonthlyUsd(apiSavingsUsd)}</span> 유리
+                  </>
+                ) : (
+                  <>
+                    월 {referenceMonthlyRuns}회 기준 구독이{' '}
+                    <span class="tnum text-accent-ink">{formatMonthlyUsd(-apiSavingsUsd)}</span> 유리
+                  </>
+                )}
+              </h2>
+              <p class="text-xs text-ink-variant">
+                {referencePlan.name} ({formatMonthlyUsd(referencePlan.monthlyPriceUsd)}/월) 대비{' '}
+                {cheapestCoding?.model.name ?? '최저가 모델'} 코딩 작업량 기준
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 class="text-lg font-bold tracking-[-0.02em] text-carbon">
+                월간 사용량 기준 손익분기 판정
+              </h2>
+              <p class="text-xs text-ink-variant">
+                하루 작업 횟수와 프리셋을 조절해 구독과 API 비용을 즉시 비교하세요.
+              </p>
+            </>
+          )}
         </div>
-        <a
-          href="/plans"
-          class="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] py-2 sm:py-1 text-sm font-semibold text-primary hover:text-carbon transition-colors"
-        >
-          <span>전체 {activePlans.length}개 플랜 보기</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 items-stretch">
-        {tierCards.map(({ label, accentClass, rep, count }) => (
-          <PlanChip planId={rep.id} variant="card">
-            <div class="space-y-1.5">
-              <span class:list={['tnum text-xs font-semibold', accentClass]}>{label}</span>
-              <h3 class="text-base font-semibold tracking-[-0.01em] text-carbon">
-                {rep.vendor} {rep.name}
-              </h3>
-              {rep.quotaSummary && (
-                <p class="text-xs text-ink-variant line-clamp-2 leading-relaxed">
-                  {rep.quotaSummary}
-                </p>
-              )}
-            </div>
-            <div class="pt-3 border-t border-hairline flex items-baseline justify-between gap-2">
-              <span class="tnum text-lg font-semibold text-carbon">
-                {formatMonthlyUsd(rep.monthlyPriceUsd)}
-                <span class="text-xs font-normal font-sans text-ink-variant">/월</span>
-              </span>
-              <span class="tnum text-xs text-ink-variant">{count}개 플랜</span>
-            </div>
-          </PlanChip>
-        ))}
-      </div>
-    </section>
 
-    <!-- Calculator preview -->
-    <section aria-labelledby="calc-preview-title" class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="space-y-1">
-          <h2 id="calc-preview-title" class="text-2xl font-semibold tracking-[-0.02em] text-carbon">
-            구독 vs API 손익분기 계산기
-          </h2>
-          <p class="text-sm text-ink-variant">
-            하루 작업 횟수와 프리셋을 조절해 종량제와 구독 중 유리한 선택을 바로 확인하세요.
-          </p>
+        <div class="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+          <a
+            href="/calculator#breakeven"
+            class="vr-btn-primary text-xs px-3.5 py-2 whitespace-nowrap"
+          >
+            <span>손익분기 계산기</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <a
+            href="/plans"
+            class="text-xs font-semibold text-primary hover:text-carbon whitespace-nowrap transition-colors"
+          >
+            구독 플랜 {activePlans.length}개 →
+          </a>
         </div>
-        <a
-          href="/calculator"
-          class="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] py-2 sm:py-1 text-sm font-semibold text-primary hover:text-carbon transition-colors"
-        >
-          <span>전체 계산기 열기</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-      <SubscriptionBreakeven
-        client:visible
-        models={breakevenModels}
-        plans={breakevenPlans}
-        presets={projectedPresets}
-        compactPreview={true}
-      />
-    </section>
+      </article>
 
-    <!-- Recent briefings -->
-    <section aria-labelledby="briefings-title" class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="space-y-1">
-          <h2 id="briefings-title" class="text-2xl font-semibold tracking-[-0.02em] text-carbon">
-            최근 자동 검증 브리핑
-          </h2>
-          <p class="text-sm text-ink-variant">
-            공식 문서 및 API 카탈로그 단가·요금제 변동 사항을 자동으로 감지해 요약합니다.
-          </p>
-        </div>
-        <a
-          href="/briefings"
-          class="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] py-2 sm:py-1 text-sm font-semibold text-primary hover:text-carbon transition-colors"
-        >
-          <span>브리핑 로그 전체</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 items-stretch">
-        {recentBriefings.map((b) => (
+      <article class="surface-frame p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-carbon">최근 단가 변동 {recentBriefings.length}건</h2>
           <a
             href="/briefings"
-            class="ledger-card p-4 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3 h-full hover:bg-stone-low"
+            class="text-xs font-semibold text-primary hover:text-carbon whitespace-nowrap transition-colors"
           >
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="tnum text-xs text-ink-variant">{b.date}</span>
+            브리핑 전체 →
+          </a>
+        </div>
+        <div class="divide-y divide-hairline">
+          {recentBriefings.map((b) => (
+            <a
+              href={`/briefings#${b.id}`}
+              class="flex items-center justify-between gap-3 py-2 text-xs hover:bg-stone-low/60 -mx-2 px-2 rounded-tag transition-colors"
+            >
+              <span class="font-medium text-carbon truncate">
+                {splitInlineCode(b.title).map((seg) => seg.text).join('')}
+              </span>
+              <span class="tnum text-ink-variant shrink-0 whitespace-nowrap">
                 <span
-                  class:list={[
-                    'vr-badge uppercase',
+                  class={
                     b.severity === 'signal'
-                      ? 'vr-badge--signal'
+                      ? 'font-semibold text-primary'
                       : b.severity === 'caution'
-                        ? 'vr-badge--caution'
-                        : 'vr-badge--accent',
-                  ]}
+                        ? 'font-semibold text-caution-ink'
+                        : 'font-semibold text-accent-ink'
+                  }
                 >
                   {BRIEFING_TYPE_LABELS[b.type] ?? b.type}
                 </span>
-              </div>
-              <h3 class="text-base font-semibold leading-snug text-carbon">
-                {b.title}
-              </h3>
-            </div>
-            <p class="text-xs text-ink-variant leading-relaxed line-clamp-2 sm:line-clamp-3">
-              {splitInlineCode(b.summary).map((seg) =>
-                seg.isCode ? (
-                  <code class="vr-inline-code">{seg.text}</code>
-                ) : (
-                  seg.text
-                )
-              )}
-            </p>
-          </a>
-        ))}
-      </div>
+                {' · '}
+                {formatShortDate(b.date)}
+              </span>
+            </a>
+          ))}
+        </div>
+      </article>
     </section>
   </div>
 </BaseLayout>

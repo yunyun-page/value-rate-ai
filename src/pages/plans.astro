@@ -13,12 +13,12 @@ const kpis = getPlanKpis(plans);
   description="개인·개발자·팀 관점 가성비 AI 구독 플랜·요금제를 1차 공식 출처로 검증한 원장 디렉토리"
   currentPath="/plans"
 >
-  <div class="space-y-4 sm:space-y-8">
+  <div class="space-y-4 sm:space-y-5">
     <SubpageHeader
       eyebrow="SUBSCRIPTION LEDGER · 1ST-PARTY VERIFIED"
-      title="구독 플랜 요금 원장"
+      title="구독 플랜 디렉토리"
       titleId="plans-title"
-      description="제공사 공식 결제 페이지 기준으로 월간·연간 요금, 메시지 한도, 초과 과금 정책, 포함 모델을 검증합니다."
+      description={`활성 ${kpis.activeCount}개 공식 플랜 · 무료 ${kpis.freeCount}개 포함 · 가격대별 비교`}
     />
     <PlansDirectory client:load plans={plans} kpis={kpis} />
   </div>
