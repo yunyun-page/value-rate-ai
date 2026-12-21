@@ -775,4 +775,11 @@ input[type="range"].ramp-slider::-moz-range-thumb {
     text-transform: uppercase;
     color: var(--ink-muted);
   }
+  .ledger-table-stacked td[data-col="8"]::before {
+    content: var(--label-8) ": ";
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
 }

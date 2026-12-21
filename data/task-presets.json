@@ -44,14 +44,39 @@
     "modality": "text"
   },
   {
-    "id": "multimodal",
-    "label": "음성 · 이미지",
-    "description": "STT 전사·이미지 생성·비디오 편집 등 토큰 환산 입력이 큰 멀티모달 작업.",
-    "inputTokens": 10000,
-    "cachedInputTokens": 3000,
-    "outputTokens": 800,
-    "runsPerMonthLight": 100,
-    "runsPerMonthHeavy": 1000,
-    "modality": null
+    "id": "audio-transcription",
+    "label": "음성 전사 (10분)",
+    "description": "10분 분량 회의록·인터뷰 오디오 파일의 STT 음성 인식 및 전사 작업.",
+    "inputTokens": 0,
+    "cachedInputTokens": 0,
+    "outputTokens": 0,
+    "audioMinutes": 10,
+    "runsPerMonthLight": 60,
+    "runsPerMonthHeavy": 600,
+    "modality": "audio"
+  },
+  {
+    "id": "image-generation",
+    "label": "이미지 생성 (4장)",
+    "description": "UI 목업·마케팅 에셋 1세트(표준 해상도 4장) 이미지 생성 작업.",
+    "inputTokens": 0,
+    "cachedInputTokens": 0,
+    "outputTokens": 0,
+    "imageCount": 4,
+    "runsPerMonthLight": 50,
+    "runsPerMonthHeavy": 500,
+    "modality": "image"
+  },
+  {
+    "id": "video-generation",
+    "label": "비디오 생성 (10초)",
+    "description": "10초 분량 숏폼·프로토타입 영상 클립 생성 작업.",
+    "inputTokens": 0,
+    "cachedInputTokens": 0,
+    "outputTokens": 0,
+    "videoSeconds": 10,
+    "runsPerMonthLight": 20,
+    "runsPerMonthHeavy": 200,
+    "modality": "video"
   }
 ]

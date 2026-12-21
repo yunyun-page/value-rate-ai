@@ -9,7 +9,7 @@ export type CompareType = 'plans' | 'models';
 export const MAX_COMPARE_ITEMS = 4;
 export const DEFAULT_DAILY_RUNS = 10;
 export const MIN_DAILY_RUNS = 1;
-export const MAX_DAILY_RUNS = 200;
+export const MAX_DAILY_RUNS = 500;
 
 export function parseCompareIds(raw: string | null, max = MAX_COMPARE_ITEMS): string[] {
   if (!raw) return [];

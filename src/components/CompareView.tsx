@@ -5,11 +5,17 @@ import { valueRateBreakdownForPreset } from '../../shared/pricing';
 import {
   formatContextTokens,
   formatMonthlyUsd,
+  formatNativePricing,
+  formatProvenanceSources,
   formatUsdRate,
+  formatUtcDate,
   MODEL_MODALITY_LABELS,
   OVERAGE_POLICY_LABELS,
   PLAN_CATEGORY_LABELS,
   PRICE_TIER_LABELS,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_LABELS,
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
@@ -156,12 +162,18 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedPlans]);
 
+  const allSelectedModelsText = useMemo(
+    () => selectedModels.length > 0 && selectedModels.every((m) => m.modality === 'text'),
+    [selectedModels]
+  );
+
   const cheapestModelInput = useMemo(() => {
+    if (!allSelectedModelsText) return null;
     const vals = selectedModels
       .map((m) => m.officialPricing.inputPer1M)
       .filter((v): v is number => v !== null);
     return vals.length ? Math.min(...vals) : null;
-  }, [selectedModels]);
+  }, [selectedModels, allSelectedModelsText]);
 
   const presetScoreOf = (m: Model): number | null => {
     if (!activePreset) return null;
@@ -175,7 +187,6 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
       .filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
   }, [selectedModels, activePreset]);
-
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -239,23 +250,76 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
       render: (m) => (m.maxOutputTokens ? `${Math.round(m.maxOutputTokens / 1024)}K tok` : '미공개'),
     },
     {
-      label: '공식 원가 (입력 / 캐시 / 출력 1M)',
+      label: allSelectedModelsText ? 'API 단가 (입력 / 캐시 / 출력 1M)' : 'API 단가',
+      render: (m) => {
+        if (m.modality !== 'text') {
+          const nativeLabel = formatNativePricing(m.officialPricing);
+          if (!nativeLabel) return <span className="text-caution-ink">미공개</span>;
+          return (
+            <div>
+              <span className="font-semibold text-carbon">{nativeLabel}</span>
+              {m.officialPricing.nativePricing?.tierQualifier && (
+                <div className="text-[11px] text-ink-variant">
+                  {m.officialPricing.nativePricing.tierQualifier}
+                </div>
+              )}
+            </div>
+          );
+        }
+        const isCheapest =
+          allSelectedModelsText &&
+          selectedModels.length > 1 &&
+          m.officialPricing.inputPer1M !== null &&
+          m.officialPricing.inputPer1M === cheapestModelInput;
+        return (
+          <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
+            {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
+            {isCheapest ? ' · 최저 입력' : ''}
+          </span>
+        );
+      },
+    },
+    {
+      label: '단가 출처 티어',
       render: (m) => (
-        <span
-          className={
-            m.officialPricing.inputPer1M !== null &&
-            m.officialPricing.inputPer1M === cheapestModelInput
-              ? 'font-semibold text-accent-ink'
-              : ''
-          }
-        >
-          {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
-          {m.officialPricing.inputPer1M !== null &&
-          m.officialPricing.inputPer1M === cheapestModelInput &&
-          selectedModels.length > 1
-            ? ' · 최저 입력'
-            : ''}
-        </span>
+        <div className="space-y-1">
+          <span
+            className={PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]}
+            title={PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]}
+          >
+            {PROVENANCE_TIER_LABELS[m.pricingProvenance.tier]}
+          </span>
+          <div className="text-[11px] text-ink-variant">
+            {formatProvenanceSources(m.pricingProvenance)} · {formatUtcDate(m.pricingProvenance.verifiedAt)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      label: '단가 출처 / 제조사 참고',
+      render: (m) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {m.pricingProvenance.pricingSourceUrl && (
+            <a
+              href={m.pricingProvenance.pricingSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-stone-low"
+            >
+              {m.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서 ↗' : '단가 출처 ↗'}
+            </a>
+          )}
+          {m.sourceUrls[0] !== m.pricingProvenance.pricingSourceUrl && (
+            <a
+              href={m.sourceUrls[0]}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 text-[11px] text-ink-variant hover:text-carbon"
+            >
+              제조사 참고 ↗
+            </a>
+          )}
+        </div>
       ),
     },
     { label: '성능 티어', render: (m) => m.performanceTier },
@@ -265,7 +329,8 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
       render: (m) => {
         const score = presetScoreOf(m);
         if (score === null) return <span className="text-ink-variant">미집계</span>;
-        const isBest = bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
+        const isBest =
+          bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
         return (
           <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
             {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
@@ -312,8 +377,9 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
     const q = pickerQuery.trim().toLowerCase();
     if (!q) return allItems;
     return allItems.filter((item) => {
-      const org = 'vendor' in item ? item.vendor : item.provider;
-      return `${item.name} ${item.id} ${org}`.toLowerCase().includes(q);
+      const vendor = 'vendor' in item ? item.vendor : '';
+      const provider = 'provider' in item ? item.provider : '';
+      return `${item.name} ${item.id} ${vendor} ${provider}`.toLowerCase().includes(q);
     });
   }, [allItems, pickerQuery]);
 
@@ -574,7 +640,7 @@ export function CompareView({ plans, models, presets }: CompareViewProps) {
       )}
 
       <p className="tnum text-xs text-ink-variant px-0.5">
-        미확인 수치는 추측 없이 &lsquo;미공개&rsquo;로 표기합니다 (데이터 기준 null 처리). 모든 레코드는 1차 공식 출처 URL과 검증 시각을 포함합니다.
+        미확인 수치는 추측 없이 &lsquo;미공개&rsquo;로 표기합니다 (데이터 기준 null 처리). 각 모델은 실제 단가 출처 티어(1차 문서 검증 · 복수 카탈로그 교차 · 단일 카탈로그 · 정적 시드), 출처 링크, 확인 시각을 함께 제공합니다.
       </p>
     </div>
   );
