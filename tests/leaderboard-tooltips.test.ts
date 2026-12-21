@@ -85,7 +85,7 @@ describe('TaskCostLeaderboard InfoTooltip accessibility', () => {
     const port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
 
-    const astroEntry = resolve(process.cwd(), 'node_modules/astro/astro.js');
+    const astroEntry = resolve(process.cwd(), 'node_modules/astro/bin/astro.mjs');
 
     serverProc = spawn(process.execPath, [astroEntry, 'dev', '--host', '127.0.0.1', '--port', String(port)], {
       cwd: process.cwd(),
