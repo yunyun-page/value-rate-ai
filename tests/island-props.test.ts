@@ -131,21 +131,28 @@ describe('island prop projections — behavioral equivalence', () => {
     const compareProjPlan =
       projectedPlans.find((p) => p.id === compareFullPlan.id)!;
 
-    for (let i = 0; i < presets.length; i++) {
-      const fullInput = { preset: presets[i], monthlyRuns: 300 };
-      const projInput = { preset: projectedPresets[i], monthlyRuns: 300 };
+    const scenarios = [
+      { monthlyRuns: 300, executionMode: 'standard' as const, billingPeriod: 'monthly' as const, promptContextTokens: null },
+      { monthlyRuns: 1500, executionMode: 'batch' as const, billingPeriod: 'annual' as const, promptContextTokens: 250_000 },
+    ];
 
-      const fullRows = estimateModelApi(models, fullInput);
-      const projRows = estimateModelApi(projectedModels, projInput);
-      assert.deepEqual(projRows, fullRows);
+    for (const scenario of scenarios) {
+      for (let i = 0; i < presets.length; i++) {
+        const fullInput = { preset: presets[i], ...scenario };
+        const projInput = { preset: projectedPresets[i], ...scenario };
 
-      for (const row of fullRows) {
-        const fullModel = models.find((m) => m.id === row.modelId)!;
-        const projModel = projectedModels.find((m) => m.id === row.modelId)!;
-        assert.deepEqual(
-          breakevenForPlan(projModel, compareProjPlan, projInput),
-          breakevenForPlan(fullModel, compareFullPlan, fullInput)
-        );
+        const fullRows = estimateModelApi(models, fullInput);
+        const projRows = estimateModelApi(projectedModels, projInput);
+        assert.deepEqual(projRows, fullRows);
+
+        for (const row of fullRows) {
+          const fullModel = models.find((m) => m.id === row.modelId)!;
+          const projModel = projectedModels.find((m) => m.id === row.modelId)!;
+          assert.deepEqual(
+            breakevenForPlan(projModel, compareProjPlan, projInput),
+            breakevenForPlan(fullModel, compareFullPlan, fullInput)
+          );
+        }
       }
     }
   });
@@ -228,9 +235,11 @@ describe('island prop projections — behavioral equivalence', () => {
 });
 
 describe('island prop projections — field stripping & status filtering regressions', () => {
-  it('strips summary, highlights, sourceUrls, lastVerifiedAt, and quotaSummary from TaskCostLeaderboard and SubscriptionBreakeven props', () => {
+  it('strips unused metadata fields from projected island props', () => {
     const forbiddenModelKeys = ['summary', 'highlights', 'sourceUrls', 'lastVerifiedAt', 'cautionReason'];
-    const forbiddenPlanKeys = ['sourceUrls', 'lastVerifiedAt', 'quotaSummary', 'overagePolicy', 'cautionReason'];
+    const forbiddenCompareModelKeys = ['summary', 'highlights', 'lastVerifiedAt', 'cautionReason'];
+    const forbiddenActivePlanKeys = ['sourceUrls', 'lastVerifiedAt', 'quotaSummary', 'overagePolicy', 'cautionReason'];
+    const forbiddenBreakevenPlanKeys = ['sourceUrls', 'lastVerifiedAt', 'cautionReason', 'bestForTasks', 'category', 'priceTier'];
 
     for (const m of projectLeaderboardModels(models)) {
       for (const key of forbiddenModelKeys) {
@@ -238,6 +247,11 @@ describe('island prop projections — field stripping & status filtering regress
       }
       assert.equal('sourceUrl' in m.benchmarks, false, 'LeaderboardModel leaked benchmarks.sourceUrl');
       assert.equal('unitNote' in m.officialPricing, false, 'LeaderboardModel leaked officialPricing.unitNote');
+      assert.equal(
+        'pricingSourceUrl' in m.pricingProvenance,
+        false,
+        'LeaderboardModel leaked pricingProvenance.pricingSourceUrl'
+      );
     }
 
     for (const m of projectBreakevenModels(models)) {
@@ -246,25 +260,26 @@ describe('island prop projections — field stripping & status filtering regress
       }
       assert.equal('benchmarks' in m, false, 'BreakevenModel leaked benchmarks');
       assert.equal('apiModelId' in m, false, 'BreakevenModel leaked apiModelId');
+      assert.equal('pricingProvenance' in m, false, 'BreakevenModel leaked pricingProvenance');
     }
 
     for (const p of projectBreakevenPlans(plans)) {
-      for (const key of forbiddenPlanKeys) {
+      for (const key of forbiddenBreakevenPlanKeys) {
         assert.equal(key in p, false, `BreakevenPlan leaked "${key}"`);
       }
-      assert.equal('includedModelIds' in p, false, 'BreakevenPlan leaked includedModelIds');
     }
 
     for (const p of projectActivePlanRefs(plans)) {
-      for (const key of forbiddenPlanKeys) {
+      for (const key of forbiddenActivePlanKeys) {
         assert.equal(key in p, false, `ActivePlanRef leaked "${key}"`);
       }
     }
 
     for (const m of projectCompareModels(models)) {
-      for (const key of forbiddenModelKeys) {
+      for (const key of forbiddenCompareModelKeys) {
         assert.equal(key in m, false, `CompareModel leaked "${key}"`);
       }
+      assert.ok(m.sourceUrls.length <= 1, 'CompareModel should only serialize the first sourceUrl');
     }
   });
 

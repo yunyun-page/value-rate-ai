@@ -3,12 +3,23 @@ import type {
   ModelBenchmarks,
   OfficialPricing,
   Plan,
+  PricingProvenance,
   TaskPreset,
 } from '../../shared/schema';
 
 export type ProjectedTaskPreset = Pick<
   TaskPreset,
-  'id' | 'label' | 'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'modality'
+  | 'id'
+  | 'label'
+  | 'inputTokens'
+  | 'cachedInputTokens'
+  | 'outputTokens'
+  | 'audioMinutes'
+  | 'imageCount'
+  | 'videoSeconds'
+  | 'runsPerMonthLight'
+  | 'runsPerMonthHeavy'
+  | 'modality'
 >;
 
 export type ActivePlanRef = Pick<Plan, 'id' | 'name' | 'status' | 'includedModelIds'>;
@@ -18,17 +29,52 @@ export type LeaderboardModel = Pick<
   'id' | 'apiModelId' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier'
 > & {
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
-  officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'>;
+  officialPricing: Pick<
+    OfficialPricing,
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing'
+  >;
+  pricingProvenance: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
 };
 
 export type BreakevenModel = Pick<
   Model,
-  'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier'
+  | 'id'
+  | 'name'
+  | 'provider'
+  | 'modality'
+  | 'status'
+  | 'performanceTier'
+  | 'contextWindow'
 > & {
-  officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'>;
+  officialPricing: Pick<
+    OfficialPricing,
+    | 'inputPer1M'
+    | 'cachedInputPer1M'
+    | 'outputPer1M'
+    | 'longContextThreshold'
+    | 'longContextInputPer1M'
+    | 'longContextCachedInputPer1M'
+    | 'longContextOutputPer1M'
+    | 'batchDiscountPercent'
+    | 'nativePricing'
+  >;
 };
 
-export type BreakevenPlan = Pick<Plan, 'id' | 'vendor' | 'name' | 'monthlyPriceUsd' | 'status'>;
+export type BreakevenPlan = Pick<
+  Plan,
+  | 'id'
+  | 'vendor'
+  | 'name'
+  | 'monthlyPriceUsd'
+  | 'annualMonthlyPriceUsd'
+  | 'includedModelIds'
+  | 'monthlyCreditAllowanceUsd'
+  | 'overageCreditMultiplier'
+  | 'quotaType'
+  | 'quotaSummary'
+  | 'overagePolicy'
+  | 'status'
+>;
 
 export type CompareModel = Pick<
   Model,
@@ -42,8 +88,13 @@ export type CompareModel = Pick<
   | 'performanceTier'
   | 'isReasoning'
 > & {
+  sourceUrls: string[];
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
-  officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'>;
+  officialPricing: Pick<
+    OfficialPricing,
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing'
+  >;
+  pricingProvenance: PricingProvenance;
 };
 
 export type ComparePlan = Pick<
@@ -79,13 +130,15 @@ export type CatalogModel = Pick<
   | 'highlights'
   | 'summary'
   | 'cautionReason'
+  | 'lastVerifiedAt'
 > & {
   sourceUrls: string[];
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
     OfficialPricing,
-    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'unitNote'
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'unitNote' | 'nativePricing'
   >;
+  pricingProvenance: PricingProvenance;
 };
 
 export function projectTaskPresets(presets: TaskPreset[]): ProjectedTaskPreset[] {
@@ -95,6 +148,11 @@ export function projectTaskPresets(presets: TaskPreset[]): ProjectedTaskPreset[]
     inputTokens: p.inputTokens,
     cachedInputTokens: p.cachedInputTokens,
     outputTokens: p.outputTokens,
+    ...(p.audioMinutes != null ? { audioMinutes: p.audioMinutes } : {}),
+    ...(p.imageCount != null ? { imageCount: p.imageCount } : {}),
+    ...(p.videoSeconds != null ? { videoSeconds: p.videoSeconds } : {}),
+    runsPerMonthLight: p.runsPerMonthLight,
+    runsPerMonthHeavy: p.runsPerMonthHeavy,
     modality: p.modality,
   }));
 }
@@ -130,6 +188,12 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
         inputPer1M: m.officialPricing.inputPer1M,
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
         outputPer1M: m.officialPricing.outputPer1M,
+        ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+      },
+      pricingProvenance: {
+        tier: m.pricingProvenance.tier,
+        sources: m.pricingProvenance.sources,
+        verifiedAt: m.pricingProvenance.verifiedAt,
       },
     }));
 }
@@ -144,10 +208,17 @@ export function projectBreakevenModels(models: Model[]): BreakevenModel[] {
       modality: m.modality,
       status: m.status,
       performanceTier: m.performanceTier,
+      contextWindow: m.contextWindow,
       officialPricing: {
         inputPer1M: m.officialPricing.inputPer1M,
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
         outputPer1M: m.officialPricing.outputPer1M,
+        longContextThreshold: m.officialPricing.longContextThreshold,
+        longContextInputPer1M: m.officialPricing.longContextInputPer1M,
+        longContextCachedInputPer1M: m.officialPricing.longContextCachedInputPer1M,
+        longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
+        batchDiscountPercent: m.officialPricing.batchDiscountPercent,
+        ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       },
     }));
 }
@@ -160,6 +231,13 @@ export function projectBreakevenPlans(plans: Plan[]): BreakevenPlan[] {
       vendor: p.vendor,
       name: p.name,
       monthlyPriceUsd: p.monthlyPriceUsd,
+      annualMonthlyPriceUsd: p.annualMonthlyPriceUsd,
+      includedModelIds: p.includedModelIds,
+      monthlyCreditAllowanceUsd: p.monthlyCreditAllowanceUsd,
+      overageCreditMultiplier: p.overageCreditMultiplier,
+      quotaType: p.quotaType,
+      quotaSummary: p.quotaSummary,
+      overagePolicy: p.overagePolicy,
       status: p.status,
     }));
 }
@@ -175,6 +253,7 @@ export function projectCompareModels(models: Model[]): CompareModel[] {
     maxOutputTokens: m.maxOutputTokens,
     performanceTier: m.performanceTier,
     isReasoning: m.isReasoning,
+    sourceUrls: m.sourceUrls.slice(0, 1),
     benchmarks: {
       general: m.benchmarks.general,
       coding: m.benchmarks.coding,
@@ -184,7 +263,9 @@ export function projectCompareModels(models: Model[]): CompareModel[] {
       inputPer1M: m.officialPricing.inputPer1M,
       cachedInputPer1M: m.officialPricing.cachedInputPer1M,
       outputPer1M: m.officialPricing.outputPer1M,
+      ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
     },
+    pricingProvenance: m.pricingProvenance,
   }));
 }
 
@@ -223,6 +304,7 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
       highlights: m.highlights,
       summary: m.summary,
       cautionReason: m.cautionReason,
+      lastVerifiedAt: m.lastVerifiedAt,
       sourceUrls: m.sourceUrls.slice(0, 1),
       benchmarks: {
         general: m.benchmarks.general,
@@ -234,6 +316,8 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
         outputPer1M: m.officialPricing.outputPer1M,
         unitNote: m.officialPricing.unitNote,
+        ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       },
+      pricingProvenance: m.pricingProvenance,
     }));
 }
