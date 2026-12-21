@@ -222,6 +222,10 @@ export const OfficialPricingSchema = z.object({
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
 
+export function isFreeApiModelId(apiModelId: string): boolean {
+  return /:free$/i.test(apiModelId);
+}
+
 export const ModelSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9.-]+$/),
@@ -248,6 +252,19 @@ export const ModelSchema = z
       ctx.addIssue({ code: 'custom', path, message });
     if (model.status !== 'active' && !model.cautionReason) {
       issue(['cautionReason'], 'status가 active가 아닌데 cautionReason이 없습니다.');
+    }
+    // :free 변형 모델은 0보다 큰 유료 단가를 가질 수 없다 (null 미공개 또는 0만 허용)
+    if (isFreeApiModelId(model.apiModelId)) {
+      const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+      if (inputPer1M !== null && inputPer1M > 0) {
+        issue(['officialPricing', 'inputPer1M'], ':free 변형 모델인데 officialPricing.inputPer1M이 0보다 큽니다.');
+      }
+      if (outputPer1M !== null && outputPer1M > 0) {
+        issue(['officialPricing', 'outputPer1M'], ':free 변형 모델인데 officialPricing.outputPer1M이 0보다 큽니다.');
+      }
+      if (cachedInputPer1M !== null && cachedInputPer1M > 0) {
+        issue(['officialPricing', 'cachedInputPer1M'], ':free 변형 모델인데 officialPricing.cachedInputPer1M이 0보다 큽니다.');
+      }
     }
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
     if (model.officialPricing.longContextThreshold !== null && model.contextWindow === null) {
