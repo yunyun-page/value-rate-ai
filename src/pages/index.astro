@@ -26,6 +26,13 @@ import {
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
 import { PlanChip } from '../components/PlanChip';
+import {
+  projectActivePlanRefs,
+  projectBreakevenModels,
+  projectBreakevenPlans,
+  projectLeaderboardModels,
+  projectTaskPresets,
+} from '../lib/island-props';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
@@ -33,6 +40,12 @@ const briefings = getVerifiedBriefings();
 const presets = getTaskPresets();
 const kpis = getPlanKpis(plans);
 const provenance = getModelProvenanceSummary(models);
+
+const projectedPresets = projectTaskPresets(presets);
+const leaderboardModels = projectLeaderboardModels(models);
+const leaderboardPlans = projectActivePlanRefs(plans);
+const breakevenModels = projectBreakevenModels(models);
+const breakevenPlans = projectBreakevenPlans(plans);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
@@ -251,7 +264,12 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
 
     <!-- Core: Unified-toolbar Task Cost-per-Task Leaderboard -->
     <div id="leaderboard" class="scroll-mt-20">
-      <TaskCostLeaderboard client:load models={models} plans={plans} presets={presets} />
+      <TaskCostLeaderboard
+        client:load
+        models={leaderboardModels}
+        plans={leaderboardPlans}
+        presets={projectedPresets}
+      />
     </div>
 
     <!-- Tier Representative Plan Cards -->
@@ -318,7 +336,13 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
           <span aria-hidden="true">→</span>
         </a>
       </div>
-      <SubscriptionBreakeven client:load models={models} plans={plans} presets={presets} compactPreview={true} />
+      <SubscriptionBreakeven
+        client:visible
+        models={breakevenModels}
+        plans={breakevenPlans}
+        presets={projectedPresets}
+        compactPreview={true}
+      />
     </section>
 
     <!-- Recent briefings -->

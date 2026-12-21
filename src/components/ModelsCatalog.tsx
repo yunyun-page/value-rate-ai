@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
-import type { Model, Plan, PricingProvenanceTier, TaskPreset } from '../../shared/schema';
+import type {
+  ActivePlanRef,
+  CatalogModel,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
+import type { PricingProvenanceTier } from '../../shared/schema';
 import {
   formatContextTokens,
   formatNativePricing,
@@ -28,9 +33,9 @@ import { LiveStatus } from './LiveStatus';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface ModelsCatalogProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: CatalogModel[];
+  plans: ActivePlanRef[];
+  presets: ProjectedTaskPreset[];
   referenceTime?: string;
 }
 
@@ -58,15 +63,15 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
   const effectiveReferenceTime = useMemo(() => {
     if (referenceTime) return referenceTime;
     return (
-      [...plans, ...models]
+      models
         .map((r) => r.lastVerifiedAt)
         .sort()
         .at(-1) ?? new Date().toISOString()
     );
-  }, [referenceTime, plans, models]);
+  }, [referenceTime, models]);
 
   const planByModel = useMemo(() => {
-    const map = new Map<string, Plan[]>();
+    const map = new Map<string, ActivePlanRef[]>();
     for (const plan of plans.filter((p) => p.status === 'active')) {
       for (const mid of plan.includedModelIds) {
         const list = map.get(mid) ?? [];
@@ -77,7 +82,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
     return map;
   }, [plans]);
 
-  const breakdownOf = (m: Model): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
+  const breakdownOf = (m: CatalogModel): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

@@ -1,9 +1,49 @@
 import type {
   Model as ModelT,
+  ModelBenchmarks,
   ModelModality,
   NativePricingUnit,
+  OfficialPricing,
   TaskPreset,
 } from './schema';
+
+export type PricedModel = {
+  officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'> &
+    Partial<
+      Pick<
+        OfficialPricing,
+        | 'longContextThreshold'
+        | 'longContextInputPer1M'
+        | 'longContextCachedInputPer1M'
+        | 'longContextOutputPer1M'
+        | 'batchDiscountPercent'
+        | 'nativePricing'
+      >
+    >;
+};
+
+export type BatchPricedModel = PricedModel;
+
+export type PresetPricedModel = Pick<ModelT, 'modality'> & PricedModel;
+
+export type PresetCostInput = Pick<
+  TaskPreset,
+  | 'modality'
+  | 'inputTokens'
+  | 'cachedInputTokens'
+  | 'outputTokens'
+  | 'audioMinutes'
+  | 'imageCount'
+  | 'videoSeconds'
+>;
+
+export type BenchmarkedModel = Pick<ModelT, 'modality'> & {
+  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+};
+
+export type ValueRateModel = PresetPricedModel & BenchmarkedModel;
+
+export type ValueRatePreset = Pick<TaskPreset, 'id'> & PresetCostInput;
 
 /**
  * 작업 1회당 가성비(Cost per Task) 계산 유틸
@@ -67,7 +107,9 @@ export function expectedNativeUnitForModality(
   }
 }
 
-export function effectiveCachedInputRate(model: ModelT): number | null {
+export function effectiveCachedInputRate(
+  model: { officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M'> }
+): number | null {
   const official = model.officialPricing;
   if (official.inputPer1M === null) return null;
   return official.cachedInputPer1M ?? official.inputPer1M;
@@ -79,7 +121,7 @@ export function effectiveCachedInputRate(model: ModelT): number | null {
  * 추측하지 않고 기본 단가로 계산하되 longContextRatesUndisclosed=true로 표시한다.
  */
 export function resolveTaskCost(
-  model: ModelT,
+  model: PricedModel,
   task: TaskCostInput,
   options: TaskCostOptions = {}
 ): ResolvedTaskCost {
@@ -90,7 +132,7 @@ export function resolveTaskCost(
       : task.inputTokens + task.cachedInputTokens;
 
   const exceedsThreshold =
-    p.longContextThreshold !== null && promptTokens > p.longContextThreshold;
+    p.longContextThreshold != null && promptTokens > p.longContextThreshold;
 
   let inputRate: number | null = p.inputPer1M;
   let cachedRate: number | null = effectiveCachedInputRate(model);
@@ -99,7 +141,7 @@ export function resolveTaskCost(
   let longContextRatesUndisclosed = false;
 
   if (exceedsThreshold) {
-    if (p.longContextInputPer1M !== null && p.longContextOutputPer1M !== null) {
+    if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
       inputRate = p.longContextInputPer1M;
       cachedRate = p.longContextCachedInputPer1M ?? p.longContextInputPer1M;
       outputRate = p.longContextOutputPer1M;
@@ -125,7 +167,7 @@ export function resolveTaskCost(
 
   let appliedBatchDiscountPercent: number | null = null;
   if (options.executionMode === 'batch') {
-    const discount = p.batchDiscountPercent;
+    const discount = p.batchDiscountPercent ?? null;
     if (discount !== null && discount > 0) {
       cost = cost * (1 - discount / 100);
       appliedBatchDiscountPercent = discount;
@@ -141,7 +183,7 @@ export function resolveTaskCost(
 }
 
 export function costPerTaskUsd(
-  model: ModelT,
+  model: PricedModel,
   task: TaskCostInput,
   options?: TaskCostOptions
 ): number | null {
@@ -149,8 +191,8 @@ export function costPerTaskUsd(
 }
 
 export function costPerTaskFromPreset(
-  model: ModelT,
-  preset: TaskPreset,
+  model: PresetPricedModel,
+  preset: PresetCostInput,
   options?: TaskCostOptions
 ): number | null {
   if (!isModalityCompatible(model, preset)) return null;
@@ -189,7 +231,7 @@ export function costPerTaskFromPreset(
  * 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (null이면 미공개)
  */
 export function batchCostPerTaskUsd(
-  model: ModelT,
+  model: BatchPricedModel,
   task: TaskCostInput,
   options?: Omit<TaskCostOptions, 'executionMode'>
 ): number | null {
@@ -204,7 +246,7 @@ export function batchCostPerTaskUsd(
  * (runsPerMonth 가정치는 프리셋 light/heavy 중 선택)
  */
 export function monthlyApiCostUsd(
-  model: ModelT,
+  model: PricedModel,
   task: TaskCostInput,
   runsPerMonth: number,
   options?: TaskCostOptions
@@ -226,7 +268,7 @@ export interface PresetIntelligence {
  * 전용 벤치마크가 없으면 종합 점수로 대체하되, 대체 사실을 호출부에서 표시할 수 있게 한다.
  */
 export function intelligenceDetailForPreset(
-  model: ModelT,
+  model: BenchmarkedModel,
   presetId: string
 ): PresetIntelligence | null {
   if (model.modality !== 'text') return null;
@@ -250,7 +292,7 @@ export function intelligenceDetailForPreset(
  * 프리셋별 지능 점수 선택 매핑
  */
 export function intelligenceForPreset(
-  model: ModelT,
+  model: BenchmarkedModel,
   presetId: string
 ): number | null {
   return intelligenceDetailForPreset(model, presetId)?.score ?? null;
@@ -347,8 +389,8 @@ export function computeValueRateScore(
 }
 
 export function valueRateScoreForPreset(
-  model: ModelT,
-  preset: TaskPreset,
+  model: ValueRateModel,
+  preset: ValueRatePreset,
   weights?: ValueRateWeights
 ): number | null {
   if (!isModalityCompatible(model, preset)) return null;
@@ -369,8 +411,8 @@ export interface ValueRateBreakdown {
 }
 
 export function valueRateBreakdownForPreset(
-  model: ModelT,
-  preset: TaskPreset,
+  model: ValueRateModel,
+  preset: ValueRatePreset,
   weights?: ValueRateWeights
 ): ValueRateBreakdown {
   if (!isModalityCompatible(model, preset)) {
@@ -425,11 +467,11 @@ export function valueRateBreakdownForPreset(
  * cost <= target.cost && intelligence >= target.intelligence 이면서
  * 둘 중 하나가 엄격히 우수한 다른 모델이 없으면 isPareto true
  */
-export function markParetoOptimal(
-  models: ModelT[],
-  preset: TaskPreset,
-  costOf: (m: ModelT) => number | null,
-  intelligenceOf: (m: ModelT) => number | null
+export function markParetoOptimal<M extends Pick<ModelT, 'id'>>(
+  models: M[],
+  _preset: Pick<TaskPreset, 'id'>,
+  costOf: (m: M) => number | null,
+  intelligenceOf: (m: M) => number | null
 ): Map<string, boolean> {
   const result = new Map<string, boolean>();
   const rows = models.map((m) => ({

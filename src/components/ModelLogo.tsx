@@ -20,8 +20,10 @@ const providerLogos: Record<ModelProvider, string> = {
   'Moonshot AI': 'moonshot',
 };
 
+export type ModelLogoModel = Pick<Model, 'apiModelId' | 'provider'>;
+
 interface ModelLogoProps {
-  model: Model;
+  model: ModelLogoModel;
   size?: 'sm' | 'md';
   boxed?: boolean;
 }

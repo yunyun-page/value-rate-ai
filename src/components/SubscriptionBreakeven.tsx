@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type {
+  BreakevenModel,
+  BreakevenPlan,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
 import type { BillingPeriod, ExecutionMode } from '../../shared/pricing';
 import {
   breakevenForPlan,
@@ -18,9 +22,9 @@ import { LiveStatus } from './LiveStatus';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface SubscriptionBreakevenProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: BreakevenModel[];
+  plans: BreakevenPlan[];
+  presets: ProjectedTaskPreset[];
   compactPreview?: boolean;
 }
 

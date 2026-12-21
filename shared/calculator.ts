@@ -5,14 +5,41 @@ import {
   resolveTaskCost,
   type BillingPeriod,
   type ExecutionMode,
+  type PresetCostInput,
+  type PresetPricedModel,
   type TaskCostInput,
   type TaskCostOptions,
 } from './pricing';
 
 export type BillingCycle = 'monthly' | 'annual';
 
+export type CalculatorPreset = Pick<TaskPreset, 'id'> & PresetCostInput;
+
+export type CalculatorModel = Pick<
+  Model,
+  'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier' | 'contextWindow'
+> &
+  PresetPricedModel;
+
+export type CalculatorPlanPrice = Pick<Plan, 'monthlyPriceUsd' | 'annualMonthlyPriceUsd'>;
+
+export type CalculatorPlan = Pick<
+  Plan,
+  | 'id'
+  | 'vendor'
+  | 'name'
+  | 'monthlyPriceUsd'
+  | 'annualMonthlyPriceUsd'
+  | 'includedModelIds'
+  | 'monthlyCreditAllowanceUsd'
+  | 'overageCreditMultiplier'
+  | 'quotaType'
+  | 'quotaSummary'
+  | 'overagePolicy'
+>;
+
 export interface BreakevenInput {
-  preset: TaskPreset;
+  preset: CalculatorPreset;
   monthlyRuns: number;
   billingCycle?: BillingCycle;
   billingPeriod?: BillingPeriod;
@@ -117,7 +144,7 @@ export interface PlanBreakevenSummary {
  * 입력/캐시 입력 토큰 수를 비례 조정한다.
  */
 export function taskInputForBreakeven(
-  preset: TaskPreset,
+  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'>,
   promptContextTokens?: number | null
 ): TaskCostInput {
   if (
@@ -148,7 +175,7 @@ export function taskInputForBreakeven(
  * 연간 결제 선택 시 annualMonthlyPriceUsd가 null이면 추측하지 않고 월간 요금으로 폴백한다.
  */
 export function resolvePlanBaseMonthlyPrice(
-  plan: Plan,
+  plan: CalculatorPlanPrice,
   billingPeriod: BillingPeriod = 'monthly'
 ): PlanBasePriceResolution {
   if (billingPeriod === 'annual') {
@@ -173,7 +200,7 @@ export function resolvePlanBaseMonthlyPrice(
 }
 
 export function resolvePlanMonthlyPrice(
-  plan: Plan,
+  plan: CalculatorPlanPrice,
   billingCycle: BillingCycle = 'monthly'
 ): ResolvedPlanPrice {
   const annualAvailable = plan.annualMonthlyPriceUsd !== null;
@@ -195,8 +222,8 @@ export function resolvePlanMonthlyPrice(
 export type ModelPresetCost = Omit<ModelApiEstimate, 'monthlyApiUsd'>;
 
 export function computePresetModelCosts(
-  models: Model[],
-  preset: TaskPreset,
+  models: CalculatorModel[],
+  preset: CalculatorPreset,
   options: TaskCostOptions = {}
 ): ModelPresetCost[] {
   const out: ModelPresetCost[] = [];
@@ -227,7 +254,7 @@ export function computePresetModelCosts(
         appliedBatchDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
-        longContextThreshold: m.officialPricing.longContextThreshold,
+        longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
       });
       continue;
@@ -246,7 +273,7 @@ export function computePresetModelCosts(
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
-      longContextThreshold: m.officialPricing.longContextThreshold,
+      longContextThreshold: m.officialPricing.longContextThreshold ?? null,
       exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
     });
   }
@@ -283,7 +310,7 @@ export function scalePresetModelCosts(
   return scaled;
 }
 
-export function estimateModelApi(models: Model[], input: BreakevenInput): ModelApiEstimate[] {
+export function estimateModelApi(models: CalculatorModel[], input: BreakevenInput): ModelApiEstimate[] {
   if (input.monthlyRuns > 0) {
     return scalePresetModelCosts(
       computePresetModelCosts(models, input.preset, {
@@ -322,7 +349,7 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
         appliedBatchDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
-        longContextThreshold: m.officialPricing.longContextThreshold,
+        longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
       });
       continue;
@@ -343,7 +370,7 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
-      longContextThreshold: m.officialPricing.longContextThreshold,
+      longContextThreshold: m.officialPricing.longContextThreshold ?? null,
       exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
     });
   }
@@ -358,8 +385,8 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
 }
 
 export function breakevenForPlan(
-  model: Model,
-  plan: Plan,
+  model: Pick<Model, 'id'> & PresetPricedModel,
+  plan: CalculatorPlan,
   input: BreakevenInput,
   precomputedCostPerTask?: number | null
 ): PlanBreakeven {
@@ -456,8 +483,8 @@ export function breakevenForPlan(
 }
 
 export function summarizePlanBreakeven(
-  models: Model[],
-  plan: Plan,
+  models: CalculatorModel[],
+  plan: CalculatorPlan,
   input: BreakevenInput
 ): PlanBreakevenSummary {
   const billingCycle: BillingCycle = input.billingCycle ?? input.billingPeriod ?? 'monthly';

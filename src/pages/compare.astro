@@ -3,9 +3,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { CompareView } from '../components/CompareView';
+import { projectCompareModels, projectComparePlans } from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
+const plans = projectComparePlans(getVerifiedPlans());
+const models = projectCompareModels(getVerifiedModels());
 const presets = getTaskPresets();
 ---
 

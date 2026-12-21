@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type {
+  ActivePlanRef,
+  LeaderboardModel,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
@@ -27,9 +31,9 @@ import { EmptyState } from './EmptyState';
 import { LiveStatus } from './LiveStatus';
 
 interface TaskCostLeaderboardProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: LeaderboardModel[];
+  plans: ActivePlanRef[];
+  presets: ProjectedTaskPreset[];
 }
 
 type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
@@ -96,7 +100,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
   const rows = useMemo(() => {
-    const planByModel = new Map<string, Plan[]>();
+    const planByModel = new Map<string, ActivePlanRef[]>();
     for (const plan of plans.filter((p) => p.status === 'active')) {
       for (const mid of plan.includedModelIds) {
         const list = planByModel.get(mid) ?? [];

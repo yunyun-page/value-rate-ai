@@ -4,10 +4,19 @@ import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
 import { WorkloadOptimizer } from '../components/WorkloadOptimizer';
+import {
+  projectBreakevenModels,
+  projectBreakevenPlans,
+  projectTaskPresets,
+} from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
-const presets = getTaskPresets();
+const rawPlans = getVerifiedPlans();
+const rawModels = getVerifiedModels();
+const rawPresets = getTaskPresets();
+
+const plans = projectBreakevenPlans(rawPlans);
+const models = projectBreakevenModels(rawModels);
+const presets = projectTaskPresets(rawPresets);
 ---
 
 <BaseLayout
@@ -23,7 +32,7 @@ const presets = getTaskPresets();
         titleId="optimizer-title"
         description="토큰 비율·품질 하한·월 예산 상한을 직접 설정해 최적 모델을 탐색하고, 경량+프론티어 2-티어 라우팅 절감액과 JSON 정책을 즉시 산출합니다."
       />
-      <WorkloadOptimizer client:load models={models} plans={plans} presets={presets} />
+      <WorkloadOptimizer client:load models={rawModels} plans={rawPlans} presets={rawPresets} />
     </section>
 
     <section id="breakeven" aria-labelledby="calc-title" class="space-y-6 pt-8 border-t border-hairline scroll-mt-20">

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Minus, Scale, X } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type { CompareModel, ComparePlan, ProjectedTaskPreset } from '../lib/island-props';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
   buildCompareSearchParams,
@@ -32,9 +32,9 @@ import { LiveStatus } from './LiveStatus';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface CompareViewProps {
-  plans: Plan[];
-  models: Model[];
-  presets?: TaskPreset[];
+  plans: ComparePlan[];
+  models: CompareModel[];
+  presets?: ProjectedTaskPreset[];
 }
 
 function parseIds(raw: string | null): string[] {
@@ -72,7 +72,12 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   const [selectionNoticeKey, setSelectionNoticeKey] = useState<number>(0);
 
   useEffect(() => {
-    const initial = parseCompareSearch(window.location.search, plans, models, presets);
+    const initial = parseCompareSearch(
+      window.location.search,
+      plans as unknown as Parameters<typeof parseCompareSearch>[1],
+      models as unknown as Parameters<typeof parseCompareSearch>[2],
+      presets as unknown as Parameters<typeof parseCompareSearch>[3]
+    );
     setType(initial.type);
     setPlanIds(initial.planIds);
     setModelIds(initial.modelIds);
@@ -91,11 +96,11 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   }, [hydrated, type, planIds, modelIds, presetId]);
 
   const selectedPlans = useMemo(
-    () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as Plan[],
+    () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as ComparePlan[],
     [planIds, plans]
   );
   const selectedModels = useMemo(
-    () => modelIds.map((id) => models.find((m) => m.id === id)).filter(Boolean) as Model[],
+    () => modelIds.map((id) => models.find((m) => m.id === id)).filter(Boolean) as CompareModel[],
     [modelIds, models]
   );
 
@@ -163,7 +168,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
 
   const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
   const CODING_COMPARE_TOTAL = 15200;
-  const codingScoreOf = (m: Model): number | null => {
+  const codingScoreOf = (m: CompareModel): number | null => {
     if (m.modality !== 'text') return null;
     const perf = intelligenceForPreset(m, 'coding');
     const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
@@ -187,7 +192,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     return vals.length ? Math.max(...vals) : null;
   }, [selectedModels]);
 
-  const planRows: { label: string; render: (p: Plan) => React.ReactNode }[] = [
+  const planRows: { label: string; render: (p: ComparePlan) => React.ReactNode }[] = [
     { label: '상태', render: (p) => STATUS_LABELS[p.status] },
     { label: '벤더', render: (p) => p.vendor },
     { label: '카테고리', render: (p) => PLAN_CATEGORY_LABELS[p.category] },
@@ -224,10 +229,10 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       render: (p) => `${p.includedModelIds.length}개`,
     },
     { label: '적합 작업', render: (p) => p.bestForTasks.join(' · ') },
-    { label: '공식 출처 수', render: (p) => `${p.sourceUrls.length}개` },
+    { label: '공식 출처 수', render: (p) => `${p.sourceCount}개` },
   ];
 
-  const modelRows: { label: string; render: (m: Model) => React.ReactNode }[] = [
+  const modelRows: { label: string; render: (m: CompareModel) => React.ReactNode }[] = [
     { label: '제조사', render: (m) => m.provider },
     { label: '모달리티', render: (m) => MODEL_MODALITY_LABELS[m.modality] },
     { label: '상태', render: (m) => STATUS_LABELS[m.status] },
@@ -315,27 +320,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       ? [
           {
             label: '에이전트 코딩 가성비 점수 (0–100)',
-            render: (m: Model) => {
-              const score = codingScoreOf(m);
-              if (score === null) return <span className="text-ink-variant">미집계</span>;
-              const isBest =
-                bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
-              return (
-                <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
-                  {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
-                </span>
-              );
-            },
-          },
-        ]
-      : []),
-    { label: '성능 티어', render: (m) => m.performanceTier },
-    { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
-    ...(allSelectedModelsText
-      ? [
-          {
-            label: '에이전트 코딩 가성비 점수 (0–100)',
-            render: (m: Model) => {
+            render: (m: CompareModel) => {
               const score = codingScoreOf(m);
               if (score === null) return <span className="text-ink-variant">미집계</span>;
               const isBest =

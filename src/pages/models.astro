@@ -9,12 +9,20 @@ import {
   getFreshnessSummary,
 } from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
+import {
+  projectActivePlanRefs,
+  projectCatalogModels,
+  projectTaskPresets,
+} from '../lib/island-props';
 
-const plans = getVerifiedPlans();
-const models = getVerifiedModels();
-const presets = getTaskPresets();
-const provenance = getModelProvenanceSummary(models);
-const freshness = getFreshnessSummary(plans, models);
+const rawPlans = getVerifiedPlans();
+const rawModels = getVerifiedModels();
+const provenance = getModelProvenanceSummary(rawModels);
+const freshness = getFreshnessSummary(rawPlans, rawModels);
+
+const plans = projectActivePlanRefs(rawPlans);
+const models = projectCatalogModels(rawModels);
+const presets = projectTaskPresets(getTaskPresets());
 ---
 
 <BaseLayout

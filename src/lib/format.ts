@@ -227,13 +227,22 @@ export const NATIVE_UNIT_RATE_SUFFIX: Record<NativePricingUnit, string> = {
   per_video_second: '/ 초',
 };
 
-export function formatNativePricing(pricing: OfficialPricing): string | null {
+export function formatNativePricing(
+  pricing: Pick<OfficialPricing, 'nativePricing'>
+): string | null {
   const np = pricing.nativePricing;
   if (!np || np.rateUsd === null) return null;
   return `${formatUsdRate(np.rateUsd)} ${NATIVE_UNIT_RATE_SUFFIX[np.unit]}`;
 }
 
-export function hasAnyOfficialRate(model: Pick<Model, 'modality' | 'officialPricing'>): boolean {
+export function hasAnyOfficialRate(
+  model: Pick<Model, 'modality'> & {
+    officialPricing: Pick<
+      OfficialPricing,
+      'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing'
+    >;
+  }
+): boolean {
   const p = model.officialPricing;
   if (model.modality !== 'text') {
     return p.nativePricing != null && p.nativePricing.rateUsd !== null;
@@ -241,7 +250,18 @@ export function hasAnyOfficialRate(model: Pick<Model, 'modality' | 'officialPric
   return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
 }
 
-export function formatPresetScenario(preset: TaskPreset): string {
+export function formatPresetScenario(
+  preset: Pick<
+    TaskPreset,
+    | 'modality'
+    | 'inputTokens'
+    | 'cachedInputTokens'
+    | 'outputTokens'
+    | 'audioMinutes'
+    | 'imageCount'
+    | 'videoSeconds'
+  >
+): string {
   if (preset.modality === 'audio') {
     return `오디오 ${preset.audioMinutes ?? 0}분 전사 (분당 과금)`;
   }
@@ -297,7 +317,7 @@ export const PROVENANCE_TIER_DESCRIPTIONS: Record<PricingProvenanceTier, string>
   'static-seed': '수동 시드 단가 (자동 카탈로그·1차 문서 미검증)',
 };
 
-export function formatProvenanceSources(prov: PricingProvenance): string {
+export function formatProvenanceSources(prov: Pick<PricingProvenance, 'sources'>): string {
   return prov.sources
     .map((s) => CATALOG_SOURCE_DISPLAY_NAMES[s] ?? s)
     .join(' · ');
