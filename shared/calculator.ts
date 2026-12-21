@@ -6,6 +6,7 @@ import {
   type BillingPeriod,
   type ExecutionMode,
   type TaskCostInput,
+  type TaskCostOptions,
 } from './pricing';
 
 export type BillingCycle = 'monthly' | 'annual';
@@ -191,7 +192,107 @@ export function resolvePlanMonthlyPrice(
   };
 }
 
+export type ModelPresetCost = Omit<ModelApiEstimate, 'monthlyApiUsd'>;
+
+export function computePresetModelCosts(
+  models: Model[],
+  preset: TaskPreset,
+  options: TaskCostOptions = {}
+): ModelPresetCost[] {
+  const out: ModelPresetCost[] = [];
+  const allowed = allowedModalitiesForPreset(preset);
+  const task = taskInputForBreakeven(preset, options.promptContextTokens);
+  const effectivePrompt =
+    options.promptContextTokens !== undefined &&
+    options.promptContextTokens !== null &&
+    options.promptContextTokens > 0
+      ? options.promptContextTokens
+      : task.inputTokens + task.cachedInputTokens;
+
+  for (const m of models) {
+    if (m.status !== 'active') continue;
+    if (!allowed.includes(m.modality)) continue;
+
+    if (preset.modality !== 'text') {
+      const nativeCost = costPerTaskFromPreset(m, preset, {
+        executionMode: options.executionMode ?? 'standard',
+        promptContextTokens: options.promptContextTokens,
+      });
+      out.push({
+        modelId: m.id,
+        modelName: m.name,
+        provider: m.provider,
+        performanceTier: m.performanceTier,
+        costPerTask: nativeCost,
+        appliedBatchDiscountPercent: null,
+        appliedLongContext: false,
+        longContextRatesUndisclosed: false,
+        longContextThreshold: m.officialPricing.longContextThreshold,
+        exceedsContextWindow: false,
+      });
+      continue;
+    }
+
+    const resolved = resolveTaskCost(m, task, {
+      executionMode: options.executionMode ?? 'standard',
+      promptContextTokens: options.promptContextTokens,
+    });
+    out.push({
+      modelId: m.id,
+      modelName: m.name,
+      provider: m.provider,
+      performanceTier: m.performanceTier,
+      costPerTask: resolved.costPerTask,
+      appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+      appliedLongContext: resolved.appliedLongContext,
+      longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      longContextThreshold: m.officialPricing.longContextThreshold,
+      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+    });
+  }
+
+  out.sort((a, b) => {
+    if (a.costPerTask === null && b.costPerTask === null) {
+      return a.modelName.localeCompare(b.modelName);
+    }
+    if (a.costPerTask === null) return 1;
+    if (b.costPerTask === null) return -1;
+    return a.costPerTask - b.costPerTask;
+  });
+  return out;
+}
+
+export function scalePresetModelCosts(
+  baseRows: ModelPresetCost[],
+  monthlyRuns: number
+): ModelApiEstimate[] {
+  const scaled: ModelApiEstimate[] = baseRows.map((row) => ({
+    ...row,
+    monthlyApiUsd: row.costPerTask === null ? null : row.costPerTask * monthlyRuns,
+  }));
+  if (monthlyRuns < 0) {
+    scaled.sort((a, b) => {
+      if (a.monthlyApiUsd === null && b.monthlyApiUsd === null) {
+        return a.modelName.localeCompare(b.modelName);
+      }
+      if (a.monthlyApiUsd === null) return 1;
+      if (b.monthlyApiUsd === null) return -1;
+      return a.monthlyApiUsd - b.monthlyApiUsd;
+    });
+  }
+  return scaled;
+}
+
 export function estimateModelApi(models: Model[], input: BreakevenInput): ModelApiEstimate[] {
+  if (input.monthlyRuns > 0) {
+    return scalePresetModelCosts(
+      computePresetModelCosts(models, input.preset, {
+        executionMode: input.executionMode,
+        promptContextTokens: input.promptContextTokens,
+      }),
+      input.monthlyRuns
+    );
+  }
   const out: ModelApiEstimate[] = [];
   const allowed = allowedModalitiesForPreset(input.preset);
   const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
@@ -259,7 +360,8 @@ export function estimateModelApi(models: Model[], input: BreakevenInput): ModelA
 export function breakevenForPlan(
   model: Model,
   plan: Plan,
-  input: BreakevenInput
+  input: BreakevenInput,
+  precomputedCostPerTask?: number | null
 ): PlanBreakeven {
   const effectiveCycle: BillingCycle = input.billingCycle ?? input.billingPeriod ?? 'monthly';
   const resolvedPrice = resolvePlanMonthlyPrice(plan, effectiveCycle);
@@ -268,7 +370,9 @@ export function breakevenForPlan(
   const isIncluded = plan.includedModelIds.includes(model.id);
 
   let perTask: number | null;
-  if (input.preset.modality !== 'text') {
+  if (precomputedCostPerTask !== undefined) {
+    perTask = precomputedCostPerTask;
+  } else if (input.preset.modality !== 'text') {
     perTask = costPerTaskFromPreset(model, input.preset, {
       executionMode: input.executionMode ?? 'standard',
       promptContextTokens: input.promptContextTokens,

@@ -28,16 +28,18 @@ export function formatUsdRate(value: number | null, decimals = 2): string {
   return `$${value.toFixed(precision).replace(/\.?0+$/, (m) => (m.includes('.') ? '.00' : ''))}`;
 }
 
+const MONTHLY_USD_FORMATTER = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 export function formatMonthlyUsd(value: number | null): string {
   if (value === null || Number.isNaN(value)) {
     return '미공개';
   }
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  return MONTHLY_USD_FORMATTER.format(value);
 }
 
 export function formatFeeDeltaLabel(extraFeesUsd: number): string {

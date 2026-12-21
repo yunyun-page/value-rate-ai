@@ -6,13 +6,19 @@ import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
+  type Model,
 } from '../shared/schema.ts';
 import {
   breakevenForPlan,
+  computePresetModelCosts,
   estimateModelApi,
   resolvePlanMonthlyPrice,
+  scalePresetModelCosts,
   summarizePlanBreakeven,
+  taskInputForBreakeven,
 } from '../shared/calculator.ts';
+import { costPerTaskFromPreset, resolveTaskCost } from '../shared/pricing.ts';
+import { formatMonthlyUsd } from '../src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -193,5 +199,190 @@ describe('undisclosed API pricing preservation', () => {
     });
     assert.equal(summary.includedUndisclosedCount, 0);
     assert.equal(summary.undisclosedCount, 1);
+  });
+});
+
+describe('computePresetModelCosts & scalePresetModelCosts', () => {
+  it('matches estimateModelApi across all presets, execution modes, prompt contexts, and positive monthlyRuns', () => {
+    const optionCases = [
+      {},
+      { executionMode: 'batch' as const },
+      { promptContextTokens: 250_000 },
+      { executionMode: 'batch' as const, promptContextTokens: 300_000 },
+    ];
+    for (const preset of presets) {
+      for (const options of optionCases) {
+        const baseRows = computePresetModelCosts(models, preset, options);
+        for (const monthlyRuns of [30, 300, 1500, 6000]) {
+          const scaled = scalePresetModelCosts(baseRows, monthlyRuns);
+          const direct = estimateModelApi(models, { preset, monthlyRuns, ...options });
+          assert.deepEqual(
+            scaled,
+            direct,
+            `mismatch for preset=${preset.id} runs=${monthlyRuns} options=${JSON.stringify(options)}`
+          );
+        }
+      }
+    }
+  });
+
+  it('excludes inactive models and places active undisclosed models at the end', () => {
+    const preset = presets.find((p) => p.modality === 'text') ?? presets[0];
+    const activeSample = models.find((m) => m.status === 'active' && m.modality === 'text')!;
+    const retiredModel: Model = {
+      ...structuredClone(activeSample),
+      id: 'retired-test-model',
+      status: 'retired',
+    };
+    const undisclosedModel: Model = {
+      ...structuredClone(activeSample),
+      id: 'undisclosed-test-model',
+      officialPricing: {
+        ...activeSample.officialPricing,
+        inputPer1M: null,
+        outputPer1M: null,
+        cachedInputPer1M: null,
+      },
+    };
+    const result = computePresetModelCosts([activeSample, retiredModel, undisclosedModel], preset);
+    assert.deepEqual(
+      result.map((r) => r.modelId),
+      [activeSample.id, undisclosedModel.id]
+    );
+    assert.equal(result[1].costPerTask, null);
+  });
+
+  it('preserves existing monthlyApiUsd sort behavior for non-positive monthlyRuns', () => {
+    const preset = presets.find((p) => p.modality === 'text') ?? presets[0];
+    const sample = models.find((m) => m.status === 'active' && m.modality === 'text')!;
+    const expensive: Model = {
+      ...structuredClone(sample),
+      id: 'expensive-model',
+      officialPricing: {
+        ...sample.officialPricing,
+        inputPer1M: 10,
+        cachedInputPer1M: 5,
+        outputPer1M: 20,
+        batchDiscountPercent: null,
+        longContextThreshold: null,
+        longContextInputPer1M: null,
+        longContextCachedInputPer1M: null,
+        longContextOutputPer1M: null,
+      },
+    };
+    const cheap: Model = {
+      ...structuredClone(expensive),
+      id: 'cheap-model',
+      officialPricing: {
+        ...expensive.officialPricing,
+        inputPer1M: 0.1,
+        cachedInputPer1M: 0.05,
+        outputPer1M: 0.2,
+      },
+    };
+
+    // monthlyRuns === 0 -> all monthlyApiUsd are 0, stable sort keeps input order [expensive, cheap]
+    const atZero = estimateModelApi([expensive, cheap], { preset, monthlyRuns: 0 });
+    assert.deepEqual(
+      atZero.map((r) => r.modelId),
+      ['expensive-model', 'cheap-model']
+    );
+    assert.deepEqual(
+      atZero.map((r) => r.monthlyApiUsd),
+      [0, 0]
+    );
+
+    // monthlyRuns < 0 -> more expensive model has more negative monthlyApiUsd, sorts first
+    const atNegative = estimateModelApi([cheap, expensive], { preset, monthlyRuns: -10 });
+    assert.deepEqual(
+      atNegative.map((r) => r.modelId),
+      ['expensive-model', 'cheap-model']
+    );
+    assert.ok(atNegative[0].monthlyApiUsd! < atNegative[1].monthlyApiUsd!);
+
+    // scalePresetModelCosts also sorts ascending when monthlyRuns < 0
+    const base = computePresetModelCosts([cheap, expensive], preset);
+    assert.deepEqual(scalePresetModelCosts(base, -10), atNegative);
+  });
+});
+
+describe('breakevenForPlan precomputedCostPerTask', () => {
+  const paidPlan = plans.find((p) => p.id === 'chatgpt-plus') ?? plans.find((p) => p.status === 'active' && p.monthlyPriceUsd > 0)!;
+  const textPreset = presets.find((p) => p.modality === 'text') ?? presets[0];
+  const activeTextModel = models.find(
+    (m) =>
+      m.status === 'active' &&
+      m.modality === 'text' &&
+      paidPlan.includedModelIds.includes(m.id) &&
+      costPerTaskFromPreset(m, textPreset) !== null
+  )!;
+
+  it('produces identical results with and without precomputedCostPerTask', () => {
+    const task = taskInputForBreakeven(textPreset, 250_000);
+    const batchLongCost = resolveTaskCost(activeTextModel, task, {
+      executionMode: 'batch',
+      promptContextTokens: 250_000,
+    }).costPerTask;
+
+    for (const monthlyRuns of [30, 300, 3000, 60000]) {
+      const stdInput = { preset: textPreset, monthlyRuns };
+      const stdPerTask = costPerTaskFromPreset(activeTextModel, textPreset);
+      assert.deepEqual(
+        breakevenForPlan(activeTextModel, paidPlan, stdInput, stdPerTask),
+        breakevenForPlan(activeTextModel, paidPlan, stdInput)
+      );
+
+      const batchInput = {
+        preset: textPreset,
+        monthlyRuns,
+        executionMode: 'batch' as const,
+        promptContextTokens: 250_000,
+      };
+      assert.deepEqual(
+        breakevenForPlan(activeTextModel, paidPlan, batchInput, batchLongCost),
+        breakevenForPlan(activeTextModel, paidPlan, batchInput)
+      );
+    }
+  });
+
+  it('handles null and zero costs without division by zero', () => {
+    const input = { preset: textPreset, monthlyRuns: 300 };
+
+    const nullRes = breakevenForPlan(activeTextModel, paidPlan, input, null);
+    assert.equal(nullRes.breakevenRunsPerMonth, null);
+    assert.equal(nullRes.subscriptionCheaper, false);
+
+    const zeroRes = breakevenForPlan(activeTextModel, paidPlan, input, 0);
+    assert.equal(zeroRes.breakevenRunsPerMonth, null);
+    assert.equal(zeroRes.subscriptionCheaper, false);
+
+    const zeroModel: Model = {
+      ...structuredClone(activeTextModel),
+      officialPricing: {
+        ...activeTextModel.officialPricing,
+        inputPer1M: 0,
+        cachedInputPer1M: 0,
+        outputPer1M: 0,
+      },
+    };
+    assert.deepEqual(breakevenForPlan(zeroModel, paidPlan, input), zeroRes);
+  });
+});
+
+describe('formatMonthlyUsd', () => {
+  it('matches fresh Intl.NumberFormat output across edge values', () => {
+    const reference = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+    assert.equal(formatMonthlyUsd(null), '미공개');
+    assert.equal(formatMonthlyUsd(Number.NaN), '미공개');
+
+    for (const value of [0, 0.004, 0.005, 0.01, 1.5, 20, 199.995, 1234.56, 1000000.789, -12.34]) {
+      assert.equal(formatMonthlyUsd(value), reference.format(value));
+    }
   });
 });

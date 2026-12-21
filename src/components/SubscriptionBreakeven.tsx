@@ -4,8 +4,9 @@ import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import type { BillingPeriod, ExecutionMode } from '../../shared/pricing';
 import {
   breakevenForPlan,
-  estimateModelApi,
+  computePresetModelCosts,
   resolvePlanBaseMonthlyPrice,
+  scalePresetModelCosts,
   taskInputForBreakeven,
   type BreakevenInput,
   type ModelApiEstimate,
@@ -67,7 +68,10 @@ export function SubscriptionBreakeven({
   const [promptContextTokens, setPromptContextTokens] = useState<number | null>(null);
   const [customContextInput, setCustomContextInput] = useState<string>('');
 
-  const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+  const preset = useMemo(
+    () => presets.find((p) => p.id === presetId) ?? presets[0],
+    [presets, presetId]
+  );
   const sliderPos = monthlyRunsToSlider(monthlyRuns);
 
   const input: BreakevenInput = useMemo(
@@ -86,15 +90,33 @@ export function SubscriptionBreakeven({
     [preset, promptContextTokens]
   );
 
-  const rows = useMemo(() => estimateModelApi(models, input), [models, input]);
+  const baseRows = useMemo(
+    () =>
+      computePresetModelCosts(models, preset, {
+        executionMode,
+        promptContextTokens,
+      }),
+    [models, preset, executionMode, promptContextTokens]
+  );
+  const rows = useMemo(
+    () => scalePresetModelCosts(baseRows, monthlyRuns),
+    [baseRows, monthlyRuns]
+  );
+
   const paidPlans = useMemo(
     () => plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0),
     [plans]
   );
-  const defaultPlan =
-    paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0];
-  const comparePlan =
-    plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan;
+  const defaultPlan = useMemo(
+    () =>
+      paidPlans.find((p) => Math.abs(p.monthlyPriceUsd - 20) < 0.001) ?? paidPlans[0],
+    [paidPlans]
+  );
+  const comparePlan = useMemo(
+    () =>
+      plans.find((p) => p.id === comparePlanId && p.monthlyPriceUsd > 0) ?? defaultPlan,
+    [plans, comparePlanId, defaultPlan]
+  );
 
   const planPriceInfo = useMemo(
     () => resolvePlanBaseMonthlyPrice(comparePlan, billingPeriod),
@@ -110,7 +132,7 @@ export function SubscriptionBreakeven({
       if (!model) continue;
       list.push({
         row,
-        cmp: breakevenForPlan(model, comparePlan, input),
+        cmp: breakevenForPlan(model, comparePlan, input, row.costPerTask),
       });
     }
     return list;
