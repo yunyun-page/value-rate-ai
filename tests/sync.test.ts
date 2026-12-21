@@ -791,7 +791,12 @@ describe('dynamic 1st-party model ingestion rules', () => {
             throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
           }
           if (prompt.includes('concise factual Korean summary')) {
-            return JSON.stringify({ summary: '초경량 고속 텍스트 모델입니다.', highlights: ['초경량', '고속', '1M 컨텍스트'] });
+            return JSON.stringify({
+              'gemini-3.5-flash-lite': {
+                summary: '초경량 고속 텍스트 모델입니다.',
+                highlights: ['초경량', '고속', '1M 컨텍스트'],
+              },
+            });
           }
           if (prompt.includes('final QA reviewer')) {
             capturedReviewPayload = prompt;

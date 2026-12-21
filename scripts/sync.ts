@@ -30,7 +30,8 @@ import {
 import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl } from '../shared/ownership';
-import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
+import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
+import { GeminiClient, type GeminiJsonResult, type GeminiUsageSummary } from './gemini-client';
 
 export {
   createEvidenceQuoteVerifier,
@@ -112,6 +113,7 @@ export interface RunSyncOptions {
   geminiClient?: GeminiClient;
   rootDir?: string;
   timeoutMs?: number;
+  concurrency?: number;
 }
 
 /**
@@ -169,6 +171,11 @@ const SummaryEnrichmentSchema = z.object({
   summary: z.string().min(10).max(320),
   highlights: z.array(z.string().min(2).max(40)).min(1).max(4),
 });
+
+const BatchSummaryEnrichmentRawSchema = z.union([
+  z.record(z.string(), z.unknown()),
+  z.array(z.unknown()),
+]);
 
 const FinalReviewSchema = z.object({
   approved: z.boolean(),
@@ -1860,15 +1867,54 @@ async function runTier1Models(
   nowIso: string,
   updatedModelIds: string[],
   fingerprints: SourceFingerprintMap,
-  geminiClient: GeminiClient | null
+  geminiClient: GeminiClient | null,
+  concurrency = DEFAULT_HTTP_CONCURRENCY
 ): Promise<boolean> {
   const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
     .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
-  for (const url of modelUrls) {
-    const res = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+  type Tier1TaskResult = {
+    url: string;
+    fetchRes: Awaited<ReturnType<typeof fetchWithFingerprint>>;
+    urlModels: Model[];
+    flFallbackError?: string;
+    parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionSchema>>;
+  };
+
+  const taskResults = await mapWithConcurrency<string, Tier1TaskResult>(
+    modelUrls,
+    concurrency,
+    async (url) => {
+      const fetchRes = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+      const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
+      if (!fetchRes.ok || !fetchRes.changed || !fetchRes.text || !fetchRes.pendingFingerprint || !geminiClient) {
+        return { url, fetchRes, urlModels };
+      }
+
+      const prompt = [
+        'You extract per-1M-token USD pricing facts from an official model pricing document.',
+        'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+        'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
+        'Target models for this document (use ONLY these exact modelId values):',
+        ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
+        `Document URL: ${url}`,
+        fetchRes.text.slice(0, 40000),
+      ].join('\n');
+
+      let flFallbackError: string | undefined;
+      let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionSchema);
+      if (!parsed.ok) {
+        flFallbackError = parsed.error;
+        parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
+      }
+      return { url, fetchRes, urlModels, flFallbackError, parsed };
+    }
+  );
+
+  for (const item of taskResults) {
+    const { url, fetchRes: res, urlModels, flFallbackError, parsed } = item;
     if (!res.ok) {
       failures.push(res.failure);
       continue;
@@ -1884,25 +1930,12 @@ async function runTier1Models(
       notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
       continue;
     }
-    const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
-    const prompt = [
-      'You extract per-1M-token USD pricing facts from an official model pricing document.',
-      'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
-      'Target models for this document (use ONLY these exact modelId values):',
-      ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
-      `Document URL: ${url}`,
-      text.slice(0, 40000),
-    ].join('\n');
-
-    let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionSchema);
-    if (!parsed.ok) {
-      notes.push(`Tier1 FL 추출 실패 — 미들급 폴백 재시도: ${url} (${parsed.error})`);
-      parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
+    if (flFallbackError) {
+      notes.push(`Tier1 FL 추출 실패 — 미들급 폴백 재시도: ${url} (${flFallbackError})`);
     }
-    if (!parsed.ok) {
+    if (!parsed || !parsed.ok) {
       // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
-      failures.push({ source: 'tier1-llm', url, error: parsed.error });
+      failures.push({ source: 'tier1-llm', url, error: parsed ? parsed.error : 'LLM extraction missing' });
       continue;
     }
     fingerprints[url] = res.pendingFingerprint;
@@ -2002,16 +2035,26 @@ async function runTier2Plans(
   notes: string[],
   nowIso: string,
   fingerprints: SourceFingerprintMap,
-  geminiClient: GeminiClient | null
-): Promise<{ extractions: Map<string, PlanExtractionWithId>; fingerprintChanged: boolean }> {
+  geminiClient: GeminiClient | null,
+  concurrency = DEFAULT_HTTP_CONCURRENCY
+): Promise<{
+  extractions: Map<string, PlanExtractionWithId>;
+  fingerprintChanged: boolean;
+  updatedFingerprints: SourceFingerprintMap;
+}> {
   const extractions = new Map<string, PlanExtractionWithId>();
   const docUrls = [...new Set(plans.flatMap((p) => p.sourceUrls))].filter(isFirstPartyUrl);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
+  const updatedFingerprints: SourceFingerprintMap = {};
+
+  const fetchResults = await mapWithConcurrency(docUrls, concurrency, async (url) => ({
+    url,
+    res: await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso),
+  }));
 
   const changedPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
-  for (const url of docUrls) {
-    const res = await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+  for (const { url, res } of fetchResults) {
     if (!res.ok) {
       failures.push(res.failure);
       continue;
@@ -2022,6 +2065,7 @@ async function runTier2Plans(
     }
     if (!geminiClient) {
       fingerprints[url] = res.pendingFingerprint;
+      updatedFingerprints[url] = res.pendingFingerprint;
       fingerprintChanged = true;
       notes.push(`Tier2 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
       continue;
@@ -2032,7 +2076,7 @@ async function runTier2Plans(
     notes.push(`Tier2 변경 없음 스킵 (${skippedUnchanged}개 URL — AI 호출 0회)`);
   }
   if (!geminiClient || changedPages.length === 0) {
-    return { extractions, fingerprintChanged };
+    return { extractions, fingerprintChanged, updatedFingerprints };
   }
 
   const verifierByUrl = new Map<string, EvidenceQuoteVerifier>();
@@ -2113,9 +2157,9 @@ async function runTier2Plans(
         });
       }
     }
-
     if (seen && !hasInvalid) {
       fingerprints[page.url] = page.pendingFingerprint;
+      updatedFingerprints[page.url] = page.pendingFingerprint;
       fingerprintChanged = true;
       return true;
     }
@@ -2148,7 +2192,50 @@ async function runTier2Plans(
       }
     }
   }
-  return { extractions, fingerprintChanged };
+  return { extractions, fingerprintChanged, updatedFingerprints };
+}
+
+function extractSummaryEntriesByModelId(raw: unknown, targets: Model[]): Map<string, unknown> {
+  const entries = new Map<string, unknown>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item === 'object' && typeof (item as { modelId?: unknown }).modelId === 'string') {
+        entries.set((item as { modelId: string }).modelId, item);
+      }
+    }
+    return entries;
+  }
+  if (!raw || typeof raw !== 'object') {
+    return entries;
+  }
+  const obj = raw as Record<string, unknown>;
+  if (Array.isArray(obj.results)) {
+    for (const item of obj.results) {
+      if (item && typeof item === 'object' && typeof (item as { modelId?: unknown }).modelId === 'string') {
+        entries.set((item as { modelId: string }).modelId, item);
+      }
+    }
+    return entries;
+  }
+  if (
+    targets.length === 1 &&
+    'summary' in obj &&
+    'highlights' in obj &&
+    !(targets[0].id in obj)
+  ) {
+    entries.set(targets[0].id, obj);
+    return entries;
+  }
+  if (obj.summaries && typeof obj.summaries === 'object' && !Array.isArray(obj.summaries)) {
+    for (const [k, v] of Object.entries(obj.summaries as Record<string, unknown>)) {
+      entries.set(k, v);
+    }
+    return entries;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    entries.set(k, v);
+  }
+  return entries;
 }
 
 async function runSummaryEnrichment(
@@ -2169,32 +2256,44 @@ async function runSummaryEnrichment(
     .slice(0, 10);
   if (targets.length === 0) return;
 
-  let enriched = 0;
-  for (const model of targets) {
+  const payload = targets.map((model) => {
     const key = normalizeBenchmarkKey(model.name);
     const desc = descriptions.get(model.apiModelId.toLowerCase()) ?? descriptions.get(key) ?? null;
-    const prompt = [
-      'Write a concise factual Korean summary (1-2 sentences) and up to 3 short Korean highlight tags for this AI model.',
-      'Return ONLY JSON: {"summary":"...","highlights":["...","...","..."]}',
-      'Use ONLY the verified facts below. Never invent benchmark scores, prices, or features.',
-      JSON.stringify({
-        name: model.name,
-        provider: model.provider,
-        modality: model.modality,
-        isReasoning: model.isReasoning,
-        contextWindow: model.contextWindow,
-        maxOutputTokens: model.maxOutputTokens,
-        officialPricing: model.officialPricing,
-        benchmarks: model.benchmarks,
-        vendorDescription: desc,
-      }),
-    ].join('\n');
+    return {
+      modelId: model.id,
+      name: model.name,
+      provider: model.provider,
+      modality: model.modality,
+      isReasoning: model.isReasoning,
+      contextWindow: model.contextWindow,
+      maxOutputTokens: model.maxOutputTokens,
+      officialPricing: model.officialPricing,
+      benchmarks: model.benchmarks,
+      vendorDescription: desc,
+    };
+  });
 
-    const res = await geminiClient.generateJson('fl', prompt, SummaryEnrichmentSchema);
-    if (!res.ok) continue;
-    model.summary = res.data.summary.trim();
-    if (res.data.highlights.length > 0) {
-      model.highlights = res.data.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 4);
+  const prompt = [
+    'Write a concise factual Korean summary (1-2 sentences) and up to 3 short Korean highlight tags for each AI model below.',
+    'Return ONLY a JSON object keyed by each exact modelId: {"<modelId>":{"summary":"...","highlights":["...","...","..."]}}',
+    'Use ONLY the verified facts below. Never invent benchmark scores, prices, or features.',
+    JSON.stringify(payload),
+  ].join('\n');
+
+  const res = await geminiClient.generateJson('fl', prompt, BatchSummaryEnrichmentRawSchema);
+  if (!res.ok) return;
+
+  const entriesByModelId = extractSummaryEntriesByModelId(res.data, targets);
+  let enriched = 0;
+  for (const model of targets) {
+    const rawEntry = entriesByModelId.get(model.id);
+    if (!rawEntry) continue;
+    const validated = SummaryEnrichmentSchema.safeParse(rawEntry);
+    if (!validated.success) continue;
+    model.summary = validated.data.summary.trim();
+    const cleanedHighlights = validated.data.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 4);
+    if (cleanedHighlights.length > 0) {
+      model.highlights = cleanedHighlights;
     }
     model.lastVerifiedAt = nowIso;
     if (!enrichedSummaryModelIds.includes(model.id)) {
@@ -2593,6 +2692,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const offline = options.offline ?? false;
   const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
   const timeoutMs = options.timeoutMs ?? 15000;
+  const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
   const now = options.now ?? new Date();
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
   const rootDir = options.rootDir ?? process.cwd();
@@ -2627,70 +2727,88 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   if (offline) {
     tier2Notes.push('오프라인 모드: 네트워크 소스를 모두 건너뜁니다.');
   } else {
-    // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
-    await runArtificialAnalysis(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      addedModelIds,
-      updatedModelIds
-    );
+    // ---------- Tier 2 (독립 스테이지)와 모델 스테이지 병렬 실행 ----------
+    const t2Failures: SourceFailure[] = [];
+    const t2Notes: string[] = [];
+    const t2FingerprintsSnapshot: SourceFingerprintMap = JSON.parse(JSON.stringify(fingerprints));
 
-    // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
-    const epochIndex = await runEpochBenchmarks(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      updatedModelIds
-    );
-
-    // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
-    const catalogRes = await runStructuredPricingCatalogs(
-      models,
-      epochIndex,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      now,
-      nowIso,
-      addedModelIds,
-      updatedModelIds
-    );
-    priceConflicts = catalogRes.priceConflicts;
-
-    // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
-    const t1Changed = await runTier1Models(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      updatedModelIds,
-      fingerprints,
-      geminiClient
-    );
-    fingerprintChanged = fingerprintChanged || t1Changed;
-
-    // ---------- Tier 2: 구독 요금제 공식 문서 (해시 변경분 묶음 FL 추출, 실패 시 미들급 폴백) ----------
-    const t2Res = await runTier2Plans(
+    const tier2Promise = runTier2Plans(
       plans,
       fetchFn,
       timeoutMs,
-      failures,
-      tier2Notes,
+      t2Failures,
+      t2Notes,
       nowIso,
-      fingerprints,
-      geminiClient
+      t2FingerprintsSnapshot,
+      geminiClient,
+      concurrency
     );
-    fingerprintChanged = fingerprintChanged || t2Res.fingerprintChanged;
+
+    const modelStagesPromise = (async () => {
+      // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
+      await runArtificialAnalysis(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        addedModelIds,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
+      const epochIndex = await runEpochBenchmarks(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
+      const catalogRes = await runStructuredPricingCatalogs(
+        models,
+        epochIndex,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        now,
+        nowIso,
+        addedModelIds,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
+      const t1Changed = await runTier1Models(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        updatedModelIds,
+        fingerprints,
+        geminiClient,
+        concurrency
+      );
+
+      return { catalogRes, t1Changed };
+    })();
+
+    const [{ catalogRes, t1Changed }, t2Res] = await Promise.all([
+      modelStagesPromise,
+      tier2Promise,
+    ]);
+    priceConflicts = catalogRes.priceConflicts;
+    fingerprintChanged = fingerprintChanged || t1Changed || t2Res.fingerprintChanged;
+    failures.push(...t2Failures);
+    tier2Notes.push(...t2Notes);
+    Object.assign(fingerprints, t2Res.updatedFingerprints);
+
     const extractions = t2Res.extractions;
     for (const [planId, extraction] of extractions) {
       const plan = plans.find((p) => p.id === planId && p.sourceUrls.includes(extraction.url));
