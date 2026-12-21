@@ -14,6 +14,7 @@ import {
   type Model,
 } from '../shared/schema';
 import { verifyEvidenceQuote } from '../shared/evidence';
+import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { GeminiClient } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -137,25 +138,18 @@ export async function runDocAudit(
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let res: Response;
+      let html: string;
       try {
-        res = await fetchFn(url, {
+        const res = await fetchFn(url, {
           signal: controller.signal,
           headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        html = await readBoundedResponseText(res, undefined, controller.signal);
       } finally {
         clearTimeout(timer);
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = await res.text();
-      text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/\s+/g, ' ')
-        .slice(0, 60000);
+      text = normalizeHtmlToText(html, 60000);
     } catch (err) {
       out.push({
         url,
