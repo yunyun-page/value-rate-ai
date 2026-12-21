@@ -13,6 +13,7 @@ import {
 } from '../../shared/calculator';
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
 import { PlanChip } from './PlanChip';
+import { LiveStatus } from './LiveStatus';
 
 interface SubscriptionBreakevenProps {
   models: Model[];
@@ -195,6 +196,18 @@ export function SubscriptionBreakeven({
     }
     return null;
   }, [comparePlan, verdict.capExhaustedCount]);
+  const verdictHeadline =
+    verdict.cheapest === null || verdict.bestDiff === null
+      ? '공식 단가가 확인된 모델이 없어 손익분기를 산정할 수 없습니다'
+      : apiFavoredOverall
+        ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 API 종량제가 월 ${formatMonthlyUsd(verdict.bestDiff)} 더 유리합니다`
+        : `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 ${comparePlan.name} 구독이 월 ${formatMonthlyUsd(Math.abs(verdict.bestDiff))} 더 유리합니다`;
+
+  const verdictDetailText = `단가 확인 모델 ${verdict.pricedCount}개 중 ${verdict.apiCheaperCount}개 모델이 API 종량제 유리, ${verdict.subCheaperCount}개 모델이 구독 플랜 유리${
+    verdict.undisclosedCount > 0 ? ` (미공개 ${verdict.undisclosedCount}개 제외)` : ''
+  }`;
+
+  const verdictAnnouncement = `${preset.label}, ${comparePlan.name} 기준: ${verdictHeadline}. ${verdictDetailText}`;
 
   return (
     <div className="space-y-6">
@@ -536,6 +549,13 @@ export function SubscriptionBreakeven({
               </span>
             </div>
           </div>
+
+          <LiveStatus
+            message={verdictAnnouncement}
+            debounceMs={300}
+            visuallyHidden
+            announceOnMount={false}
+          />
         </div>
 
         {/* Quota / Credit-cap / Long-context warning strip */}
