@@ -25,6 +25,7 @@ import {
   parseEpochBenchmarkData,
   readResponseBufferWithLimit,
   runSync,
+  createEvidenceQuoteVerifier,
   verifyEvidenceQuote,
   normalizeEvidenceText,
   type FetchFn,
@@ -175,6 +176,26 @@ describe('evidence quote verification', () => {
       ),
       false
     );
+  });
+
+  it('createEvidenceQuoteVerifier matches verifyEvidenceQuote across entities, shingles, short misses, and empty/null quotes', () => {
+    const source =
+      'Token&nbsp;markup: 5 % &amp; top-up fee applies per 1,000 requests. The official pricing shows input at $0.15 per one million tokens for this model tier.';
+    const verify = createEvidenceQuoteVerifier(source);
+    const cases: Array<[string | null, boolean]> = [
+      ['Token markup: 5% & top-up fee applies per 1000 requests', true],
+      ['official pricing shows input at $0.15 per one million tokens (extra suffix)', true],
+      ['$0.15 per one', true],
+      ['nonexistent short quote', false],
+      ['input is completely free for all users forever', false],
+      [null, false],
+      ['', false],
+      ['   --- &nbsp; !!!   ', false],
+    ];
+    for (const [quote, expected] of cases) {
+      assert.equal(verify(quote), expected);
+      assert.equal(verify(quote), verifyEvidenceQuote(source, quote));
+    }
   });
 });
 

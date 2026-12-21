@@ -13,7 +13,7 @@ import {
   ModelsDatasetSchema,
   type Model,
 } from '../shared/schema';
-import { verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
 import { GeminiClient } from './gemini-client';
@@ -189,6 +189,7 @@ export async function runDocAudit(
         out.push({ url, ok: false, error: parsed.error, checked: empty });
         continue;
       }
+      const verifyQuote = createEvidenceQuoteVerifier(text);
       const ownedModelIds = new Set(ownedModels.map((m) => m.id));
       const ignoredUnownedModelIds: string[] = [];
       const byModel = new Map<string, (typeof parsed.data.results)[number]>();
@@ -213,7 +214,7 @@ export async function runDocAudit(
             : null;
         if (
           (doc.inputPer1M === null && doc.outputPer1M === null && doc.cachedInputPer1M === null) ||
-          !verifyEvidenceQuote(text, doc.evidenceQuote, [
+          !verifyQuote(doc.evidenceQuote, [
             doc.inputPer1M,
             doc.outputPer1M,
             doc.cachedInputPer1M,

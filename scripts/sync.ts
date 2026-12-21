@@ -26,12 +26,16 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema';
-import { verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl } from '../shared/ownership';
 import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
-export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
+export {
+  createEvidenceQuoteVerifier,
+  normalizeEvidenceText,
+  verifyEvidenceQuote,
+} from '../shared/evidence';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -1898,6 +1902,7 @@ async function runTier1Models(
     fingerprints[url] = res.pendingFingerprint;
     fingerprintChanged = true;
 
+    const verifyQuote = createEvidenceQuoteVerifier(text);
     let anyVerified = false;
     for (const entry of parsed.data.results) {
       const entryKey = normalizeBenchmarkKey(entry.modelId);
@@ -1920,7 +1925,7 @@ async function runTier1Models(
       if (entry.outputPer1M !== null && entry.outputPer1M !== target.officialPricing.outputPer1M) {
         expectedPrices.push(entry.outputPer1M);
       }
-      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote, expectedPrices)) continue;
+      if (!entry.evidenceQuote || !verifyQuote(entry.evidenceQuote, expectedPrices)) continue;
       anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
@@ -2013,6 +2018,15 @@ async function runTier2Plans(
     return { extractions, fingerprintChanged };
   }
 
+  const verifierByUrl = new Map<string, EvidenceQuoteVerifier>();
+  const getPageVerifier = (url: string, text: string) => {
+    let verifier = verifierByUrl.get(url);
+    if (!verifier) {
+      verifier = createEvidenceQuoteVerifier(text);
+      verifierByUrl.set(url, verifier);
+    }
+    return verifier;
+  };
   const plansByUrl = new Map<string, Plan[]>();
   for (const p of changedPages) {
     plansByUrl.set(
@@ -2060,7 +2074,7 @@ async function runTier2Plans(
           ? item.annualMonthlyPriceUsd
           : null,
       ];
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote, expectedValues);
+      const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
