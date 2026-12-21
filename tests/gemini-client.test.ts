@@ -162,4 +162,235 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     // Failed 503 attempts must NOT mark gemini-4-hydrogen RPD exhausted
     assert.equal(client.getUsageSummary().exhaustedModels.includes('gemini-4-hydrogen'), false);
   });
+
+  it('distributes 11 mid-tier calls across sibling models with zero rate-limit sleep and uses full 20 RPM pool', async () => {
+    const called: string[] = [];
+    const sleeps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        return '{"ok":true}';
+      },
+    });
+
+    for (let i = 0; i < 11; i++) {
+      const res = await client.generateText('mid', `audit prompt ${i}`);
+      assert.equal(res.ok, true);
+    }
+
+    assert.deepEqual(sleeps, []);
+    assert.deepEqual(called, [
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-helium',
+      'gemini-helium',
+      'gemini-helium',
+      'gemini-helium',
+      'gemini-helium',
+      'gemini-3.8-flash',
+    ]);
+
+    // Continue up to 20 calls within the same 60s window — all 4 models should be used with 0 sleep
+    for (let i = 11; i < 20; i++) {
+      const res = await client.generateText('mid', `audit prompt ${i}`);
+      assert.equal(res.ok, true);
+    }
+
+    assert.deepEqual(sleeps, []);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.midCalls, 20);
+    for (const spec of DEFAULT_MID_MODELS) {
+      assert.equal(summary.byModel[spec.id], 5);
+    }
+  });
+
+  it('sleeps on the earliest window reset across the pool when all eligible models are saturated', async () => {
+    let now = 1_000_000;
+    const sleeps: number[] = [];
+    const called: string[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [
+        { id: 'model-a', rpm: 1, rpd: 20, tpm: 250_000 },
+        { id: 'model-b', rpm: 1, rpd: 20, tpm: 250_000 },
+      ],
+      nowFn: () => now,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+      invokeFn: async (model) => {
+        called.push(model);
+        return '{"ok":true}';
+      },
+    });
+
+    // t=1_000_000 -> model-a
+    const r1 = await client.generateText('mid', 'p1');
+    assert.equal(r1.ok && r1.model, 'model-a');
+
+    // t=1_010_000 -> model-b (model-a is still saturated)
+    now = 1_010_000;
+    const r2 = await client.generateText('mid', 'p2');
+    assert.equal(r2.ok && r2.model, 'model-b');
+
+    // t=1_065_000 -> model-a window reset, model-b still active until 1_070_250
+    now = 1_065_000;
+    const r3 = await client.generateText('mid', 'p3');
+    assert.equal(r3.ok && r3.model, 'model-a');
+
+    // t=1_066_000 -> both saturated; model-b resets in 4_250ms while model-a resets in 59_250ms
+    now = 1_066_000;
+    const r4 = await client.generateText('mid', 'p4');
+    assert.equal(r4.ok && r4.model, 'model-b');
+    assert.deepEqual(sleeps, [4_250]);
+    assert.deepEqual(called, ['model-a', 'model-b', 'model-a', 'model-b']);
+  });
+
+  it('enforces 5 RPM under 8 parallel callers via synchronous slot reservation', async () => {
+    let now = 1_000_000;
+    const dispatchTimes: number[] = [];
+    const sleeps: number[] = [];
+    const pendingTimers: { wakeAt: number; resolve: () => void }[] = [];
+
+    const flushTimers = async (): Promise<void> => {
+      while (pendingTimers.length > 0) {
+        pendingTimers.sort((a, b) => a.wakeAt - b.wakeAt);
+        const nextWake = pendingTimers[0].wakeAt;
+        if (nextWake > now) {
+          now = nextWake;
+        }
+        const ready: (() => void)[] = [];
+        while (pendingTimers.length > 0 && pendingTimers[0].wakeAt <= now) {
+          ready.push(pendingTimers.shift()!.resolve);
+        }
+        for (const resolve of ready) {
+          resolve();
+        }
+        // Let resumed callers run until they either finish or schedule another sleep
+        await new Promise((r) => setImmediate(r));
+      }
+    };
+
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 5, rpd: 20, tpm: 250_000 }],
+      nowFn: () => now,
+      sleepFn: (ms) => {
+        sleeps.push(ms);
+        return new Promise<void>((resolve) => {
+          pendingTimers.push({ wakeAt: now + ms, resolve });
+        });
+      },
+      invokeFn: async () => {
+        dispatchTimes.push(now);
+        await Promise.resolve();
+        return '{"ok":true}';
+      },
+    });
+
+    const requests = Promise.all(
+      Array.from({ length: 8 }, (_, i) => client.generateText('mid', `parallel-${i}`))
+    );
+    await new Promise((r) => setImmediate(r));
+    await flushTimers();
+    const results = await requests;
+
+    assert.equal(results.length, 8);
+    assert.ok(results.every((r) => r.ok));
+    assert.equal(dispatchTimes.length, 8);
+    assert.equal(sleeps.length, 3);
+
+    // Every 60-second sliding window must contain at most 5 dispatches
+    for (const start of dispatchTimes) {
+      const countInWindow = dispatchTimes.filter((t) => t >= start && t < start + 60_000).length;
+      assert.ok(countInWindow <= 5, `Expected <= 5 dispatches in 60s window from ${start}, got ${countInWindow}`);
+    }
+    assert.equal(dispatchTimes.filter((t) => t === 1_000_000).length, 5);
+    assert.equal(dispatchTimes.filter((t) => t === 1_060_250).length, 3);
+  });
+
+  it('routes to sibling model immediately when first model is TPM-saturated', async () => {
+    const called: string[] = [];
+    const sleeps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [
+        { id: 'model-a', rpm: 5, rpd: 20, tpm: 100 },
+        { id: 'model-b', rpm: 5, rpd: 20, tpm: 100 },
+      ],
+      nowFn: () => 1_000_000,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      invokeFn: async (model) => {
+        called.push(model);
+        return '{"ok":true}';
+      },
+    });
+
+    const prompt = 'x'.repeat(210); // ~60 tokens; two prompts would exceed 100 TPM
+    const r1 = await client.generateText('mid', prompt);
+    const r2 = await client.generateText('mid', prompt);
+    assert.equal(r1.ok && r1.model, 'model-a');
+    assert.equal(r2.ok && r2.model, 'model-b');
+    assert.deepEqual(called, ['model-a', 'model-b']);
+    assert.deepEqual(sleeps, []);
+  });
+
+  it('rolls back reserved window slot and falls back when RPD is reached before retry invoke', async () => {
+    let now = 1_000_000;
+    const called: string[] = [];
+    let releaseRetrySleep!: () => void;
+    let modelACalls = 0;
+
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [
+        { id: 'model-a', rpm: 5, rpd: 1, tpm: 250_000 },
+        { id: 'model-b', rpm: 5, rpd: 5, tpm: 250_000 },
+      ],
+      maxRetries: 1,
+      retryDelayMs: 1_000,
+      nowFn: () => now,
+      sleepFn: async (ms) => {
+        now += ms;
+        await new Promise<void>((resolve) => {
+          releaseRetrySleep = resolve;
+        });
+      },
+      invokeFn: async (model) => {
+        called.push(model);
+        if (model === 'model-a') {
+          modelACalls++;
+          if (modelACalls === 1) {
+            throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+          }
+        }
+        return '{"ok":true}';
+      },
+    });
+
+    // Caller 1 hits transient 503 on model-a and pauses in retryDelayMs
+    const req1 = client.generateText('mid', 'req1');
+    await new Promise((r) => setImmediate(r));
+
+    // Caller 2 succeeds on model-a, consuming its single RPD allowance
+    const res2 = await client.generateText('mid', 'req2');
+    assert.equal(res2.ok && res2.model, 'model-a');
+
+    // Resume Caller 1 — it must detect model-a RPD exhaustion before invoke and fall back to model-b
+    releaseRetrySleep();
+    const res1 = await req1;
+    assert.equal(res1.ok && res1.model, 'model-b');
+    assert.deepEqual(called, ['model-a', 'model-a', 'model-b']);
+  });
 });
