@@ -3,12 +3,28 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
-import { ModelsDatasetSchema, type Model } from '../shared/schema.ts';
+import {
+  ModelsDatasetSchema,
+  PlansDatasetSchema,
+  isFirstPartyUrl,
+  type Model,
+  type Plan,
+} from '../shared/schema.ts';
+import {
+  MODEL_AUDIT_REGISTRY,
+  PLAN_AUDIT_REGISTRY,
+  assertAuditRegistryCoverage,
+  normalizeProviderKey,
+  validateAuditRegistryCoverage,
+} from '../shared/audit-registry.ts';
 import { runAudit } from '../scripts/audit.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const models = ModelsDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
+);
+const plans = PlansDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
 );
 
 describe('audit --fix verified document comparison', () => {
@@ -293,6 +309,592 @@ describe('audit --fix verified document comparison', () => {
       } finally {
         rmSync(tempDir, { recursive: true, force: true });
       }
+    }
+  });
+});
+
+describe('curated provider audit registry & scoping', () => {
+  it('normalizes provider aliases and covers 100% of active models and plans with 1st-party URLs', () => {
+    assert.equal(normalizeProviderKey('Meta AI'), 'meta');
+    assert.equal(normalizeProviderKey('meta'), 'meta');
+    assert.equal(normalizeProviderKey('Google DeepMind'), 'google');
+    assert.equal(normalizeProviderKey('google'), 'google');
+    assert.equal(normalizeProviderKey('Z.ai'), 'z-ai');
+    assert.equal(normalizeProviderKey('z-ai'), 'z-ai');
+    assert.equal(normalizeProviderKey('DeepSeek'), 'deepseek');
+    assert.equal(normalizeProviderKey('deepseek'), 'deepseek');
+    assert.equal(normalizeProviderKey('Qwen'), 'qwen');
+    assert.equal(normalizeProviderKey('qwen'), 'qwen');
+    assert.equal(normalizeProviderKey('xAI'), 'x-ai');
+    assert.equal(normalizeProviderKey('x-ai'), 'x-ai');
+
+    // Every curated URL must pass isFirstPartyUrl
+    for (const urls of [
+      ...Object.values(MODEL_AUDIT_REGISTRY),
+      ...Object.values(PLAN_AUDIT_REGISTRY),
+    ]) {
+      assert.ok(urls.length > 0);
+      for (const url of urls) {
+        assert.equal(isFirstPartyUrl(url), true, `URL not 1st-party: ${url}`);
+      }
+    }
+
+    // Current live datasets must have 100% coverage
+    assert.doesNotThrow(() => assertAuditRegistryCoverage(models, plans));
+
+    // Missing active model provider must fail coverage check
+    const unknownModel: Model = {
+      ...JSON.parse(JSON.stringify(models[0])),
+      id: 'newlab-1',
+      provider: 'NewLab AI',
+      status: 'active',
+    };
+    const missingModelRes = validateAuditRegistryCoverage([unknownModel], plans);
+    assert.equal(missingModelRes.missingModelProviders.length, 1);
+    assert.throws(
+      () => assertAuditRegistryCoverage([unknownModel], plans),
+      /missing from MODEL_AUDIT_REGISTRY/i
+    );
+
+    // Missing active plan vendor must fail coverage check
+    const unknownPlan: Plan = {
+      ...JSON.parse(JSON.stringify(plans[0])),
+      id: 'newvendor-pro',
+      vendor: 'NewVendor',
+      status: 'active',
+    };
+    const missingPlanRes = validateAuditRegistryCoverage(models, [unknownPlan]);
+    assert.equal(missingPlanRes.missingPlanVendors.length, 1);
+    assert.throws(
+      () => assertAuditRegistryCoverage(models, [unknownPlan]),
+      /missing from PLAN_AUDIT_REGISTRY/i
+    );
+  });
+
+  it('scopes each URL prompt to provider-matched models and covers Meta, xAI, and Moonshot', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-scope-'));
+    try {
+      const metaAiModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.provider === 'Meta AI')!)
+      ) as Model;
+      const metaSlugModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.provider === 'meta')!)
+      ) as Model;
+      const xaiModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.provider === 'x-ai')!)
+      ) as Model;
+      const moonshotModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.provider === 'moonshotai')!)
+      ) as Model;
+
+      const subset = [metaAiModel, metaSlugModel, xaiModel, moonshotModel];
+      const promptsByUrl = new Map<string, string>();
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          const urlMatch = prompt.match(/Document URL: (\S+)/);
+          const url = urlMatch?.[1] ?? '';
+          promptsByUrl.set(url, prompt);
+
+          if (url === 'https://ai.meta.com') {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: metaAiModel.id,
+                  inputPer1M: metaAiModel.officialPricing.inputPer1M,
+                  outputPer1M: metaAiModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: metaAiModel.officialPricing.cachedInputPer1M,
+                  contextWindow: metaAiModel.contextWindow,
+                  maxOutputTokens: metaAiModel.maxOutputTokens,
+                  evidenceQuote: `${metaAiModel.name} official pricing verified`,
+                },
+                {
+                  modelId: metaSlugModel.id,
+                  inputPer1M: metaSlugModel.officialPricing.inputPer1M,
+                  outputPer1M: metaSlugModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: metaSlugModel.officialPricing.cachedInputPer1M,
+                  contextWindow: metaSlugModel.contextWindow,
+                  maxOutputTokens: metaSlugModel.maxOutputTokens,
+                  evidenceQuote: `${metaSlugModel.name} official pricing verified`,
+                },
+              ],
+            });
+          }
+          if (url === 'https://docs.grok.com') {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: xaiModel.id,
+                  inputPer1M: xaiModel.officialPricing.inputPer1M,
+                  outputPer1M: xaiModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: xaiModel.officialPricing.cachedInputPer1M,
+                  contextWindow: xaiModel.contextWindow,
+                  maxOutputTokens: xaiModel.maxOutputTokens,
+                  evidenceQuote: `${xaiModel.name} official grok docs`,
+                },
+              ],
+            });
+          }
+          if (url === 'https://platform.moonshot.ai') {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: moonshotModel.id,
+                  inputPer1M: moonshotModel.officialPricing.inputPer1M,
+                  outputPer1M: moonshotModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: moonshotModel.officialPricing.cachedInputPer1M,
+                  contextWindow: moonshotModel.contextWindow,
+                  maxOutputTokens: moonshotModel.maxOutputTokens,
+                  evidenceQuote: `${moonshotModel.name} official moonshot docs`,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report } = await runAudit({
+        fix: false,
+        rootDir: tempDir,
+        models: subset,
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://ai.meta.com') {
+            return new Response(
+              `<html><body>${metaAiModel.name} official pricing verified. ${metaSlugModel.name} official pricing verified.</body></html>`,
+              { status: 200 }
+            );
+          }
+          if (url === 'https://docs.grok.com') {
+            return new Response(`<html><body>${xaiModel.name} official grok docs</body></html>`, {
+              status: 200,
+            });
+          }
+          if (url === 'https://platform.moonshot.ai') {
+            return new Response(
+              `<html><body>${moonshotModel.name} official moonshot docs</body></html>`,
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      // Only the 3 provider URLs for our subset should be called
+      assert.deepEqual([...promptsByUrl.keys()].sort(), [
+        'https://ai.meta.com',
+        'https://docs.grok.com',
+        'https://platform.moonshot.ai',
+      ]);
+
+      // Meta prompt includes both Meta AI and meta models, and excludes xAI and Moonshot
+      const metaPrompt = promptsByUrl.get('https://ai.meta.com')!;
+      assert.ok(metaPrompt.includes(`modelId=${metaAiModel.id}`));
+      assert.ok(metaPrompt.includes(`modelId=${metaSlugModel.id}`));
+      assert.ok(!metaPrompt.includes(`modelId=${xaiModel.id}`));
+      assert.ok(!metaPrompt.includes(`modelId=${moonshotModel.id}`));
+
+      // xAI prompt includes only xAI model
+      const xaiPrompt = promptsByUrl.get('https://docs.grok.com')!;
+      assert.ok(xaiPrompt.includes(`modelId=${xaiModel.id}`));
+      assert.ok(!xaiPrompt.includes(`modelId=${metaAiModel.id}`));
+
+      // Moonshot prompt includes only Moonshot model
+      const moonshotPrompt = promptsByUrl.get('https://platform.moonshot.ai')!;
+      assert.ok(moonshotPrompt.includes(`modelId=${moonshotModel.id}`));
+      assert.ok(!moonshotPrompt.includes(`modelId=${xaiModel.id}`));
+
+      assert.equal(report.summary.total, 4);
+      assert.equal(report.summary.ok, 4);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt', () => {
+  it('verifies and fixes contextWindow and maxOutputTokens without overwriting with null', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-specs-'));
+    try {
+      const target = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'deepseek-v3.2') ?? models.find((m) => normalizeProviderKey(m.provider) === 'deepseek')!)
+      ) as Model;
+      target.contextWindow = 64000;
+      target.maxOutputTokens = 4096;
+      const originalLastVerified = '2026-01-01T00:00:00Z';
+      target.lastVerifiedAt = originalLastVerified;
+
+      const matchingModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'qwen3.8-flash')!)
+      ) as Model;
+      matchingModel.lastVerifiedAt = originalLastVerified;
+      const preservedCtx = matchingModel.contextWindow;
+      const preservedMaxOut = matchingModel.maxOutputTokens;
+
+      const fixedNow = new Date('2026-12-20T00:00:00Z');
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://api-docs.deepseek.com/quick_start/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: target.id,
+                  inputPer1M: target.officialPricing.inputPer1M,
+                  outputPer1M: target.officialPricing.outputPer1M,
+                  cachedInputPer1M: target.officialPricing.cachedInputPer1M,
+                  contextWindow: 128000,
+                  maxOutputTokens: 8192,
+                  evidenceQuote: 'Context window 128K tokens max output 8K tokens',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://qwen.ai')) {
+            // Pricing-only page returns null for contextWindow/maxOutputTokens
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: matchingModel.id,
+                  inputPer1M: matchingModel.officialPricing.inputPer1M,
+                  outputPer1M: matchingModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: matchingModel.officialPricing.cachedInputPer1M,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  evidenceQuote: 'Qwen3.8 Flash official pricing confirmed',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        now: fixedNow,
+        rootDir: tempDir,
+        models: [target, matchingModel],
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://api-docs.deepseek.com/quick_start/pricing') {
+            return new Response('<html><body>Context window 128K tokens max output 8K tokens</body></html>', {
+              status: 200,
+            });
+          }
+          if (url === 'https://qwen.ai') {
+            return new Response('<html><body>Qwen3.8 Flash official pricing confirmed</body></html>', {
+              status: 200,
+            });
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      const outTarget = outModels.find((m) => m.id === target.id)!;
+      const outMatching = outModels.find((m) => m.id === matchingModel.id)!;
+
+      // Spec mismatches fixed and lastVerifiedAt updated
+      assert.equal(outTarget.contextWindow, 128000);
+      assert.equal(outTarget.maxOutputTokens, 8192);
+      assert.equal(outTarget.lastVerifiedAt, '2026-12-20T00:00:00Z');
+
+      // Pricing-only page with null specs preserves existing specs AND refreshes lastVerifiedAt on ok
+      assert.equal(outMatching.contextWindow, preservedCtx);
+      assert.equal(outMatching.maxOutputTokens, preservedMaxOut);
+      assert.equal(outMatching.lastVerifiedAt, '2026-12-20T00:00:00Z');
+
+      assert.equal(report.summary.mismatch, 1);
+      assert.equal(report.summary.ok, 1);
+      assert.equal(report.fixApplied, true);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('flags multi-URL disagreements as conflicts and skips automatic changes for conflicting fields', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-conflict-'));
+    try {
+      const openaiModel = JSON.parse(
+        JSON.stringify(models.find((m) => normalizeProviderKey(m.provider) === 'openai')!)
+      ) as Model;
+      const originalInput = openaiModel.officialPricing.inputPer1M;
+      const originalLastVerified = '2026-01-01T00:00:00Z';
+      openaiModel.lastVerifiedAt = originalLastVerified;
+
+      const fixedNow = new Date('2026-12-20T00:00:00Z');
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://platform.openai.com/docs/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: openaiModel.id,
+                  inputPer1M: 2.5,
+                  outputPer1M: openaiModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: null,
+                  contextWindow: 128000,
+                  maxOutputTokens: null,
+                  evidenceQuote: 'Pricing page states $2.50 per 1M input tokens and 128K context',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://platform.openai.com/docs/models')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: openaiModel.id,
+                  inputPer1M: 3.0,
+                  outputPer1M: openaiModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: null,
+                  contextWindow: 256000,
+                  maxOutputTokens: null,
+                  evidenceQuote: 'Models page states $3.00 per 1M input tokens and 256K context',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        now: fixedNow,
+        rootDir: tempDir,
+        models: [openaiModel],
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://platform.openai.com/docs/pricing') {
+            return new Response(
+              '<html><body>Pricing page states $2.50 per 1M input tokens and 128K context</body></html>',
+              { status: 200 }
+            );
+          }
+          if (url === 'https://platform.openai.com/docs/models') {
+            return new Response(
+              '<html><body>Models page states $3.00 per 1M input tokens and 256K context</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.summary.conflict, 1);
+      assert.equal(report.results[0].verdict, 'conflict');
+      assert.deepEqual(
+        report.results[0].conflicts.map((c) => c.field).sort(),
+        ['contextWindow', 'inputPer1M']
+      );
+      // Conflicting fields must remain unchanged
+      assert.equal(outModels[0].officialPricing.inputPer1M, originalInput);
+      assert.equal(outModels[0].contextWindow, openaiModel.contextWindow);
+      // Unmodified conflict record should not refresh lastVerifiedAt
+      assert.equal(outModels[0].lastVerifiedAt, originalLastVerified);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('subscription plan auditing', () => {
+  it('audits plans with vendor scoping, fixes mismatches, detects conflicts, and refreshes lastVerifiedAt', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-plans-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const claudePro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)
+      ) as Plan;
+      const copilotPro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'copilot-pro')!)
+      ) as Plan;
+      const chatgptPro100 = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'chatgpt-pro-100')!)
+      ) as Plan;
+      const grokPlus = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'grok-plus')!)
+      ) as Plan;
+
+      const oldTs = '2026-01-01T00:00:00Z';
+      claudePro.lastVerifiedAt = oldTs;
+      claudePro.monthlyPriceUsd = 25; // mismatch (doc says 20)
+      claudePro.annualMonthlyPriceUsd = 20; // mismatch (doc says 17)
+      copilotPro.lastVerifiedAt = oldTs; // will be ok -> should refresh lastVerifiedAt
+      chatgptPro100.lastVerifiedAt = oldTs; // will conflict across 2 OpenAI URLs
+      grokPlus.lastVerifiedAt = oldTs; // will be marked retired
+
+      const subsetPlans = [claudePro, copilotPro, chatgptPro100, grokPlus];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(subsetPlans, null, 2));
+
+      const planPromptsByUrl = new Map<string, string>();
+      const fixedNow = new Date('2026-12-20T00:00:00Z');
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          const urlMatch = prompt.match(/Document URL: (\S+)/);
+          const url = urlMatch?.[1] ?? '';
+          planPromptsByUrl.set(url, prompt);
+
+          if (url === 'https://www.anthropic.com/pricing') {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'claude-pro',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: 17,
+                  quotaSummary: claudePro.quotaSummary,
+                  overagePolicy: 'topup-credits',
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Claude Pro $20 per month or $17 billed annually',
+                },
+              ],
+            });
+          }
+          if (url === 'https://github.com/features/copilot/plans') {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'copilot-pro',
+                  monthlyPriceUsd: copilotPro.monthlyPriceUsd,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: copilotPro.quotaSummary,
+                  overagePolicy: copilotPro.overagePolicy,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'GitHub Copilot Pro $10 per month with AI Credits',
+                },
+              ],
+            });
+          }
+          if (url === 'https://chatgpt.com/pricing') {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'chatgpt-pro-100',
+                  monthlyPriceUsd: 100,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Pro 100 costs $100 per month',
+                },
+              ],
+            });
+          }
+          if (url === 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers') {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'chatgpt-pro-100',
+                  monthlyPriceUsd: 120,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Pro 100 tier is $120 monthly',
+                },
+              ],
+            });
+          }
+          if (url === 'https://grok.com/pricing') {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'grok-plus',
+                  monthlyPriceUsd: grokPlus.monthlyPriceUsd,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: true,
+                  evidenceQuote: 'Grok Plus has been retired and replaced',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runAudit({
+        fix: true,
+        now: fixedNow,
+        rootDir: tempDir,
+        models: [],
+        plans: subsetPlans,
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          const pages: Record<string, string> = {
+            'https://www.anthropic.com/pricing':
+              '<html><body>Claude Pro $20 per month or $17 billed annually</body></html>',
+            'https://github.com/features/copilot/plans':
+              '<html><body>GitHub Copilot Pro $10 per month with AI Credits</body></html>',
+            'https://chatgpt.com/pricing':
+              '<html><body>ChatGPT Pro 100 costs $100 per month</body></html>',
+            'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers':
+              '<html><body>ChatGPT Pro 100 tier is $120 monthly</body></html>',
+            'https://grok.com/pricing':
+              '<html><body>Grok Plus has been retired and replaced</body></html>',
+          };
+          return new Response(pages[url] ?? '<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      // Vendor scoping: Anthropic prompt only lists claude-pro
+      const anthropicPrompt = planPromptsByUrl.get('https://www.anthropic.com/pricing')!;
+      assert.ok(anthropicPrompt.includes('planId=claude-pro'));
+      assert.ok(!anthropicPrompt.includes('planId=copilot-pro'));
+      assert.ok(!anthropicPrompt.includes('planId=chatgpt-pro-100'));
+
+      // Summary counts
+      assert.equal(report.planSummary.total, 4);
+      assert.equal(report.planSummary.ok, 1);
+      assert.equal(report.planSummary.mismatch, 2);
+      assert.equal(report.planSummary.conflict, 1);
+      assert.equal(report.fixApplied, true);
+
+      // Claude Pro fixed + lastVerifiedAt updated
+      const outClaude = outPlans.find((p) => p.id === 'claude-pro')!;
+      assert.equal(outClaude.monthlyPriceUsd, 20);
+      assert.equal(outClaude.annualMonthlyPriceUsd, 17);
+      assert.equal(outClaude.lastVerifiedAt, '2026-12-20T00:00:00Z');
+
+      // Copilot Pro matched (ok) + lastVerifiedAt updated
+      const outCopilot = outPlans.find((p) => p.id === 'copilot-pro')!;
+      assert.equal(outCopilot.lastVerifiedAt, '2026-12-20T00:00:00Z');
+
+      // ChatGPT Pro 100 conflicted -> price and lastVerifiedAt unchanged
+      const outChatgpt = outPlans.find((p) => p.id === 'chatgpt-pro-100')!;
+      assert.equal(outChatgpt.monthlyPriceUsd, 100);
+      assert.equal(outChatgpt.lastVerifiedAt, oldTs);
+      const chatgptResult = report.planResults.find((r) => r.planId === 'chatgpt-pro-100')!;
+      assert.equal(chatgptResult.verdict, 'conflict');
+      assert.equal(chatgptResult.conflicts[0].field, 'monthlyPriceUsd');
+
+      // Grok Plus retired + cautionReason populated + lastVerifiedAt updated
+      const outGrok = outPlans.find((p) => p.id === 'grok-plus')!;
+      assert.equal(outGrok.status, 'retired');
+      assert.ok(outGrok.cautionReason);
+      assert.equal(outGrok.lastVerifiedAt, '2026-12-20T00:00:00Z');
+
+      // Persisted data/plans.json is valid against PlansDatasetSchema
+      const persistedPlans = PlansDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/plans.json'), 'utf-8'))
+      );
+      assert.equal(persistedPlans.find((p) => p.id === 'claude-pro')!.monthlyPriceUsd, 20);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });

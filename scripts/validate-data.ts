@@ -7,6 +7,7 @@ import {
   TaskPresetsDatasetSchema,
   type Model,
 } from '../shared/schema';
+import { assertAuditRegistryCoverage } from '../shared/audit-registry';
 
 const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
 
@@ -131,6 +132,8 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
       }
     }
   }
+
+  assertAuditRegistryCoverage(models, plans);
 
   return { plans, models, briefings, presets };
 }
