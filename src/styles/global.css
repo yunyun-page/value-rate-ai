@@ -64,6 +64,9 @@
   --shadow-drawer: -8px 0 28px rgba(42, 33, 16, 0.14);
   --shadow-slider-thumb: 0 1px 4px rgba(42, 33, 16, 0.25);
   --shadow-overlay: 0 8px 24px rgba(42, 33, 16, 0.12);
+  --scroll-fade-paper-clear: rgba(255, 255, 255, 0);
+  --scroll-shadow-ink: rgba(42, 33, 16, 0.14);
+  --scroll-shadow-clear: rgba(42, 33, 16, 0);
 }
 
 @property --fade-start {
@@ -712,8 +715,18 @@ input[type="range"].ramp-slider::-moz-range-thumb {
 .ledger-table-region {
   overflow: auto;
   max-inline-size: 100%;
+  max-block-size: min(72vh, calc(100dvh - 8rem));
   container-type: inline-size;
   background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, var(--color-paper) 30%, var(--scroll-fade-paper-clear)),
+    linear-gradient(to left, var(--color-paper) 30%, var(--scroll-fade-paper-clear)),
+    radial-gradient(farthest-side at 0 50%, var(--scroll-shadow-ink), var(--scroll-shadow-clear)),
+    radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow-ink), var(--scroll-shadow-clear));
+  background-position: left center, right center, left center, right center;
+  background-repeat: no-repeat;
+  background-size: 32px 100%, 32px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-card);
 }
@@ -734,6 +747,19 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
+  background-color: var(--color-stone-low);
+}
+
+.ledger-table thead th {
+  background-color: var(--color-stone-low);
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+.ledger-table thead th:first-child {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 3;
   background-color: var(--color-stone-low);
 }
 
@@ -763,6 +789,13 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   color: var(--color-accent-ink);
 }
 
+@media (max-width: 639.98px) {
+  .ledger-table-region:has(.ledger-table-stacked) {
+    max-block-size: none;
+    background-image: none;
+  }
+}
+
 @container (width < 640px) {
   .ledger-table-stacked,
   .ledger-table-stacked thead,
@@ -784,6 +817,7 @@ input[type="range"].ramp-slider::-moz-range-thumb {
 
   .ledger-table-stacked tbody th {
     position: static;
+    max-width: none;
     padding: 0 0 0.5rem 0;
     border: none;
     background: transparent !important;
