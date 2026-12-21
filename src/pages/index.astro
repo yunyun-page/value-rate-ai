@@ -9,7 +9,15 @@ import {
   getFreshnessSummary,
   getTaskPresets,
 } from '../lib/data';
-import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
+import type { PriceTier } from '../../shared/schema';
+import {
+  formatMonthlyUsd,
+  formatPriceTierLabel,
+  formatUsdRate,
+  formatUtcTimestamp,
+  groupPlansByPriceTier,
+  PRICE_TIER_ORDER,
+  splitInlineCode, BRIEFING_TYPE_LABELS, } from '../lib/format';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
@@ -97,12 +105,29 @@ const heroPick = topValueModel
 const freshness = getFreshnessSummary(plans, models);
 const recentBriefings = briefings.slice(0, 3);
 
-const tierBands = [
-  { band: 'free', label: '$0 무료', accentClass: 'text-accent-ink' },
-  { band: 'budget', label: '$1–$15 라이트', accentClass: 'text-primary' },
-  { band: 'standard', label: '$16–$40 스탠다드', accentClass: 'text-primary' },
-  { band: 'power', label: '$100–$200 프로', accentClass: 'text-ink-variant' },
-];
+const TIER_ACCENT_CLASSES: Record<PriceTier, string> = {
+  free: 'text-accent-ink',
+  budget: 'text-primary',
+  standard: 'text-primary',
+  power: 'text-ink-variant',
+  team: 'text-ink-variant',
+};
+
+const activePlansByTier = groupPlansByPriceTier(activePlans);
+const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
+  const matching = activePlansByTier[tier];
+  if (matching.length === 0) return [];
+  const rep = [...matching].sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0];
+  return [
+    {
+      tier,
+      label: formatPriceTierLabel(tier, matching),
+      accentClass: TIER_ACCENT_CLASSES[tier],
+      rep,
+      count: matching.length,
+    },
+  ];
+});
 ---
 
 <BaseLayout title="작업 1회당 가성비 AI 모델 비교 · 추천" currentPath="/">
@@ -243,39 +268,28 @@ const tierBands = [
         </a>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        {tierBands.map(({ band, label, accentClass }) => {
-          const matching = activePlans.filter((p) => {
-            const m = p.monthlyPriceUsd;
-            if (band === 'free') return m === 0;
-            if (band === 'budget') return m > 0 && m <= 15;
-            if (band === 'standard') return m > 15 && m <= 40;
-            return m >= 100 && m <= 200;
-          });
-          const rep = matching.sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0];
-          if (!rep) return null;
-          return (
-            <PlanChip planId={rep.id} variant="card">
-              <div class="space-y-1.5">
-                <span class:list={['tnum text-xs font-semibold', accentClass]}>{label}</span>
-                <h3 class="text-base font-semibold tracking-[-0.01em] text-carbon">
-                  {rep.vendor} {rep.name}
-                </h3>
-                {rep.quotaSummary && (
-                  <p class="text-xs text-ink-variant line-clamp-2 leading-relaxed">
-                    {rep.quotaSummary}
-                  </p>
-                )}
-              </div>
-              <div class="pt-3 border-t border-hairline flex items-baseline justify-between gap-2">
-                <span class="tnum text-lg font-semibold text-carbon">
-                  {formatMonthlyUsd(rep.monthlyPriceUsd)}
-                  <span class="text-xs font-normal font-sans text-ink-variant">/월</span>
-                </span>
-                <span class="tnum text-xs text-ink-variant">{matching.length}개 플랜</span>
-              </div>
-            </PlanChip>
-          );
-        })}
+        {tierCards.map(({ label, accentClass, rep, count }) => (
+          <PlanChip planId={rep.id} variant="card">
+            <div class="space-y-1.5">
+              <span class:list={['tnum text-xs font-semibold', accentClass]}>{label}</span>
+              <h3 class="text-base font-semibold tracking-[-0.01em] text-carbon">
+                {rep.vendor} {rep.name}
+              </h3>
+              {rep.quotaSummary && (
+                <p class="text-xs text-ink-variant line-clamp-2 leading-relaxed">
+                  {rep.quotaSummary}
+                </p>
+              )}
+            </div>
+            <div class="pt-3 border-t border-hairline flex items-baseline justify-between gap-2">
+              <span class="tnum text-lg font-semibold text-carbon">
+                {formatMonthlyUsd(rep.monthlyPriceUsd)}
+                <span class="text-xs font-normal font-sans text-ink-variant">/월</span>
+              </span>
+              <span class="tnum text-xs text-ink-variant">{count}개 플랜</span>
+            </div>
+          </PlanChip>
+        ))}
       </div>
     </section>
 
@@ -339,7 +353,7 @@ const tierBands = [
                         : 'vr-badge--accent',
                   ]}
                 >
-                  {b.type}
+                  {BRIEFING_TYPE_LABELS[b.type] ?? b.type}
                 </span>
               </div>
               <h3 class="text-base font-semibold leading-snug text-carbon">

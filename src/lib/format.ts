@@ -5,6 +5,7 @@ import type {
   NativePricingUnit,
   OfficialPricing,
   OveragePolicy,
+  Plan,
   PlanCategory,
   PriceTier,
   PricingProvenance,
@@ -121,6 +122,14 @@ export const PLAN_CATEGORY_LABELS: Record<PlanCategory, string> = {
   team: '팀 · 조직',
 };
 
+export const PRICE_TIER_ORDER: readonly PriceTier[] = [
+  'free',
+  'budget',
+  'standard',
+  'power',
+  'team',
+] as const;
+
 export const PRICE_TIER_LABELS: Record<PriceTier, string> = {
   free: '무료',
   budget: '경량 유료',
@@ -128,6 +137,56 @@ export const PRICE_TIER_LABELS: Record<PriceTier, string> = {
   power: '고용량',
   team: '팀',
 };
+
+function formatTierUsd(value: number): string {
+  if (Number.isInteger(value)) {
+    return `$${value}`;
+  }
+  return `$${value.toFixed(2)}`;
+}
+
+export function groupPlansByPriceTier<T extends Pick<Plan, 'priceTier'>>(
+  plans: readonly T[]
+): Record<PriceTier, T[]> {
+  const grouped: Record<PriceTier, T[]> = {
+    free: [],
+    budget: [],
+    standard: [],
+    power: [],
+    team: [],
+  };
+  for (const plan of plans) {
+    grouped[plan.priceTier].push(plan);
+  }
+  return grouped;
+}
+
+export function formatPriceTierRange(
+  plans: readonly Pick<Plan, 'monthlyPriceUsd'>[]
+): string | null {
+  if (plans.length === 0) {
+    return null;
+  }
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const plan of plans) {
+    if (plan.monthlyPriceUsd < min) min = plan.monthlyPriceUsd;
+    if (plan.monthlyPriceUsd > max) max = plan.monthlyPriceUsd;
+  }
+  if (min === max) {
+    return formatTierUsd(min);
+  }
+  return `${formatTierUsd(min)}–${formatTierUsd(max)}`;
+}
+
+export function formatPriceTierLabel(
+  tier: PriceTier,
+  plans: readonly Pick<Plan, 'monthlyPriceUsd'>[]
+): string {
+  const range = formatPriceTierRange(plans);
+  const label = PRICE_TIER_LABELS[tier];
+  return range ? `${range} ${label}` : label;
+}
 
 export const QUOTA_TYPE_LABELS: Record<QuotaType, string> = {
   'rolling-window': '기간 롤링 한도',

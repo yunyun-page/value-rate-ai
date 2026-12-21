@@ -5,12 +5,15 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
-import type { Plan } from '../../shared/schema';
+import type { Plan, PriceTier } from '../../shared/schema';
 import {
   formatMonthlyUsd,
+  formatPriceTierLabel,
   formatUtcTimestamp,
+  groupPlansByPriceTier,
   PLAN_CATEGORY_LABELS,
   PRICE_TIER_LABELS,
+  PRICE_TIER_ORDER,
   QUOTA_TYPE_LABELS,
   STATUS_LABELS,
 } from '../lib/format';
@@ -25,13 +28,15 @@ type TabFilter =
   | 'multimodal'
   | 'team';
 
-interface BandFilter {
-  free: boolean;
-  budget: boolean;
-  standard: boolean;
-  power: boolean;
-  includeCautionRetired: boolean;
-}
+type TierSelection = Record<PriceTier, boolean>;
+
+const EMPTY_TIER_SELECTION: TierSelection = {
+  free: false,
+  budget: false,
+  standard: false,
+  power: false,
+  team: false,
+};
 
 interface PlansDirectoryProps {
   plans: Plan[];
@@ -52,25 +57,11 @@ const PILL_TABS: { id: TabFilter; label: string }[] = [
   { id: 'team', label: PLAN_CATEGORY_LABELS.team },
 ];
 
-const priceBand = (p: Plan): 'free' | 'budget' | 'standard' | 'power' | null => {
-  const m = p.monthlyPriceUsd;
-  if (m === 0) return 'free';
-  if (m > 0 && m <= 15) return 'budget';
-  if (m > 15 && m <= 40) return 'standard';
-  if (m >= 100 && m <= 200) return 'power';
-  return null;
-};
-
 export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [bands, setBands] = useState<BandFilter>({
-    free: false,
-    budget: false,
-    standard: false,
-    power: false,
-    includeCautionRetired: false,
-  });
+  const [selectedTiers, setSelectedTiers] = useState<TierSelection>(EMPTY_TIER_SELECTION);
+  const [includeCautionRetired, setIncludeCautionRetired] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
 
@@ -79,21 +70,21 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
     const openId = params.get('open');
     const showCaution = params.get('caution') === '1';
     if (showCaution) {
-      setBands((prev) => ({ ...prev, includeCautionRetired: true }));
+      setIncludeCautionRetired(true);
     }
     if (openId) {
       const target = plans.find((p) => p.id === openId);
       if (target) {
         if (target.status !== 'active') {
-          setBands((prev) => ({ ...prev, includeCautionRetired: true }));
+          setIncludeCautionRetired(true);
         }
         setSelectedPlan(target);
       }
     }
   }, [plans]);
 
-  const toggleBand = (key: keyof BandFilter) => {
-    setBands((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleTier = (tier: PriceTier) => {
+    setSelectedTiers((prev) => ({ ...prev, [tier]: !prev[tier] }));
   };
 
   const toggleCompare = (planId: string, e: React.MouseEvent) => {
@@ -105,25 +96,23 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
     });
   };
 
+  const statusEligiblePlans = useMemo(
+    () => plans.filter((plan) => includeCautionRetired || plan.status === 'active'),
+    [plans, includeCautionRetired]
+  );
+
+  const plansByTier = useMemo(
+    () => groupPlansByPriceTier(statusEligiblePlans),
+    [statusEligiblePlans]
+  );
+
   const filteredPlans = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return plans.filter((plan) => {
-      if (!bands.includeCautionRetired && plan.status !== 'active') {
-        return false;
-      }
-      if (activeTab !== 'all' && plan.category !== activeTab) return false;
+    const anyTierSelected = PRICE_TIER_ORDER.some((tier) => selectedTiers[tier]);
 
-      const anyBand =
-        bands.free || bands.budget || bands.standard || bands.power;
-      if (anyBand) {
-        const band = priceBand(plan);
-        const inBand =
-          (bands.free && band === 'free') ||
-          (bands.budget && band === 'budget') ||
-          (bands.standard && band === 'standard') ||
-          (bands.power && band === 'power');
-        if (!inBand) return false;
-      }
+    return statusEligiblePlans.filter((plan) => {
+      if (activeTab !== 'all' && plan.category !== activeTab) return false;
+      if (anyTierSelected && !selectedTiers[plan.priceTier]) return false;
 
       if (q) {
         const haystack = [plan.name, plan.vendor, plan.id, ...plan.bestForTasks]
@@ -133,7 +122,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       }
       return true;
     });
-  }, [plans, activeTab, bands, searchQuery]);
+  }, [statusEligiblePlans, activeTab, selectedTiers, searchQuery]);
 
   const cheapestPaidPlan = useMemo(() => {
     return plans
@@ -141,16 +130,16 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
       .sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0] ?? null;
   }, [plans]);
 
-  const bandToggleButtons: { key: keyof BandFilter; label: string }[] = [
-    { key: 'free', label: '$0 무료' },
-    { key: 'budget', label: '$1–$15' },
-    { key: 'standard', label: '$16–$40' },
-    { key: 'power', label: '$100–$200' },
-    {
-      key: 'includeCautionRetired',
-      label: `종료·주의 포함 (${kpis.cautionOrRetiredCount})`,
-    },
-  ];
+  const tierToggleButtons = useMemo(
+    () =>
+      PRICE_TIER_ORDER.filter(
+        (tier) => plansByTier[tier].length > 0 || selectedTiers[tier]
+      ).map((tier) => ({
+        tier,
+        label: formatPriceTierLabel(tier, plansByTier[tier]),
+      })),
+    [plansByTier, selectedTiers]
+  );
 
   const selectedCompareNames = useMemo(
     () =>
@@ -244,21 +233,16 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="ledger-label mr-1">가격대</span>
-            {bandToggleButtons.map(({ key, label }) => {
-              const active = bands[key];
-              const isCautionToggle = key === 'includeCautionRetired';
+            {tierToggleButtons.map(({ tier, label }) => {
+              const active = selectedTiers[tier];
               return (
                 <button
-                  key={key}
+                  key={tier}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => toggleBand(key)}
+                  onClick={() => toggleTier(tier)}
                   className={`vr-pill vr-pill--sm ${
-                    active
-                      ? isCautionToggle
-                        ? 'vr-pill--caution'
-                        : 'vr-pill--active'
-                      : 'vr-pill--outline'
+                    active ? 'vr-pill--active' : 'vr-pill--outline'
                   }`}
                 >
                   {active && <Check className="h-3 w-3" aria-hidden="true" />}
@@ -266,6 +250,17 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              aria-pressed={includeCautionRetired}
+              onClick={() => setIncludeCautionRetired((prev) => !prev)}
+              className={`vr-pill vr-pill--sm ${
+                includeCautionRetired ? 'vr-pill--caution' : 'vr-pill--outline'
+              }`}
+            >
+              {includeCautionRetired && <Check className="h-3 w-3" aria-hidden="true" />}
+              <span>종료·주의 포함 ({kpis.cautionOrRetiredCount})</span>
+            </button>
           </div>
 
           <p className="tnum text-xs text-ink-variant">
@@ -285,13 +280,8 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
             onClick: () => {
               setActiveTab('all');
               setSearchQuery('');
-              setBands({
-                free: false,
-                budget: false,
-                standard: false,
-                power: false,
-                includeCautionRetired: true,
-              });
+              setSelectedTiers(EMPTY_TIER_SELECTION);
+              setIncludeCautionRetired(true);
             },
           }}
         />
