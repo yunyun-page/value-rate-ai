@@ -231,6 +231,8 @@
     "quotaType": "rolling-window",
     "quotaSummary": "5x Pro usage every 5 hours and every week · Fable up to half weekly limit · $100/mo API credits",
     "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 100,
+    "overageCreditMultiplier": 1,
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -260,6 +262,8 @@
     "quotaType": "rolling-window",
     "quotaSummary": "No 5-hour limit (verified accounts) · 10x Pro usage every week · $200/mo API credits",
     "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 200,
+    "overageCreditMultiplier": 1,
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -317,6 +321,8 @@
     "quotaType": "credits",
     "quotaSummary": "$15 monthly GitHub AI Credits (base $10 + flex $5) · unlimited completions · model selection",
     "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 15,
+    "overageCreditMultiplier": 1,
     "includedModelIds": [
       "anthropic-claude-sonnet-5-5",
       "anthropic-claude-haiku-5-5",
@@ -344,6 +350,8 @@
     "quotaType": "credits",
     "quotaSummary": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · premium models incl. Opus",
     "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 70,
+    "overageCreditMultiplier": 1,
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -372,6 +380,8 @@
     "quotaType": "credits",
     "quotaSummary": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · Fusion High/Max",
     "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 200,
+    "overageCreditMultiplier": 1,
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",

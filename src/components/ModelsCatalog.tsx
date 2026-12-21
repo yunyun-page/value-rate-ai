@@ -1,12 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
+import type { Model, Plan, PricingProvenanceTier, TaskPreset } from '../../shared/schema';
 import {
   formatContextTokens,
+  formatNativePricing,
+  formatProvenanceSources,
   formatUsdRate,
+  formatUtcDate,
+  formatUtcTimestamp,
+  hasAnyOfficialRate,
+  isRecordStale,
   MODEL_MODALITY_LABELS,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_LABELS,
+  PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import {
+  isModalityCompatible,
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../shared/pricing';
@@ -17,20 +28,18 @@ interface ModelsCatalogProps {
   models: Model[];
   plans: Plan[];
   presets: TaskPreset[];
+  referenceTime?: string;
 }
 
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
+type ProvenanceFilter = 'all' | PricingProvenanceTier;
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 
 const PAGE_SIZE = 50;
 
-function hasOfficialRate(model: Model): boolean {
-  const p = model.officialPricing;
-  return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
-}
-
-export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
+export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsCatalogProps) {
   const [modality, setModality] = useState<ModalityTab>('all');
+  const [provenanceFilter, setProvenanceFilter] = useState<ProvenanceFilter>('all');
   const [minContext, setMinContext] = useState<number>(0);
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [sortBy, setSortBy] = useState<SortKey>('value-desc');
@@ -39,6 +48,16 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+
+  const effectiveReferenceTime = useMemo(() => {
+    if (referenceTime) return referenceTime;
+    return (
+      [...plans, ...models]
+        .map((r) => r.lastVerifiedAt)
+        .sort()
+        .at(-1) ?? new Date().toISOString()
+    );
+  }, [referenceTime, plans, models]);
 
   const planByModel = useMemo(() => {
     const map = new Map<string, Plan[]>();
@@ -60,6 +79,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
       .filter((m) => {
         if (m.status === 'retired') return false;
         if (modality !== 'all' && m.modality !== modality) return false;
+        if (provenanceFilter !== 'all' && m.pricingProvenance.tier !== provenanceFilter) return false;
         if (minContext > 0 && (m.contextWindow ?? 0) < minContext) return false;
         if (q) {
           const text = [m.name, m.provider, m.apiModelId, m.summary, ...m.highlights]
@@ -106,12 +126,21 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         }
         return a.name.localeCompare(b.name);
       });
-  }, [models, modality, minContext, sortBy, searchQuery, preset]);
+  }, [models, modality, provenanceFilter, minContext, sortBy, searchQuery, preset]);
 
   const formatTriple = (inRate: number | null, cacheRate: number | null, outRate: number | null) => {
     if (inRate === null && outRate === null) return '미공개';
     return `${formatUsdRate(inRate)} / ${formatUsdRate(cacheRate)} / ${formatUsdRate(outRate)}`;
   };
+
+  const verifiedActiveCount = useMemo(
+    () => filteredModels.filter((m) => m.status === 'active').length,
+    [filteredModels]
+  );
+  const cautionCount = useMemo(
+    () => filteredModels.filter((m) => m.status === 'caution').length,
+    [filteredModels]
+  );
 
   const visibleModels = useMemo(
     () => filteredModels.slice(0, visibleCount),
@@ -194,7 +223,22 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-hairline">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-hairline">
+          <div className="space-y-1">
+            <label htmlFor="provenance-filter-select" className="ledger-label block">단가 출처 티어</label>
+            <select
+              id="provenance-filter-select"
+              value={provenanceFilter}
+              onChange={(e) => setProvenanceFilter(e.target.value as ProvenanceFilter)}
+              className="w-full rounded-[8px] border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+            >
+              <option value="all">전체 출처 티어</option>
+              <option value="first-party-doc">{PROVENANCE_TIER_LABELS['first-party-doc']}</option>
+              <option value="multi-catalog">{PROVENANCE_TIER_LABELS['multi-catalog']}</option>
+              <option value="single-catalog">{PROVENANCE_TIER_LABELS['single-catalog']}</option>
+              <option value="static-seed">{PROVENANCE_TIER_LABELS['static-seed']}</option>
+            </select>
+          </div>
           <div className="space-y-1">
             <label htmlFor="min-context-select" className="ledger-label block">최소 컨텍스트 길이</label>
             <select
@@ -246,19 +290,40 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
         </div>
       </section>
 
-      <div className="flex items-center justify-between px-0.5">
-        <p className="tnum text-xs text-ink-variant">
-          검증 모델 <strong className="text-carbon">{filteredModels.length}</strong>종 · 작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <p className="tnum text-xs text-ink-variant flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>
+            검증 활성 <strong className="text-carbon">{verifiedActiveCount}</strong>종
+          </span>
+          {cautionCount > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="vr-badge vr-badge--caution">
+                주의 · 미검증 {cautionCount}종
+              </span>
+            </>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>
+            작업당 비용은 프리셋 <strong className="text-carbon">{preset.label}</strong> 기준입니다.
+          </span>
         </p>
       </div>
 
       {viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
+            const compatible = isModalityCompatible(model, preset);
             const b = breakdownOf(model);
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
-            const priced = hasOfficialRate(model);
+            const priced = hasAnyOfficialRate(model);
+            const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+            const isNonText = model.modality !== 'text';
+            const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
+            const nativeTierNote = isNonText
+              ? (model.officialPricing.nativePricing?.tierQualifier ?? model.officialPricing.unitNote)
+              : model.officialPricing.unitNote;
 
             return (
               <article key={model.id} className="ledger-card p-5 flex flex-col justify-between gap-4 h-full">
@@ -284,7 +349,9 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
 
                     <div className="text-right shrink-0">
                       <span className="tnum text-[11px] text-ink-variant block">종합 가성비</span>
-                      {b.valueScore !== null ? (
+                      {!compatible || isNonText ? (
+                        <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
+                      ) : b.valueScore !== null ? (
                         <span className="tnum text-base font-semibold text-accent">
                           {b.valueScore.toFixed(1)}
                           <span className="text-[11px] font-normal text-ink-variant">/100</span>
@@ -299,18 +366,28 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tnum">
                     <span className="text-ink-variant">
                       성능:{' '}
-                      <strong className="text-carbon">
-                        {b.performanceScore !== null ? b.performanceScore.toFixed(1) : '미집계'}
+                      <strong className={!compatible || isNonText ? 'text-ink-variant font-normal' : 'text-carbon'}>
+                        {!compatible || isNonText
+                          ? '해당 없음'
+                          : b.performanceScore !== null
+                            ? b.performanceScore.toFixed(1)
+                            : '미집계'}
                       </strong>
                       {b.usedGeneralFallback && <span className="text-[10px] text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
                       작업당:{' '}
-                      <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
-                        {cost === null ? '미공개' : formatUsdRate(cost)}
-                      </strong>
+                      {!compatible ? (
+                        <strong className="text-ink-variant font-normal">
+                          해당 없음 ({MODEL_MODALITY_LABELS[model.modality]} 전용)
+                        </strong>
+                      ) : (
+                        <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
+                          {cost === null ? '미공개' : formatUsdRate(cost)}
+                        </strong>
+                      )}
                     </span>
-                    {b.costScore !== null && (
+                    {compatible && b.costScore !== null && (
                       <span className="text-ink-variant">
                         비용효율: <strong className="text-carbon">{b.costScore.toFixed(1)}</strong>
                       </span>
@@ -329,21 +406,31 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
 
                   {/* Pricing Ledger Row (single tonal well, no nested borders) */}
                   <div className="rounded-[8px] bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant block">
-                        1M 공식 단가 (입력 / 캐시 / 출력)
-                      </span>
-                      {model.officialPricing.unitNote && (
-                        <span className="text-[11px] text-ink-variant">{model.officialPricing.unitNote}</span>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="tnum text-[11px] uppercase tracking-wider text-ink-variant">
+                          {isNonText ? '네이티브 단위 단가' : '1M API 단가 (입력 / 캐시 / 출력)'}
+                        </span>
+                        <span
+                          className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
+                          title={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · 출처: ${formatProvenanceSources(model.pricingProvenance)} · 확인일: ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
+                        >
+                          {PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}
+                        </span>
+                      </div>
+                      {nativeTierNote && (
+                        <span className="text-[11px] text-ink-variant block">{nativeTierNote}</span>
                       )}
                     </div>
                     {priced ? (
                       <span className="tnum text-sm font-semibold text-carbon">
-                        {formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
-                        )}
+                        {isNonText
+                          ? nativeRateLabel
+                          : formatTriple(
+                              model.officialPricing.inputPer1M,
+                              model.officialPricing.cachedInputPer1M,
+                              model.officialPricing.outputPer1M
+                            )}
                       </span>
                     ) : (
                       <span className="vr-badge vr-badge--caution">단가 미공개</span>
@@ -371,20 +458,46 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
 
                 {/* Footer Actions */}
                 <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
-                  <span className="tnum text-xs text-ink-variant">
-                    {model.performanceTier}
-                    {model.isReasoning ? ' · 추론' : ''}
-                  </span>
-                  <div className="flex items-center gap-2 ml-auto">
-                    <a
-                      href={model.sourceUrls[0]}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
-                    >
-                      출처
-                      <SrOnlyContext>{model.name}</SrOnlyContext>
-                    </a>
+                  <div className="flex flex-wrap items-center gap-1.5 tnum text-xs text-ink-variant">
+                    <span>
+                      {model.performanceTier}
+                      {model.isReasoning ? ' · 추론' : ''}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
+                      검증 {formatUtcDate(model.lastVerifiedAt)}
+                    </span>
+                    {stale && (
+                      <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                        7일+ 경과
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    {model.pricingProvenance.pricingSourceUrl && (
+                      <a
+                        href={model.pricingProvenance.pricingSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`단가 출처 (${formatProvenanceSources(model.pricingProvenance)}) · ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
+                        className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                      >
+                        {model.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서' : '단가 출처'}
+                        <SrOnlyContext>{model.name}</SrOnlyContext>
+                      </a>
+                    )}
+                    {model.sourceUrls[0] !== model.pricingProvenance.pricingSourceUrl && (
+                      <a
+                        href={model.sourceUrls[0]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`제조사 공식 참고 페이지 · ${formatUtcDate(model.lastVerifiedAt)}`}
+                        className="rounded-[6px] border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                      >
+                        제조사 참고
+                        <SrOnlyContext>{model.name}</SrOnlyContext>
+                      </a>
+                    )}
                     <a
                       href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`}
                       className="rounded-[6px] bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
@@ -417,6 +530,7 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 '--label-4': '"공식 단가"',
                 '--label-5': '"작업당 비용"',
                 '--label-6': '"플랜"',
+                '--label-7': '"검증 일시"',
               } as React.CSSProperties
             }
           >
@@ -429,53 +543,114 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                 <th className="px-4 py-3 ledger-label text-right">종합 점수</th>
                 <th className="px-4 py-3 ledger-label text-right">성능</th>
                 <th className="px-4 py-3 ledger-label">컨텍스트</th>
-                <th className="px-4 py-3 ledger-label">제조사 공식 단가 (입/캐시/출)</th>
+                <th className="px-4 py-3 ledger-label">API 단가 (입/캐시/출) · 출처</th>
                 <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label">제공 플랜</th>
+                <th className="px-4 py-3 ledger-label">검증 일시</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
               {visibleModels.map((model) => {
+                const compatible = isModalityCompatible(model, preset);
+                const isNonText = model.modality !== 'text';
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
+                const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+                const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
                 return (
                   <tr key={model.id} className="vr-row">
                     <th className="px-4 py-3.5 text-left font-medium text-carbon">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-start gap-2.5">
                         <ModelLogo model={model} size="sm" boxed />
-                        <div>
+                        <div className="min-w-0">
                           <div className="font-semibold text-carbon">{model.name}</div>
                           <div className="tnum text-xs font-normal text-ink-variant">
                             {model.provider} · {MODEL_MODALITY_LABELS[model.modality]}
                           </div>
+                          {model.status === 'caution' && (
+                            <div className="mt-1">
+                              <span className="vr-badge vr-badge--caution whitespace-normal">
+                                주의 · 미검증{model.cautionReason ? ` — ${model.cautionReason}` : ''}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </th>
                     <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
-                      {b.valueScore !== null ? `${b.valueScore.toFixed(1)}` : <span className="text-ink-variant font-normal">미집계</span>}
+                      {!compatible || isNonText ? (
+                        <span className="text-ink-variant font-normal">해당 없음</span>
+                      ) : b.valueScore !== null ? (
+                        `${b.valueScore.toFixed(1)}`
+                      ) : (
+                        <span className="text-ink-variant font-normal">미집계</span>
+                      )}
                     </td>
                     <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
-                      {b.performanceScore !== null ? `${b.performanceScore.toFixed(1)}` : <span className="text-ink-variant">미집계</span>}
+                      {!compatible || isNonText ? (
+                        <span className="text-ink-variant">해당 없음</span>
+                      ) : b.performanceScore !== null ? (
+                        `${b.performanceScore.toFixed(1)}`
+                      ) : (
+                        <span className="text-ink-variant">미집계</span>
+                      )}
                     </td>
                     <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon">
                       {formatContextTokens(model.contextWindow)}
                     </td>
                     <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
-                      {hasOfficialRate(model) ? (
-                        formatTriple(
-                          model.officialPricing.inputPer1M,
-                          model.officialPricing.cachedInputPer1M,
-                          model.officialPricing.outputPer1M
-                        )
-                      ) : (
-                        <span className="font-medium text-caution-ink" title="공식 단가 미확인">
-                          미공개
-                        </span>
-                      )}
+                      <div className="space-y-1">
+                        <div>
+                          {hasAnyOfficialRate(model) ? (
+                            isNonText ? (
+                              <span title={model.officialPricing.nativePricing?.tierQualifier ?? undefined}>
+                                {nativeRateLabel}
+                              </span>
+                            ) : (
+                              formatTriple(
+                                model.officialPricing.inputPer1M,
+                                model.officialPricing.cachedInputPer1M,
+                                model.officialPricing.outputPer1M
+                              )
+                            )
+                          ) : (
+                            <span className="vr-badge vr-badge--caution" title="API 단가 미확인">
+                              단가 미공개
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 font-normal">
+                          <span
+                            className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
+                            title={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · ${formatProvenanceSources(model.pricingProvenance)} (${formatUtcDate(model.pricingProvenance.verifiedAt)})`}
+                          >
+                            {PROVENANCE_TIER_SHORT_LABELS[model.pricingProvenance.tier]}
+                          </span>
+                          <a
+                            href={model.pricingProvenance.pricingSourceUrl ?? model.sourceUrls[0]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] text-ink-variant underline underline-offset-2 hover:text-primary"
+                          >
+                            {formatUtcDate(model.pricingProvenance.verifiedAt)}
+                          </a>
+                        </div>
+                        {model.officialPricing.unitNote && (
+                          <div className="text-[11px] font-normal font-sans text-ink-variant mt-0.5 max-w-[220px] leading-snug">
+                            {model.officialPricing.unitNote}
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
-                      {cost === null ? '—' : formatUsdRate(cost)}
+                      {!compatible ? (
+                        <span className="font-normal text-ink-variant">해당 없음</span>
+                      ) : cost === null ? (
+                        '—'
+                      ) : (
+                        formatUsdRate(cost)
+                      )}
                     </td>
                     <td data-col="6" className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-1">
@@ -488,6 +663,18 @@ export function ModelsCatalog({ models, plans, presets }: ModelsCatalogProps) {
                             {plan.name}
                           </a>
                         ))}
+                      </div>
+                    </td>
+                    <td data-col="7" className="px-4 py-3.5 tnum text-xs text-ink-variant whitespace-nowrap">
+                      <div className="flex flex-col items-end sm:items-start gap-1">
+                        <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
+                          {formatUtcDate(model.lastVerifiedAt)}
+                        </span>
+                        {stale && (
+                          <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                            7일+ 경과
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
