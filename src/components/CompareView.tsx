@@ -23,6 +23,7 @@ import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface CompareViewProps {
   plans: Plan[];
@@ -395,7 +396,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
     <div className="space-y-6">
       <section aria-label="비교 대상 선택" className="surface-frame p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="pill-scroller" role="group" aria-label="비교 유형 선택">
+          <ToggleGroup className="pill-scroller" aria-label="비교 유형 선택">
             <button
               type="button"
               aria-pressed={type === 'plans'}
@@ -422,7 +423,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
             >
               AI 모델 비교
             </button>
-          </div>
+          </ToggleGroup>
           <span className="tnum text-xs text-ink-variant">
             선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
           </span>
@@ -439,6 +440,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
                 className="vr-pill vr-pill--sm vr-pill--selected"
               >
                 <span>{item.name.split(' (')[0]}</span>
+                <SrOnlyContext>비교에서 제거</SrOnlyContext>
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
             ))}
@@ -569,7 +571,9 @@ export function CompareView({ plans, models }: CompareViewProps) {
                   {selectedPlans.map((p) => (
                     <td key={p.id} className="px-4 py-3">
                       <PlanChip planId={p.id} variant="action">
-                        원장 · 출처 <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        원장 · 출처
+                        <SrOnlyContext>{p.name}</SrOnlyContext>
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       </PlanChip>
                     </td>
                   ))}

@@ -21,6 +21,7 @@ import { PlanDetailDrawer } from './PlanDetailDrawer';
 import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
 import { LiveStatus } from './LiveStatus';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 type TabFilter =
   | 'all'
@@ -265,7 +266,10 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hairline">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <ToggleGroup
+            aria-label="가격대 및 상태 필터"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <span className="ledger-label mr-1">가격대</span>
             {tierToggleButtons.map(({ tier, label }) => {
               const active = selectedTiers[tier];
@@ -295,7 +299,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
               {includeCautionRetired && <Check className="h-3 w-3" aria-hidden="true" />}
               <span>종료·주의 포함 ({kpis.cautionOrRetiredCount})</span>
             </button>
-          </div>
+          </ToggleGroup>
 
           <p className="tnum text-xs text-ink-variant">
             표시 중 <strong className="text-carbon">{filteredPlans.length}</strong>개
@@ -442,6 +446,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   >
                     {inCompare && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                     <span>{inCompare ? '비교 담김' : '비교 담기'}</span>
+                    <SrOnlyContext>{plan.name}</SrOnlyContext>
                   </button>
 
                   <button
@@ -450,6 +455,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                     className="cursor-pointer inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] rounded-btn px-3 py-2 sm:py-1.5 text-xs font-semibold text-primary hover:text-carbon hover:bg-stone-low transition-colors"
                   >
                     <span>요금 원장</span>
+                    <SrOnlyContext>{plan.name}</SrOnlyContext>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>

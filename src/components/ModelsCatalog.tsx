@@ -25,6 +25,7 @@ import { ModelLogo } from './ModelLogo';
 import { SearchInput } from './SearchInput';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
+import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface ModelsCatalogProps {
   models: Model[];
@@ -216,7 +217,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               ariaLabel="모델 카탈로그 검색"
               className="w-full sm:w-60"
             />
-            <div className="inline-flex self-start sm:self-auto rounded-btn border border-control-border bg-stone-low p-0.5 shrink-0">
+            <ToggleGroup aria-label="목록 표시 방식" className="inline-flex self-start sm:self-auto rounded-btn border border-control-border bg-stone-low p-0.5 shrink-0">
               <button
                 type="button"
                 aria-pressed={viewMode === 'cards'}
@@ -239,7 +240,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>원장 표</span>
               </button>
-            </div>
+            </ToggleGroup>
           </div>
         </div>
 
@@ -531,6 +532,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
                       >
                         {model.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서' : '단가 출처'}
+                        <SrOnlyContext>{model.name}</SrOnlyContext>
                       </a>
                     )}
                     {model.sourceUrls[0] !== model.pricingProvenance.pricingSourceUrl && (
@@ -542,6 +544,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
                       >
                         제조사 참고
+                        <SrOnlyContext>{model.name}</SrOnlyContext>
                       </a>
                     )}
                     <a
@@ -549,12 +552,14 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       className="rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
                     >
                       비교
+                      <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                     <a
                       href="/calculator"
                       className="rounded-btn bg-primary px-2.5 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
                     >
                       손익분기
+                      <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                   </div>
                 </div>
