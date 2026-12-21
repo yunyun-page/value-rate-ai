@@ -182,11 +182,13 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
       const homeLinkName = await getAccessibleName(page, 'header .brand-lockup a[href="/"]');
       assert.equal(homeLinkName, 'ValueRate AI 홈으로 이동');
 
-      const badgeInsideLink = await homeLink.locator('text=1ST-PARTY VERIFIED').count();
-      assert.equal(badgeInsideLink, 0, '1ST-PARTY VERIFIED badge must be outside the home <a> link');
+      const badgeInsideLink = await homeLink.locator('span', { hasText: /1차 검증 \d+\/\d+ · 카탈로그 \d+/ }).count();
+      assert.equal(badgeInsideLink, 0, 'Provenance badge must be outside the home <a> link');
 
-      const badgeInLockup = await page.locator('header .brand-lockup > span', { hasText: '1ST-PARTY VERIFIED' }).count();
-      assert.equal(badgeInLockup, 1, '1ST-PARTY VERIFIED badge must be a sibling inside .brand-lockup');
+      const badgeInLockup = await page
+        .locator('header .brand-lockup > span', { hasText: /1차 검증 \d+\/\d+ · 카탈로그 \d+/ })
+        .count();
+      assert.equal(badgeInLockup, 1, 'Provenance badge must be a sibling inside .brand-lockup');
 
       const compareLinks = page.locator('a[href^="/compare?type=models&ids="]');
       await compareLinks.first().waitFor({ state: 'visible' });
