@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SubpageHeader from '../components/SubpageHeader.astro';
-import { getVerifiedPlans, getVerifiedModels } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { CompareView } from '../components/CompareView';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
+const presets = getTaskPresets();
 ---
 
 <BaseLayout
@@ -14,12 +15,7 @@ const models = getVerifiedModels();
   currentPath="/compare"
 >
   <div class="space-y-8">
-    <SubpageHeader
-      eyebrow="SIDE-BY-SIDE LEDGER COMPARISON"
-      title="나란히 비교"
-      titleId="compare-title"
-      description="최대 4개의 구독 플랜 또는 모델을 선택해 월 요금·한도 구조·초과 과금·공식 단가를 항목별로 비교합니다."
-    />
-    <CompareView client:load plans={plans} models={models} />
+import SubpageHeader from '../components/SubpageHeader.astro';
+import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
   </div>
 </BaseLayout>

@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Minus, Scale, X } from 'lucide-react';
-import type { Model, Plan } from '../../shared/schema';
+import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
+import {
+  buildCompareSearchParams,
+  parseCompareSearch,
+  replaceUrlSearch,
+  type CompareType,
+} from '../lib/url-state';
 import {
   formatContextTokens,
   formatMonthlyUsd,
@@ -28,9 +34,8 @@ import { SrOnlyContext, ToggleGroup } from './a11y';
 interface CompareViewProps {
   plans: Plan[];
   models: Model[];
+  presets?: TaskPreset[];
 }
-
-type CompareType = 'plans' | 'models';
 
 function parseIds(raw: string | null): string[] {
   if (!raw) return [];
@@ -56,32 +61,34 @@ function BoolCell({ value }: { value: boolean | null }) {
   );
 }
 
-export function CompareView({ plans, models }: CompareViewProps) {
+export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   const [type, setType] = useState<CompareType>('plans');
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
+  const [presetId, setPresetId] = useState<string | undefined>(presets[0]?.id);
+  const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [selectionNotice, setSelectionNotice] = useState<string>('');
   const [selectionNoticeKey, setSelectionNoticeKey] = useState<number>(0);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get('type');
-    const ids = parseIds(params.get('ids'));
-    const validPlanIds = ids.filter((id) => plans.some((p) => p.id === id));
-    const validModelIds = ids.filter((id) => models.some((m) => m.id === id));
-    if (t === 'models') {
-      setType('models');
-      setModelIds(validModelIds);
-    } else {
-      setType('plans');
-      setPlanIds(validPlanIds.length ? validPlanIds : planIds);
-    }
-    const modelIdsParam = parseIds(params.get('modelIds')).filter((id) =>
-      models.some((m) => m.id === id)
-    );
-    if (modelIdsParam.length) setModelIds(modelIdsParam);
-  }, [plans, models]);
+    const initial = parseCompareSearch(window.location.search, plans, models, presets);
+    setType(initial.type);
+    setPlanIds(initial.planIds);
+    setModelIds(initial.modelIds);
+    if (initial.presetId) setPresetId(initial.presetId);
+    setHydrated(true);
+  }, [plans, models, presets]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const params = buildCompareSearchParams({
+      type,
+      ids: type === 'plans' ? planIds : modelIds,
+      presetId: type === 'models' ? presetId : undefined,
+    });
+    replaceUrlSearch(params);
+  }, [hydrated, type, planIds, modelIds, presetId]);
 
   const selectedPlans = useMemo(
     () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as Plan[],
