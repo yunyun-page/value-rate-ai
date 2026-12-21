@@ -237,12 +237,12 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
       {/* Unified Toolbar + Embedded Table Card */}
       <div className="surface-frame overflow-hidden">
-        <div className="bg-stone-low border-b border-hairline p-4 space-y-3">
+        <div className="bg-stone-low border-b border-hairline p-4 flex flex-col gap-3">
           {/* Row 1: 5 Task Preset Tabs */}
           <div
             role="group"
             aria-label="작업 프리셋 선택"
-            className="pill-scroller"
+            className="pill-scroller focus-safe-scroller"
           >
             {presets.map((p) => {
               const active = presetId === p.id;
