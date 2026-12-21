@@ -131,13 +131,13 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
 ---
 
 <BaseLayout title="작업 1회당 가성비 AI 모델 비교 · 추천" currentPath="/">
-  <div class="space-y-12">
+  <div class="space-y-6 sm:space-y-12">
     <!-- Refined Editorial Compact Hero -->
     <section
       aria-labelledby="hero-title"
-      class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center border-b border-hairline pb-10"
+      class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center border-b border-hairline pb-6 sm:pb-10"
     >
-      <div class="lg:col-span-7 flex flex-col gap-5">
+      <div class="lg:col-span-7 flex flex-col gap-3.5 sm:gap-5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
             PRICING PROVENANCE LEDGER · 매일 00:00 UTC 자동 동기화
@@ -192,8 +192,8 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
       </div>
 
       <!-- KPI Hierarchy + Featured Model Pick -->
-      <div class="lg:col-span-5 surface-frame p-6 flex flex-col gap-5">
-        <div class="grid grid-cols-2 gap-4 pb-5 border-b border-hairline">
+      <div class="lg:col-span-5 surface-frame p-4 sm:p-6 flex flex-col gap-3.5 sm:gap-5">
+        <div class="grid grid-cols-2 gap-4 pb-3.5 sm:pb-5 border-b border-hairline">
           <div class="flex flex-col gap-1">
             <span class="ledger-label">활성 모델 · 출처 현황</span>
             <div class="flex items-baseline gap-1.5">
@@ -267,7 +267,7 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
           <span aria-hidden="true">→</span>
         </a>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 items-stretch">
         {tierCards.map(({ label, accentClass, rep, count }) => (
           <PlanChip planId={rep.id} variant="card">
             <div class="space-y-1.5">
@@ -334,13 +334,13 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
           <span aria-hidden="true">→</span>
         </a>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 items-stretch">
         {recentBriefings.map((b) => (
           <a
             href="/briefings"
-            class="ledger-card p-5 flex flex-col justify-between gap-3 h-full hover:bg-stone-low"
+            class="ledger-card p-4 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3 h-full hover:bg-stone-low"
           >
-            <div class="space-y-2.5">
+            <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="tnum text-xs text-ink-variant">{b.date}</span>
                 <span
@@ -360,7 +360,7 @@ const tierCards = PRICE_TIER_ORDER.flatMap((tier) => {
                 {b.title}
               </h3>
             </div>
-            <p class="text-xs text-ink-variant leading-relaxed line-clamp-3">
+            <p class="text-xs text-ink-variant leading-relaxed line-clamp-2 sm:line-clamp-3">
               {splitInlineCode(b.summary).map((seg) =>
                 seg.isCode ? (
                   <code class="vr-inline-code">{seg.text}</code>

@@ -176,12 +176,12 @@ function isActive(href: string) {
       </div>
     </header>
 
-    <main id="main-content" tabindex="-1" class="flex-1 mx-auto w-full max-w-[1240px] px-4 sm:px-6 py-8 sm:py-10">
+    <main id="main-content" tabindex="-1" class="flex-1 mx-auto w-full max-w-[1240px] px-4 sm:px-6 py-4 sm:py-10">
       <slot />
     </main>
 
-    <footer class="mt-12 border-t border-hairline bg-paper">
-      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <footer class="mt-6 sm:mt-12 border-t border-hairline bg-paper">
+      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 py-4 sm:py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
             <span class="inline-block h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
@@ -224,6 +224,31 @@ function isActive(href: string) {
         </div>
       </div>
     </footer>
+    <!-- Shared Floating Back-to-Top Button -->
+    <button
+      id="back-to-top-btn"
+      type="button"
+      hidden
+      aria-label="맨 위로 이동"
+      class="back-to-top-btn fixed right-4 sm:right-6 z-30 h-10 w-10 rounded-full border border-hairline bg-paper text-carbon shadow-overlay flex items-center justify-center cursor-pointer hover:bg-stone-low active:scale-95"
+    >
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="h-4 w-4"
+      >
+        <path d="M12 19V5" />
+        <path d="m5 12 7-7 7 7" />
+      </svg>
+    </button>
+
     <script>
       const menu = document.querySelector<HTMLDetailsElement>('details[data-mobile-nav]');
       if (menu) {
@@ -237,6 +262,26 @@ function isActive(href: string) {
             menu.open = false;
             menu.querySelector('summary')?.focus();
           }
+        });
+      }
+
+      const backToTopBtn = document.getElementById('back-to-top-btn');
+      if (backToTopBtn) {
+        const SCROLL_THRESHOLD = 400;
+        const updateVisibility = () => {
+          const shouldShow = window.scrollY > SCROLL_THRESHOLD;
+          backToTopBtn.hidden = !shouldShow;
+        };
+
+        updateVisibility();
+        window.addEventListener('scroll', updateVisibility, { passive: true });
+
+        backToTopBtn.addEventListener('click', () => {
+          const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          window.scrollTo({
+            top: 0,
+            behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          });
         });
       }
     </script>

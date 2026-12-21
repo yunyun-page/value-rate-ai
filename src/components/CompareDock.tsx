@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { buildCompareUrl, MAX_COMPARE_ITEMS, type CompareType } from '../lib/url-state';
 
 export interface CompareDockProps {
@@ -18,6 +18,14 @@ export function CompareDock({
   onClear,
   maxItems = MAX_COMPARE_ITEMS,
 }: CompareDockProps) {
+  useEffect(() => {
+    if (ids.length === 0) return;
+    document.body.dataset.compareDockActive = 'true';
+    return () => {
+      delete document.body.dataset.compareDockActive;
+    };
+  }, [ids.length]);
+
   if (ids.length === 0) return null;
 
   const href = buildCompareUrl({
