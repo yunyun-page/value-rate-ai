@@ -410,7 +410,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                   <button
                     type="button"
                     onClick={() => setSelectedPlan(plan)}
-                    className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-carbon transition-colors"
+                    className="cursor-pointer inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[32px] rounded-btn px-3 py-2 sm:py-1.5 text-xs font-semibold text-primary hover:text-carbon hover:bg-stone-low transition-colors"
                   >
                     <span>요금 원장</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

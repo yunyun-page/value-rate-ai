@@ -342,13 +342,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="tnum text-micro text-ink-variant block">종합 가성비</span>
+                      <span className="tnum text-xs text-ink-variant block">종합 가성비</span>
                       {!compatible || isNonText ? (
                         <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
                       ) : b.valueScore !== null ? (
                         <span className="tnum text-base font-semibold text-accent">
                           {b.valueScore.toFixed(1)}
-                          <span className="text-micro font-normal text-ink-variant">/100</span>
+                          <span className="text-xs font-normal text-ink-variant">/100</span>
                         </span>
                       ) : (
                         <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
@@ -367,7 +367,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                             ? b.performanceScore.toFixed(1)
                             : '미집계'}
                       </strong>
-                      {b.usedGeneralFallback && <span className="text-2xs text-ink-variant ml-1">(종합 대체)</span>}
+                      {b.usedGeneralFallback && <span className="text-xs text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
                       작업당:{' '}
@@ -402,18 +402,18 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                   <div className="rounded-btn bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="tnum text-micro uppercase tracking-wider text-ink-variant">
+                        <span className="tnum text-xs uppercase tracking-wider text-ink-variant">
                           {isNonText ? '네이티브 단위 단가' : '1M API 단가 (입력 / 캐시 / 출력)'}
                         </span>
                         <span
-                          className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-2xs py-0 px-1.5`}
+                          className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-xs py-0 px-1.5`}
                           title={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · 출처: ${formatProvenanceSources(model.pricingProvenance)} · 확인일: ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
                         >
                           {PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}
                         </span>
                       </div>
                       {nativeTierNote && (
-                        <span className="text-micro text-ink-variant block">{nativeTierNote}</span>
+                        <span className="text-xs text-ink-variant block">{nativeTierNote}</span>
                       )}
                     </div>
                     {priced ? (
@@ -432,7 +432,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                   </div>
 
                   {/* Included Plans */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-1.5 text-xs">
                     <span className="tnum text-ink-variant mr-1">제공 플랜:</span>
                     {plansForModel.slice(0, 4).map((plan) => (
                       <PlanChip key={plan.id} planId={plan.id} label={plan.name} />
@@ -637,7 +637,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       )}
                     </td>
                     <td data-col="6" className="px-4 py-3.5 text-xs">
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-2 sm:gap-1.5 justify-end sm:justify-start">
                         {plansForModel.slice(0, 4).map((plan) => (
                           <PlanChip key={plan.id} planId={plan.id} label={plan.name} />
                         ))}

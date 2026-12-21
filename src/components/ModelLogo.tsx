@@ -55,7 +55,7 @@ export function ModelLogo({ model, size = 'sm', boxed = false }: ModelLogoProps)
             className="block h-4 w-4 object-contain"
           />
         ) : (
-          <span className="tnum text-micro font-semibold text-ink-variant">
+          <span className="tnum text-xs font-semibold text-ink-variant">
             {model.provider.slice(0, 2).toUpperCase()}
           </span>
         )}

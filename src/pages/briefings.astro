@@ -88,12 +88,12 @@ const severityLabel: Record<string, string> = {
             )}
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap gap-2">
                 {b.relatedPlanIds.map((id) => (
                   <PlanChip planId={id} label={planName.get(id) ?? id} />
                 ))}
                 {b.relatedModelIds.map((id) => (
-                  <a href="/models" class="rounded-tag bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
+                  <a href="/models" class="inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded-tag bg-accent-tint px-3 py-2 sm:px-2.5 sm:py-1 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
                     {modelName.get(id) ?? id}
                   </a>
                 ))}
@@ -104,7 +104,7 @@ const severityLabel: Record<string, string> = {
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="tnum text-xs text-primary underline underline-offset-4 hover:text-carbon break-all"
+                    class="inline-flex items-center min-h-[44px] sm:min-h-[28px] py-2 sm:py-1 tnum text-xs text-primary underline underline-offset-4 hover:text-carbon break-all"
                   >
                     {url.replace('https://', '')}
                   </a>
