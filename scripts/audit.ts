@@ -27,6 +27,7 @@ import {
 import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
+import { buildFirstPartyDocProvenance } from '../shared/provenance';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient } from './gemini-client';
 
@@ -687,6 +688,8 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     const p = model.officialPricing;
     let modelChanged = false;
     let pricingChanged = false;
+    let hasVerifiedDocPrice = false;
+    let verifiedPricingUrl: string | null = null;
 
     const pricingFields = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
     for (const field of pricingFields) {
@@ -695,6 +698,10 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
         isPriceEqual
       );
       if (resolved.status === 'absent') continue;
+      hasVerifiedDocPrice = true;
+      if (!verifiedPricingUrl) {
+        verifiedPricingUrl = verifiedList.find((v) => v[field] !== null)?.url ?? null;
+      }
       if (resolved.status === 'conflict') {
         conflicts.push({ field, values: resolved.values });
         continue;
@@ -710,7 +717,6 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
         }
       }
     }
-
     const specFields = ['contextWindow', 'maxOutputTokens'] as const;
     for (const field of specFields) {
       const resolved = resolveFieldAcrossUrls(
@@ -731,6 +737,22 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           modelChanged = true;
         }
       }
+    }
+
+    if (
+      fix &&
+      !offline &&
+      hasVerifiedDocPrice &&
+      verifiedPricingUrl &&
+      conflicts.filter((c) => c.field === 'inputPer1M' || c.field === 'outputPer1M' || c.field === 'cachedInputPer1M').length === 0 &&
+      (modelChanged ||
+        model.pricingProvenance.tier !== 'first-party-doc' ||
+        model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl)
+    ) {
+      model.pricingProvenance = buildFirstPartyDocProvenance(verifiedPricingUrl, nowIso);
+      model.lastVerifiedAt = nowIso;
+      p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+      modelChanged = true;
     }
 
     const verdict: ModelAuditResult['verdict'] =

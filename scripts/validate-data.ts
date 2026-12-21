@@ -8,6 +8,10 @@ import {
   type Model,
 } from '../shared/schema';
 import { assertAuditRegistryCoverage } from '../shared/audit-registry';
+import {
+  formatProvenanceSummaryLine,
+  summarizePricingProvenance,
+} from '../shared/provenance';
 
 const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
 
@@ -140,7 +144,9 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
 
 if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
   const { plans, models, briefings, presets } = loadAndValidateDatasets();
+  const provenanceSummary = formatProvenanceSummaryLine(summarizePricingProvenance(models));
   console.log(
-    `[OK] Zod 1차 공식 출처 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
+    `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
   );
+  console.log(`[OK] ${provenanceSummary}`);
 }

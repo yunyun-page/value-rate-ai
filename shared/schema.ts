@@ -219,6 +219,61 @@ export const ModelPerformanceTierSchema = z.enum([
 ]);
 export type ModelPerformanceTier = z.infer<typeof ModelPerformanceTierSchema>;
 
+export const PricingProvenanceTierSchema = z.enum([
+  'first-party-doc',
+  'multi-catalog',
+  'single-catalog',
+  'static-seed',
+]);
+export type PricingProvenanceTier = z.infer<typeof PricingProvenanceTierSchema>;
+
+export const PricingSourceUrlSchema = z
+  .string()
+  .url('유효한 HTTPS URL이어야 합니다.')
+  .refine((raw) => {
+    try {
+      return new URL(raw).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'HTTPS URL만 허용됩니다.');
+
+export const PricingProvenanceSchema = z
+  .object({
+    tier: PricingProvenanceTierSchema,
+    sources: z.array(z.string().min(1)).min(1),
+    pricingSourceUrl: PricingSourceUrlSchema.nullable(),
+    verifiedAt: IsoDateTimeSchema,
+  })
+  .superRefine((prov, ctx) => {
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    if (prov.tier === 'first-party-doc') {
+      if (!prov.pricingSourceUrl || !isFirstPartyUrl(prov.pricingSourceUrl)) {
+        issue(
+          ['pricingSourceUrl'],
+          'first-party-doc 티어는 1차 공식 도메인의 pricingSourceUrl이 필수입니다.'
+        );
+      }
+    }
+    if (prov.tier === 'multi-catalog' && prov.sources.length < 2) {
+      issue(
+        ['sources'],
+        'multi-catalog 티어는 최소 2개 이상의 카탈로그 출처가 필요합니다.'
+      );
+    }
+    if (
+      (prov.tier === 'multi-catalog' || prov.tier === 'single-catalog') &&
+      !prov.pricingSourceUrl
+    ) {
+      issue(
+        ['pricingSourceUrl'],
+        `${prov.tier} 티어는 실제 단가 출처 pricingSourceUrl이 필수입니다.`
+      );
+    }
+  });
+export type PricingProvenance = z.infer<typeof PricingProvenanceSchema>;
+
 export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
@@ -249,6 +304,7 @@ export const ModelSchema = z
     contextWindow: z.number().int().positive().nullable(),
     maxOutputTokens: z.number().int().positive().nullable(),
     officialPricing: OfficialPricingSchema,
+    pricingProvenance: PricingProvenanceSchema,
     highlights: z.array(z.string().min(1)).min(1),
     summary: z.string().min(1),
     // 감사에서 카탈로그 미발견 시 채워지는 사유 (기존 데이터 호환을 위해 default null)

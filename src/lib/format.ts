@@ -4,9 +4,12 @@ import type {
   OveragePolicy,
   PlanCategory,
   PriceTier,
+  PricingProvenance,
+  PricingProvenanceTier,
   QuotaType,
   RecordStatus,
 } from '../../shared/schema';
+import { CATALOG_SOURCE_DISPLAY_NAMES } from '../../shared/provenance';
 
 export function formatUsdRate(value: number | null, decimals = 2): string {
   if (value === null || Number.isNaN(value)) {
@@ -133,3 +136,49 @@ export const BRIEFING_TYPE_LABELS: Record<BriefingType, string> = {
   'quota-change': '한도 · 정책 변경',
   deprecation: '서비스 종료 · 주의',
 };
+
+export const PROVENANCE_TIER_LABELS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '1차 문서 검증',
+  'multi-catalog': '복수 카탈로그 교차',
+  'single-catalog': '단일 카탈로그',
+  'static-seed': '정적 시드',
+};
+
+export const PROVENANCE_TIER_SHORT_LABELS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '1차 검증',
+  'multi-catalog': '복수 카탈로그',
+  'single-catalog': '단일 카탈로그',
+  'static-seed': '정적 시드',
+};
+
+export const PROVENANCE_TIER_BADGE_CLASS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': 'vr-badge vr-badge--accent',
+  'multi-catalog': 'vr-badge vr-badge--soft',
+  'single-catalog': 'vr-badge vr-badge--caution',
+  'static-seed': 'vr-badge vr-badge--outline',
+};
+
+export const PROVENANCE_TIER_DESCRIPTIONS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '제조사 공식 가격 문서에서 인용 검증으로 직접 확인된 단가',
+  'multi-catalog': '2개 이상 공개 API 카탈로그(예: models.dev · OpenRouter)에서 교차 일치 확인된 단가',
+  'single-catalog': '단일 공개 API 카탈로그 피드에서 동기화된 단가 (1차 문서 미검증)',
+  'static-seed': '수동 시드 단가 (자동 카탈로그·1차 문서 미검증)',
+};
+
+export function formatProvenanceSources(prov: PricingProvenance): string {
+  return prov.sources
+    .map((s) => CATALOG_SOURCE_DISPLAY_NAMES[s] ?? s)
+    .join(' · ');
+}
+
+export function formatUtcDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  } catch {
+    return iso.slice(0, 10);
+  }
+}

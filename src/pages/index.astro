@@ -5,6 +5,7 @@ import {
   getVerifiedModels,
   getVerifiedBriefings,
   getPlanKpis,
+  getModelProvenanceSummary,
   getTaskPresets,
 } from '../lib/data';
 import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
@@ -21,6 +22,7 @@ const models = getVerifiedModels();
 const briefings = getVerifiedBriefings();
 const presets = getTaskPresets();
 const kpis = getPlanKpis(plans);
+const provenance = getModelProvenanceSummary(models);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
@@ -115,7 +117,7 @@ const tierBands = [
       <div class="lg:col-span-7 flex flex-col gap-5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
-            1ST-PARTY PRICING LEDGER · 매일 00:00 UTC 자동 확인
+            PRICING PROVENANCE LEDGER · 매일 00:00 UTC 자동 동기화
           </span>
           <span class="tnum text-xs text-ink-variant">
             · {formatUtcTimestamp(latestVerifiedAt)}
@@ -152,10 +154,19 @@ const tierBands = [
       <div class="lg:col-span-5 surface-frame p-6 flex flex-col gap-5">
         <div class="grid grid-cols-2 gap-4 pb-5 border-b border-hairline">
           <div class="flex flex-col gap-1">
-            <span class="ledger-label">활성 검증 모델</span>
+            <span class="ledger-label">활성 모델 · 출처 현황</span>
             <div class="flex items-baseline gap-1.5">
               <span class="tnum text-[28px] leading-tight font-semibold text-carbon">{activeModels.length}</span>
               <span class="text-xs text-ink-variant">/ 전체 {models.length}개</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 pt-0.5 tnum text-[11px] text-ink-variant">
+              <span>1차 {provenance['first-party-doc']}</span>
+              <span>·</span>
+              <span>복수 {provenance['multi-catalog']}</span>
+              <span>·</span>
+              <span>단일 {provenance['single-catalog']}</span>
+              <span>·</span>
+              <span>시드 {provenance['static-seed']}</span>
             </div>
           </div>
           <div class="flex flex-col gap-1 border-l border-hairline pl-4">
@@ -285,7 +296,7 @@ const tierBands = [
             최근 자동 검증 브리핑
           </h2>
           <p class="text-sm text-ink-variant">
-            1차 공식 가격표 변동 사항을 자동으로 감지해 요약합니다.
+            공식 문서 및 API 카탈로그 단가·요금제 변동 사항을 자동으로 감지해 요약합니다.
           </p>
         </div>
         <a

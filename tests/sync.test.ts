@@ -661,10 +661,13 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: null,
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: null,
+                evidenceQuote: 'ChatGPT Plus costs $20 per month with rolling 5-hour limits',
               },
             ],
           });
+        }
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          return JSON.stringify({ results: [{ modelId: 'gemini-3.5-flash-lite', inputPer1M: null, cachedInputPer1M: null, outputPer1M: null, contextWindow: null, maxOutputTokens: null, isDeprecatedOrRetired: false, evidenceQuote: 'ChatGPT Plus costs $20 per month with rolling 5-hour limits' }] });
         }
         return JSON.stringify({ results: [] });
       },
@@ -2285,5 +2288,186 @@ describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () =>
     assert.deepEqual(report.updatedPlanIds, []);
     // Neither 'unknown' nor null should trigger Mid-tier quote retry
     assert.equal(calledModels.includes('gemini-4-hydrogen'), false);
+  });
+});
+
+describe('pricing provenance tier sync & fingerprint guards', () => {
+  it('does not persist document fingerprints without an LLM client or when LLM returns zero verified quotes', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-fp-retry-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>Gemini 3.5 Flash-Lite input $0.30 output $2.50 per 1M tokens</body></html>', { status: 200 });
+      };
+
+      const prevGemini = process.env.GEMINI_API_KEY;
+      const prevGoogle = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+      delete process.env.GEMINI_API_KEY;
+      delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+      try {
+        // 1) Without LLM client: fingerprints must NOT be saved
+        await runSync({
+          dryRun: false,
+          rootDir: tempDir,
+          fetchFn: mockFetch,
+          now: new Date('2026-12-20T00:00:00Z'),
+        });
+        let savedFp: Record<string, unknown> = {};
+        try {
+          savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+        } catch {
+          savedFp = {};
+        }
+        assert.equal(Object.keys(savedFp).length, 0);
+
+        // 2) With LLM returning zero verified quotes: fingerprints must STILL NOT be saved, so next run retries
+        let tier1Calls = 0;
+        const zeroQuoteGemini = new GeminiClient({
+          apiKey: 'test',
+          sleepFn: async () => {},
+          invokeFn: async (_model, prompt) => {
+            if (prompt.includes('per-1M-token USD pricing facts')) {
+              tier1Calls++;
+              return JSON.stringify({
+                results: [
+                  {
+                    modelId: 'gemini-3.5-flash-lite',
+                    inputPer1M: 0.3,
+                    cachedInputPer1M: null,
+                    outputPer1M: 2.5,
+                    contextWindow: null,
+                    maxOutputTokens: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'totally fabricated quote not in page',
+                  },
+                ],
+              });
+            }
+            return JSON.stringify({ results: [] });
+          },
+        });
+
+        await runSync({
+          dryRun: false,
+          rootDir: tempDir,
+          fetchFn: mockFetch,
+          geminiClient: zeroQuoteGemini,
+          now: new Date('2026-12-20T01:00:00Z'),
+        });
+        const callsAfterFirstZero = tier1Calls;
+        assert.ok(callsAfterFirstZero >= 1);
+        try {
+          savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+        } catch {
+          savedFp = {};
+        }
+        assert.equal(Object.keys(savedFp).length, 0);
+
+        // Next run must retry Tier 1 extraction because fingerprint was not persisted
+        await runSync({
+          dryRun: false,
+          rootDir: tempDir,
+          fetchFn: mockFetch,
+          geminiClient: zeroQuoteGemini,
+          now: new Date('2026-12-20T02:00:00Z'),
+        });
+        assert.equal(tier1Calls, callsAfterFirstZero * 2);
+      } finally {
+        if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+        if (prevGoogle !== undefined) process.env.GOOGLE_GENERATIVE_AI_API_KEY = prevGoogle;
+      }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('upgrades provenance tier to first-party-doc when a verified vendor quote matches the stored catalog price', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-fp-upgrade-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
+      const target = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+      const existingIn = target.officialPricing.inputPer1M!;
+      const existingOut = target.officialPricing.outputPer1M!;
+      assert.notEqual(target.pricingProvenance.tier, 'first-party-doc');
+      const docUrl = target.sourceUrls[0];
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([target], null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const quote = `Gemini 3.5 Flash-Lite input $${existingIn} output $${existingOut} per 1M tokens`;
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`Document URL: ${docUrl}`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'gemini-3.5-flash-lite',
+                  inputPer1M: existingIn,
+                  cachedInputPer1M: null,
+                  outputPer1M: existingOut,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: quote,
+                },
+              ],
+            });
+          }
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === docUrl) return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+        return new Response('<html><body>no pricing on this page</body></html>', { status: 200 });
+      };
+
+      const upgradeIso = '2026-12-20T05:00:00Z';
+      const { report, models: outModels } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date(upgradeIso),
+      });
+
+      const upgraded = outModels.find((m) => m.id === 'gemini-3.5-flash-lite')!;
+      assert.equal(upgraded.officialPricing.inputPer1M, existingIn);
+      assert.equal(upgraded.officialPricing.outputPer1M, existingOut);
+      assert.equal(upgraded.pricingProvenance.tier, 'first-party-doc');
+      assert.equal(upgraded.pricingProvenance.pricingSourceUrl, docUrl);
+      assert.equal(upgraded.pricingProvenance.verifiedAt, upgradeIso);
+      assert.equal(upgraded.lastVerifiedAt, upgradeIso);
+      assert.ok(report.updatedModelIds.includes('gemini-3.5-flash-lite'));
+      assert.equal(report.provenanceCounts?.['first-party-doc'], 1);
+
+      const savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+      assert.ok(savedFp[docUrl], 'Verified extraction must persist doc fingerprint');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
