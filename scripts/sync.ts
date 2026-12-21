@@ -44,16 +44,17 @@ export interface SourceFailure {
 export interface PriceJump {
   modelId: string;
   field: 'inputPer1M' | 'outputPer1M' | 'cachedInputPer1M';
-  before: number;
-  after: number;
-  changePercent: number;
+  before: number | null;
+  after: number | null;
+  changePercent: number | null;
 }
 
 export interface PlanPriceJump {
   planId: string;
-  before: number;
-  after: number;
-  changePercent: number;
+  field?: 'monthlyPriceUsd' | 'annualMonthlyPriceUsd';
+  before: number | null;
+  after: number | null;
+  changePercent: number | null;
 }
 
 export interface SourceFingerprint {
@@ -1899,8 +1900,6 @@ async function runTier1Models(
 
     let anyVerified = false;
     for (const entry of parsed.data.results) {
-      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
-      anyVerified = true;
       const entryKey = normalizeBenchmarkKey(entry.modelId);
       const exactTarget = urlModels.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
       const nameMatches = !exactTarget && entryKey
@@ -1911,6 +1910,18 @@ async function runTier1Models(
         notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
         continue;
       }
+      const expectedPrices: number[] = [];
+      if (entry.inputPer1M !== null && entry.inputPer1M !== target.officialPricing.inputPer1M) {
+        expectedPrices.push(entry.inputPer1M);
+      }
+      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== target.officialPricing.cachedInputPer1M) {
+        expectedPrices.push(entry.cachedInputPer1M);
+      }
+      if (entry.outputPer1M !== null && entry.outputPer1M !== target.officialPricing.outputPer1M) {
+        expectedPrices.push(entry.outputPer1M);
+      }
+      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote, expectedPrices)) continue;
+      anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
       let priceChanged = false;
@@ -2042,7 +2053,17 @@ async function runTier2Plans(
       const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seenUrls.add(item.url);
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote);
+      const expectedPrices: number[] = [];
+      if (item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd) {
+        expectedPrices.push(item.monthlyPriceUsd);
+      }
+      if (
+        item.annualMonthlyPriceUsd !== null &&
+        item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
+      ) {
+        expectedPrices.push(item.annualMonthlyPriceUsd);
+      }
+      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote, expectedPrices);
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
@@ -2167,7 +2188,7 @@ function slugifyBriefingId(raw: string): string {
     .slice(0, 60);
 }
 
-function generateModelBriefings(
+export function generateModelBriefings(
   beforeModels: Model[],
   afterModels: Model[],
   addedModelIds: string[],
@@ -2216,22 +2237,25 @@ function generateModelBriefings(
     const aIn = model.officialPricing.inputPer1M;
     const bOut = prev.officialPricing.outputPer1M;
     const aOut = model.officialPricing.outputPer1M;
-    if (bIn === null || aIn === null || bOut === null || aOut === null || bIn === 0 || bOut === 0) continue;
-    const inPct = Math.abs(((aIn - bIn) / bIn) * 100);
-    const outPct = Math.abs(((aOut - bOut) / bOut) * 100);
+    if (bIn === null || aIn === null || bOut === null || aOut === null) continue;
+    if (bIn === aIn && bOut === aOut) continue;
+    const inPct = bIn === 0 ? (aIn > 0 ? 100 : 0) : Math.abs(((aIn - bIn) / bIn) * 100);
+    const outPct = bOut === 0 ? (aOut > 0 ? 100 : 0) : Math.abs(((aOut - bOut) / bOut) * 100);
     if (inPct < 10 && outPct < 10) continue;
     const bId = `brief-${nowDate}-price-${slugifyBriefingId(model.id)}`;
     if (existingIds.has(bId)) continue;
     existingIds.add(bId);
-    const isDrop = aIn <= bIn && aOut <= bOut;
+    const isDrop = aIn <= bIn && aOut <= bOut && (aIn < bIn || aOut < bOut);
+    const isIncrease = aIn >= bIn && aOut >= bOut && (aIn > bIn || aOut > bOut);
+    const actionLabel = isDrop ? '인하' : isIncrease ? '인상' : '변동';
     out.push({
       id: bId,
       date: nowDate,
       detectedAt: nowIso,
-      type: 'price-drop',
+      type: isDrop ? 'price-drop' : 'price-increase',
       severity: isDrop ? 'signal' : 'caution',
-      title: `${model.name} 공식 API 단가 ${isDrop ? '인하' : '변동'} 감지`,
-      summary: `1차 공식 스펙 동기화에서 ${model.name}의 입력/출력 1M 단가 변동이 감지되었습니다.`,
+      title: `${model.name} 공식 API 단가 ${actionLabel} 감지`,
+      summary: `1차 공식 스펙 동기화에서 ${model.name}의 입력/출력 1M 단가 ${actionLabel}이 감지되었습니다.`,
       relatedPlanIds: [],
       relatedModelIds: [model.id],
       metricsDelta: {
@@ -2262,7 +2286,13 @@ async function runMidTierFinalReview(
   geminiClient: GeminiClient | null,
   notes: string[]
 ): Promise<{ approved: boolean; issues: string[] }> {
-  if (!geminiClient) return { approved: true, issues: [] };
+  if (!geminiClient) {
+    notes.push('미들급 최종 검수 불가 (GEMINI_API_KEY 미설정 — fail-closed 수동 검토 전환)');
+    return {
+      approved: false,
+      issues: ['GEMINI_API_KEY 미설정으로 최종 QA 검수를 수행할 수 없음'],
+    };
+  }
   const beforeModelMap = new Map(params.beforeModels.map((m) => [m.id, m]));
   const beforePlanMap = new Map(params.beforePlans.map((p) => [p.id, p]));
   const diffPayload = {
@@ -2334,8 +2364,11 @@ async function runMidTierFinalReview(
 
   const res = await geminiClient.generateJson('mid', prompt, FinalReviewSchema);
   if (!res.ok) {
-    notes.push(`미들급 최종 검수 생략 (${res.error})`);
-    return { approved: true, issues: [] };
+    notes.push(`미들급 최종 검수 실패 — fail-closed 수동 검토 전환 (${res.error})`);
+    return {
+      approved: false,
+      issues: [`최종 QA 호출/스키마 실패: ${res.error}`],
+    };
   }
   notes.push(`미들급 최종 검수 완료 (${res.model}: ${res.data.approved ? '통과' : `보류 ${res.data.issues.length}건`})`);
   return res.data;
@@ -2391,6 +2424,26 @@ function loadDatasets(rootDir: string) {
   return { plans, models, briefings };
 }
 
+function evaluatePriceTransition(
+  before: number | null,
+  after: number | null
+): { isJump: boolean; changePercent: number | null } {
+  if (before === after) return { isJump: false, changePercent: null };
+  const beforePos = before !== null && before > 0;
+  const afterPos = after !== null && after > 0;
+  if (!beforePos && afterPos) {
+    return { isJump: true, changePercent: null };
+  }
+  if (beforePos && !afterPos) {
+    return { isJump: true, changePercent: 100 };
+  }
+  if (beforePos && afterPos) {
+    const changePercent = Math.abs(((after - before) / before) * 100);
+    return { isJump: changePercent >= 50, changePercent };
+  }
+  return { isJump: false, changePercent: null };
+}
+
 export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
   const beforeMap = new Map(before.map((m) => [m.id, m]));
   const jumps: PriceJump[] = [];
@@ -2401,10 +2454,15 @@ export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
     for (const field of fields) {
       const b = prev.officialPricing[field];
       const a = model.officialPricing[field];
-      if (b === null || a === null || b === 0) continue;
-      const changePercent = Math.abs(((a - b) / b) * 100);
-      if (changePercent >= 50) {
-        jumps.push({ modelId: model.id, field, before: b, after: a, changePercent });
+      const transition = evaluatePriceTransition(b, a);
+      if (transition.isJump) {
+        jumps.push({
+          modelId: model.id,
+          field,
+          before: b,
+          after: a,
+          changePercent: transition.changePercent,
+        });
       }
     }
   }
@@ -2417,12 +2475,20 @@ export function detectPlanPriceJumps(before: Plan[], after: Plan[]): PlanPriceJu
   for (const plan of after) {
     const prev = beforeMap.get(plan.id);
     if (!prev) continue;
-    const b = prev.monthlyPriceUsd;
-    const a = plan.monthlyPriceUsd;
-    if (b === 0) continue;
-    const changePercent = Math.abs(((a - b) / b) * 100);
-    if (changePercent >= 50) {
-      jumps.push({ planId: plan.id, before: b, after: a, changePercent });
+    const fields = ['monthlyPriceUsd', 'annualMonthlyPriceUsd'] as const;
+    for (const field of fields) {
+      const b = prev[field];
+      const a = plan[field];
+      const transition = evaluatePriceTransition(b, a);
+      if (transition.isJump) {
+        jumps.push({
+          planId: plan.id,
+          field,
+          before: b,
+          after: a,
+          changePercent: transition.changePercent,
+        });
+      }
     }
   }
   return jumps;
@@ -2440,21 +2506,39 @@ export function evaluateReviewGate(params: {
   planPriceJumps: PlanPriceJump[];
   quotaChanges: string[];
   retiredTransitions: string[];
+  priceConflicts?: PriceConflict[];
   changedCount: number;
   totalCount: number;
 }): { requiresReview: boolean; reasons: string[] } {
   const reasons: string[] = [];
+  const formatChangePct = (pct: number | null) =>
+    pct === null ? '기준값 0/미설정' : `${pct.toFixed(1)}%`;
   if (params.priceJumps.length > 0) {
     reasons.push(
       `모델 가격 50% 이상 급변 ${params.priceJumps.length}건: ${params.priceJumps
-        .map((j) => `${j.modelId}.${j.field} ${j.before}→${j.after} (${j.changePercent.toFixed(1)}%)`)
+        .map((j) => `${j.modelId}.${j.field} ${j.before}→${j.after} (${formatChangePct(j.changePercent)})`)
         .join(', ')}`
     );
   }
   if (params.planPriceJumps.length > 0) {
     reasons.push(
       `구독료 50% 이상 급변 ${params.planPriceJumps.length}건: ${params.planPriceJumps
-        .map((j) => `${j.planId} ${j.before}→${j.after} (${j.changePercent.toFixed(1)}%)`)
+        .map(
+          (j) =>
+            `${j.planId}${j.field ? `.${j.field}` : ''} ${j.before}→${j.after} (${formatChangePct(j.changePercent)})`
+        )
+        .join(', ')}`
+    );
+  }
+  const priceConflicts = params.priceConflicts ?? [];
+  if (priceConflicts.length > 0) {
+    reasons.push(
+      `교차 출처 가격 충돌(>=15%) ${priceConflicts.length}건: ${priceConflicts
+        .slice(0, 5)
+        .map(
+          (c) =>
+            `${c.modelId} (models.dev $${c.modelsDevPrice.inputPer1M}/$${c.modelsDevPrice.outputPer1M} vs ${c.altSource} $${c.altPrice.inputPer1M}/$${c.altPrice.outputPer1M})`
+        )
         .join(', ')}`
     );
   }
@@ -2719,11 +2803,12 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     planPriceJumps,
     quotaChanges,
     retiredTransitions,
+    priceConflicts,
     changedCount: changedTotal,
     totalCount,
   });
 
-  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0) && geminiClient) {
+  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0)) {
     const midReview = await runMidTierFinalReview(
       {
         beforeModels,
