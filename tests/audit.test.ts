@@ -374,17 +374,14 @@ describe('curated provider audit registry & scoping', () => {
   it('scopes each URL prompt to provider-matched models and covers Meta, xAI, and Moonshot', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-scope-'));
     try {
-      const metaAiModel = JSON.parse(
-        JSON.stringify(models.find((m) => m.provider === 'Meta AI')!)
-      ) as Model;
-      const metaSlugModel = JSON.parse(
-        JSON.stringify(models.find((m) => m.provider === 'meta')!)
-      ) as Model;
+      const metaAiModels = models.filter((m) => m.provider === 'Meta AI');
+      const metaAiModel = JSON.parse(JSON.stringify(metaAiModels[0])) as Model;
+      const metaSlugModel = JSON.parse(JSON.stringify(metaAiModels[1])) as Model;
       const xaiModel = JSON.parse(
-        JSON.stringify(models.find((m) => m.provider === 'x-ai')!)
+        JSON.stringify(models.find((m) => m.provider === 'xAI')!)
       ) as Model;
       const moonshotModel = JSON.parse(
-        JSON.stringify(models.find((m) => m.provider === 'moonshotai')!)
+        JSON.stringify(models.find((m) => m.provider === 'Moonshot AI')!)
       ) as Model;
 
       const subset = [metaAiModel, metaSlugModel, xaiModel, moonshotModel];

@@ -431,7 +431,9 @@ describe('dynamic 1st-party model ingestion rules', () => {
     });
 
     assert.deepEqual(report.addedModelIds, ['google-gemini-9-zephyr']);
-    assert.ok(outModels.some((m) => m.id === 'google-gemini-9-zephyr'));
+    const addedGemini = outModels.find((m) => m.id === 'google-gemini-9-zephyr');
+    assert.ok(addedGemini);
+    assert.equal(addedGemini.provider, 'Google DeepMind');
     assert.equal(outModels.some((m) => m.apiModelId.includes('deepseek-flash')), false);
     assert.equal(outModels.some((m) => m.apiModelId.includes('qwen/deepseek')), false);
 
@@ -494,6 +496,75 @@ describe('dynamic 1st-party model ingestion rules', () => {
     assert.equal(g.officialPricing.batchDiscountPercent, 50);
     assert.equal(g.officialPricing.longContextThreshold, 200000);
     assert.deepEqual(report.addedModelIds, ['openai-gpt-9-comet']);
+    const addedOpenAi = outModels.find((m) => m.id === 'openai-gpt-9-comet');
+    assert.equal(addedOpenAi?.provider, 'OpenAI');
+  });
+
+  it('canonicalizes provider names for dynamically ingested mistralai/moonshotai models and skips unmapped providers', async () => {
+    const modelsDevPayload = {
+      mistral: {
+        models: {
+          'mistral-9-edge': {
+            name: 'Mistral 9 Edge',
+            release_date: '2026-12-19',
+            reasoning: false,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.4, output: 1.2 },
+            limit: { context: 256000, output: 32768 },
+          },
+        },
+      },
+      moonshotai: {
+        models: {
+          'kimi-k4-turbo': {
+            name: 'Kimi K4 Turbo',
+            release_date: '2026-12-19',
+            reasoning: true,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.5, output: 2.0 },
+            limit: { context: 262144, output: 65536 },
+          },
+        },
+      },
+      'unmapped-lab': {
+        models: {
+          'mystery-1': {
+            name: 'Mystery 1',
+            release_date: '2026-12-19',
+            reasoning: false,
+            modalities: { input: ['text'], output: ['text'] },
+            cost: { input: 0.1, output: 0.2 },
+            limit: { context: 128000, output: 8192 },
+          },
+        },
+      },
+    };
+
+    const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://models.dev/api.json') {
+        return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      }
+      if (url === 'https://openrouter.ai/api/v1/models') {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.ok(report.addedModelIds.includes('mistralai-mistral-9-edge'));
+    assert.ok(report.addedModelIds.includes('moonshotai-kimi-k4-turbo'));
+    assert.equal(outModels.find((m) => m.id === 'mistralai-mistral-9-edge')?.provider, 'Mistral AI');
+    assert.equal(outModels.find((m) => m.id === 'moonshotai-kimi-k4-turbo')?.provider, 'Moonshot AI');
+    assert.equal(outModels.some((m) => m.id.includes('mystery')), false);
   });
 
   it('skips paid pricing writes and price conflicts for :free models while preserving contextWindow and maxOutputTokens enrichment', async () => {
