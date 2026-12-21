@@ -461,13 +461,16 @@ export function CompareView({ plans, models }: CompareViewProps) {
           }}
         />
       ) : (
-        <div tabIndex={0} role="region" aria-label="나란히 비교표" className="ledger-table-region">
+        <div tabIndex={0} role="region" aria-labelledby="compare-table-caption" className="ledger-table-region">
           <table className="ledger-table">
+            <caption id="compare-table-caption" className="sr-only">
+              {type === 'plans' ? '구독 플랜 나란히 비교표' : 'AI 모델 나란히 비교표'}
+            </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label min-w-[150px]">비교 항목</th>
+                <th scope="col" className="px-4 py-3 ledger-label min-w-[150px]">비교 항목</th>
                 {activeItems.map((item) => (
-                  <th key={item.id} className="px-4 py-3 min-w-[180px]">
+                  <th scope="col" key={item.id} className="px-4 py-3 min-w-[180px]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold normal-case tracking-normal text-carbon">
                         {item.name}
@@ -488,7 +491,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
             <tbody className="divide-y divide-hairline">
               {(type === 'plans' ? planRows : modelRows).map((row) => (
                 <tr key={row.label} className="vr-row">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
                     {row.label}
                   </th>
                   {(type === 'plans' ? selectedPlans : selectedModels).map((item) => (
@@ -500,7 +503,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
               ))}
               {type === 'plans' && (
                 <tr className="vr-row">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
                     요금 원장 열기
                   </th>
                   {selectedPlans.map((p) => (
@@ -514,7 +517,7 @@ export function CompareView({ plans, models }: CompareViewProps) {
               )}
               {type === 'models' && (
                 <tr className="vr-row">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
                     제공 구독 플랜
                   </th>
                   {selectedModels.map((m) => {

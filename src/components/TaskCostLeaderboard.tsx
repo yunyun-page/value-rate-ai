@@ -333,29 +333,29 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-3 py-3 ledger-label text-left min-w-[200px]">순위 · 모델 · 제공사</th>
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[104px]">
+                <th scope="col" className="px-3 py-3 ledger-label text-left min-w-[200px]">순위 · 모델 · 제공사</th>
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[104px]">
                   <div>종합 점수</div>
                   <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     (0–100 · 가성비)
                   </div>
                 </th>
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap">
                   <div>성능 점수</div>
                   <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     (Epoch AI)
                   </div>
                 </th>
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap">
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap">
                   <div>{isNativePreset ? '공식 단위 단가' : '1M 토큰 단가'}</div>
                   <div className="font-normal normal-case tracking-normal text-xs text-ink-variant">
                     {rateHeaderLabel}
                   </div>
                 </th>
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[108px]">상대 비용</th>
-                {showPlansColumn && <th className="px-3 py-3 ledger-label whitespace-nowrap">포함 플랜</th>}
-                <th className="px-3 py-3 ledger-label text-right whitespace-nowrap w-[72px]">비교</th>
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap min-w-[108px]">상대 비용</th>
+                {showPlansColumn && <th scope="col" className="px-3 py-3 ledger-label whitespace-nowrap">포함 플랜</th>}
+                <th scope="col" className="px-3 py-3 ledger-label text-right whitespace-nowrap w-[72px]">비교</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -398,7 +398,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     key={m.id}
                     className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                   >
-                    <th className="px-3 py-3.5 text-left font-medium text-carbon vr-th-model sm:max-w-[320px]">
+                    <th scope="row" className="px-3 py-3.5 text-left font-medium text-carbon vr-th-model sm:max-w-[320px]">
                       <div className="flex items-center gap-2.5">
                         <span
                           title={rank === null ? pendingReason ?? '평가 지표 미확인으로 순위 미산정' : undefined}

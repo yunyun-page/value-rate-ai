@@ -523,14 +523,14 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label">모델 / 제조사</th>
-                <th className="px-4 py-3 ledger-label text-right">종합 점수</th>
-                <th className="px-4 py-3 ledger-label text-right">성능</th>
-                <th className="px-4 py-3 ledger-label">컨텍스트</th>
-                <th className="px-4 py-3 ledger-label">API 단가 (입/캐시/출) · 출처</th>
-                <th className="px-4 py-3 ledger-label text-right">작업당 비용</th>
-                <th className="px-4 py-3 ledger-label">제공 플랜</th>
-                <th className="px-4 py-3 ledger-label">검증 일시</th>
+                <th scope="col" className="px-4 py-3 ledger-label">모델 / 제조사</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">종합 점수</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">성능</th>
+                <th scope="col" className="px-4 py-3 ledger-label">컨텍스트</th>
+                <th scope="col" className="px-4 py-3 ledger-label">API 단가 (입/캐시/출) · 출처</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">작업당 비용</th>
+                <th scope="col" className="px-4 py-3 ledger-label">제공 플랜</th>
+                <th scope="col" className="px-4 py-3 ledger-label">검증 일시</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -544,7 +544,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
                 return (
                   <tr key={model.id} className="vr-row">
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon">
+                    <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
                       <div className="flex items-start gap-2.5">
                         <ModelLogo model={model} size="sm" boxed />
                         <div className="min-w-0">
@@ -580,7 +580,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         <span className="text-ink-variant">미집계</span>
                       )}
                     </td>
-                    <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon">
+                    <td className="px-4 py-3.5 tnum text-xs text-carbon whitespace-nowrap">
                       {formatContextTokens(model.contextWindow)}
                     </td>
                     <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">

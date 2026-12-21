@@ -578,12 +578,12 @@ export function SubscriptionBreakeven({
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
-                <th className="px-4 py-3 ledger-label">모델 · 제공사</th>
-                <th className="px-4 py-3 ledger-label text-right">1회당 비용</th>
-                <th className="px-4 py-3 ledger-label text-right">월 API 예상액</th>
-                <th className="px-4 py-3 ledger-label text-right">손익분기 · 한도</th>
-                <th className="px-4 py-3 ledger-label text-right">구독 실질 · 차액</th>
-                <th className="px-4 py-3 ledger-label text-right">판정</th>
+                <th scope="col" className="px-4 py-3 ledger-label">모델 · 제공사</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">1회당 비용</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">월 API 예상액</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">손익분기 · 한도</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">구독 실질 · 차액</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">판정</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
@@ -595,7 +595,7 @@ export function SubscriptionBreakeven({
 
                 return (
                   <tr key={row.modelId} className="vr-row">
-                    <th className="px-4 py-3.5 text-left font-medium text-carbon">
+                    <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-carbon">{row.modelName}</span>
                         <span className="tnum text-xs font-normal text-ink-variant">
@@ -617,14 +617,14 @@ export function SubscriptionBreakeven({
                         )}
                       </div>
                     </th>
-                    <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon">
+                    <td className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                       {row.costPerTask === null ? (
                         <span className="text-caution-ink">미공개</span>
                       ) : (
                         formatUsdRate(row.costPerTask)
                       )}
                     </td>
-                    <td data-col="2" className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon">
+                    <td className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
                       {row.monthlyApiUsd === null ? '—' : formatMonthlyUsd(row.monthlyApiUsd)}
                     </td>
                     <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
