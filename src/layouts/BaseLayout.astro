@@ -89,24 +89,24 @@ function isActive(href: string) {
             aria-label="ValueRate AI 홈으로 이동"
           >
             <span
-              class="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-[6px] border border-signal bg-signal-tint"
+              class="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-tag border border-signal bg-signal-tint"
               aria-hidden="true"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="h-4 w-4">
                 <path
                   d="M5 17.5C9.5 17.5 13 13.5 18 6.5"
-                  stroke="#944B00"
+                  stroke="var(--color-primary)"
                   stroke-width="2.4"
                   stroke-linecap="round"
                 />
-                <circle cx="18" cy="6.5" r="2.4" fill="#2E7D5B" />
+                <circle cx="18" cy="6.5" r="2.4" fill="var(--color-accent)" />
               </svg>
             </span>
-            <span class="whitespace-nowrap text-[15px] sm:text-base font-semibold tracking-[-0.02em] text-carbon">
+            <span class="whitespace-nowrap text-sm sm:text-base font-semibold tracking-[-0.02em] text-carbon">
               ValueRate <span class="text-primary">AI</span>
             </span>
             <span
-              class="hidden lg:inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-stone-low px-2 py-0.5 tnum text-[11px] font-medium text-ink-variant"
+              class="hidden lg:inline-flex items-center gap-1 rounded-tag border border-hairline bg-stone-low px-2 py-0.5 tnum text-micro font-medium text-ink-variant"
               title={`모델 단가 출처 현황 — 1차 문서 검증 ${provenance['first-party-doc']} · 복수 카탈로그 ${provenance['multi-catalog']} · 단일 카탈로그 ${provenance['single-catalog']} · 정적 시드 ${provenance['static-seed']}`}
             >
               1차 검증 {provenance['first-party-doc']}/{provenance.total} · 카탈로그 {catalogCount}
@@ -124,7 +124,7 @@ function isActive(href: string) {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   class:list={[
-                    'py-1 px-2 md:px-0.5 text-[13px] md:text-sm whitespace-nowrap transition-colors border-b-2',
+                    'py-1 px-2 md:px-0.5 text-nav md:text-sm whitespace-nowrap transition-colors border-b-2',
                     active
                       ? 'border-primary text-primary font-semibold'
                       : 'border-transparent text-ink-variant hover:text-carbon font-medium',
@@ -140,7 +140,7 @@ function isActive(href: string) {
         <!-- Mobile Navigation Menu -->
         <details class="sm:hidden relative shrink-0" data-mobile-nav>
           <summary
-            class="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex items-center gap-1.5 rounded-[8px] border border-hairline bg-stone-low px-3 py-1.5 text-xs font-semibold text-carbon select-none"
+            class="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex items-center gap-1.5 rounded-btn border border-hairline bg-stone-low px-3 py-1.5 text-xs font-semibold text-carbon select-none"
             aria-label="디렉토리 메뉴 열기"
           >
             <span>메뉴</span>
@@ -150,8 +150,7 @@ function isActive(href: string) {
           </summary>
           <nav
             aria-label="모바일 디렉토리 메뉴"
-            class="absolute right-0 top-[calc(100%+8px)] z-40 w-52 rounded-[12px] border border-hairline bg-paper p-1.5 grid gap-0.5"
-            style="box-shadow: var(--shadow-overlay);"
+            class="absolute right-0 top-[calc(100%+8px)] z-40 w-52 rounded-card border border-hairline bg-paper p-1.5 grid gap-0.5 shadow-overlay"
           >
             {
               navItems.map((item) => {
@@ -161,7 +160,7 @@ function isActive(href: string) {
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
                     class:list={[
-                      'block rounded-[8px] px-3 py-2 text-[13px] transition-colors',
+                      'block rounded-btn px-3 py-2 text-nav transition-colors',
                       active
                         ? 'bg-primary text-paper font-semibold'
                         : 'text-ink-variant hover:text-carbon hover:bg-stone-low font-medium',
@@ -195,7 +194,7 @@ function isActive(href: string) {
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 tnum text-xs text-ink-variant">
-          <span class="rounded-[4px] bg-stone-low border border-hairline px-2.5 py-1">
+          <span class="rounded-tag bg-stone-low border border-hairline px-2.5 py-1">
             최근 검증: {formatUtcTimestamp(freshness.latestVerifiedAt)}
           </span>
           {freshness.staleCount > 0 && (
@@ -218,7 +217,7 @@ function isActive(href: string) {
           )}
           <a
             href="/briefings"
-            class="rounded-[8px] bg-accent-tint text-accent-ink font-semibold px-3 py-1 hover:bg-accent hover:text-paper transition-colors"
+            class="rounded-btn bg-accent-tint text-accent-ink font-semibold px-3 py-1 hover:bg-accent hover:text-paper transition-colors"
           >
             일일 브리핑 로그 →
           </a>

@@ -17,6 +17,7 @@ import {
 } from '../../shared/pricing';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
+import { PlanChip } from '../components/PlanChip';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
@@ -140,7 +141,7 @@ const tierBands = [
         </div>
         <h1
           id="hero-title"
-          class="display-h1 text-3xl sm:text-[40px] text-carbon"
+          class="display-h1 text-3xl sm:text-hero text-carbon"
         >
           작업별 비용과 성능을 종합한 가성비 점수로 AI 모델을 비교하세요
         </h1>
@@ -171,10 +172,10 @@ const tierBands = [
           <div class="flex flex-col gap-1">
             <span class="ledger-label">활성 모델 · 출처 현황</span>
             <div class="flex items-baseline gap-1.5">
-              <span class="tnum text-[28px] leading-tight font-semibold text-carbon">{activeModels.length}</span>
+              <span class="kpi-value text-carbon">{activeModels.length}</span>
               <span class="text-xs text-ink-variant">/ 전체 {models.length}개</span>
             </div>
-            <div class="flex flex-wrap items-center gap-1 pt-0.5 tnum text-[11px] text-ink-variant">
+            <div class="flex flex-wrap items-center gap-1 pt-0.5 tnum text-micro text-ink-variant">
               <span>1차 {provenance['first-party-doc']}</span>
               <span>·</span>
               <span>복수 {provenance['multi-catalog']}</span>
@@ -187,7 +188,7 @@ const tierBands = [
           <div class="flex flex-col gap-1 border-l border-hairline pl-4">
             <span class="ledger-label">활성 구독 플랜</span>
             <div class="flex items-baseline gap-1.5">
-              <span class="tnum text-[28px] leading-tight font-semibold text-carbon">{activePlans.length}</span>
+              <span class="kpi-value text-carbon">{activePlans.length}</span>
               <span class="text-xs text-ink-variant">무료 {kpis.freeCount}개 포함</span>
             </div>
           </div>
@@ -253,10 +254,7 @@ const tierBands = [
           const rep = matching.sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)[0];
           if (!rep) return null;
           return (
-            <a
-              href={`/plans?open=${encodeURIComponent(rep.id)}`}
-              class="ledger-card p-5 flex flex-col justify-between gap-4 h-full hover:bg-stone-low"
-            >
+            <PlanChip planId={rep.id} variant="card">
               <div class="space-y-1.5">
                 <span class:list={['tnum text-xs font-semibold', accentClass]}>{label}</span>
                 <h3 class="text-base font-semibold tracking-[-0.01em] text-carbon">
@@ -275,7 +273,7 @@ const tierBands = [
                 </span>
                 <span class="tnum text-xs text-ink-variant">{matching.length}개 플랜</span>
               </div>
-            </a>
+            </PlanChip>
           );
         })}
       </div>
@@ -344,14 +342,14 @@ const tierBands = [
                   {b.type}
                 </span>
               </div>
-              <h3 class="text-[15px] font-semibold leading-snug text-carbon">
+              <h3 class="text-base font-semibold leading-snug text-carbon">
                 {b.title}
               </h3>
             </div>
             <p class="text-xs text-ink-variant leading-relaxed line-clamp-3">
               {splitInlineCode(b.summary).map((seg) =>
                 seg.isCode ? (
-                  <code class="rounded-[4px] border border-hairline bg-stone-low px-1 py-0.5 tnum text-[0.9em] text-carbon">{seg.text}</code>
+                  <code class="vr-inline-code">{seg.text}</code>
                 ) : (
                   seg.text
                 )

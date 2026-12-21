@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
@@ -19,6 +20,8 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
+import { PlanChip } from './PlanChip';
+import { EmptyState } from './EmptyState';
 
 interface TaskCostLeaderboardProps {
   models: Model[];
@@ -240,7 +243,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
           <div
             role="group"
             aria-label="작업 프리셋 선택"
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="pill-scroller"
           >
             {presets.map((p) => {
               const active = presetId === p.id;
@@ -324,7 +327,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
         )}
 
         <div tabIndex={0} role="region" aria-labelledby="task-cost-caption" className="ledger-table-region ledger-table-region--embedded">
-          <table className="ledger-table ledger-table-stacked vr-table" style={tableLabels as React.CSSProperties}>
+          <table className="ledger-table ledger-table-stacked" style={tableLabels as React.CSSProperties}>
             <caption id="task-cost-caption" className="sr-only">
               작업 프리셋 기준 비용·성능 종합 가성비 점수 리더보드
             </caption>
@@ -333,20 +336,20 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 <th className="px-4 py-3 ledger-label text-left min-w-[230px]">순위 · 모델 · 제공사</th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap min-w-[120px]">
                   <div>종합 점수</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-2xs text-ink-variant">
                     (0–100 · 가성비)
                   </div>
                 </th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
                   <div>성능 점수</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-2xs text-ink-variant">
                     (Epoch AI)
                   </div>
                 </th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
                   <div>{isNativePreset ? '공식 단위 단가' : '1M 토큰 단가'}</div>
-                  <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
+                  <div className="font-normal normal-case tracking-normal text-2xs text-ink-variant">
                     {rateHeaderLabel}
                   </div>
                 </th>
@@ -414,16 +417,16 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-semibold text-carbon truncate">{m.name}</span>
                             {hasOfficialRate ? (
-                              <span className={`${tierBadge} uppercase text-[10px] py-0 px-1.5`}>
+                              <span className={`${tierBadge} uppercase text-2xs py-0 px-1.5`}>
                                 {m.performanceTier}
                               </span>
                             ) : (
-                              <span className="vr-badge vr-badge--caution text-[10px] py-0 px-1.5">
+                              <span className="vr-badge vr-badge--caution text-2xs py-0 px-1.5">
                                 단가 미공개
                               </span>
                             )}
                             {isPareto && (
-                              <span className="vr-badge vr-badge--accent-solid text-[10px] py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
+                              <span className="vr-badge vr-badge--accent-solid text-2xs py-0 px-1.5" title="동일 이하 비용 대비 최고 성능(파레토 최적)">
                                 PARETO
                               </span>
                             )}
@@ -431,7 +434,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           <div className="tnum text-xs font-normal text-ink-variant flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="truncate">{m.provider} · {m.id}</span>
                             <span
-                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-2xs py-0 px-1.5`}
                               title={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
                             >
                               {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
@@ -443,7 +446,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td data-col={valueCol} className="px-4 py-3.5 text-right tnum vr-num whitespace-nowrap" title={scoreTooltip}>
                       {row.value === null ? (
-                        <span className="vr-badge vr-badge--soft text-[11px] font-normal text-ink-variant">
+                        <span className="vr-badge vr-badge--soft text-micro font-normal text-ink-variant">
                           {pendingReason}
                         </span>
                       ) : (
@@ -452,7 +455,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             <span className={`text-sm font-semibold ${rank === 1 ? 'text-accent' : 'text-carbon'}`}>
                               {row.value.toFixed(1)}
                             </span>
-                            <span className="text-[10px] text-ink-variant">/100</span>
+                            <span className="text-2xs text-ink-variant">/100</span>
                           </div>
                           <div className="relative h-1.5 w-20 overflow-hidden rounded-full bg-stone-low" aria-hidden="true">
                             <div
@@ -470,7 +473,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       ) : (
                         <div className="inline-flex flex-col items-end">
                           <span className="font-semibold text-carbon">{row.intelligence.toFixed(1)}</span>
-                          <span className="text-[10px] text-ink-variant">
+                          <span className="text-2xs text-ink-variant">
                             {row.usedGeneralFallback
                               ? '종합 대체'
                               : row.metric
@@ -498,7 +501,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                           <div className="inline-flex flex-col items-end">
                             <span className="font-semibold text-carbon">{nativeRateLabel}</span>
                             {p.nativePricing?.tierQualifier && (
-                              <span className="text-[10px] text-ink-variant">{p.nativePricing.tierQualifier}</span>
+                              <span className="text-2xs text-ink-variant">{p.nativePricing.tierQualifier}</span>
                             )}
                           </div>
                         ) : (
@@ -536,13 +539,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       <td data-col={plansCol} className="px-4 py-3.5 text-xs">
                         <div className="flex flex-wrap gap-1">
                           {row.plans.slice(0, 2).map((plan) => (
-                            <a
-                              key={plan.id}
-                              href={`/plans?open=${encodeURIComponent(plan.id)}`}
-                              className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 tnum text-xs text-carbon hover:border-primary"
-                            >
-                              {plan.name}
-                            </a>
+                            <PlanChip key={plan.id} planId={plan.id} label={plan.name} />
                           ))}
                           {row.plans.length > 2 && (
                             <span className="tnum text-xs text-ink-variant">+{row.plans.length - 2}</span>
@@ -558,7 +555,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
                         aria-label={`${m.name} 모델 비교에서 보기`}
-                        className="inline-flex items-center gap-1 rounded-[6px] border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
+                        className="inline-flex items-center gap-1 rounded-btn border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
                       >
                         <span>비교</span>
                         <span aria-hidden="true">+</span>
@@ -573,9 +570,22 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
       </div>
 
       {visibleRows.length === 0 && (
-        <div className="surface-frame p-10 text-center">
-          <p className="text-sm text-ink-variant">조건과 일치하는 검증 모델이 없습니다.</p>
-        </div>
+        <EmptyState
+          icon={<Search className="h-6 w-6" />}
+          title="조건과 일치하는 검증 모델이 없습니다."
+          description="성능 티어나 점수 확정 필터를 초기화해 전체 검증 모델을 확인하세요."
+          action={
+            tierFilter !== 'all' || onlyComplete
+              ? {
+                  label: '필터 초기화',
+                  onClick: () => {
+                    setTierFilter('all');
+                    setOnlyComplete(false);
+                  },
+                }
+              : undefined
+          }
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-variant">

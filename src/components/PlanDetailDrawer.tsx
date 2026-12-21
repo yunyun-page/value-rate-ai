@@ -118,7 +118,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                   value="cancel"
                   autoFocus
                   aria-label="상세 드로어 닫기"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-hairline bg-paper text-carbon hover:bg-stone-hover transition-colors"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-btn border border-hairline bg-paper text-carbon hover:bg-stone-hover transition-colors"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -128,7 +128,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
 
           <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
             {plan.cautionReason && (
-              <div className="rounded-[12px] border border-caution-border bg-caution-bg p-4 flex items-start gap-3">
+              <div className="rounded-card border border-caution-border bg-caution-bg p-4 flex items-start gap-3">
                 <ShieldAlert className="h-5 w-5 text-caution-ink shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-caution-ink tnum">
@@ -148,7 +148,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
 
               <div className="flex items-baseline justify-between">
                 <span className="text-sm text-carbon">월간 정기 결제</span>
-                <span className="tnum text-[28px] leading-tight font-semibold text-carbon">
+                <span className="kpi-value text-carbon">
                   {formatMonthlyUsd(plan.monthlyPriceUsd)}
                   <span className="text-xs font-normal font-sans text-ink-variant">/월</span>
                 </span>
@@ -208,7 +208,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                   <a
                     key={id}
                     href="/models"
-                    className="rounded-[4px] border border-hairline bg-stone-low px-2.5 py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
+                    className="rounded-tag border border-hairline bg-stone-low px-2.5 py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
                   >
                     {id}
                   </a>
@@ -229,7 +229,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 rounded-[8px] border border-hairline bg-stone-low px-3.5 py-2.5 tnum text-xs text-primary hover:bg-stone-hover transition-colors"
+                      className="flex items-center justify-between gap-2 rounded-btn border border-hairline bg-stone-low px-3.5 py-2.5 tnum text-xs text-primary hover:bg-stone-hover transition-colors"
                     >
                       <span className="truncate">{url}</span>
                       <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

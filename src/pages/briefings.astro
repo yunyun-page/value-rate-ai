@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SubpageHeader from '../components/SubpageHeader.astro';
+import { PlanChip } from '../components/PlanChip';
 import { getVerifiedBriefings, getVerifiedPlans, getVerifiedModels } from '../lib/data';
 import { formatUtcTimestamp, BRIEFING_TYPE_LABELS, splitInlineCode } from '../lib/format';
 
@@ -27,19 +29,12 @@ const severityLabel: Record<string, string> = {
   currentPath="/briefings"
 >
   <div class="space-y-8">
-    <section aria-labelledby="briefings-title" class="subpage-header">
-      <span class="tnum text-xs font-medium uppercase tracking-wider text-primary">
-        AUTOMATED BRIEFING LOG · DAILY UTC
-      </span>
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <h1 id="briefings-title" class="display-h1 text-3xl sm:text-[32px] text-carbon">
-          자동 브리핑 로그
-        </h1>
-        <p class="text-sm text-ink-variant max-w-xl leading-relaxed">
-          일일 수집기(Tier 1 공식 API · Tier 2 공식 문서 추출)가 감지한 가격 인하, 신규 모델, 구독료·한도 변동을 기록합니다.
-        </p>
-      </div>
-    </section>
+    <SubpageHeader
+      eyebrow="AUTOMATED BRIEFING LOG · DAILY UTC"
+      title="자동 브리핑 로그"
+      titleId="briefings-title"
+      description="일일 수집기(Tier 1 공식 API · Tier 2 공식 문서 추출)가 감지한 가격 인하, 신규 모델, 구독료·한도 변동을 기록합니다."
+    />
 
     <div class="space-y-4">
       {
@@ -63,7 +58,7 @@ const severityLabel: Record<string, string> = {
             <h2 class="text-lg font-semibold tracking-[-0.01em] text-carbon">
               {splitInlineCode(b.title).map((seg) =>
                 seg.isCode ? (
-                  <code class="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-[0.85em] text-carbon">{seg.text}</code>
+                  <code class="vr-inline-code">{seg.text}</code>
                 ) : (
                   seg.text
                 )
@@ -72,7 +67,7 @@ const severityLabel: Record<string, string> = {
             <p class="text-sm text-ink-variant leading-relaxed">
               {splitInlineCode(b.summary).map((seg) =>
                 seg.isCode ? (
-                  <code class="rounded-[4px] border border-hairline bg-stone-low px-1.5 py-0.5 tnum text-[0.9em] text-carbon">{seg.text}</code>
+                  <code class="vr-inline-code">{seg.text}</code>
                 ) : (
                   seg.text
                 )
@@ -80,7 +75,7 @@ const severityLabel: Record<string, string> = {
             </p>
 
             {b.metricsDelta && (
-              <div class="rounded-[8px] bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div class="rounded-btn bg-stone-low px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="ledger-label">{b.metricsDelta.label}</span>
                 {b.metricsDelta.before && (
                   <>
@@ -95,12 +90,10 @@ const severityLabel: Record<string, string> = {
             <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
               <div class="flex flex-wrap gap-1.5">
                 {b.relatedPlanIds.map((id) => (
-                  <a href={`/plans?open=${encodeURIComponent(id)}`} class="rounded-[4px] border border-hairline bg-stone-low px-2 py-0.5 tnum text-xs text-carbon hover:border-primary">
-                    {planName.get(id) ?? id}
-                  </a>
+                  <PlanChip planId={id} label={planName.get(id) ?? id} />
                 ))}
                 {b.relatedModelIds.map((id) => (
-                  <a href="/models" class="rounded-[4px] bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
+                  <a href="/models" class="rounded-tag bg-accent-tint px-2 py-0.5 tnum text-xs font-medium text-accent-ink hover:bg-accent hover:text-paper transition-colors">
                     {modelName.get(id) ?? id}
                   </a>
                 ))}
