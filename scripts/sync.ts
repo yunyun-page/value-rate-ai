@@ -237,6 +237,9 @@ interface LiteLlmEnrichment {
   cachedInputPer1M: number | null;
   batchDiscountPercent: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
   score: number;
 }
 
@@ -247,6 +250,9 @@ interface GenAiPricesEntry {
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
 }
 
 const CODING_BENCHES = [
@@ -1080,12 +1086,26 @@ async function runStructuredPricingCatalogs(
         const rawCache = pickNumber(raw, ['cache_read_input_token_cost']);
         const rawBatch = pickNumber(raw, ['input_cost_per_token_batches']);
         const rawAbove200k = pickNumber(raw, ['input_cost_per_token_above_200k_tokens']);
+        const rawOutAbove200k = pickNumber(raw, ['output_cost_per_token_above_200k_tokens']);
+        const rawCacheAbove200k = pickNumber(raw, ['cache_read_input_token_cost_above_200k_tokens']);
         let batchDiscountPercent: number | null = null;
         if (rawIn !== null && rawIn > 0 && rawBatch !== null && rawBatch > 0 && rawBatch < rawIn) {
           const pct = Math.round((1 - rawBatch / rawIn) * 100);
           if (pct >= 1 && pct <= 95) batchDiscountPercent = pct;
         }
         const longContextThreshold = rawAbove200k !== null && rawAbove200k > 0 ? 200_000 : null;
+        const longContextInputPer1M =
+          longContextThreshold !== null && rawAbove200k !== null && rawAbove200k >= 0
+            ? roundPrice(rawAbove200k * 1_000_000)
+            : null;
+        const longContextOutputPer1M =
+          longContextThreshold !== null && rawOutAbove200k !== null && rawOutAbove200k >= 0
+            ? roundPrice(rawOutAbove200k * 1_000_000)
+            : null;
+        const longContextCachedInputPer1M =
+          longContextThreshold !== null && rawCacheAbove200k !== null && rawCacheAbove200k >= 0
+            ? roundPrice(rawCacheAbove200k * 1_000_000)
+            : null;
         const canonicalId = `${prov}/${slug}`;
         const key = normalizeBenchmarkKey(slug);
         const directScore =
@@ -1100,6 +1120,9 @@ async function runStructuredPricingCatalogs(
           cachedInputPer1M: rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null,
           batchDiscountPercent,
           longContextThreshold,
+          longContextInputPer1M,
+          longContextCachedInputPer1M,
+          longContextOutputPer1M,
           score: directScore,
         };
         const prevId = lmById.get(canonicalId);
@@ -1198,16 +1221,21 @@ async function runStructuredPricingCatalogs(
             const slug = String(raw.id ?? '').toLowerCase();
             if (!slug || !isOwnFamilyModelSlug(canonicalProv, slug) || isDerivativeModelSlug(slug)) continue;
             const prices = (raw.prices ?? {}) as Record<string, unknown>;
-            const readMtok = (v: unknown): { base: number | null; tierStart: number | null } => {
-              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return { base: v, tierStart: null };
-              if (v && typeof v === 'object') {
-                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown }> };
-                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
-                const startRaw = Array.isArray(obj.tiers) ? obj.tiers[0]?.start : null;
-                const tierStart = typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0 ? Math.round(startRaw) : null;
-                return { base, tierStart };
+            const readMtok = (v: unknown): { base: number | null; tierStart: number | null; tierPrice: number | null } => {
+              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+                return { base: v, tierStart: null, tierPrice: null };
               }
-              return { base: null, tierStart: null };
+              if (v && typeof v === 'object') {
+                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown; price?: unknown }> };
+                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
+                const firstTier = Array.isArray(obj.tiers) ? obj.tiers[0] : null;
+                const startRaw = firstTier?.start ?? null;
+                const priceRaw = firstTier?.price ?? null;
+                const tierStart = typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0 ? Math.round(startRaw) : null;
+                const tierPrice = typeof priceRaw === 'number' && Number.isFinite(priceRaw) && priceRaw >= 0 ? roundPrice(priceRaw) : null;
+                return { base, tierStart, tierPrice };
+              }
+              return { base: null, tierStart: null, tierPrice: null };
             };
             const inp = readMtok(prices.input_mtok);
             const out = readMtok(prices.output_mtok);
@@ -1221,6 +1249,9 @@ async function runStructuredPricingCatalogs(
               outputPer1M: out.base !== null ? roundPrice(out.base) : null,
               cachedInputPer1M: cache.base !== null ? roundPrice(cache.base) : null,
               longContextThreshold: inp.tierStart,
+              longContextInputPer1M: inp.tierStart !== null ? inp.tierPrice : null,
+              longContextCachedInputPer1M: inp.tierStart !== null ? cache.tierPrice : null,
+              longContextOutputPer1M: inp.tierStart !== null ? out.tierPrice : null,
             };
             gpById.set(canonicalId, entry);
             if (key && !gpByKey.has(key)) gpByKey.set(key, entry);
@@ -1455,6 +1486,26 @@ async function runStructuredPricingCatalogs(
       changed = true;
       enrichedMetaCount++;
     }
+    if (p.longContextThreshold !== null) {
+      const candidateLcIn = lmHit?.longContextInputPer1M ?? gpHit?.longContextInputPer1M ?? null;
+      const candidateLcCache = lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null;
+      const candidateLcOut = lmHit?.longContextOutputPer1M ?? gpHit?.longContextOutputPer1M ?? null;
+      if (p.longContextInputPer1M === null && candidateLcIn !== null) {
+        p.longContextInputPer1M = candidateLcIn;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextCachedInputPer1M === null && candidateLcCache !== null) {
+        p.longContextCachedInputPer1M = candidateLcCache;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextOutputPer1M === null && candidateLcOut !== null) {
+        p.longContextOutputPer1M = candidateLcOut;
+        changed = true;
+        enrichedMetaCount++;
+      }
+    }
 
     // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (미들급 최종 검수·판정 대상)
     if (!isFreeVariant && mdHasPaid && mdHit) {
@@ -1682,6 +1733,18 @@ async function runStructuredPricingCatalogs(
         outputPer1M: pricing.outputPer1M,
         cachedInputPer1M: mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null,
         longContextThreshold,
+        longContextInputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextInputPer1M ?? gpHit?.longContextInputPer1M ?? null)
+            : null,
+        longContextCachedInputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null)
+            : null,
+        longContextOutputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextOutputPer1M ?? gpHit?.longContextOutputPer1M ?? null)
+            : null,
         batchDiscountPercent: lmHit?.batchDiscountPercent ?? null,
         unitNote: builtCatalog.unitNote,
       },
@@ -1870,6 +1933,9 @@ async function runArtificialAnalysis(
           outputPer1M: output,
           cachedInputPer1M: cached,
           longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
           batchDiscountPercent: null,
           unitNote: builtAa.unitNote,
         },
@@ -2282,8 +2348,8 @@ async function runTier2Plans(
     return [
       'You extract per-plan subscription pricing facts from an official provider pricing page.',
       'Return ONLY JSON matching this shape:',
-      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
+      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"monthlyCreditAllowanceUsd":number|null,"overageCreditMultiplier":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated (never guess credit caps or multipliers). Include a short verbatim evidenceQuote from THAT page for any non-null value.',
       `--- URL: ${page.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${page.text.slice(0, 14000)}`,
     ].join('\n\n');
   };
@@ -2317,6 +2383,8 @@ async function runTier2Plans(
         item.annualMonthlyPriceUsd !== null ||
         item.quotaSummary !== null ||
         (item.overagePolicy !== null && item.overagePolicy !== 'unknown') ||
+        item.monthlyCreditAllowanceUsd !== null ||
+        item.overageCreditMultiplier !== null ||
         item.isDeprecatedOrRetired;
       if (hasAnyValue && !quoteVerified) {
         hasInvalid = true;
@@ -2328,6 +2396,8 @@ async function runTier2Plans(
           annualMonthlyPriceUsd: item.annualMonthlyPriceUsd,
           quotaSummary: item.quotaSummary,
           overagePolicy: item.overagePolicy,
+          monthlyCreditAllowanceUsd: item.monthlyCreditAllowanceUsd,
+          overageCreditMultiplier: item.overageCreditMultiplier,
           isDeprecatedOrRetired: item.isDeprecatedOrRetired,
           evidenceQuote: item.evidenceQuote,
         });
@@ -3034,7 +3104,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         extraction.monthlyPriceUsd === null &&
         extraction.annualMonthlyPriceUsd === null &&
         extraction.quotaSummary === null &&
-        (extraction.overagePolicy === null || extraction.overagePolicy === 'unknown')
+        (extraction.overagePolicy === null || extraction.overagePolicy === 'unknown') &&
+        extraction.monthlyCreditAllowanceUsd === null &&
+        extraction.overageCreditMultiplier === null
       ) {
         continue;
       }
@@ -3043,6 +3115,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       const beforeAnnual = plan.annualMonthlyPriceUsd;
       const beforeQuota = plan.quotaSummary;
       const beforeOveragePolicy = plan.overagePolicy;
+      const beforeCredit = plan.monthlyCreditAllowanceUsd;
+      const beforeOverageMult = plan.overageCreditMultiplier;
       let planChanged = false;
       let confirmedCurrentValue = false;
 
@@ -3083,6 +3157,17 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         extraction.overagePolicy !== beforeOveragePolicy
       ) {
         plan.overagePolicy = extraction.overagePolicy;
+        planChanged = true;
+      }
+      if (extraction.monthlyCreditAllowanceUsd !== null && extraction.monthlyCreditAllowanceUsd !== beforeCredit) {
+        if (plan.quotaType === 'undisclosed') {
+          plan.quotaType = 'credits';
+        }
+        plan.monthlyCreditAllowanceUsd = extraction.monthlyCreditAllowanceUsd;
+        planChanged = true;
+      }
+      if (extraction.overageCreditMultiplier !== null && extraction.overageCreditMultiplier !== beforeOverageMult) {
+        plan.overageCreditMultiplier = extraction.overageCreditMultiplier;
         planChanged = true;
       }
 

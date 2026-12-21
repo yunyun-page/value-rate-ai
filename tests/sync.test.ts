@@ -495,6 +495,8 @@ describe('dynamic 1st-party model ingestion rules', () => {
     const g = outModels.find((m) => m.id === 'gemini-3.5-flash-lite')!;
     assert.equal(g.officialPricing.batchDiscountPercent, 50);
     assert.equal(g.officialPricing.longContextThreshold, 200000);
+    assert.equal(g.officialPricing.longContextInputPer1M, 0.6);
+    assert.equal(g.officialPricing.longContextOutputPer1M, null);
     assert.deepEqual(report.addedModelIds, ['openai-gpt-9-comet']);
     const addedOpenAi = outModels.find((m) => m.id === 'openai-gpt-9-comet');
     assert.equal(addedOpenAi?.provider, 'OpenAI');
@@ -635,6 +637,84 @@ describe('dynamic 1st-party model ingestion rules', () => {
       report.tier2Notes.some((n) => n.includes('출처 간 15%+ 단가 충돌 감지')),
       false
     );
+  });
+
+  it('extracts Tier 2 structured credit cap fields and preserves null when undisclosed', async () => {
+    const targetPlans = clone(plans).filter((p: { id: string }) =>
+      ['chatgpt-go', 'copilot-pro'].includes(p.id)
+    );
+    const goBefore = targetPlans.find((p: { id: string }) => p.id === 'chatgpt-go')!;
+    goBefore.monthlyCreditAllowanceUsd = null;
+    goBefore.overageCreditMultiplier = null;
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-go',
+                monthlyPriceUsd: 8,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'Includes $12 monthly AI credits',
+                overagePolicy: 'topup-credits',
+                monthlyCreditAllowanceUsd: 12,
+                overageCreditMultiplier: 1,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Go includes $12 monthly AI credits with 1x top-up',
+              },
+              {
+                url: 'https://github.com/features/copilot/plans',
+                planId: 'copilot-pro',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(
+        '<html><body>ChatGPT Go includes $12 monthly AI credits with 1x top-up</body></html>',
+        { status: 200 }
+      );
+    };
+
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const { plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: targetPlans,
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const goAfter = outPlans.find((p) => p.id === 'chatgpt-go')!;
+    const copilotAfter = outPlans.find((p) => p.id === 'copilot-pro')!;
+    assert.equal(goAfter.monthlyCreditAllowanceUsd, 12);
+    assert.equal(goAfter.overageCreditMultiplier, 1);
+    assert.equal(goAfter.quotaType, 'credits');
+    // Unchanged/undisclosed extraction preserves existing verified value
+    assert.equal(copilotAfter.monthlyCreditAllowanceUsd, 15);
   });
 
   it('skips LLM calls when source fingerprint hash is unchanged and honors Mid-tier rejection', async () => {
