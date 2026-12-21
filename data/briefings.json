@@ -1,5 +1,181 @@
 [
   {
+    "id": "brief-2026-12-21-chatgpt-pro-100-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "OpenAI ChatGPT Pro 100 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 100의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "chatgpt-pro-100"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "Weekly shared ChatGPT·Codex allowance, no 5-hour limit · Ultrafast not included",
+      "after": "Lowest of the three tiers"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-chatgpt-pro-200-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "OpenAI ChatGPT Pro 200 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 200의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "chatgpt-pro-200"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "Weekly allowance higher than Pro 100 · Ultrafast GPT-6.2 Sol Work",
+      "after": "More than Pro 100"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-chatgpt-pro-500-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "OpenAI ChatGPT Pro 500 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 500의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "chatgpt-pro-500"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "Highest weekly allowance · Ultrafast on up to 4 models · Skydive Fastest included",
+      "after": "Highest of the three tiers"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-grok-free-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "xAI Grok Free 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 xAI Grok Free의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "grok-free"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "Limited chat requests · limited Grok Build agent requests",
+      "after": "Limited AI usage"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-grok-plus-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "xAI Grok Plus 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 xAI Grok Plus의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "grok-plus"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "Shared AI usage pool · Grok Chat · Grok Build · Grok API access · Premium checkmark",
+      "after": "Shared AI usage pool"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-grok-premium-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "xAI Grok Premium 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 xAI Grok Premium의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "grok-premium"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "4x usage vs Plus · Grok Bot · latest Grok models · image/video generation · code & app hosting",
+      "after": "4x more usage compared to Plus"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-grok-super-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "xAI Grok Super 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 xAI Grok Super의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "grok-super"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "15x usage vs Plus · higher usage limits · early access · faster responses at peak",
+      "after": "15x more usage compared to Plus"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-21-grok-ultra-quota",
+    "date": "2026-12-21",
+    "detectedAt": "2026-12-21T04:28:43Z",
+    "type": "quota-change",
+    "severity": "info",
+    "title": "xAI Grok Ultra 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 xAI Grok Ultra의 공식 한도 요약이 갱신되었습니다.",
+    "relatedPlanIds": [
+      "grok-ultra"
+    ],
+    "relatedModelIds": [],
+    "metricsDelta": {
+      "label": "공식 한도 요약",
+      "before": "50x usage vs Plus · highest usage limits · ad-free X · team of experts",
+      "after": "50x more usage compared to Plus"
+    },
+    "verifiedBy": "tier2-llm-doc",
+    "sourceUrls": [
+      "https://grok.com/pricing"
+    ]
+  },
+  {
     "id": "brief-2026-12-09-muse-ember-price",
     "date": "2026-12-09",
     "detectedAt": "2026-12-09T00:05:12Z",
