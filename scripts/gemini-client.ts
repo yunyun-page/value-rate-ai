@@ -67,6 +67,7 @@ export type GeminiJsonResult<T> =
 interface ModelRuntimeState {
   windowEntries: { ts: number; tokens: number }[];
   rpdUsed: number;
+  rpdInFlight: number;
   exhausted: boolean;
   degradedUntil: number;
 }
@@ -153,6 +154,7 @@ export class GeminiClient {
     models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
   } | null = null;
   private readonly states = new Map<string, ModelRuntimeState>();
+  private readonly modelLocks = new Map<string, Promise<void>>();
   private readonly callsByModel: Record<string, number> = {};
   private readonly errors: GeminiAttemptError[] = [];
   private flCalls = 0;
@@ -179,10 +181,29 @@ export class GeminiClient {
   private getState(modelId: string): ModelRuntimeState {
     let s = this.states.get(modelId);
     if (!s) {
-      s = { windowEntries: [], rpdUsed: 0, exhausted: false, degradedUntil: 0 };
+      s = { windowEntries: [], rpdUsed: 0, rpdInFlight: 0, exhausted: false, degradedUntil: 0 };
       this.states.set(modelId, s);
     }
     return s;
+  }
+
+  private async withModelLock<T>(modelId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.modelLocks.get(modelId) ?? Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = prev.then(() => next);
+    this.modelLocks.set(modelId, chained);
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.modelLocks.get(modelId) === chained) {
+        this.modelLocks.delete(modelId);
+      }
+    }
   }
 
   private pruneWindow(state: ModelRuntimeState, now: number): number {
@@ -191,23 +212,188 @@ export class GeminiClient {
     return state.windowEntries.reduce((sum, e) => sum + e.tokens, 0);
   }
 
-  private async waitForWindow(
+  private getWindowWaitMs(
+    spec: GeminiModelSpec,
+    state: ModelRuntimeState,
+    estTokens: number,
+    now: number
+  ): number {
+    const windowTokens = this.pruneWindow(state, now);
+    const rpmOk = state.windowEntries.length < spec.rpm;
+    const tpmOk =
+      state.windowEntries.length === 0 || windowTokens + estTokens <= spec.tpm;
+    if (rpmOk && tpmOk) return 0;
+    const oldest = state.windowEntries[0];
+    if (!oldest) return 0;
+    return Math.max(0, 60_000 - (now - oldest.ts) + 250);
+  }
+
+  private pushWindowEntry(
+    state: ModelRuntimeState,
+    ts: number,
+    tokens: number
+  ): () => void {
+    const entry = { ts, tokens };
+    state.windowEntries.push(entry);
+    return () => {
+      const idx = state.windowEntries.indexOf(entry);
+      if (idx !== -1) {
+        state.windowEntries.splice(idx, 1);
+      }
+    };
+  }
+
+  private tryReserveWindowSlot(
+    spec: GeminiModelSpec,
+    state: ModelRuntimeState,
+    estTokens: number,
+    now: number
+  ): { reserved: true; rollback: () => void } | { reserved: false; waitMs: number } {
+    const waitMs = this.getWindowWaitMs(spec, state, estTokens, now);
+    if (waitMs > 0) {
+      return { reserved: false, waitMs };
+    }
+    return {
+      reserved: true,
+      rollback: this.pushWindowEntry(state, now, estTokens),
+    };
+  }
+
+  private async reserveWindowSlotForModel(
     spec: GeminiModelSpec,
     state: ModelRuntimeState,
     estTokens: number
-  ): Promise<void> {
+  ): Promise<() => void> {
     for (let guard = 0; guard < 5; guard++) {
       const now = this.nowFn();
-      const windowTokens = this.pruneWindow(state, now);
-      const rpmOk = state.windowEntries.length < spec.rpm;
-      const tpmOk =
-        state.windowEntries.length === 0 || windowTokens + estTokens <= spec.tpm;
-      if (rpmOk && tpmOk) return;
-      const oldest = state.windowEntries[0];
-      if (!oldest) return;
-      const waitMs = Math.max(0, 60_000 - (now - oldest.ts) + 250);
-      await this.sleepFn(waitMs);
+      const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+      if (reservation.reserved) {
+        return reservation.rollback;
+      }
+      await this.sleepFn(reservation.waitMs);
     }
+    const now = this.nowFn();
+    const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+    if (reservation.reserved) {
+      return reservation.rollback;
+    }
+    return this.pushWindowEntry(state, now, estTokens);
+  }
+
+  private trySelectAndReserveReadyModel(
+    models: readonly GeminiModelSpec[],
+    triedModelIds: ReadonlySet<string>,
+    hasHealthyModel: boolean,
+    estTokens: number
+  ): {
+    selection: { spec: GeminiModelSpec; state: ModelRuntimeState; rollback: () => void } | null;
+    lastError?: string;
+    hasEligible: boolean;
+    sawEligible: boolean;
+    earliestWaitMs: number;
+  } {
+    const now = this.nowFn();
+    let lastError: string | undefined;
+    let earliestWaitMs = Infinity;
+    let hasEligible = false;
+    let sawEligible = false;
+
+    for (const spec of models) {
+      if (triedModelIds.has(spec.id)) continue;
+      const state = this.getState(spec.id);
+      if (state.exhausted || state.rpdUsed >= spec.rpd) {
+        state.exhausted = true;
+        lastError = `${spec.id}: RPD/quota exhausted`;
+        continue;
+      }
+      if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
+        lastError = `${spec.id}: RPD limit reached (${spec.rpd})`;
+        continue;
+      }
+      if (hasHealthyModel && state.degradedUntil > now) {
+        lastError = `${spec.id}: transient cooldown active`;
+        continue;
+      }
+      hasEligible = true;
+      sawEligible = true;
+
+      const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+      if (reservation.reserved) {
+        return {
+          selection: { spec, state, rollback: reservation.rollback },
+          hasEligible,
+          sawEligible,
+          earliestWaitMs,
+        };
+      }
+      earliestWaitMs = Math.min(earliestWaitMs, reservation.waitMs);
+    }
+
+    return { selection: null, lastError, hasEligible, sawEligible, earliestWaitMs };
+  }
+
+  private async selectAndReserveModel(
+    models: readonly GeminiModelSpec[],
+    triedModelIds: ReadonlySet<string>,
+    hasHealthyModel: boolean,
+    estTokens: number
+  ): Promise<{
+    selection: { spec: GeminiModelSpec; state: ModelRuntimeState; rollback: () => void } | null;
+    lastError?: string;
+    sawEligible: boolean;
+  }> {
+    let lastError: string | undefined;
+    let sawEligible = false;
+
+    for (let guard = 0; guard < 5; guard++) {
+      const attempt = this.trySelectAndReserveReadyModel(
+        models,
+        triedModelIds,
+        hasHealthyModel,
+        estTokens
+      );
+      if (attempt.sawEligible) sawEligible = true;
+      if (attempt.lastError) lastError = attempt.lastError;
+      if (attempt.selection) {
+        return { selection: attempt.selection, lastError, sawEligible };
+      }
+      if (!attempt.hasEligible) {
+        return { selection: null, lastError, sawEligible };
+      }
+      await this.sleepFn(Number.isFinite(attempt.earliestWaitMs) ? attempt.earliestWaitMs : 0);
+    }
+
+    const finalAttempt = this.trySelectAndReserveReadyModel(
+      models,
+      triedModelIds,
+      hasHealthyModel,
+      estTokens
+    );
+    if (finalAttempt.sawEligible) sawEligible = true;
+    if (finalAttempt.lastError) lastError = finalAttempt.lastError;
+    if (finalAttempt.selection) {
+      return { selection: finalAttempt.selection, lastError, sawEligible };
+    }
+    const now = this.nowFn();
+    for (const spec of models) {
+      if (triedModelIds.has(spec.id)) continue;
+      const state = this.getState(spec.id);
+      if (state.exhausted || state.rpdUsed >= spec.rpd) {
+        state.exhausted = true;
+        continue;
+      }
+      if (hasHealthyModel && state.degradedUntil > now) continue;
+      return {
+        selection: {
+          spec,
+          state,
+          rollback: this.pushWindowEntry(state, now, estTokens),
+        },
+        lastError,
+        sawEligible: true,
+      };
+    }
+    return { selection: null, lastError, sawEligible };
   }
 
   private async invoke(model: string, prompt: string): Promise<string> {
@@ -247,43 +433,99 @@ export class GeminiClient {
     const nowStart = this.nowFn();
     const hasHealthyModel = models.some((spec) => {
       const s = this.getState(spec.id);
-      return !s.exhausted && s.rpdUsed < spec.rpd && s.degradedUntil <= nowStart;
+      return !s.exhausted && s.rpdUsed + s.rpdInFlight < spec.rpd && s.degradedUntil <= nowStart;
     });
 
-    for (const spec of models) {
-      const state = this.getState(spec.id);
-      if (state.exhausted || state.rpdUsed >= spec.rpd) {
-        state.exhausted = true;
-        lastError = `${spec.id}: RPD/quota exhausted`;
-        continue;
+    const triedModelIds = new Set<string>();
+
+    while (true) {
+      const fast = this.trySelectAndReserveReadyModel(
+        models,
+        triedModelIds,
+        hasHealthyModel,
+        estTokens
+      );
+      const picked =
+        fast.selection || !fast.hasEligible
+          ? { selection: fast.selection, lastError: fast.lastError, sawEligible: fast.sawEligible }
+          : await this.selectAndReserveModel(models, triedModelIds, hasHealthyModel, estTokens);
+      if (picked.sawEligible) {
+        allExhausted = false;
       }
-      if (hasHealthyModel && state.degradedUntil > this.nowFn()) {
-        lastError = `${spec.id}: transient cooldown active`;
-        continue;
+      if (!picked.selection) {
+        if (picked.lastError) {
+          lastError = picked.lastError;
+        }
+        break;
       }
-      allExhausted = false;
+
+      const { spec, state } = picked.selection;
+      let rollback = picked.selection.rollback;
+      triedModelIds.add(spec.id);
 
       let hitQuotaOnModel = false;
       let transientExhaustedOnModel = false;
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-        await this.waitForWindow(spec, state, estTokens);
-        if (state.rpdUsed >= spec.rpd) {
-          state.exhausted = true;
+        let reservation: { ok: true } | { ok: false; error: string };
+        if (attempt === 0) {
+          if (state.exhausted || state.rpdUsed >= spec.rpd) {
+            rollback();
+            state.exhausted = true;
+            reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+          } else if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
+            rollback();
+            reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+          } else {
+            state.rpdInFlight++;
+            if (tier === 'mid') this.midCalls++;
+            else this.flCalls++;
+            this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
+            reservation = { ok: true };
+          }
+        } else {
+          reservation = await this.withModelLock(spec.id, async () => {
+            if (state.exhausted || state.rpdUsed >= spec.rpd) {
+              state.exhausted = true;
+              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            }
+            if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
+              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            }
+            rollback = await this.reserveWindowSlotForModel(spec, state, estTokens);
+            if (state.exhausted || state.rpdUsed >= spec.rpd) {
+              rollback();
+              state.exhausted = true;
+              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            }
+            if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
+              rollback();
+              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            }
+            state.rpdInFlight++;
+            if (tier === 'mid') this.midCalls++;
+            else this.flCalls++;
+            this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
+            return { ok: true as const };
+          });
+        }
+
+        if (!reservation.ok) {
           hitQuotaOnModel = true;
-          lastError = `${spec.id}: RPD limit reached (${spec.rpd})`;
+          lastError = reservation.error;
           break;
         }
-        state.windowEntries.push({ ts: this.nowFn(), tokens: estTokens });
-        if (tier === 'mid') this.midCalls++;
-        else this.flCalls++;
-        this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
 
         try {
           const text = await this.invoke(spec.id, safePrompt);
+          state.rpdInFlight = Math.max(0, state.rpdInFlight - 1);
           state.rpdUsed++;
+          if (state.rpdUsed >= spec.rpd) {
+            state.exhausted = true;
+          }
           state.degradedUntil = 0;
           return { ok: true, text, model: spec.id };
         } catch (err) {
+          state.rpdInFlight = Math.max(0, state.rpdInFlight - 1);
           const msg = formatGeminiError(err);
           const kind: GeminiAttemptError['kind'] = isQuotaOrRateLimitError(err)
             ? 'quota'

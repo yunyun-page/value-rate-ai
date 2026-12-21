@@ -7,7 +7,17 @@ import {
   markParetoOptimal,
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
-import { formatUsdRate } from '../lib/format';
+import {
+  formatNativePricing,
+  formatPresetScenario,
+  formatProvenanceSources,
+  formatUsdRate,
+  formatUtcDate,
+  hasAnyOfficialRate,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_SHORT_LABELS,
+} from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 
 interface TaskCostLeaderboardProps {
@@ -157,18 +167,29 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
   }, [rows, activeSort, effectiveOnlyComplete]);
 
   const rankedRows = useMemo(() => {
+    const rankSort: SortMode = !hasBenchmark && activeSort === 'value' ? 'cost' : activeSort;
     let rank = 0;
     return visibleRows.map((row) => {
-      const hasMetric = metricForSort(row, activeSort) !== null;
+      const hasMetric = metricForSort(row, rankSort) !== null;
       return { row, rank: hasMetric ? ++rank : null };
     });
-  }, [visibleRows, activeSort]);
+  }, [visibleRows, activeSort, hasBenchmark]);
+
+  const isNativePreset = preset.modality !== 'text';
+  const rateHeaderLabel =
+    preset.modality === 'audio'
+      ? '(분당 기준)'
+      : preset.modality === 'image'
+        ? '(장당 기준)'
+        : preset.modality === 'video'
+          ? '(초당 기준)'
+          : '(입력 / 캐시 / 출력)';
 
   const tableLabels = {
     '--label-1': '"종합 점수"',
     '--label-2': '"성능 점수"',
     '--label-3': '"1회 비용"',
-    '--label-4': '"1M 단가"',
+    '--label-4': isNativePreset ? '"단위 단가"' : '"1M 단가"',
     '--label-5': '"상대 비용"',
     '--label-6': '"플랜"',
     '--label-7': '"비교"',
@@ -206,9 +227,9 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
         </div>
         <span
           className="tnum text-xs text-ink-variant"
-          title={`프리셋 ${preset.label} — 입력 ${preset.inputTokens.toLocaleString()}tok · 캐시 입력 ${preset.cachedInputTokens.toLocaleString()}tok · 출력 ${preset.outputTokens.toLocaleString()}tok`}
+          title={`프리셋 ${preset.label} — ${formatPresetScenario(preset)}`}
         >
-          기준 시나리오: 입력 {preset.inputTokens.toLocaleString()} / 캐시 {preset.cachedInputTokens.toLocaleString()} / 출력 {preset.outputTokens.toLocaleString()} tok
+          기준 시나리오: {formatPresetScenario(preset)}
         </span>
       </div>
 
@@ -324,9 +345,9 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 </th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">작업당 비용</th>
                 <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
-                  <div>1M 토큰 단가</div>
+                  <div>{isNativePreset ? '공식 단위 단가' : '1M 토큰 단가'}</div>
                   <div className="font-normal normal-case tracking-normal text-[10px] text-ink-variant">
-                    (입력 / 캐시 / 출력)
+                    {rateHeaderLabel}
                   </div>
                 </th>
                 <th className="px-4 py-3 ledger-label text-right min-w-[130px]">상대 비용</th>
@@ -339,8 +360,8 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                 const m = row.model;
                 const p = m.officialPricing;
                 const isPareto = hasBenchmark && (paretoMap.get(m.id) ?? false);
-                const hasOfficialRate =
-                  p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
+                const hasOfficialRate = hasAnyOfficialRate(m);
+                const nativeRateLabel = isNativePreset ? formatNativePricing(p) : null;
                 const relative =
                   baseCost !== null && row.cost !== null && baseCost > 0 ? row.cost / baseCost : null;
                 const barColorClass =
@@ -407,8 +428,14 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                               </span>
                             )}
                           </div>
-                          <div className="tnum text-xs font-normal text-ink-variant truncate">
-                            {m.provider} · {m.id}
+                          <div className="tnum text-xs font-normal text-ink-variant flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="truncate">{m.provider} · {m.id}</span>
+                            <span
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-[10px] py-0 px-1.5`}
+                              title={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
+                            >
+                              {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -467,7 +494,16 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
 
                     <td data-col={rateCol} className="px-4 py-3.5 text-right tnum text-xs text-carbon vr-num whitespace-nowrap">
                       {hasOfficialRate ? (
-                        `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.cachedInputPer1M)} / ${rateOrDash(p.outputPer1M)}`
+                        isNativePreset ? (
+                          <div className="inline-flex flex-col items-end">
+                            <span className="font-semibold text-carbon">{nativeRateLabel}</span>
+                            {p.nativePricing?.tierQualifier && (
+                              <span className="text-[10px] text-ink-variant">{p.nativePricing.tierQualifier}</span>
+                            )}
+                          </div>
+                        ) : (
+                          `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.cachedInputPer1M)} / ${rateOrDash(p.outputPer1M)}`
+                        )
                       ) : (
                         <span className="text-caution-ink font-medium" title="공식 단가 미확인">
                           미공개

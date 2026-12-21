@@ -19,17 +19,36 @@ import { z } from 'zod';
 import {
   BriefingsDatasetSchema,
   ModelsDatasetSchema,
+  NativePricingUnitSchema,
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
+  isFreeApiModelId,
+  normalizeProviderName,
   type Briefing,
   type Model,
   type Plan,
 } from '../shared/schema';
-import { verifyEvidenceQuote } from '../shared/evidence';
-import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
+import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
+import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
+import { filterOwnedModelsForUrl } from '../shared/ownership';
+import { expectedNativeUnitForModality } from '../shared/pricing';
+import {
+  buildCatalogProvenance,
+  buildFirstPartyDocProvenance,
+  formatProvenanceSummaryLine,
+  summarizePricingProvenance,
+  type CatalogSourceId,
+  type ProvenanceCounts,
+} from '../shared/provenance';
+import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
+import { GeminiClient, type GeminiJsonResult, type GeminiUsageSummary } from './gemini-client';
 
-export { normalizeEvidenceText, verifyEvidenceQuote } from '../shared/evidence';
+export {
+  createEvidenceQuoteVerifier,
+  normalizeEvidenceText,
+  verifyEvidenceQuote,
+} from '../shared/evidence';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -42,16 +61,17 @@ export interface SourceFailure {
 export interface PriceJump {
   modelId: string;
   field: 'inputPer1M' | 'outputPer1M' | 'cachedInputPer1M';
-  before: number;
-  after: number;
-  changePercent: number;
+  before: number | null;
+  after: number | null;
+  changePercent: number | null;
 }
 
 export interface PlanPriceJump {
   planId: string;
-  before: number;
-  after: number;
-  changePercent: number;
+  field?: 'monthlyPriceUsd' | 'annualMonthlyPriceUsd';
+  before: number | null;
+  after: number | null;
+  changePercent: number | null;
 }
 
 export interface SourceFingerprint {
@@ -87,6 +107,7 @@ export interface SyncReport {
   updatedModelIds: string[];
   updatedPlanIds: string[];
   tier2Notes: string[];
+  provenanceCounts?: ProvenanceCounts;
   priceConflictsCount?: number;
   priceConflicts?: PriceConflict[];
   geminiUsage?: GeminiUsageSummary;
@@ -104,6 +125,7 @@ export interface RunSyncOptions {
   geminiClient?: GeminiClient;
   rootDir?: string;
   timeoutMs?: number;
+  concurrency?: number;
 }
 
 /**
@@ -123,6 +145,9 @@ const ModelDocExtractionSchema = z.preprocess(
         inputPer1M: z.number().min(0).nullable(),
         cachedInputPer1M: z.number().min(0).nullable(),
         outputPer1M: z.number().min(0).nullable(),
+        nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
+        nativePricingRateUsd: z.number().min(0).nullable().optional(),
+        nativePricingTierQualifier: z.string().nullable().optional(),
         contextWindow: z.number().int().nullable(),
         maxOutputTokens: z.number().int().nullable(),
         isDeprecatedOrRetired: z.boolean(),
@@ -162,6 +187,11 @@ const SummaryEnrichmentSchema = z.object({
   highlights: z.array(z.string().min(2).max(40)).min(1).max(4),
 });
 
+const BatchSummaryEnrichmentRawSchema = z.union([
+  z.record(z.string(), z.unknown()),
+  z.array(z.unknown()),
+]);
+
 const FinalReviewSchema = z.object({
   approved: z.boolean(),
   issues: z.array(z.string()).default([]),
@@ -169,18 +199,6 @@ const FinalReviewSchema = z.object({
 
 export function hashNormalizedContent(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
-}
-
-function normalizeHtmlToText(html: string, maxLen = 60000): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
 }
 
 function normalizeLiteLlmProvider(raw: string): string | null {
@@ -219,6 +237,9 @@ interface LiteLlmEnrichment {
   cachedInputPer1M: number | null;
   batchDiscountPercent: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
   score: number;
 }
 
@@ -229,6 +250,9 @@ interface GenAiPricesEntry {
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
   longContextThreshold: number | null;
+  longContextInputPer1M: number | null;
+  longContextCachedInputPer1M: number | null;
+  longContextOutputPer1M: number | null;
 }
 
 const CODING_BENCHES = [
@@ -310,8 +334,10 @@ const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
   'meta ai': 'https://ai.meta.com',
   mistral: 'https://mistral.ai/pricing',
   mistralai: 'https://mistral.ai/pricing',
+  'mistral ai': 'https://mistral.ai/pricing',
   moonshotai: 'https://platform.moonshot.ai',
   moonshot: 'https://platform.moonshot.ai',
+  'moonshot ai': 'https://platform.moonshot.ai',
 };
 
 const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
@@ -397,7 +423,68 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-export function extractZipFiles(buf: Buffer, wanted: string[]): Record<string, string> {
+export const MAX_ZIP_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_ZIP_ENTRY_BYTES = 20 * 1024 * 1024;
+export const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+
+export interface ExtractZipOptions {
+  maxEntryBytes?: number;
+  maxTotalBytes?: number;
+}
+
+export async function readResponseBufferWithLimit(
+  response: Response,
+  maxBytes: number
+): Promise<Buffer> {
+  const contentLengthHeader = response.headers.get('content-length');
+  if (contentLengthHeader !== null && contentLengthHeader.trim() !== '') {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error(
+        `ZIP response Content-Length (${contentLength} bytes) exceeds limit of ${maxBytes} bytes`
+      );
+    }
+  }
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error(`ZIP response size exceeds limit of ${maxBytes} bytes`);
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  const ab = await response.arrayBuffer();
+  if (ab.byteLength > maxBytes) {
+    throw new Error(
+      `ZIP response size (${ab.byteLength} bytes) exceeds limit of ${maxBytes} bytes`
+    );
+  }
+  return Buffer.from(ab);
+}
+
+export function extractZipFiles(
+  buf: Buffer,
+  wanted: string[],
+  options: ExtractZipOptions = {}
+): Record<string, string> {
+  const maxEntryBytes = options.maxEntryBytes ?? MAX_ZIP_ENTRY_BYTES;
+  const maxTotalBytes = options.maxTotalBytes ?? MAX_ZIP_TOTAL_BYTES;
   const out: Record<string, string> = {};
   const wantedSet = new Set(wanted);
   let eocd = -1;
@@ -412,24 +499,95 @@ export function extractZipFiles(buf: Buffer, wanted: string[]): Record<string, s
   }
   const cdOffset = buf.readUInt32LE(eocd + 16);
   const cdCount = buf.readUInt16LE(eocd + 10);
+  if (cdOffset > eocd || cdOffset > buf.length) {
+    throw new Error(`ZIP central directory offset (${cdOffset}) is out of bounds`);
+  }
   let p = cdOffset;
+  let totalExtractedBytes = 0;
   for (let i = 0; i < cdCount; i++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) break;
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) {
+      throw new Error(`ZIP central directory entry ${i} is out of bounds or invalid`);
+    }
     const method = buf.readUInt16LE(p + 10);
     const compSize = buf.readUInt32LE(p + 20);
+    const uncompSize = buf.readUInt32LE(p + 24);
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
     const localOffset = buf.readUInt32LE(p + 42);
+    const nextOffset = p + 46 + nameLen + extraLen + commentLen;
+    if (nextOffset > buf.length) {
+      throw new Error(`ZIP central directory entry ${i} exceeds archive bounds`);
+    }
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
-    p += 46 + nameLen + extraLen + commentLen;
+    p = nextOffset;
     if (!wantedSet.has(name)) continue;
+
+    if (localOffset + 30 > buf.length) {
+      throw new Error(
+        `ZIP local file header offset (${localOffset}) for "${name}" is out of bounds`
+      );
+    }
+    if (buf.readUInt32LE(localOffset) !== 0x04034b50) {
+      throw new Error(
+        `ZIP local file header signature invalid for "${name}" at offset ${localOffset}`
+      );
+    }
     const lNameLen = buf.readUInt16LE(localOffset + 26);
     const lExtraLen = buf.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    if (dataStart > buf.length || compSize > buf.length - dataStart) {
+      throw new Error(`ZIP entry data range for "${name}" exceeds archive bounds`);
+    }
+
+    const remainingBytes = maxTotalBytes - totalExtractedBytes;
+    const entryLimit = Math.min(maxEntryBytes, remainingBytes);
+    if (uncompSize > maxEntryBytes) {
+      throw new Error(
+        `ZIP entry "${name}" uncompressed size (${uncompSize} bytes) exceeds per-entry limit of ${maxEntryBytes} bytes`
+      );
+    }
+    if (uncompSize > remainingBytes) {
+      throw new Error(
+        `ZIP entry "${name}" uncompressed size (${uncompSize} bytes) exceeds total extraction limit of ${maxTotalBytes} bytes`
+      );
+    }
+
     const comp = buf.subarray(dataStart, dataStart + compSize);
-    const raw = method === 8 ? inflateRawSync(comp) : method === 0 ? comp : null;
+    let raw: Buffer | null = null;
+    if (method === 8) {
+      try {
+        raw = inflateRawSync(comp, { maxOutputLength: Math.max(1, entryLimit) });
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | null)?.code;
+        if (code === 'ERR_BUFFER_TOO_LARGE' || err instanceof RangeError) {
+          throw new Error(
+            `ZIP entry "${name}" decompressed size exceeds limit of ${entryLimit} bytes`
+          );
+        }
+        throw err;
+      }
+      if (raw.length > entryLimit) {
+        throw new Error(
+          `ZIP entry "${name}" decompressed size (${raw.length} bytes) exceeds limit of ${entryLimit} bytes`
+        );
+      }
+    } else if (method === 0) {
+      if (comp.length > maxEntryBytes) {
+        throw new Error(
+          `ZIP entry "${name}" stored size (${comp.length} bytes) exceeds per-entry limit of ${maxEntryBytes} bytes`
+        );
+      }
+      if (comp.length > remainingBytes) {
+        throw new Error(
+          `ZIP entry "${name}" stored size (${comp.length} bytes) exceeds total extraction limit of ${maxTotalBytes} bytes`
+        );
+      }
+      raw = comp;
+    }
+
     if (raw) {
+      totalExtractedBytes += raw.length;
       out[name] = raw.toString('utf8');
     }
   }
@@ -642,7 +800,7 @@ async function runEpochBenchmarks(
   }
   let index: Map<string, EpochBenchmarkEntry>;
   try {
-    const buf = Buffer.from(await res.response.arrayBuffer());
+    const buf = await readResponseBufferWithLimit(res.response, MAX_ZIP_DOWNLOAD_BYTES);
     const extracted = extractZipFiles(buf, [
       'epoch_capabilities_index/eci_scores.csv',
       'epoch_capabilities_index/processed_data_for_eci.csv',
@@ -772,7 +930,8 @@ async function runStructuredPricingCatalogs(
   now: Date,
   nowIso: string,
   addedModelIds: string[],
-  updatedModelIds: string[]
+  updatedModelIds: string[],
+  verifiedModelIds: string[]
 ): Promise<StructuredCatalogResult> {
   const [mdRes, orRes, lmRes, vgRes, gpRes] = await Promise.all([
     fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
@@ -832,7 +991,7 @@ async function runStructuredPricingCatalogs(
           if (slugKey && !mdByKey.has(slugKey)) mdByKey.set(slugKey, entry);
         }
       }
-      notes.push(`models.dev 공식 스펙 수집 완료 (1차 제조사 항목 ${mdEntries.size}개)`);
+      notes.push(`models.dev 공개 카탈로그 수집 완료 (제조사 항목 ${mdEntries.size}개)`);
     } catch (err) {
       failures.push({
         source: 'tier1-modelsdev',
@@ -927,12 +1086,26 @@ async function runStructuredPricingCatalogs(
         const rawCache = pickNumber(raw, ['cache_read_input_token_cost']);
         const rawBatch = pickNumber(raw, ['input_cost_per_token_batches']);
         const rawAbove200k = pickNumber(raw, ['input_cost_per_token_above_200k_tokens']);
+        const rawOutAbove200k = pickNumber(raw, ['output_cost_per_token_above_200k_tokens']);
+        const rawCacheAbove200k = pickNumber(raw, ['cache_read_input_token_cost_above_200k_tokens']);
         let batchDiscountPercent: number | null = null;
         if (rawIn !== null && rawIn > 0 && rawBatch !== null && rawBatch > 0 && rawBatch < rawIn) {
           const pct = Math.round((1 - rawBatch / rawIn) * 100);
           if (pct >= 1 && pct <= 95) batchDiscountPercent = pct;
         }
         const longContextThreshold = rawAbove200k !== null && rawAbove200k > 0 ? 200_000 : null;
+        const longContextInputPer1M =
+          longContextThreshold !== null && rawAbove200k !== null && rawAbove200k >= 0
+            ? roundPrice(rawAbove200k * 1_000_000)
+            : null;
+        const longContextOutputPer1M =
+          longContextThreshold !== null && rawOutAbove200k !== null && rawOutAbove200k >= 0
+            ? roundPrice(rawOutAbove200k * 1_000_000)
+            : null;
+        const longContextCachedInputPer1M =
+          longContextThreshold !== null && rawCacheAbove200k !== null && rawCacheAbove200k >= 0
+            ? roundPrice(rawCacheAbove200k * 1_000_000)
+            : null;
         const canonicalId = `${prov}/${slug}`;
         const key = normalizeBenchmarkKey(slug);
         const directScore =
@@ -947,6 +1120,9 @@ async function runStructuredPricingCatalogs(
           cachedInputPer1M: rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null,
           batchDiscountPercent,
           longContextThreshold,
+          longContextInputPer1M,
+          longContextCachedInputPer1M,
+          longContextOutputPer1M,
           score: directScore,
         };
         const prevId = lmById.get(canonicalId);
@@ -1045,16 +1221,21 @@ async function runStructuredPricingCatalogs(
             const slug = String(raw.id ?? '').toLowerCase();
             if (!slug || !isOwnFamilyModelSlug(canonicalProv, slug) || isDerivativeModelSlug(slug)) continue;
             const prices = (raw.prices ?? {}) as Record<string, unknown>;
-            const readMtok = (v: unknown): { base: number | null; tierStart: number | null } => {
-              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return { base: v, tierStart: null };
-              if (v && typeof v === 'object') {
-                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown }> };
-                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
-                const startRaw = Array.isArray(obj.tiers) ? obj.tiers[0]?.start : null;
-                const tierStart = typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0 ? Math.round(startRaw) : null;
-                return { base, tierStart };
+            const readMtok = (v: unknown): { base: number | null; tierStart: number | null; tierPrice: number | null } => {
+              if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+                return { base: v, tierStart: null, tierPrice: null };
               }
-              return { base: null, tierStart: null };
+              if (v && typeof v === 'object') {
+                const obj = v as { base?: unknown; tiers?: Array<{ start?: unknown; price?: unknown }> };
+                const base = typeof obj.base === 'number' && Number.isFinite(obj.base) ? obj.base : null;
+                const firstTier = Array.isArray(obj.tiers) ? obj.tiers[0] : null;
+                const startRaw = firstTier?.start ?? null;
+                const priceRaw = firstTier?.price ?? null;
+                const tierStart = typeof startRaw === 'number' && Number.isFinite(startRaw) && startRaw > 0 ? Math.round(startRaw) : null;
+                const tierPrice = typeof priceRaw === 'number' && Number.isFinite(priceRaw) && priceRaw >= 0 ? roundPrice(priceRaw) : null;
+                return { base, tierStart, tierPrice };
+              }
+              return { base: null, tierStart: null, tierPrice: null };
             };
             const inp = readMtok(prices.input_mtok);
             const out = readMtok(prices.output_mtok);
@@ -1068,6 +1249,9 @@ async function runStructuredPricingCatalogs(
               outputPer1M: out.base !== null ? roundPrice(out.base) : null,
               cachedInputPer1M: cache.base !== null ? roundPrice(cache.base) : null,
               longContextThreshold: inp.tierStart,
+              longContextInputPer1M: inp.tierStart !== null ? inp.tierPrice : null,
+              longContextCachedInputPer1M: inp.tierStart !== null ? cache.tierPrice : null,
+              longContextOutputPer1M: inp.tierStart !== null ? out.tierPrice : null,
             };
             gpById.set(canonicalId, entry);
             if (key && !gpByKey.has(key)) gpByKey.set(key, entry);
@@ -1118,11 +1302,22 @@ async function runStructuredPricingCatalogs(
     return null;
   };
 
-  // 1) 기존 모델 누락 단가·컨텍스트·최대출력·배치할인·장문할증 보강 + 1차 공식 단가(models.dev) 변경 동기화
+  // 1) 기존 모델 누락 단가·컨텍스트·최대출력·배치할인·장문할증 보강 + 카탈로그 단가(models.dev) 변경 동기화
   let filledPricingCount = 0;
   let updatedPricingCount = 0;
   let enrichedMetaCount = 0;
   const priceConflicts: PriceConflict[] = [];
+  const matchesCatalogPrice = (
+    entry: { inputPer1M: number | null; outputPer1M: number | null } | null,
+    curIn: number,
+    curOut: number
+  ): boolean =>
+    entry !== null &&
+    entry.inputPer1M !== null &&
+    entry.outputPer1M !== null &&
+    Math.abs(curIn - entry.inputPer1M) <= 0.001 &&
+    Math.abs(curOut - entry.outputPer1M) <= 0.001;
+
   for (const model of models) {
     const mdHit = findEntry(mdEntries, mdByKey, model);
     const vgHit = findEntry(vgEntries, vgByKey, model);
@@ -1131,81 +1326,133 @@ async function runStructuredPricingCatalogs(
     const gpHit = findGeneric(gpById, gpByKey, model);
     if (!mdHit && !vgHit && !orHit && !lmHit && !gpHit) continue;
     let changed = false;
+    let verifiedByCatalog = false;
     const p = model.officialPricing;
+    const isFreeVariant = isFreeApiModelId(model.apiModelId);
 
     const mdHasPaid = mdHit !== null && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
 
-    if (p.inputPer1M === null || p.outputPer1M === null) {
-      if (mdHasPaid && orHasPaid && mdHit && orHit) {
-        const agreed =
-          isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
-          isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1);
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (p.cachedInputPer1M === null) {
-          p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit.cachedInputPer1M;
-        }
-        p.unitNote = agreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그(OpenRouter) 교차 검증 단가'
-          : 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (mdHasPaid && mdHit) {
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? null;
-        p.unitNote = 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (vgHasPaid && vgHit) {
-        p.inputPer1M = vgHit.inputPer1M;
-        p.outputPer1M = vgHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = vgHit.cachedInputPer1M;
-        p.unitNote = 'Vercel AI Gateway 카탈로그 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      } else if (orHasPaid && orHit) {
-        p.inputPer1M = orHit.inputPer1M;
-        p.outputPer1M = orHit.outputPer1M;
-        if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
-        p.unitNote = 'OpenRouter 0% 패스스루 카탈로그 동기화 단가';
-        changed = true;
-        filledPricingCount++;
-      }
-    } else if (mdHasPaid && mdHit && model.status === 'active' && model.modality === 'text') {
-      const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
-      const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
-      if (inputChanged || outputChanged) {
-        const agreed =
-          (orHasPaid && orHit !== null && isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1)) ||
-          (vgHasPaid && vgHit !== null && isWithinTolerance(mdHit.inputPer1M!, vgHit.inputPer1M!, 0.1) && isWithinTolerance(mdHit.outputPer1M!, vgHit.outputPer1M!, 0.1));
-        p.inputPer1M = mdHit.inputPer1M;
-        p.outputPer1M = mdHit.outputPer1M;
+    // :free 변형 모델 및 비텍스트 모델은 유료 토큰 카탈로그 단가를 덮어쓰지 않고 비가격 메타데이터만 보강한다
+    if (!isFreeVariant && model.modality === 'text') {
+      const agreeingMdSources = (): CatalogSourceId[] => {
+        const agreedSources: CatalogSourceId[] = ['models.dev'];
         if (
-          mdHit.cachedInputPer1M !== null &&
-          (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
+          mdHit &&
+          orHasPaid &&
+          orHit &&
+          isWithinTolerance(mdHit.inputPer1M!, orHit.inputPer1M!, 0.1) &&
+          isWithinTolerance(mdHit.outputPer1M!, orHit.outputPer1M!, 0.1)
         ) {
-          p.cachedInputPer1M = mdHit.cachedInputPer1M;
+          agreedSources.push('openrouter');
         }
-        p.unitNote = agreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
-          : 'models.dev 공식 스펙 동기화 단가';
-        changed = true;
-        updatedPricingCount++;
+        if (
+          mdHit &&
+          vgHasPaid &&
+          vgHit &&
+          isWithinTolerance(mdHit.inputPer1M!, vgHit.inputPer1M!, 0.1) &&
+          isWithinTolerance(mdHit.outputPer1M!, vgHit.outputPer1M!, 0.1)
+        ) {
+          agreedSources.push('vercel-ai-gateway');
+        }
+        return agreedSources;
+      };
+
+      if (p.inputPer1M === null || p.outputPer1M === null) {
+        if (mdHasPaid && mdHit) {
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (p.cachedInputPer1M === null) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+          }
+          const built = buildCatalogProvenance(agreeingMdSources(), nowIso);
+          p.unitNote = built.unitNote;
+          model.pricingProvenance = built.provenance;
+          changed = true;
+          filledPricingCount++;
+        } else if (vgHasPaid && vgHit) {
+          p.inputPer1M = vgHit.inputPer1M;
+          p.outputPer1M = vgHit.outputPer1M;
+          if (p.cachedInputPer1M === null) p.cachedInputPer1M = vgHit.cachedInputPer1M;
+          const built = buildCatalogProvenance(['vercel-ai-gateway'], nowIso);
+          p.unitNote = built.unitNote;
+          model.pricingProvenance = built.provenance;
+          changed = true;
+          filledPricingCount++;
+        } else if (orHasPaid && orHit) {
+          p.inputPer1M = orHit.inputPer1M;
+          p.outputPer1M = orHit.outputPer1M;
+          if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
+          const built = buildCatalogProvenance(['openrouter'], nowIso);
+          p.unitNote = built.unitNote;
+          model.pricingProvenance = built.provenance;
+          changed = true;
+          filledPricingCount++;
+        }
+      } else if (
+        mdHasPaid &&
+        mdHit &&
+        model.status === 'active' &&
+        model.modality === 'text' &&
+        model.pricingProvenance.tier !== 'first-party-doc'
+      ) {
+        const inputChanged = Math.abs(p.inputPer1M - mdHit.inputPer1M!) > 0.001;
+        const outputChanged = Math.abs(p.outputPer1M - mdHit.outputPer1M!) > 0.001;
+        if (inputChanged || outputChanged) {
+          p.inputPer1M = mdHit.inputPer1M;
+          p.outputPer1M = mdHit.outputPer1M;
+          if (
+            mdHit.cachedInputPer1M !== null &&
+            (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
+          ) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M;
+          }
+          const built = buildCatalogProvenance(agreeingMdSources(), nowIso);
+          p.unitNote = built.unitNote;
+          model.pricingProvenance = built.provenance;
+          changed = true;
+          updatedPricingCount++;
+        }
       } else if (p.cachedInputPer1M === null) {
-        const nextCache = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
+        const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
         if (nextCache !== null) {
           p.cachedInputPer1M = nextCache;
           changed = true;
+          updatedPricingCount++;
+        } else {
+          const mdMatches = matchesCatalogPrice(mdHit, p.inputPer1M, p.outputPer1M);
+          const vgMatches = matchesCatalogPrice(vgHit, p.inputPer1M, p.outputPer1M);
+          const orMatches = matchesCatalogPrice(orHit, p.inputPer1M, p.outputPer1M);
+          const agreed = (mdMatches && (orMatches || vgMatches)) || (orMatches && vgMatches);
+          if (mdMatches || vgMatches || orMatches) {
+            verifiedByCatalog = true;
+            if (model.status === 'caution' && agreed) {
+              model.status = 'active';
+              model.cautionReason = null;
+              changed = true;
+            }
+          }
         }
-      }
-    } else if (p.cachedInputPer1M === null) {
-      const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
-      if (nextCache !== null) {
-        p.cachedInputPer1M = nextCache;
-        changed = true;
+      } else {
+        const mdMatches = matchesCatalogPrice(mdHit, p.inputPer1M, p.outputPer1M);
+        const vgMatches = matchesCatalogPrice(vgHit, p.inputPer1M, p.outputPer1M);
+        const orMatches = matchesCatalogPrice(orHit, p.inputPer1M, p.outputPer1M);
+        if (mdMatches || vgMatches || orMatches) {
+          verifiedByCatalog = true;
+          if (model.status === 'caution' && vgHasPaid && orHasPaid && vgMatches && orMatches) {
+            model.status = 'active';
+            model.cautionReason = null;
+            changed = true;
+          }
+        }
+        if (p.cachedInputPer1M === null) {
+          const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
+          if (nextCache !== null) {
+            p.cachedInputPer1M = nextCache;
+            changed = true;
+          }
+        }
       }
     }
 
@@ -1239,9 +1486,29 @@ async function runStructuredPricingCatalogs(
       changed = true;
       enrichedMetaCount++;
     }
+    if (p.longContextThreshold !== null) {
+      const candidateLcIn = lmHit?.longContextInputPer1M ?? gpHit?.longContextInputPer1M ?? null;
+      const candidateLcCache = lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null;
+      const candidateLcOut = lmHit?.longContextOutputPer1M ?? gpHit?.longContextOutputPer1M ?? null;
+      if (p.longContextInputPer1M === null && candidateLcIn !== null) {
+        p.longContextInputPer1M = candidateLcIn;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextCachedInputPer1M === null && candidateLcCache !== null) {
+        p.longContextCachedInputPer1M = candidateLcCache;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextOutputPer1M === null && candidateLcOut !== null) {
+        p.longContextOutputPer1M = candidateLcOut;
+        changed = true;
+        enrichedMetaCount++;
+      }
+    }
 
     // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (미들급 최종 검수·판정 대상)
-    if (mdHasPaid && mdHit) {
+    if (!isFreeVariant && mdHasPaid && mdHit) {
       const alts: Array<[string, { inputPer1M: number | null; outputPer1M: number | null } | null]> = [
         ['litellm', lmHit],
         ['vercel-gateway', vgHit],
@@ -1265,10 +1532,13 @@ async function runStructuredPricingCatalogs(
     if (changed) {
       model.lastVerifiedAt = nowIso;
       if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
+    } else if (verifiedByCatalog) {
+      model.lastVerifiedAt = nowIso;
+      if (!verifiedModelIds.includes(model.id)) verifiedModelIds.push(model.id);
     }
   }
   notes.push(
-    `카탈로그 단가 보강 (${filledPricingCount}개) · 1차 공식 단가 갱신 (${updatedPricingCount}개) · 배치/장문 할증 보강 (${enrichedMetaCount}건)`
+    `카탈로그 단가 보강 (${filledPricingCount}개) · 카탈로그 단가 갱신 (${updatedPricingCount}개) · 배치/장문 할증 보강 (${enrichedMetaCount}건)`
   );
   if (priceConflicts.length > 0) {
     notes.push(`출처 간 15%+ 단가 충돌 감지 (${priceConflicts.length}개 모델)`);
@@ -1401,14 +1671,36 @@ async function runStructuredPricingCatalogs(
 
     const sourceUrl = officialSourceForProvider(canonicalProvider);
     if (!sourceUrl) continue;
+    const normalizedProvider = normalizeProviderName(canonicalProvider);
+    if (!normalizedProvider) continue;
 
-    const mdAgreed =
-      mdHit &&
-      (orHit || vgHit) &&
-      mdHit.inputPer1M !== null &&
-      mdHit.outputPer1M !== null &&
-      ((orHit && orHit.inputPer1M !== null && orHit.outputPer1M !== null && isWithinTolerance(mdHit.inputPer1M, orHit.inputPer1M, 0.1) && isWithinTolerance(mdHit.outputPer1M, orHit.outputPer1M, 0.1)) ||
-        (vgHit && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && isWithinTolerance(mdHit.inputPer1M, vgHit.inputPer1M, 0.1) && isWithinTolerance(mdHit.outputPer1M, vgHit.outputPer1M, 0.1)));
+    const catalogSources: CatalogSourceId[] = [];
+    if (mdHit === pricing && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null) {
+      catalogSources.push('models.dev');
+      if (
+        orHit &&
+        orHit.inputPer1M !== null &&
+        orHit.outputPer1M !== null &&
+        isWithinTolerance(mdHit.inputPer1M, orHit.inputPer1M, 0.1) &&
+        isWithinTolerance(mdHit.outputPer1M, orHit.outputPer1M, 0.1)
+      ) {
+        catalogSources.push('openrouter');
+      }
+      if (
+        vgHit &&
+        vgHit.inputPer1M !== null &&
+        vgHit.outputPer1M !== null &&
+        isWithinTolerance(mdHit.inputPer1M, vgHit.inputPer1M, 0.1) &&
+        isWithinTolerance(mdHit.outputPer1M, vgHit.outputPer1M, 0.1)
+      ) {
+        catalogSources.push('vercel-ai-gateway');
+      }
+    } else if (vgHit === pricing) {
+      catalogSources.push('vercel-ai-gateway');
+    } else {
+      catalogSources.push('openrouter');
+    }
+    const builtCatalog = buildCatalogProvenance(catalogSources, nowIso);
 
     const ctxWin = mdHit?.contextWindow ?? vgHit?.contextWindow ?? orHit?.contextWindow ?? null;
     const rawThreshold = lmHit?.longContextThreshold ?? gpHit?.longContextThreshold ?? null;
@@ -1418,7 +1710,7 @@ async function runStructuredPricingCatalogs(
       id: modelId,
       apiModelId: targetId,
       name: displayName,
-      provider: canonicalProvider,
+      provider: normalizedProvider,
       modality: 'text',
       status: 'active',
       performanceTier: inferTier(epochHit?.general ?? null, pricing.inputPer1M),
@@ -1441,15 +1733,22 @@ async function runStructuredPricingCatalogs(
         outputPer1M: pricing.outputPer1M,
         cachedInputPer1M: mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null,
         longContextThreshold,
+        longContextInputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextInputPer1M ?? gpHit?.longContextInputPer1M ?? null)
+            : null,
+        longContextCachedInputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null)
+            : null,
+        longContextOutputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextOutputPer1M ?? gpHit?.longContextOutputPer1M ?? null)
+            : null,
         batchDiscountPercent: lmHit?.batchDiscountPercent ?? null,
-        unitNote: mdAgreed
-          ? '1차 공식 스펙(models.dev) · 공개 카탈로그 교차 검증 단가'
-          : mdHit === pricing
-            ? 'models.dev 공식 스펙 동기화 단가'
-            : vgHit === pricing
-              ? 'Vercel AI Gateway 카탈로그 동기화 단가'
-              : 'OpenRouter 0% 패스스루 카탈로그 동기화 단가',
+        unitNote: builtCatalog.unitNote,
       },
+      pricingProvenance: builtCatalog.provenance,
       highlights: hasEpochEci
         ? [
             `Epoch ECI ${epochHit!.eci!.toFixed(1)}`,
@@ -1457,13 +1756,13 @@ async function runStructuredPricingCatalogs(
             ctxWin ? `${Math.round(ctxWin / 1000)}K Context` : 'API 카탈로그 등재',
           ]
         : [
-            '신규 공식 출시',
-            pricing.reasoning ? '추론 지원' : '1차 API 카탈로그 등재',
-            ctxWin ? `${Math.round(ctxWin / 1000)}K Context` : '공식 단가 확인',
+            '신규 모델 등재',
+            pricing.reasoning ? '추론 지원' : '공개 API 카탈로그 등재',
+            ctxWin ? `${Math.round(ctxWin / 1000)}K Context` : '카탈로그 단가 확인',
           ],
       summary: hasEpochEci
-        ? `${displayName}. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.`
-        : `${displayName}. 1차 공식 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).`,
+        ? `${displayName}. Epoch AI Benchmarking Hub 성능 데이터와 공개 API 카탈로그 단가가 함께 확보되어 자동 편입된 모델입니다.`
+        : `${displayName}. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).`,
       cautionReason: null,
       sourceUrls: epochHit ? [sourceUrl, EPOCH_SOURCE_URL] : [sourceUrl],
       lastVerifiedAt: nowIso,
@@ -1563,17 +1862,28 @@ async function runArtificialAnalysis(
       nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
     if (existing) {
       let changed = false;
-      if (input !== null && existing.officialPricing.inputPer1M === null) {
-        existing.officialPricing.inputPer1M = input;
-        changed = true;
-      }
-      if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
-        existing.officialPricing.cachedInputPer1M = cached;
-        changed = true;
-      }
-      if (output !== null && existing.officialPricing.outputPer1M === null) {
-        existing.officialPricing.outputPer1M = output;
-        changed = true;
+      if (!isFreeApiModelId(existing.apiModelId) && existing.modality === 'text') {
+        let filledPrice = false;
+        if (input !== null && existing.officialPricing.inputPer1M === null) {
+          existing.officialPricing.inputPer1M = input;
+          changed = true;
+          filledPrice = true;
+        }
+        if (cached !== null && existing.officialPricing.cachedInputPer1M === null) {
+          existing.officialPricing.cachedInputPer1M = cached;
+          changed = true;
+          filledPrice = true;
+        }
+        if (output !== null && existing.officialPricing.outputPer1M === null) {
+          existing.officialPricing.outputPer1M = output;
+          changed = true;
+          filledPrice = true;
+        }
+        if (filledPrice && existing.pricingProvenance.tier === 'static-seed') {
+          const builtAa = buildCatalogProvenance(['artificial-analysis'], nowIso);
+          existing.pricingProvenance = builtAa.provenance;
+          existing.officialPricing.unitNote = builtAa.unitNote;
+        }
       }
       if (benchGeneral !== null && existing.benchmarks.general === null) {
         existing.benchmarks.general = benchGeneral;
@@ -1598,11 +1908,14 @@ async function runArtificialAnalysis(
     } else if (major && (input !== null || output !== null)) {
       const slug = nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
       if (!slug || models.some((m) => m.id === slug)) continue;
+      const normalizedProvider = normalizeProviderName(providerRaw);
+      if (!normalizedProvider) continue;
+      const builtAa = buildCatalogProvenance(['artificial-analysis'], nowIso);
       const newModel: Model = {
         id: slug,
         apiModelId: nameRaw,
         name: nameRaw,
-        provider: providerRaw || 'unknown',
+        provider: normalizedProvider,
         modality: 'text',
         status: 'active',
         performanceTier: 'balanced',
@@ -1620,11 +1933,15 @@ async function runArtificialAnalysis(
           outputPer1M: output,
           cachedInputPer1M: cached,
           longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
           batchDiscountPercent: null,
-          unitNote: 'Artificial Analysis 공식 Data API 동기화 단가',
+          unitNote: builtAa.unitNote,
         },
-        highlights: ['공식 Data API 동기화'],
-        summary: `${providerRaw}의 ${nameRaw}. Artificial Analysis 공식 Data API에서 동기화되었습니다.`,
+        pricingProvenance: builtAa.provenance,
+        highlights: ['Data API 동기화'],
+        summary: `${normalizedProvider}의 ${nameRaw}. Artificial Analysis Data API에서 동기화되었습니다.`,
         cautionReason: null,
         sourceUrls: [AA_URL],
         lastVerifiedAt: nowIso,
@@ -1659,7 +1976,7 @@ async function fetchWithFingerprint(
   timeoutMs: number,
   nowIso: string
 ): Promise<
-  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint }
+  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint; fingerprintUpdated?: boolean }
   | { ok: false; failure: SourceFailure }
 > {
   const prev = fingerprints[url];
@@ -1671,27 +1988,34 @@ async function fetchWithFingerprint(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
+    let html: string;
     try {
       response = await fetchFn(url, { signal: controller.signal, headers });
+      if (response.status === 304) {
+        return { ok: true, changed: false, text: null };
+      }
+      if (!response.ok) {
+        return {
+          ok: false,
+          failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
+        };
+      }
+      html = await readBoundedResponseText(response, undefined, controller.signal);
     } finally {
       clearTimeout(timer);
     }
-    if (response.status === 304) {
-      return { ok: true, changed: false, text: null };
-    }
-    if (!response.ok) {
-      return {
-        ok: false,
-        failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
-      };
-    }
-    const html = await response.text();
+
     const text = normalizeHtmlToText(html, 60000);
     const contentHash = hashNormalizedContent(text);
     const etag = response.headers.get('etag');
     const lastModified = response.headers.get('last-modified');
     if (prev?.contentHash === contentHash) {
-      return { ok: true, changed: false, text: null };
+      let fingerprintUpdated = false;
+      if (prev.lastCheckedAt !== nowIso) {
+        fingerprints[url] = { ...prev, lastCheckedAt: nowIso };
+        fingerprintUpdated = true;
+      }
+      return { ok: true, changed: false, text: null, fingerprintUpdated };
     }
     return {
       ok: true,
@@ -1724,90 +2048,184 @@ async function runTier1Models(
   notes: string[],
   nowIso: string,
   updatedModelIds: string[],
+  verifiedModelIds: string[],
   fingerprints: SourceFingerprintMap,
-  geminiClient: GeminiClient | null
+  geminiClient: GeminiClient | null,
+  concurrency = DEFAULT_HTTP_CONCURRENCY
 ): Promise<boolean> {
   const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
-    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u))
-    .slice(0, 20);
+    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
-  for (const url of modelUrls) {
-    const res = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+  type Tier1TaskResult = {
+    url: string;
+    fetchRes: Awaited<ReturnType<typeof fetchWithFingerprint>>;
+    urlModels: Model[];
+    flFallbackError?: string;
+    parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionSchema>>;
+  };
+
+  const taskResults = await mapWithConcurrency<string, Tier1TaskResult>(
+    modelUrls,
+    concurrency,
+    async (url) => {
+      const fetchRes = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+      const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
+      if (!fetchRes.ok || !fetchRes.changed || !fetchRes.text || !fetchRes.pendingFingerprint || !geminiClient) {
+        return { url, fetchRes, urlModels };
+      }
+
+      const prompt = [
+        'You extract per-1M-token USD pricing facts from an official model pricing document.',
+        'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+        'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
+        'Target models for this document (use ONLY these exact modelId values):',
+        ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
+        `Document URL: ${url}`,
+        fetchRes.text.slice(0, 40000),
+      ].join('\n');
+
+      let flFallbackError: string | undefined;
+      let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionSchema);
+      if (!parsed.ok) {
+        flFallbackError = parsed.error;
+        parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
+      }
+      return { url, fetchRes, urlModels, flFallbackError, parsed };
+    }
+  );
+
+  for (const item of taskResults) {
+    const { url, fetchRes: res, urlModels, flFallbackError, parsed } = item;
     if (!res.ok) {
       failures.push(res.failure);
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
+      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (!res.changed) {
+        for (const m of models) {
+          if (m.status !== 'retired' && m.sourceUrls.includes(url)) {
+            m.lastVerifiedAt = nowIso;
+            if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
+          }
+        }
+      }
       skippedUnchanged++;
       continue;
     }
     const text = res.text;
     if (!geminiClient) {
-      fingerprints[url] = res.pendingFingerprint;
-      fingerprintChanged = true;
-      notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
+      // LLM 미설정 시 해시를 저장하지 않아 키 설정 후 다음 실행에서 자동 추출되도록 한다
+      notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 및 해시 저장 생략): ${url}`);
       continue;
     }
-    const urlModels = models.filter((m) => m.sourceUrls.includes(url));
-    const prompt = [
-      'You extract per-1M-token USD pricing facts from an official model pricing document.',
-      'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
-      'Target models for this document (use ONLY these exact modelId values):',
-      ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
-      `Document URL: ${url}`,
-      text.slice(0, 40000),
-    ].join('\n');
-
-    let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionSchema);
-    if (!parsed.ok) {
-      notes.push(`Tier1 FL 추출 실패 — 미들급 폴백 재시도: ${url} (${parsed.error})`);
-      parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
+    if (flFallbackError) {
+      notes.push(`Tier1 FL 추출 실패 — 미들급 폴백 재시도: ${url} (${flFallbackError})`);
     }
-    if (!parsed.ok) {
+    if (!parsed || !parsed.ok) {
       // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
-      failures.push({ source: 'tier1-llm', url, error: parsed.error });
+      failures.push({ source: 'tier1-llm', url, error: parsed ? parsed.error : 'LLM extraction missing' });
       continue;
     }
-    fingerprints[url] = res.pendingFingerprint;
-    fingerprintChanged = true;
 
+    const verifyQuote = createEvidenceQuoteVerifier(text);
     let anyVerified = false;
     for (const entry of parsed.data.results) {
-      if (!entry.evidenceQuote || !verifyEvidenceQuote(text, entry.evidenceQuote)) continue;
-      anyVerified = true;
       const entryKey = normalizeBenchmarkKey(entry.modelId);
-      const exactTarget = models.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
+      const exactTarget = urlModels.find((m) => m.id === entry.modelId || m.apiModelId === entry.modelId);
       const nameMatches = !exactTarget && entryKey
         ? urlModels.filter((m) => normalizeBenchmarkKey(m.name) === entryKey)
         : [];
       const target = exactTarget ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
-      if (!target) continue;
+      if (!target) {
+        notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
+        continue;
+      }
+      const expectedPrices: number[] = [];
+      if (entry.inputPer1M !== null && entry.inputPer1M !== target.officialPricing.inputPer1M) {
+        expectedPrices.push(entry.inputPer1M);
+      }
+      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== target.officialPricing.cachedInputPer1M) {
+        expectedPrices.push(entry.cachedInputPer1M);
+      }
+      if (entry.outputPer1M !== null && entry.outputPer1M !== target.officialPricing.outputPer1M) {
+        expectedPrices.push(entry.outputPer1M);
+      }
+      if (!entry.evidenceQuote || !verifyQuote(entry.evidenceQuote, expectedPrices)) continue;
+      anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
-      let priceChanged = false;
-      if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
-        p.inputPer1M = entry.inputPer1M;
-        changed = true;
-        priceChanged = true;
+      let confirmedExisting = false;
+      if (target.modality !== 'text') {
+        const expectedUnit = expectedNativeUnitForModality(target.modality);
+        if (
+          entry.nativePricingUnit === expectedUnit &&
+          entry.nativePricingRateUsd !== null &&
+          entry.nativePricingRateUsd !== undefined
+        ) {
+          const curNp = p.nativePricing ?? null;
+          const nextQualifier = entry.nativePricingTierQualifier?.trim() || curNp?.tierQualifier || null;
+          if (
+            !curNp ||
+            curNp.unit !== expectedUnit ||
+            curNp.rateUsd !== entry.nativePricingRateUsd ||
+            curNp.tierQualifier !== nextQualifier
+          ) {
+            p.nativePricing = {
+              unit: expectedUnit,
+              rateUsd: entry.nativePricingRateUsd,
+              tierQualifier: nextQualifier,
+              sourceUrl: isFirstPartyUrl(url) ? url : (curNp?.sourceUrl ?? null),
+            };
+            target.pricingProvenance = buildFirstPartyDocProvenance(url, nowIso);
+            p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+            changed = true;
+          } else {
+            confirmedExisting = true;
+          }
+        }
+      } else if (!isFreeApiModelId(target.apiModelId)) {
+        const hasVerifiedDocPrice =
+          entry.inputPer1M !== null ||
+          entry.cachedInputPer1M !== null ||
+          entry.outputPer1M !== null;
+        if (entry.inputPer1M !== null && entry.inputPer1M !== p.inputPer1M) {
+          p.inputPer1M = entry.inputPer1M;
+          changed = true;
+        }
+        if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
+          p.cachedInputPer1M = entry.cachedInputPer1M;
+          changed = true;
+
+        }
+        if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
+          p.outputPer1M = entry.outputPer1M;
+          changed = true;
+        }
+        // 1차 공식 문서 인용이 검증되면 기존 카탈로그 단가와 숫자가 같더라도 출처 티어를 first-party-doc로 승격한다
+        if (hasVerifiedDocPrice) {
+          target.pricingProvenance = buildFirstPartyDocProvenance(url, nowIso);
+          p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+          changed = true;
+        }
       }
-      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
-        p.cachedInputPer1M = entry.cachedInputPer1M;
-        changed = true;
-        priceChanged = true;
+      if (entry.contextWindow !== null) {
+        if (entry.contextWindow !== target.contextWindow) {
+          target.contextWindow = entry.contextWindow;
+          changed = true;
+        } else {
+          confirmedExisting = true;
+        }
       }
-      if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
-        p.outputPer1M = entry.outputPer1M;
-        changed = true;
-        priceChanged = true;
-      }
-      if (priceChanged) {
-        p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
-      }
-      if (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) {
-        target.contextWindow = entry.contextWindow;
+      if (
+        entry.maxOutputTokens !== null &&
+        Number.isInteger(entry.maxOutputTokens) &&
+        entry.maxOutputTokens > 0 &&
+        entry.maxOutputTokens !== target.maxOutputTokens
+      ) {
+        target.maxOutputTokens = entry.maxOutputTokens;
         changed = true;
       }
       if (entry.isDeprecatedOrRetired && target.status !== 'retired') {
@@ -1818,10 +2236,16 @@ async function runTier1Models(
       if (changed) {
         target.lastVerifiedAt = nowIso;
         if (!updatedModelIds.includes(target.id)) updatedModelIds.push(target.id);
+      } else if (confirmedExisting) {
+        target.lastVerifiedAt = nowIso;
+        if (!verifiedModelIds.includes(target.id)) verifiedModelIds.push(target.id);
       }
     }
-    if (parsed.data.results.length > 0 && !anyVerified) {
-      notes.push(`Tier1 근거 인용 미검증으로 폐기: ${url} (${parsed.model})`);
+    if (anyVerified) {
+      fingerprints[url] = res.pendingFingerprint;
+      fingerprintChanged = true;
+    } else {
+      notes.push(`Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})`);
     }
   }
   if (skippedUnchanged > 0) {
@@ -1842,29 +2266,48 @@ async function runTier2Plans(
   failures: SourceFailure[],
   notes: string[],
   nowIso: string,
+  verifiedPlanIds: string[],
   fingerprints: SourceFingerprintMap,
-  geminiClient: GeminiClient | null
-): Promise<{ extractions: Map<string, PlanExtractionWithId>; fingerprintChanged: boolean }> {
+  geminiClient: GeminiClient | null,
+  concurrency = DEFAULT_HTTP_CONCURRENCY
+): Promise<{
+  extractions: Map<string, PlanExtractionWithId>;
+  fingerprintChanged: boolean;
+  updatedFingerprints: SourceFingerprintMap;
+}> {
   const extractions = new Map<string, PlanExtractionWithId>();
   const docUrls = [...new Set(plans.flatMap((p) => p.sourceUrls))].filter(isFirstPartyUrl);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
+  const updatedFingerprints: SourceFingerprintMap = {};
+
+  const fetchResults = await mapWithConcurrency(docUrls, concurrency, async (url) => ({
+    url,
+    res: await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso),
+  }));
 
   const changedPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
-  for (const url of docUrls) {
-    const res = await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+  for (const { url, res } of fetchResults) {
     if (!res.ok) {
       failures.push(res.failure);
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
+      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (!res.changed) {
+        for (const plan of plans) {
+          if (plan.status !== 'retired' && plan.sourceUrls.includes(url)) {
+            plan.lastVerifiedAt = nowIso;
+            if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
+          }
+        }
+      }
       skippedUnchanged++;
       continue;
     }
     if (!geminiClient) {
-      fingerprints[url] = res.pendingFingerprint;
-      fingerprintChanged = true;
-      notes.push(`Tier2 문서 수집 OK (LLM 미설정 — 추출 생략): ${url}`);
+      // LLM 미설정 시 해시를 저장하지 않아 키 설정 후 다음 실행에서 자동 추출되도록 한다
+      notes.push(`Tier2 문서 수집 OK (LLM 미설정 — 추출 및 해시 저장 생략): ${url}`);
       continue;
     }
     changedPages.push({ url, text: res.text, pendingFingerprint: res.pendingFingerprint });
@@ -1873,10 +2316,18 @@ async function runTier2Plans(
     notes.push(`Tier2 변경 없음 스킵 (${skippedUnchanged}개 URL — AI 호출 0회)`);
   }
   if (!geminiClient || changedPages.length === 0) {
-    return { extractions, fingerprintChanged };
+    return { extractions, fingerprintChanged, updatedFingerprints };
   }
 
-  const pageMap = new Map(changedPages.map((p) => [p.url, p]));
+  const verifierByUrl = new Map<string, EvidenceQuoteVerifier>();
+  const getPageVerifier = (url: string, text: string) => {
+    let verifier = verifierByUrl.get(url);
+    if (!verifier) {
+      verifier = createEvidenceQuoteVerifier(text);
+      verifierByUrl.set(url, verifier);
+    }
+    return verifier;
+  };
   const plansByUrl = new Map<string, Plan[]>();
   for (const p of changedPages) {
     plansByUrl.set(
@@ -1884,47 +2335,59 @@ async function runTier2Plans(
       plans.filter((pl) => pl.sourceUrls.includes(p.url))
     );
   }
-  const buildBatchPrompt = (pages: Array<{ url: string; text: string }>) =>
-    [
-      'You extract per-plan subscription pricing facts from official provider pricing pages.',
+  const buildPlanPagePrompt = (
+    page: { url: string; text: string },
+    targetPlans: Plan[]
+  ) => {
+    const planList = targetPlans
+      .map(
+        (pl) =>
+          `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
+      )
+      .join('\n');
+    return [
+      'You extract per-plan subscription pricing facts from an official provider pricing page.',
       'Return ONLY JSON matching this shape:',
-      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated. Include a short verbatim evidenceQuote from THAT page for any non-null value.',
-      ...pages.map((p) => {
-        const targetPlans = plansByUrl.get(p.url) ?? [];
-        const planList = targetPlans
-          .map(
-            (pl) =>
-              `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
-          )
-          .join('\n');
-        return `--- URL: ${p.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${p.text.slice(0, 14000)}`;
-      }),
+      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"monthlyCreditAllowanceUsd":number|null,"overageCreditMultiplier":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated (never guess credit caps or multipliers). Include a short verbatim evidenceQuote from THAT page for any non-null value.',
+      `--- URL: ${page.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${page.text.slice(0, 14000)}`,
     ].join('\n\n');
+  };
 
-  const processBatch = (
+  const processPageResults = (
     results: z.infer<typeof BatchPlanDocExtractionSchema>['results'],
-    targetPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }>
-  ): Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> => {
-    const failedUrlSet = new Set<string>();
-    const seenUrls = new Set<string>();
-    const invalidUrls = new Set<string>();
+    page: { url: string; text: string; pendingFingerprint: SourceFingerprint },
+    targetPlans: Plan[]
+  ): boolean => {
+    let seen = false;
+    let hasInvalid = false;
+    let verifiedCount = 0;
 
     for (const item of results) {
-      const page = pageMap.get(item.url);
-      if (!page) continue;
-      const targetPlan = (plansByUrl.get(item.url) ?? []).find((pl) => pl.id === item.planId);
+      if (item.url !== page.url) continue;
+      const targetPlan = targetPlans.find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
-      seenUrls.add(item.url);
-      const quoteVerified = verifyEvidenceQuote(page.text, item.evidenceQuote);
+      seen = true;
+      const expectedValues = [
+        item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd
+          ? item.monthlyPriceUsd
+          : null,
+        item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
+          ? item.annualMonthlyPriceUsd
+          : null,
+      ];
+      const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
+      if (quoteVerified) verifiedCount++;
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
         item.quotaSummary !== null ||
+        (item.overagePolicy !== null && item.overagePolicy !== 'unknown') ||
+        item.monthlyCreditAllowanceUsd !== null ||
+        item.overageCreditMultiplier !== null ||
         item.isDeprecatedOrRetired;
       if (hasAnyValue && !quoteVerified) {
-        invalidUrls.add(item.url);
-        failedUrlSet.add(item.url);
+        hasInvalid = true;
       } else {
         extractions.set(item.planId, {
           url: item.url,
@@ -1933,48 +2396,94 @@ async function runTier2Plans(
           annualMonthlyPriceUsd: item.annualMonthlyPriceUsd,
           quotaSummary: item.quotaSummary,
           overagePolicy: item.overagePolicy,
+          monthlyCreditAllowanceUsd: item.monthlyCreditAllowanceUsd,
+          overageCreditMultiplier: item.overageCreditMultiplier,
           isDeprecatedOrRetired: item.isDeprecatedOrRetired,
           evidenceQuote: item.evidenceQuote,
         });
       }
     }
-    for (const page of targetPages) {
-      if (!seenUrls.has(page.url)) {
-        failedUrlSet.add(page.url);
-      } else if (!invalidUrls.has(page.url)) {
+    if (seen && !hasInvalid) {
+      if (verifiedCount > 0) {
         fingerprints[page.url] = page.pendingFingerprint;
+        updatedFingerprints[page.url] = page.pendingFingerprint;
         fingerprintChanged = true;
       }
+      return true;
     }
-    return targetPages.filter((p) => failedUrlSet.has(p.url));
+    return false;
   };
 
-  const flRes = await geminiClient.generateJson('fl', buildBatchPrompt(changedPages), BatchPlanDocExtractionSchema);
-  let retryPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
-  if (!flRes.ok) {
-    notes.push(`Tier2 FL 묶음 추출 실패 — 미들급 폴백 재시도 (${flRes.error})`);
-    retryPages = changedPages;
-  } else {
-    retryPages = processBatch(flRes.data.results, changedPages);
-  }
-
-  if (retryPages.length > 0) {
-    const midRes = await geminiClient.generateJson('mid', buildBatchPrompt(retryPages), BatchPlanDocExtractionSchema);
-    if (!midRes.ok) {
-      // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
-      failures.push({
-        source: 'tier2-llm',
-        url: retryPages.map((p) => p.url).join(','),
-        error: midRes.error,
-      });
+  for (const page of changedPages) {
+    const targetPlans = plansByUrl.get(page.url) ?? [];
+    const prompt = buildPlanPagePrompt(page, targetPlans);
+    const flRes = await geminiClient.generateJson('fl', prompt, BatchPlanDocExtractionSchema);
+    let needsMidRetry = false;
+    if (!flRes.ok) {
+      notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flRes.error})`);
+      needsMidRetry = true;
     } else {
-      const stillFailed = processBatch(midRes.data.results, retryPages);
-      for (const f of stillFailed) {
-        notes.push(`Tier2 근거 인용 미검증으로 폐기: ${f.url}`);
+      needsMidRetry = !processPageResults(flRes.data.results, page, targetPlans);
+    }
+
+    if (needsMidRetry) {
+      const midRes = await geminiClient.generateJson('mid', prompt, BatchPlanDocExtractionSchema);
+      if (!midRes.ok) {
+        // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
+        failures.push({
+          source: 'tier2-llm',
+          url: page.url,
+          error: midRes.error,
+        });
+      } else if (!processPageResults(midRes.data.results, page, targetPlans)) {
+        notes.push(`Tier2 근거 인용 미검증으로 폐기: ${page.url}`);
       }
     }
   }
-  return { extractions, fingerprintChanged };
+  return { extractions, fingerprintChanged, updatedFingerprints };
+}
+
+function extractSummaryEntriesByModelId(raw: unknown, targets: Model[]): Map<string, unknown> {
+  const entries = new Map<string, unknown>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item === 'object' && typeof (item as { modelId?: unknown }).modelId === 'string') {
+        entries.set((item as { modelId: string }).modelId, item);
+      }
+    }
+    return entries;
+  }
+  if (!raw || typeof raw !== 'object') {
+    return entries;
+  }
+  const obj = raw as Record<string, unknown>;
+  if (Array.isArray(obj.results)) {
+    for (const item of obj.results) {
+      if (item && typeof item === 'object' && typeof (item as { modelId?: unknown }).modelId === 'string') {
+        entries.set((item as { modelId: string }).modelId, item);
+      }
+    }
+    return entries;
+  }
+  if (
+    targets.length === 1 &&
+    'summary' in obj &&
+    'highlights' in obj &&
+    !(targets[0].id in obj)
+  ) {
+    entries.set(targets[0].id, obj);
+    return entries;
+  }
+  if (obj.summaries && typeof obj.summaries === 'object' && !Array.isArray(obj.summaries)) {
+    for (const [k, v] of Object.entries(obj.summaries as Record<string, unknown>)) {
+      entries.set(k, v);
+    }
+    return entries;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    entries.set(k, v);
+  }
+  return entries;
 }
 
 async function runSummaryEnrichment(
@@ -1995,32 +2504,44 @@ async function runSummaryEnrichment(
     .slice(0, 10);
   if (targets.length === 0) return;
 
-  let enriched = 0;
-  for (const model of targets) {
+  const payload = targets.map((model) => {
     const key = normalizeBenchmarkKey(model.name);
     const desc = descriptions.get(model.apiModelId.toLowerCase()) ?? descriptions.get(key) ?? null;
-    const prompt = [
-      'Write a concise factual Korean summary (1-2 sentences) and up to 3 short Korean highlight tags for this AI model.',
-      'Return ONLY JSON: {"summary":"...","highlights":["...","...","..."]}',
-      'Use ONLY the verified facts below. Never invent benchmark scores, prices, or features.',
-      JSON.stringify({
-        name: model.name,
-        provider: model.provider,
-        modality: model.modality,
-        isReasoning: model.isReasoning,
-        contextWindow: model.contextWindow,
-        maxOutputTokens: model.maxOutputTokens,
-        officialPricing: model.officialPricing,
-        benchmarks: model.benchmarks,
-        vendorDescription: desc,
-      }),
-    ].join('\n');
+    return {
+      modelId: model.id,
+      name: model.name,
+      provider: model.provider,
+      modality: model.modality,
+      isReasoning: model.isReasoning,
+      contextWindow: model.contextWindow,
+      maxOutputTokens: model.maxOutputTokens,
+      officialPricing: model.officialPricing,
+      benchmarks: model.benchmarks,
+      vendorDescription: desc,
+    };
+  });
 
-    const res = await geminiClient.generateJson('fl', prompt, SummaryEnrichmentSchema);
-    if (!res.ok) continue;
-    model.summary = res.data.summary.trim();
-    if (res.data.highlights.length > 0) {
-      model.highlights = res.data.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 4);
+  const prompt = [
+    'Write a concise factual Korean summary (1-2 sentences) and up to 3 short Korean highlight tags for each AI model below.',
+    'Return ONLY a JSON object keyed by each exact modelId: {"<modelId>":{"summary":"...","highlights":["...","...","..."]}}',
+    'Use ONLY the verified facts below. Never invent benchmark scores, prices, or features.',
+    JSON.stringify(payload),
+  ].join('\n');
+
+  const res = await geminiClient.generateJson('fl', prompt, BatchSummaryEnrichmentRawSchema);
+  if (!res.ok) return;
+
+  const entriesByModelId = extractSummaryEntriesByModelId(res.data, targets);
+  let enriched = 0;
+  for (const model of targets) {
+    const rawEntry = entriesByModelId.get(model.id);
+    if (!rawEntry) continue;
+    const validated = SummaryEnrichmentSchema.safeParse(rawEntry);
+    if (!validated.success) continue;
+    model.summary = validated.data.summary.trim();
+    const cleanedHighlights = validated.data.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 4);
+    if (cleanedHighlights.length > 0) {
+      model.highlights = cleanedHighlights;
     }
     model.lastVerifiedAt = nowIso;
     if (!enrichedSummaryModelIds.includes(model.id)) {
@@ -2041,7 +2562,7 @@ function slugifyBriefingId(raw: string): string {
     .slice(0, 60);
 }
 
-function generateModelBriefings(
+export function generateModelBriefings(
   beforeModels: Model[],
   afterModels: Model[],
   addedModelIds: string[],
@@ -2069,7 +2590,7 @@ function generateModelBriefings(
       type: 'new-model',
       severity: 'info',
       title: `${model.name} 카탈로그 신규 편입`,
-      summary: `${model.provider}의 ${model.name} 모델이 1차 공식 카탈로그 동기화를 통해 신규 편입되었습니다.`,
+      summary: `${model.provider}의 ${model.name} 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.`,
       relatedPlanIds: [],
       relatedModelIds: [model.id],
       metricsDelta: {
@@ -2090,22 +2611,25 @@ function generateModelBriefings(
     const aIn = model.officialPricing.inputPer1M;
     const bOut = prev.officialPricing.outputPer1M;
     const aOut = model.officialPricing.outputPer1M;
-    if (bIn === null || aIn === null || bOut === null || aOut === null || bIn === 0 || bOut === 0) continue;
-    const inPct = Math.abs(((aIn - bIn) / bIn) * 100);
-    const outPct = Math.abs(((aOut - bOut) / bOut) * 100);
+    if (bIn === null || aIn === null || bOut === null || aOut === null) continue;
+    if (bIn === aIn && bOut === aOut) continue;
+    const inPct = bIn === 0 ? (aIn > 0 ? 100 : 0) : Math.abs(((aIn - bIn) / bIn) * 100);
+    const outPct = bOut === 0 ? (aOut > 0 ? 100 : 0) : Math.abs(((aOut - bOut) / bOut) * 100);
     if (inPct < 10 && outPct < 10) continue;
     const bId = `brief-${nowDate}-price-${slugifyBriefingId(model.id)}`;
     if (existingIds.has(bId)) continue;
     existingIds.add(bId);
-    const isDrop = aIn <= bIn && aOut <= bOut;
+    const isDrop = aIn <= bIn && aOut <= bOut && (aIn < bIn || aOut < bOut);
+    const isIncrease = aIn >= bIn && aOut >= bOut && (aIn > bIn || aOut > bOut);
+    const actionLabel = isDrop ? '인하' : isIncrease ? '인상' : '변동';
     out.push({
       id: bId,
       date: nowDate,
       detectedAt: nowIso,
-      type: 'price-drop',
+      type: isDrop ? 'price-drop' : 'price-increase',
       severity: isDrop ? 'signal' : 'caution',
-      title: `${model.name} 공식 API 단가 ${isDrop ? '인하' : '변동'} 감지`,
-      summary: `1차 공식 스펙 동기화에서 ${model.name}의 입력/출력 1M 단가 변동이 감지되었습니다.`,
+      title: `${model.name} API 단가 ${actionLabel} 감지`,
+      summary: `카탈로그/문서 동기화에서 ${model.name}의 입력/출력 1M 단가 ${actionLabel}이 감지되었습니다.`,
       relatedPlanIds: [],
       relatedModelIds: [model.id],
       metricsDelta: {
@@ -2136,7 +2660,13 @@ async function runMidTierFinalReview(
   geminiClient: GeminiClient | null,
   notes: string[]
 ): Promise<{ approved: boolean; issues: string[] }> {
-  if (!geminiClient) return { approved: true, issues: [] };
+  if (!geminiClient) {
+    notes.push('미들급 최종 검수 불가 (GEMINI_API_KEY 미설정 — fail-closed 수동 검토 전환)');
+    return {
+      approved: false,
+      issues: ['GEMINI_API_KEY 미설정으로 최종 QA 검수를 수행할 수 없음'],
+    };
+  }
   const beforeModelMap = new Map(params.beforeModels.map((m) => [m.id, m]));
   const beforePlanMap = new Map(params.beforePlans.map((p) => [p.id, p]));
   const diffPayload = {
@@ -2208,8 +2738,11 @@ async function runMidTierFinalReview(
 
   const res = await geminiClient.generateJson('mid', prompt, FinalReviewSchema);
   if (!res.ok) {
-    notes.push(`미들급 최종 검수 생략 (${res.error})`);
-    return { approved: true, issues: [] };
+    notes.push(`미들급 최종 검수 실패 — fail-closed 수동 검토 전환 (${res.error})`);
+    return {
+      approved: false,
+      issues: [`최종 QA 호출/스키마 실패: ${res.error}`],
+    };
   }
   notes.push(`미들급 최종 검수 완료 (${res.model}: ${res.data.approved ? '통과' : `보류 ${res.data.issues.length}건`})`);
   return res.data;
@@ -2265,6 +2798,26 @@ function loadDatasets(rootDir: string) {
   return { plans, models, briefings };
 }
 
+function evaluatePriceTransition(
+  before: number | null,
+  after: number | null
+): { isJump: boolean; changePercent: number | null } {
+  if (before === after) return { isJump: false, changePercent: null };
+  const beforePos = before !== null && before > 0;
+  const afterPos = after !== null && after > 0;
+  if (!beforePos && afterPos) {
+    return { isJump: true, changePercent: null };
+  }
+  if (beforePos && !afterPos) {
+    return { isJump: true, changePercent: 100 };
+  }
+  if (beforePos && afterPos) {
+    const changePercent = Math.abs(((after - before) / before) * 100);
+    return { isJump: changePercent >= 50, changePercent };
+  }
+  return { isJump: false, changePercent: null };
+}
+
 export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
   const beforeMap = new Map(before.map((m) => [m.id, m]));
   const jumps: PriceJump[] = [];
@@ -2275,10 +2828,15 @@ export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
     for (const field of fields) {
       const b = prev.officialPricing[field];
       const a = model.officialPricing[field];
-      if (b === null || a === null || b === 0) continue;
-      const changePercent = Math.abs(((a - b) / b) * 100);
-      if (changePercent >= 50) {
-        jumps.push({ modelId: model.id, field, before: b, after: a, changePercent });
+      const transition = evaluatePriceTransition(b, a);
+      if (transition.isJump) {
+        jumps.push({
+          modelId: model.id,
+          field,
+          before: b,
+          after: a,
+          changePercent: transition.changePercent,
+        });
       }
     }
   }
@@ -2291,12 +2849,20 @@ export function detectPlanPriceJumps(before: Plan[], after: Plan[]): PlanPriceJu
   for (const plan of after) {
     const prev = beforeMap.get(plan.id);
     if (!prev) continue;
-    const b = prev.monthlyPriceUsd;
-    const a = plan.monthlyPriceUsd;
-    if (b === 0) continue;
-    const changePercent = Math.abs(((a - b) / b) * 100);
-    if (changePercent >= 50) {
-      jumps.push({ planId: plan.id, before: b, after: a, changePercent });
+    const fields = ['monthlyPriceUsd', 'annualMonthlyPriceUsd'] as const;
+    for (const field of fields) {
+      const b = prev[field];
+      const a = plan[field];
+      const transition = evaluatePriceTransition(b, a);
+      if (transition.isJump) {
+        jumps.push({
+          planId: plan.id,
+          field,
+          before: b,
+          after: a,
+          changePercent: transition.changePercent,
+        });
+      }
     }
   }
   return jumps;
@@ -2314,21 +2880,39 @@ export function evaluateReviewGate(params: {
   planPriceJumps: PlanPriceJump[];
   quotaChanges: string[];
   retiredTransitions: string[];
+  priceConflicts?: PriceConflict[];
   changedCount: number;
   totalCount: number;
 }): { requiresReview: boolean; reasons: string[] } {
   const reasons: string[] = [];
+  const formatChangePct = (pct: number | null) =>
+    pct === null ? '기준값 0/미설정' : `${pct.toFixed(1)}%`;
   if (params.priceJumps.length > 0) {
     reasons.push(
       `모델 가격 50% 이상 급변 ${params.priceJumps.length}건: ${params.priceJumps
-        .map((j) => `${j.modelId}.${j.field} ${j.before}→${j.after} (${j.changePercent.toFixed(1)}%)`)
+        .map((j) => `${j.modelId}.${j.field} ${j.before}→${j.after} (${formatChangePct(j.changePercent)})`)
         .join(', ')}`
     );
   }
   if (params.planPriceJumps.length > 0) {
     reasons.push(
       `구독료 50% 이상 급변 ${params.planPriceJumps.length}건: ${params.planPriceJumps
-        .map((j) => `${j.planId} ${j.before}→${j.after} (${j.changePercent.toFixed(1)}%)`)
+        .map(
+          (j) =>
+            `${j.planId}${j.field ? `.${j.field}` : ''} ${j.before}→${j.after} (${formatChangePct(j.changePercent)})`
+        )
+        .join(', ')}`
+    );
+  }
+  const priceConflicts = params.priceConflicts ?? [];
+  if (priceConflicts.length > 0) {
+    reasons.push(
+      `교차 출처 가격 충돌(>=15%) ${priceConflicts.length}건: ${priceConflicts
+        .slice(0, 5)
+        .map(
+          (c) =>
+            `${c.modelId} (models.dev $${c.modelsDevPrice.inputPer1M}/$${c.modelsDevPrice.outputPer1M} vs ${c.altSource} $${c.altPrice.inputPer1M}/$${c.altPrice.outputPer1M})`
+        )
         .join(', ')}`
     );
   }
@@ -2356,6 +2940,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const offline = options.offline ?? false;
   const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
   const timeoutMs = options.timeoutMs ?? 15000;
+  const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
   const now = options.now ?? new Date();
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
   const rootDir = options.rootDir ?? process.cwd();
@@ -2373,8 +2958,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const tier2Notes: string[] = [];
   const addedModelIds: string[] = [];
   const updatedModelIds: string[] = [];
+  const verifiedModelIds: string[] = [];
   const enrichedSummaryModelIds: string[] = [];
   const updatedPlanIds: string[] = [];
+  const verifiedPlanIds: string[] = [];
   const quotaChanges: string[] = [];
   const newBriefings: Briefing[] = [];
   const existingBriefingIds = new Set(briefings.map((b) => b.id));
@@ -2390,70 +2977,91 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   if (offline) {
     tier2Notes.push('오프라인 모드: 네트워크 소스를 모두 건너뜁니다.');
   } else {
-    // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
-    await runArtificialAnalysis(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      addedModelIds,
-      updatedModelIds
-    );
+    // ---------- Tier 2 (독립 스테이지)와 모델 스테이지 병렬 실행 ----------
+    const t2Failures: SourceFailure[] = [];
+    const t2Notes: string[] = [];
+    const t2FingerprintsSnapshot: SourceFingerprintMap = JSON.parse(JSON.stringify(fingerprints));
 
-    // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
-    const epochIndex = await runEpochBenchmarks(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      updatedModelIds
-    );
-
-    // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
-    const catalogRes = await runStructuredPricingCatalogs(
-      models,
-      epochIndex,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      now,
-      nowIso,
-      addedModelIds,
-      updatedModelIds
-    );
-    priceConflicts = catalogRes.priceConflicts;
-
-    // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
-    const t1Changed = await runTier1Models(
-      models,
-      fetchFn,
-      timeoutMs,
-      failures,
-      tier2Notes,
-      nowIso,
-      updatedModelIds,
-      fingerprints,
-      geminiClient
-    );
-    fingerprintChanged = fingerprintChanged || t1Changed;
-
-    // ---------- Tier 2: 구독 요금제 공식 문서 (해시 변경분 묶음 FL 추출, 실패 시 미들급 폴백) ----------
-    const t2Res = await runTier2Plans(
+    const tier2Promise = runTier2Plans(
       plans,
       fetchFn,
       timeoutMs,
-      failures,
-      tier2Notes,
+      t2Failures,
+      t2Notes,
       nowIso,
-      fingerprints,
-      geminiClient
+      verifiedPlanIds,
+      t2FingerprintsSnapshot,
+      geminiClient,
+      concurrency
     );
-    fingerprintChanged = fingerprintChanged || t2Res.fingerprintChanged;
+
+    const modelStagesPromise = (async () => {
+      // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
+      await runArtificialAnalysis(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        addedModelIds,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
+      const epochIndex = await runEpochBenchmarks(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
+      const catalogRes = await runStructuredPricingCatalogs(
+        models,
+        epochIndex,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        now,
+        nowIso,
+        addedModelIds,
+        updatedModelIds,
+        verifiedModelIds
+      );
+
+      // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
+      const t1Changed = await runTier1Models(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        updatedModelIds,
+        verifiedModelIds,
+        fingerprints,
+        geminiClient,
+        concurrency
+      );
+
+      return { catalogRes, t1Changed };
+    })();
+
+    const [{ catalogRes, t1Changed }, t2Res] = await Promise.all([
+      modelStagesPromise,
+      tier2Promise,
+    ]);
+    priceConflicts = catalogRes.priceConflicts;
+    fingerprintChanged = fingerprintChanged || t1Changed || t2Res.fingerprintChanged;
+    failures.push(...t2Failures);
+    tier2Notes.push(...t2Notes);
+    Object.assign(fingerprints, t2Res.updatedFingerprints);
+
     const extractions = t2Res.extractions;
     for (const [planId, extraction] of extractions) {
       const plan = plans.find((p) => p.id === planId && p.sourceUrls.includes(extraction.url));
@@ -2492,36 +3100,84 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         continue;
       }
 
-      if (extraction.monthlyPriceUsd === null && extraction.annualMonthlyPriceUsd === null && extraction.quotaSummary === null) {
+      if (
+        extraction.monthlyPriceUsd === null &&
+        extraction.annualMonthlyPriceUsd === null &&
+        extraction.quotaSummary === null &&
+        (extraction.overagePolicy === null || extraction.overagePolicy === 'unknown') &&
+        extraction.monthlyCreditAllowanceUsd === null &&
+        extraction.overageCreditMultiplier === null
+      ) {
         continue;
       }
 
       const before = plan.monthlyPriceUsd;
       const beforeAnnual = plan.annualMonthlyPriceUsd;
       const beforeQuota = plan.quotaSummary;
+      const beforeOveragePolicy = plan.overagePolicy;
+      const beforeCredit = plan.monthlyCreditAllowanceUsd;
+      const beforeOverageMult = plan.overageCreditMultiplier;
       let planChanged = false;
+      let confirmedCurrentValue = false;
 
-      if (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) {
-        if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
-          tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+      if (extraction.monthlyPriceUsd !== null) {
+        if (extraction.monthlyPriceUsd !== before) {
+          if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
+            tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+          } else {
+            plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
+            planChanged = true;
+          }
         } else {
-          plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
-          planChanged = true;
+          confirmedCurrentValue = true;
         }
       }
-      if (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) {
-        plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
+      if (extraction.annualMonthlyPriceUsd !== null) {
+        if (extraction.annualMonthlyPriceUsd !== beforeAnnual) {
+          plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
+          planChanged = true;
+        } else {
+          confirmedCurrentValue = true;
+        }
+      }
+      if (extraction.quotaSummary !== null) {
+        if (extraction.quotaSummary !== beforeQuota) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+          }
+          plan.quotaSummary = extraction.quotaSummary;
+          planChanged = true;
+        } else {
+          confirmedCurrentValue = true;
+        }
+      }
+      if (
+        extraction.overagePolicy !== null &&
+        extraction.overagePolicy !== 'unknown' &&
+        extraction.overagePolicy !== beforeOveragePolicy
+      ) {
+        plan.overagePolicy = extraction.overagePolicy;
         planChanged = true;
       }
-      if (extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota) {
+      if (extraction.monthlyCreditAllowanceUsd !== null && extraction.monthlyCreditAllowanceUsd !== beforeCredit) {
         if (plan.quotaType === 'undisclosed') {
-          plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+          plan.quotaType = 'credits';
         }
-        plan.quotaSummary = extraction.quotaSummary;
+        plan.monthlyCreditAllowanceUsd = extraction.monthlyCreditAllowanceUsd;
+        planChanged = true;
+      }
+      if (extraction.overageCreditMultiplier !== null && extraction.overageCreditMultiplier !== beforeOverageMult) {
+        plan.overageCreditMultiplier = extraction.overageCreditMultiplier;
         planChanged = true;
       }
 
-      if (!planChanged) continue;
+      if (!planChanged) {
+        if (confirmedCurrentValue) {
+          plan.lastVerifiedAt = nowIso;
+          if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
+        }
+        continue;
+      }
       plan.lastVerifiedAt = nowIso;
       if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
       const priceChanged = before !== plan.monthlyPriceUsd;
@@ -2593,11 +3249,12 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     planPriceJumps,
     quotaChanges,
     retiredTransitions,
+    priceConflicts,
     changedCount: changedTotal,
     totalCount,
   });
 
-  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0) && geminiClient) {
+  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0)) {
     const midReview = await runMidTierFinalReview(
       {
         beforeModels,
@@ -2621,6 +3278,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     }
   }
 
+  const provenanceCounts = summarizePricingProvenance(models);
+  tier2Notes.push(formatProvenanceSummaryLine(provenanceCounts));
+
   const report: SyncReport = {
     dryRun,
     ranAt: nowIso,
@@ -2637,6 +3297,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     updatedModelIds,
     updatedPlanIds,
     tier2Notes,
+    provenanceCounts,
     priceConflictsCount: priceConflicts.length,
     ...(priceConflicts.length > 0 ? { priceConflicts: priceConflicts.slice(0, 10) } : {}),
     ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
@@ -2648,10 +3309,15 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   BriefingsDatasetSchema.parse(finalBriefings);
   if (!dryRun) {
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
-    if (updatedPlanIds.length > 0) {
+    if (updatedPlanIds.length > 0 || verifiedPlanIds.length > 0) {
       writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
     }
-    if (addedModelIds.length > 0 || updatedModelIds.length > 0 || enrichedSummaryModelIds.length > 0) {
+    if (
+      addedModelIds.length > 0 ||
+      updatedModelIds.length > 0 ||
+      enrichedSummaryModelIds.length > 0 ||
+      verifiedModelIds.length > 0
+    ) {
       writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
     }
     if (newBriefings.length > 0) {

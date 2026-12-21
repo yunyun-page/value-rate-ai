@@ -1,13 +1,20 @@
 import type {
   BriefingType,
+  Model,
   ModelModality,
+  NativePricingUnit,
+  OfficialPricing,
   OveragePolicy,
   Plan,
   PlanCategory,
   PriceTier,
+  PricingProvenance,
+  PricingProvenanceTier,
   QuotaType,
   RecordStatus,
+  TaskPreset,
 } from '../../shared/schema';
+import { CATALOG_SOURCE_DISPLAY_NAMES } from '../../shared/provenance';
 
 export function formatUsdRate(value: number | null, decimals = 2): string {
   if (value === null || Number.isNaN(value)) {
@@ -66,6 +73,32 @@ export function formatContextTokens(tokens: number | null): string {
     return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
   }
   return `${Math.round(tokens / 1024)}K`;
+}
+
+export const STALE_THRESHOLD_DAYS = 7;
+
+export function formatUtcDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  } catch {
+    return iso;
+  }
+}
+
+export function isRecordStale(
+  lastVerifiedAt: string,
+  referenceTime: Date | string = new Date(),
+  thresholdDays = STALE_THRESHOLD_DAYS
+): boolean {
+  const verifiedMs = Date.parse(lastVerifiedAt);
+  const refMs = typeof referenceTime === 'string' ? Date.parse(referenceTime) : referenceTime.getTime();
+  if (Number.isNaN(verifiedMs) || Number.isNaN(refMs)) return false;
+  return refMs - verifiedMs > thresholdDays * 24 * 60 * 60 * 1000;
 }
 
 export function formatUtcTimestamp(iso: string): string {
@@ -178,6 +211,47 @@ export const MODEL_MODALITY_LABELS: Record<ModelModality, string> = {
   video: '비디오',
 };
 
+export const NATIVE_UNIT_LABELS: Record<NativePricingUnit, string> = {
+  per_1m_tokens: '1M 토큰',
+  per_audio_minute: '오디오 1분',
+  per_image: '이미지 1장',
+  per_video_second: '비디오 1초',
+};
+
+export const NATIVE_UNIT_RATE_SUFFIX: Record<NativePricingUnit, string> = {
+  per_1m_tokens: '/ 1M tok',
+  per_audio_minute: '/ 분',
+  per_image: '/ 장',
+  per_video_second: '/ 초',
+};
+
+export function formatNativePricing(pricing: OfficialPricing): string | null {
+  const np = pricing.nativePricing;
+  if (!np || np.rateUsd === null) return null;
+  return `${formatUsdRate(np.rateUsd)} ${NATIVE_UNIT_RATE_SUFFIX[np.unit]}`;
+}
+
+export function hasAnyOfficialRate(model: Pick<Model, 'modality' | 'officialPricing'>): boolean {
+  const p = model.officialPricing;
+  if (model.modality !== 'text') {
+    return p.nativePricing != null && p.nativePricing.rateUsd !== null;
+  }
+  return p.inputPer1M !== null || p.cachedInputPer1M !== null || p.outputPer1M !== null;
+}
+
+export function formatPresetScenario(preset: TaskPreset): string {
+  if (preset.modality === 'audio') {
+    return `오디오 ${preset.audioMinutes ?? 0}분 전사 (분당 과금)`;
+  }
+  if (preset.modality === 'image') {
+    return `이미지 ${preset.imageCount ?? 0}장 생성 (장당 과금)`;
+  }
+  if (preset.modality === 'video') {
+    return `비디오 ${preset.videoSeconds ?? 0}초 생성 (초당 과금)`;
+  }
+  return `입력 ${preset.inputTokens.toLocaleString()} / 캐시 ${preset.cachedInputTokens.toLocaleString()} / 출력 ${preset.outputTokens.toLocaleString()} tok`;
+}
+
 export const STATUS_LABELS: Record<RecordStatus, string> = {
   active: '검증 활성',
   caution: '제한 · 주의',
@@ -186,8 +260,43 @@ export const STATUS_LABELS: Record<RecordStatus, string> = {
 
 export const BRIEFING_TYPE_LABELS: Record<BriefingType, string> = {
   'price-drop': '가격 인하',
+  'price-increase': '가격 인상',
   'new-model': '신규 모델 출시',
   'plan-price-change': '구독료 변동',
   'quota-change': '한도 · 정책 변경',
   deprecation: '서비스 종료 · 주의',
 };
+
+export const PROVENANCE_TIER_LABELS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '1차 문서 검증',
+  'multi-catalog': '복수 카탈로그 교차',
+  'single-catalog': '단일 카탈로그',
+  'static-seed': '정적 시드',
+};
+
+export const PROVENANCE_TIER_SHORT_LABELS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '1차 검증',
+  'multi-catalog': '복수 카탈로그',
+  'single-catalog': '단일 카탈로그',
+  'static-seed': '정적 시드',
+};
+
+export const PROVENANCE_TIER_BADGE_CLASS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': 'vr-badge vr-badge--accent',
+  'multi-catalog': 'vr-badge vr-badge--soft',
+  'single-catalog': 'vr-badge vr-badge--caution',
+  'static-seed': 'vr-badge vr-badge--outline',
+};
+
+export const PROVENANCE_TIER_DESCRIPTIONS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '제조사 공식 가격 문서에서 인용 검증으로 직접 확인된 단가',
+  'multi-catalog': '2개 이상 공개 API 카탈로그(예: models.dev · OpenRouter)에서 교차 일치 확인된 단가',
+  'single-catalog': '단일 공개 API 카탈로그 피드에서 동기화된 단가 (1차 문서 미검증)',
+  'static-seed': '수동 시드 단가 (자동 카탈로그·1차 문서 미검증)',
+};
+
+export function formatProvenanceSources(prov: PricingProvenance): string {
+  return prov.sources
+    .map((s) => CATALOG_SOURCE_DISPLAY_NAMES[s] ?? s)
+    .join(' · ');
+}
