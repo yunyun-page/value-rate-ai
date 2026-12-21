@@ -8,7 +8,9 @@ import {
   PlansDatasetSchema,
   ModelsDatasetSchema,
   BriefingsDatasetSchema,
+  PlanDocExtractionSchema,
   type Model,
+  type Plan,
 } from '../shared/schema.ts';
 import {
   detectPriceJumps,
@@ -1837,5 +1839,375 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     assert.equal(dropBriefings[0].type, 'price-drop');
     assert.equal(dropBriefings[0].severity, 'signal');
     BriefingsDatasetSchema.parse(dropBriefings);
+  });
+});
+
+describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () => {
+  const emptyCatalogResponse = (url: string): Response | null => {
+    if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+    return null;
+  };
+
+  it('fetches and processes more than 20 first-party model URLs in Tier 1 without truncation', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const manyModels: Model[] = Array.from({ length: 22 }, (_, i) => ({
+      ...clone(baseModel),
+      id: `test-model-${i}`,
+      apiModelId: `openai/test-model-${i}`,
+      name: `Test Model ${i}`,
+      maxOutputTokens: 8192,
+      sourceUrls: [`https://openai.com/api/pricing/model-${i}`],
+    }));
+
+    const fetchedModelUrls: string[] = [];
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url.startsWith('https://openai.com/api/pricing/model-')) {
+        fetchedModelUrls.push(url);
+        return new Response(`<html><body>Max output tokens for ${url} is 65536 tokens</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>plan page</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          const urlMatch = prompt.match(/Document URL: (https:\/\/openai\.com\/api\/pricing\/model-(\d+))/);
+          if (urlMatch && urlMatch[2] === '21') {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'test-model-21',
+                  inputPer1M: null,
+                  cachedInputPer1M: null,
+                  outputPer1M: null,
+                  contextWindow: null,
+                  maxOutputTokens: 65536,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: `Max output tokens for ${urlMatch[1]} is 65536 tokens`,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: manyModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(fetchedModelUrls.length, 22);
+    assert.ok(fetchedModelUrls.includes('https://openai.com/api/pricing/model-20'));
+    assert.ok(fetchedModelUrls.includes('https://openai.com/api/pricing/model-21'));
+    const model21 = outModels.find((m) => m.id === 'test-model-21')!;
+    assert.equal(model21.maxOutputTokens, 65536);
+    assert.ok(report.updatedModelIds.includes('test-model-21'));
+  });
+
+  it('applies positive integer maxOutputTokens and rejects zero or negative values in Tier 1', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const sharedUrl = 'https://openai.com/api/pricing/max-output-test';
+    const testModels: Model[] = [
+      { ...clone(baseModel), id: 'model-pos', apiModelId: 'openai/model-pos', name: 'Model Pos', maxOutputTokens: 16384, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'model-zero', apiModelId: 'openai/model-zero', name: 'Model Zero', maxOutputTokens: 16384, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'model-neg', apiModelId: 'openai/model-neg', name: 'Model Neg', maxOutputTokens: 16384, sourceUrls: [sharedUrl] },
+    ];
+
+    const quote = 'Official spec lists max output tokens at 131072 for flagship models';
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'model-pos',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: 131072,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'model-zero',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: 0,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'model-neg',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: -4096,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: testModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outModels.find((m) => m.id === 'model-pos')!.maxOutputTokens, 131072);
+    assert.equal(outModels.find((m) => m.id === 'model-zero')!.maxOutputTokens, 16384);
+    assert.equal(outModels.find((m) => m.id === 'model-neg')!.maxOutputTokens, 16384);
+    assert.deepEqual(report.updatedModelIds, ['model-pos']);
+  });
+
+  it('validates overagePolicy enum, falls back to Mid on invalid FL enum, and enforces evidenceQuote', async () => {
+    assert.equal(
+      PlanDocExtractionSchema.safeParse({
+        monthlyPriceUsd: null,
+        annualMonthlyPriceUsd: null,
+        quotaSummary: null,
+        overagePolicy: 'invalid-policy',
+        isDeprecatedOrRetired: false,
+        evidenceQuote: null,
+      }).success,
+      false
+    );
+    for (const valid of ['hard-cap', 'slow-queue', 'payg-api', 'topup-credits', 'unknown', null]) {
+      assert.equal(
+        PlanDocExtractionSchema.safeParse({
+          monthlyPriceUsd: null,
+          annualMonthlyPriceUsd: null,
+          quotaSummary: null,
+          overagePolicy: valid,
+          isDeprecatedOrRetired: false,
+          evidenceQuote: null,
+        }).success,
+        true
+      );
+    }
+
+    const targetPlan = clone(plans).find((p: Plan) => p.id === 'chatgpt-go')!;
+    targetPlan.overagePolicy = 'unknown';
+    const otherPlan = clone(plans).find((p: Plan) => p.id === 'claude-pro')!;
+    otherPlan.overagePolicy = 'unknown';
+
+    const calledModels: string[] = [];
+    const validQuote = 'Additional usage is billed via pay-as-you-go API credits';
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (model, prompt) => {
+        calledModels.push(model);
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          if (model === 'gemini-3.5-flash-lite') {
+            // Invalid enum string on FL-tier must trigger Mid-tier fallback
+            return JSON.stringify({
+              results: [
+                {
+                  url: targetPlan.sourceUrls[0],
+                  planId: targetPlan.id,
+                  monthlyPriceUsd: null,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: 'throttle-unlimited',
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: validQuote,
+                },
+              ],
+            });
+          }
+          // Mid-tier returns verified overagePolicy for targetPlan and unverified quote for otherPlan
+          return JSON.stringify({
+            results: [
+              {
+                url: targetPlan.sourceUrls[0],
+                planId: targetPlan.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: 'payg-api',
+                isDeprecatedOrRetired: false,
+                evidenceQuote: validQuote,
+              },
+              {
+                url: otherPlan.sourceUrls[0],
+                planId: otherPlan.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: 'hard-cap',
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'fabricated quote not present in source page',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === targetPlan.sourceUrls[0]) {
+        return new Response(`<html><body>${validQuote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>Claude Pro pricing overview</body></html>', { status: 200 });
+    };
+
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const { report, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [targetPlan, otherPlan],
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.ok(calledModels.includes('gemini-4-hydrogen'));
+    assert.ok(report.tier2Notes.some((n) => n.includes('Tier2 FL 추출 실패')));
+    assert.equal(outPlans.find((p) => p.id === targetPlan.id)!.overagePolicy, 'payg-api');
+    assert.equal(outPlans.find((p) => p.id === otherPlan.id)!.overagePolicy, 'unknown');
+    assert.deepEqual(report.updatedPlanIds, [targetPlan.id]);
+  });
+
+  it('preserves existing known overagePolicy when Tier 2 returns unknown or null', async () => {
+    const planA = clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!;
+    planA.overagePolicy = 'hard-cap';
+    planA.sourceUrls = ['https://chatgpt.com/pricing'];
+    const planB = clone(plans).find((p: Plan) => p.id === 'chatgpt-go')!;
+    planB.overagePolicy = 'slow-queue';
+    planB.sourceUrls = ['https://chatgpt.com/pricing'];
+
+    const calledModels: string[] = [];
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (model, prompt) => {
+        calledModels.push(model);
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: planA.sourceUrls[0],
+                planId: planA.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: 'unknown',
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+              {
+                url: planB.sourceUrls[0],
+                planId: planB.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response('<html><body>ChatGPT plans page</body></html>', { status: 200 });
+    };
+
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+    const { report, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [planA, planB],
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outPlans.find((p) => p.id === planA.id)!.overagePolicy, 'hard-cap');
+    assert.equal(outPlans.find((p) => p.id === planB.id)!.overagePolicy, 'slow-queue');
+    assert.deepEqual(report.updatedPlanIds, []);
+    // Neither 'unknown' nor null should trigger Mid-tier quote retry
+    assert.equal(calledModels.includes('gemini-4-hydrogen'), false);
   });
 });
