@@ -66,4 +66,153 @@ describe('audit --fix verified document comparison', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects cross-vendor modelId returned by an unowned DOC_AUDIT_URLS page and records ignoredUnownedModelIds', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-ownership-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const zaiModel = JSON.parse(JSON.stringify(models.find((m) => m.id === 'glm-5.3-flash')!)) as Model;
+      const openaiModel = JSON.parse(JSON.stringify(models.find((m) => m.id === 'openai-gpt-6-3-astra')!)) as Model;
+      assert.equal(openaiModel.officialPricing.inputPer1M, 8);
+
+      const testModels = [zaiModel, openaiModel];
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(testModels, null, 2));
+
+      const MARKER = 'MARKER_VENDOR_A_PRICING_TEXT_FOR_VERIFICATION';
+      let zaiPrompt = '';
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://docs.z.ai')) {
+            zaiPrompt = prompt;
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'openai-gpt-6-3-astra',
+                  inputPer1M: 6,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  evidenceQuote: MARKER,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        offline: false,
+        rootDir: tempDir,
+        models: testModels,
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://docs.z.ai') {
+            return new Response(`<html><body>${MARKER}</body></html>`, { status: 200 });
+          }
+          return new Response('<html><body>no pricing here</body></html>', { status: 200 });
+        },
+      });
+
+      assert.ok(zaiPrompt.includes('glm-5.3-flash'));
+      assert.equal(zaiPrompt.includes('openai-gpt-6-3-astra'), false);
+      assert.equal(report.fixApplied, false);
+      assert.equal(
+        outModels.find((m) => m.id === 'openai-gpt-6-3-astra')!.officialPricing.inputPer1M,
+        8
+      );
+      const zaiCoverage = report.docCoverage.find((d) => d.url === 'https://docs.z.ai');
+      assert.ok(zaiCoverage);
+      assert.deepEqual(zaiCoverage.ignoredUnownedModelIds, ['openai-gpt-6-3-astra']);
+
+      const persistedModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      assert.equal(
+        persistedModels.find((m) => m.id === 'openai-gpt-6-3-astra')!.officialPricing.inputPer1M,
+        8
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('matches models whose sourceUrls point to sibling paths on the same vendor domain', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-sibling-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const openaiModel = JSON.parse(JSON.stringify(models.find((m) => m.id === 'openai-gpt-6-3-astra')!)) as Model;
+      const anthropicModel = JSON.parse(JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)) as Model;
+      openaiModel.officialPricing.inputPer1M = 9;
+      anthropicModel.officialPricing.inputPer1M = 4;
+
+      const testModels = [openaiModel, anthropicModel];
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(testModels, null, 2));
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://platform.openai.com/docs/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'openai-gpt-6-3-astra',
+                  inputPer1M: 8,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  evidenceQuote: 'GPT-6.3 Astra input $8 per 1M tokens',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://www.anthropic.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'anthropic-claude-sonnet-5-5',
+                  inputPer1M: 3,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  evidenceQuote: 'Claude Sonnet 5.5 input $3 per 1M tokens',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        offline: false,
+        rootDir: tempDir,
+        models: testModels,
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://platform.openai.com/docs/pricing') {
+            return new Response('<html><body>GPT-6.3 Astra input $8 per 1M tokens</body></html>', { status: 200 });
+          }
+          if (url === 'https://www.anthropic.com/pricing') {
+            return new Response('<html><body>Claude Sonnet 5.5 input $3 per 1M tokens</body></html>', { status: 200 });
+          }
+          return new Response('<html><body>no pricing here</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.fixApplied, true);
+      assert.equal(
+        outModels.find((m) => m.id === 'openai-gpt-6-3-astra')!.officialPricing.inputPer1M,
+        8
+      );
+      assert.equal(
+        outModels.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!.officialPricing.inputPer1M,
+        3
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
