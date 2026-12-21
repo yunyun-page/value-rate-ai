@@ -1,23 +1,24 @@
 import React from 'react';
+import {
+  normalizeProviderName,
+  type ModelProvider,
+} from '../../shared/providers';
 import type { Model } from '../../shared/schema';
 
-const providerLogos = new Map([
-  ['alibaba', 'qwen-color'],
-  ['anthropic', 'anthropic'],
-  ['cohere', 'cohere-color'],
-  ['deepseek', 'deepseek-color'],
-  ['google', 'google-color'],
-  ['google deepmind', 'google-color'],
-  ['meta', 'meta-color'],
-  ['meta ai', 'meta-color'],
-  ['minimax', 'minimax-color'],
-  ['openai', 'openai'],
-  ['qwen', 'qwen-color'],
-  ['x-ai', 'xai'],
-  ['xai', 'xai'],
-  ['z.ai', 'zai'],
-  ['z-ai', 'zai'],
-]);
+const providerLogos: Record<ModelProvider, string> = {
+  OpenAI: 'openai',
+  Anthropic: 'anthropic',
+  'Google DeepMind': 'google-color',
+  'Meta AI': 'meta-color',
+  DeepSeek: 'deepseek-color',
+  Qwen: 'qwen-color',
+  'Z.ai': 'zai',
+  xAI: 'xai',
+  Cohere: 'cohere-color',
+  MiniMax: 'minimax-color',
+  'Mistral AI': 'mistral-color',
+  'Moonshot AI': 'moonshot',
+};
 
 interface ModelLogoProps {
   model: Model;
@@ -34,7 +35,8 @@ export function ModelLogo({ model, size = 'sm', boxed = false }: ModelLogoProps)
       : id.startsWith('x-ai/grok-')
         ? 'grok'
         : undefined;
-  const logo = family ?? providerLogos.get(model.provider.trim().toLowerCase());
+  const canonicalProvider = normalizeProviderName(model.provider);
+  const logo = family ?? (canonicalProvider ? providerLogos[canonicalProvider] : undefined);
   const px = size === 'md' ? 18 : 16;
 
   if (boxed) {
