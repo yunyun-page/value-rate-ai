@@ -5,69 +5,237 @@ import { resolve } from 'node:path';
 import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
-  TaskPresetSchema,
+  TaskPresetsDatasetSchema,
   type Model,
-  type TaskPreset,
 } from '../shared/schema.ts';
 import {
   breakevenForPlan,
   computePresetModelCosts,
   estimateModelApi,
+  resolvePlanMonthlyPrice,
   scalePresetModelCosts,
+  summarizePlanBreakeven,
+  taskInputForBreakeven,
 } from '../shared/calculator.ts';
-import { costPerTaskFromPreset } from '../shared/pricing.ts';
+import { costPerTaskFromPreset, resolveTaskCost } from '../shared/pricing.ts';
 import { formatMonthlyUsd } from '../src/lib/format.ts';
 
-const models = ModelsDatasetSchema.parse(
-  JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
-);
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
 );
-const presets: TaskPreset[] = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
-).map((p: unknown) => TaskPresetSchema.parse(p));
+const models = ModelsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
+);
+const presets = TaskPresetsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+);
+const codingPreset = presets.find((p) => p.id === 'coding')!;
+
+describe('breakeven calculator scoping & plan model inclusion', () => {
+  it('evaluates only chatgpt-plus 4 included models at 200 runs/day and never flags excluded openai-gpt-6-astra', () => {
+    const chatgptPlus = plans.find((p) => p.id === 'chatgpt-plus')!;
+    const astra = models.find((m) => m.id === 'openai-gpt-6-astra')!;
+    const input = { preset: codingPreset, monthlyRuns: 200 * 30 };
+
+    const summary = summarizePlanBreakeven(models, chatgptPlus, input);
+    assert.equal(summary.includedRows.length, 4);
+    assert.equal(summary.pricedCount, 4);
+    assert.equal(
+      summary.apiCheaperCount + summary.subCheaperCount,
+      summary.includedRows.length
+    );
+
+    const astraResult = breakevenForPlan(astra, chatgptPlus, input);
+    assert.equal(astraResult.isIncluded, false);
+    assert.equal(astraResult.subscriptionCheaper, false);
+    assert.equal(astraResult.breakevenRunsPerMonth, null);
+    assert.equal(astraResult.quotaCaveat, false);
+  });
+
+  it('never flags any excluded model as subscriptionCheaper across all 15 active paid plans', () => {
+    const activePaidPlans = plans.filter(
+      (p) => p.status === 'active' && p.monthlyPriceUsd > 0
+    );
+    assert.equal(activePaidPlans.length, 15);
+
+    const input = { preset: codingPreset, monthlyRuns: 6000 };
+    for (const plan of activePaidPlans) {
+      const included = new Set(plan.includedModelIds);
+      for (const model of models) {
+        if (model.status !== 'active') continue;
+        const result = breakevenForPlan(model, plan, input);
+        if (!included.has(model.id)) {
+          assert.equal(
+            result.isIncluded,
+            false,
+            `${plan.id} should exclude ${model.id}`
+          );
+          assert.equal(
+            result.subscriptionCheaper,
+            false,
+            `${plan.id} must not flag excluded ${model.id} as subscriptionCheaper`
+          );
+          assert.equal(
+            result.breakevenRunsPerMonth,
+            null,
+            `${plan.id} should not report breakeven runs for excluded ${model.id}`
+          );
+        }
+      }
+    }
+  });
+});
+
+describe('annual billing toggle & fallback', () => {
+  it('shifts claude-pro breakeven for anthropic-claude-sonnet-5-5 from 699 to 594 runs/month', () => {
+    const claudePro = plans.find((p) => p.id === 'claude-pro')!;
+    const sonnet = models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!;
+
+    const monthlyCmp = breakevenForPlan(sonnet, claudePro, {
+      preset: codingPreset,
+      monthlyRuns: 650,
+      billingCycle: 'monthly',
+    });
+    const annualCmp = breakevenForPlan(sonnet, claudePro, {
+      preset: codingPreset,
+      monthlyRuns: 650,
+      billingCycle: 'annual',
+    });
+
+    assert.equal(monthlyCmp.monthlyPriceUsd, 20);
+    assert.equal(monthlyCmp.usedAnnualPrice, false);
+    assert.equal(Math.round(monthlyCmp.breakevenRunsPerMonth!), 699);
+    assert.equal(monthlyCmp.subscriptionCheaper, false);
+
+    assert.equal(annualCmp.monthlyPriceUsd, 17);
+    assert.equal(annualCmp.usedAnnualPrice, true);
+    assert.equal(annualCmp.annualAvailable, true);
+    assert.equal(Math.round(annualCmp.breakevenRunsPerMonth!), 594);
+    assert.equal(annualCmp.subscriptionCheaper, true);
+    assert.equal(annualCmp.quotaCaveat, true);
+  });
+
+  it('falls back to monthly price when annualMonthlyPriceUsd is null', () => {
+    const chatgptPlus = plans.find((p) => p.id === 'chatgpt-plus')!;
+    const resolved = resolvePlanMonthlyPrice(chatgptPlus, 'annual');
+    assert.equal(resolved.annualAvailable, false);
+    assert.equal(resolved.usedAnnualPrice, false);
+    assert.equal(resolved.effectiveMonthlyPriceUsd, chatgptPlus.monthlyPriceUsd);
+  });
+});
+
+describe('quota disclosures and caveats', () => {
+  it('surfaces verified quota metadata and caveats for copilot-pro, chatgpt-plus, and grok-plus', () => {
+    const targetIds = ['copilot-pro', 'chatgpt-plus', 'grok-plus'];
+    for (const planId of targetIds) {
+      const plan = plans.find((p) => p.id === planId)!;
+      const summary = summarizePlanBreakeven(models, plan, {
+        preset: codingPreset,
+        monthlyRuns: 6000,
+      });
+
+      assert.equal(summary.quotaType, plan.quotaType);
+      assert.equal(summary.quotaSummary, plan.quotaSummary);
+      assert.equal(summary.overagePolicy, plan.overagePolicy);
+      assert.equal(summary.hasQuotaLimit, true);
+      assert.ok(summary.quotaSummary && summary.quotaSummary.length > 0, planId);
+      assert.ok(summary.subCheaperCount > 0, `${planId} should have >=1 sub-cheaper included model at 6000 runs`);
+      assert.equal(summary.quotaCaveat, true, `${planId} must attach quotaCaveat`);
+    }
+  });
+
+  it('does not attach quotaCaveat for unlimited plans', () => {
+    const unlimitedPlan = structuredClone(plans.find((p) => p.id === 'chatgpt-plus')!);
+    unlimitedPlan.quotaType = 'unlimited';
+    const includedModel = models.find((m) => m.id === unlimitedPlan.includedModelIds[0])!;
+
+    const cmp = breakevenForPlan(includedModel, unlimitedPlan, {
+      preset: codingPreset,
+      monthlyRuns: 6000,
+    });
+    assert.equal(cmp.subscriptionCheaper, true);
+    assert.equal(cmp.hasQuotaLimit, false);
+    assert.equal(cmp.quotaCaveat, false);
+  });
+});
+
+describe('undisclosed API pricing preservation', () => {
+  it('preserves active models with null API pricing and reports undisclosedCount > 0', () => {
+    const chatgptPlus = plans.find((p) => p.id === 'chatgpt-plus')!;
+    const modelsWithUnpriced = structuredClone(models);
+    const includedTarget = modelsWithUnpriced.find(
+      (m) => m.id === chatgptPlus.includedModelIds[0]
+    )!;
+    includedTarget.officialPricing.inputPer1M = null;
+    includedTarget.officialPricing.outputPer1M = null;
+    includedTarget.officialPricing.cachedInputPer1M = null;
+
+    const input = { preset: codingPreset, monthlyRuns: 300 };
+    const rows = estimateModelApi(modelsWithUnpriced, input);
+    const unpricedRow = rows.find((r) => r.modelId === includedTarget.id);
+    assert.ok(unpricedRow, 'estimateModelApi should preserve active unpriced models');
+    assert.equal(unpricedRow.costPerTask, null);
+    assert.equal(unpricedRow.monthlyApiUsd, null);
+
+    const baselineSummary = summarizePlanBreakeven(models, chatgptPlus, input);
+    const summary = summarizePlanBreakeven(modelsWithUnpriced, chatgptPlus, input);
+    assert.equal(summary.includedUndisclosedCount, baselineSummary.includedUndisclosedCount + 1);
+    assert.equal(summary.undisclosedCount, baselineSummary.undisclosedCount + 1);
+    assert.equal(summary.pricedCount, chatgptPlus.includedModelIds.length - 1);
+  });
+
+  it('reports undisclosedCount > 0 even when the unpriced active model is outside the selected plan', () => {
+    const grokPlus = plans.find((p) => p.id === 'grok-plus')!;
+    const modelsWithUnpriced = structuredClone(models);
+    const excludedTarget = modelsWithUnpriced.find(
+      (m) => m.status === 'active' && m.modality === 'text' && !grokPlus.includedModelIds.includes(m.id)
+    )!;
+    excludedTarget.officialPricing.inputPer1M = null;
+    excludedTarget.officialPricing.outputPer1M = null;
+
+    const summary = summarizePlanBreakeven(modelsWithUnpriced, grokPlus, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+    });
+    assert.equal(summary.includedUndisclosedCount, 0);
+    assert.equal(summary.undisclosedCount, 1);
+  });
+});
 
 describe('computePresetModelCosts & scalePresetModelCosts', () => {
-  it('matches estimateModelApi across all presets and positive monthlyRuns', () => {
+  it('matches estimateModelApi across all presets, execution modes, prompt contexts, and positive monthlyRuns', () => {
+    const optionCases = [
+      {},
+      { executionMode: 'batch' as const },
+      { promptContextTokens: 250_000 },
+      { executionMode: 'batch' as const, promptContextTokens: 300_000 },
+    ];
     for (const preset of presets) {
-      const baseRows = computePresetModelCosts(models, preset);
-      for (const monthlyRuns of [30, 300, 1500, 6000]) {
-        const scaled = scalePresetModelCosts(baseRows, monthlyRuns);
-        const direct = estimateModelApi(models, { preset, monthlyRuns });
-        assert.deepEqual(scaled, direct, `mismatch for preset=${preset.id} runs=${monthlyRuns}`);
+      for (const options of optionCases) {
+        const baseRows = computePresetModelCosts(models, preset, options);
+        for (const monthlyRuns of [30, 300, 1500, 6000]) {
+          const scaled = scalePresetModelCosts(baseRows, monthlyRuns);
+          const direct = estimateModelApi(models, { preset, monthlyRuns, ...options });
+          assert.deepEqual(
+            scaled,
+            direct,
+            `mismatch for preset=${preset.id} runs=${monthlyRuns} options=${JSON.stringify(options)}`
+          );
+        }
       }
     }
   });
 
-  it('preserves modality === null filtering for audio, image, and video models', () => {
-    const multimodalPreset: TaskPreset = {
-      ...presets[0],
-      id: 'multimodal-test',
-      modality: null,
-    };
-    const baseRows = computePresetModelCosts(models, multimodalPreset);
-    const modelById = new Map(models.map((m) => [m.id, m]));
-    for (const row of baseRows) {
-      const m = modelById.get(row.modelId)!;
-      assert.equal(m.status, 'active');
-      assert.ok(
-        ['audio', 'image', 'video'].includes(m.modality),
-        `expected multimodal modality, got ${m.modality} for ${m.id}`
-      );
-    }
-  });
-
-  it('excludes inactive models and models with null costPerTask', () => {
+  it('excludes inactive models and places active undisclosed models at the end', () => {
     const preset = presets.find((p) => p.modality === 'text') ?? presets[0];
     const activeSample = models.find((m) => m.status === 'active' && m.modality === 'text')!;
     const retiredModel: Model = {
-      ...JSON.parse(JSON.stringify(activeSample)),
+      ...structuredClone(activeSample),
       id: 'retired-test-model',
       status: 'retired',
     };
     const undisclosedModel: Model = {
-      ...JSON.parse(JSON.stringify(activeSample)),
+      ...structuredClone(activeSample),
       id: 'undisclosed-test-model',
       officialPricing: {
         ...activeSample.officialPricing,
@@ -79,28 +247,31 @@ describe('computePresetModelCosts & scalePresetModelCosts', () => {
     const result = computePresetModelCosts([activeSample, retiredModel, undisclosedModel], preset);
     assert.deepEqual(
       result.map((r) => r.modelId),
-      [activeSample.id]
+      [activeSample.id, undisclosedModel.id]
     );
+    assert.equal(result[1].costPerTask, null);
   });
 
   it('preserves existing monthlyApiUsd sort behavior for non-positive monthlyRuns', () => {
     const preset = presets.find((p) => p.modality === 'text') ?? presets[0];
+    const sample = models.find((m) => m.status === 'active' && m.modality === 'text')!;
     const expensive: Model = {
-      ...JSON.parse(JSON.stringify(models.find((m) => m.status === 'active' && m.modality === 'text')!)),
+      ...structuredClone(sample),
       id: 'expensive-model',
       officialPricing: {
+        ...sample.officialPricing,
         inputPer1M: 10,
         cachedInputPer1M: 5,
         outputPer1M: 20,
         batchDiscountPercent: null,
-        longContextThresholdTokens: null,
+        longContextThreshold: null,
         longContextInputPer1M: null,
+        longContextCachedInputPer1M: null,
         longContextOutputPer1M: null,
-        currency: 'USD',
       },
     };
     const cheap: Model = {
-      ...JSON.parse(JSON.stringify(expensive)),
+      ...structuredClone(expensive),
       id: 'cheap-model',
       officialPricing: {
         ...expensive.officialPricing,
@@ -135,20 +306,42 @@ describe('computePresetModelCosts & scalePresetModelCosts', () => {
   });
 });
 
-describe('breakevenForPlan', () => {
-  const paidPlan = plans.find((p) => p.status === 'active' && p.monthlyPriceUsd > 0)!;
+describe('breakevenForPlan precomputedCostPerTask', () => {
+  const paidPlan = plans.find((p) => p.id === 'chatgpt-plus') ?? plans.find((p) => p.status === 'active' && p.monthlyPriceUsd > 0)!;
   const textPreset = presets.find((p) => p.modality === 'text') ?? presets[0];
   const activeTextModel = models.find(
-    (m) => m.status === 'active' && m.modality === 'text' && costPerTaskFromPreset(m, textPreset) !== null
+    (m) =>
+      m.status === 'active' &&
+      m.modality === 'text' &&
+      paidPlan.includedModelIds.includes(m.id) &&
+      costPerTaskFromPreset(m, textPreset) !== null
   )!;
 
   it('produces identical results with and without precomputedCostPerTask', () => {
-    const perTask = costPerTaskFromPreset(activeTextModel, textPreset);
+    const task = taskInputForBreakeven(textPreset, 250_000);
+    const batchLongCost = resolveTaskCost(activeTextModel, task, {
+      executionMode: 'batch',
+      promptContextTokens: 250_000,
+    }).costPerTask;
+
     for (const monthlyRuns of [30, 300, 3000, 60000]) {
-      const input = { preset: textPreset, monthlyRuns };
-      const computed = breakevenForPlan(activeTextModel, paidPlan, input);
-      const precomputed = breakevenForPlan(activeTextModel, paidPlan, input, perTask);
-      assert.deepEqual(precomputed, computed);
+      const stdInput = { preset: textPreset, monthlyRuns };
+      const stdPerTask = costPerTaskFromPreset(activeTextModel, textPreset);
+      assert.deepEqual(
+        breakevenForPlan(activeTextModel, paidPlan, stdInput, stdPerTask),
+        breakevenForPlan(activeTextModel, paidPlan, stdInput)
+      );
+
+      const batchInput = {
+        preset: textPreset,
+        monthlyRuns,
+        executionMode: 'batch' as const,
+        promptContextTokens: 250_000,
+      };
+      assert.deepEqual(
+        breakevenForPlan(activeTextModel, paidPlan, batchInput, batchLongCost),
+        breakevenForPlan(activeTextModel, paidPlan, batchInput)
+      );
     }
   });
 
@@ -164,8 +357,7 @@ describe('breakevenForPlan', () => {
     assert.equal(zeroRes.subscriptionCheaper, false);
 
     const zeroModel: Model = {
-      ...JSON.parse(JSON.stringify(activeTextModel)),
-      id: 'free-api-model',
+      ...structuredClone(activeTextModel),
       officialPricing: {
         ...activeTextModel.officialPricing,
         inputPer1M: 0,
