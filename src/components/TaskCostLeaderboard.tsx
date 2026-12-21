@@ -458,7 +458,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                             <span className="truncate">{m.provider} · {m.id}</span>
                             <InfoTooltip
                               content={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
-                              ariaLabel={`${m.name} 단가 출처 설명`}
+                              ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 설명`}
                               className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} text-xs py-0 px-1.5 cursor-pointer`}
                             >
                               {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
@@ -476,7 +476,7 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                       ) : scoreTooltip ? (
                         <InfoTooltip
                           content={scoreTooltip}
-                          ariaLabel={`${m.name} 종합 점수 ${row.value.toFixed(1)}점 상세 산출식`}
+                          ariaLabel={`${row.value.toFixed(1)} /100 — ${m.name} 종합 점수 상세 산출식`}
                           dataTestId="score-tooltip-trigger"
                           className="inline-flex flex-col items-end gap-1 rounded-tag bg-transparent p-0 text-right cursor-pointer group"
                         >
@@ -599,10 +599,10 @@ export function TaskCostLeaderboard({ models, plans, presets }: TaskCostLeaderbo
                     <td data-col={compareCol} className="px-3 py-3.5 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        aria-label={`${m.name} 모델 비교에서 보기`}
                         className="inline-flex items-center gap-1 rounded-btn border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
                       >
                         <span>비교</span>
+                        <span className="sr-only">{` ${m.name} 모델`}</span>
                         <span aria-hidden="true">+</span>
                       </a>
                     </td>
