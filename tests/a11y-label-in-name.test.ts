@@ -97,7 +97,7 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
   before(async () => {
     const port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
-    const astroBin = resolve(process.cwd(), 'node_modules/astro/astro.js');
+    const astroBin = resolve(process.cwd(), 'node_modules/astro/bin/astro.mjs');
     serverProc = spawn(process.execPath, [astroBin, 'dev', '--host', '127.0.0.1', '--port', String(port)], {
       cwd: process.cwd(),
       stdio: 'pipe',
