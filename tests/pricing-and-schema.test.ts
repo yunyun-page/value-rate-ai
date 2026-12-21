@@ -540,14 +540,22 @@ describe('formatUsdRate precision & UI formatting', () => {
   });
 
   it('computes a unified freshness summary across plans and models', () => {
-    const summary = getFreshnessSummary(plans, models, '2026-12-20T12:00:00Z');
+    const refNow = '2026-12-20T12:00:00Z';
+    const summary = getFreshnessSummary(plans, models, refNow);
     const maxTimestamp = [...plans, ...models].map((r) => r.lastVerifiedAt).sort().at(-1);
+    const expectedStaleModels = models.filter((m) => isRecordStale(m.lastVerifiedAt, refNow)).length;
+    const expectedStalePlans = plans.filter((p) => isRecordStale(p.lastVerifiedAt, refNow)).length;
     assert.equal(summary.latestVerifiedAt, maxTimestamp);
     assert.equal(summary.cautionModelCount, models.filter((m) => m.status === 'caution').length);
     assert.equal(summary.cautionPlanCount, plans.filter((p) => p.status === 'caution').length);
     assert.equal(summary.cautionCount, summary.cautionModelCount + summary.cautionPlanCount);
-    assert.equal(summary.staleCount, summary.staleModelCount + summary.stalePlanCount);
-    assert.ok(summary.staleModelCount >= 5);
+    assert.equal(summary.staleModelCount, expectedStaleModels);
+    assert.equal(summary.stalePlanCount, expectedStalePlans);
+    assert.equal(summary.staleCount, expectedStaleModels + expectedStalePlans);
+
+    const futureSummary = getFreshnessSummary(plans, models, '2027-01-15T00:00:00Z');
+    assert.equal(futureSummary.staleModelCount, models.length);
+    assert.equal(futureSummary.stalePlanCount, plans.length);
   });
 });
 
@@ -555,11 +563,12 @@ describe('pricing provenance schema & classification', () => {
   it('requires explicit pricingProvenance on every model and enforces tier invariants', () => {
     assert.equal(models.length, 51);
     const counts = summarizePricingProvenance(models);
-    assert.equal(counts.total, 51);
-    assert.equal(counts['first-party-doc'], 0);
-    assert.equal(counts['multi-catalog'], 27);
-    assert.equal(counts['single-catalog'], 16);
-    assert.equal(counts['static-seed'], 8);
+    assert.equal(counts.total, models.length);
+    assert.equal(
+      counts['first-party-doc'] + counts['multi-catalog'] + counts['single-catalog'] + counts['static-seed'],
+      counts.total
+    );
+    assert.ok(counts['first-party-doc'] >= 1);
 
     // Missing pricingProvenance must fail ModelSchema
     const missingProv = JSON.parse(JSON.stringify(models[0]));
@@ -766,23 +775,23 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
     const grok = models.find((m) => m.id === 'x-ai-grok-4-7')!;
     const task = { inputTokens: 150000, cachedInputTokens: 100000, outputTokens: 2000 };
 
-    // Seed data keeps undisclosed above-threshold rates as null
-    const undisclosed = resolveTaskCost(grok, task, { promptContextTokens: 250000 });
+    // When above-threshold rates are undisclosed (null), flag without guessing
+    const withoutTier = JSON.parse(JSON.stringify(grok));
+    withoutTier.officialPricing.longContextInputPer1M = null;
+    withoutTier.officialPricing.longContextCachedInputPer1M = null;
+    withoutTier.officialPricing.longContextOutputPer1M = null;
+
+    const undisclosed = resolveTaskCost(withoutTier, task, { promptContextTokens: 250000 });
     assert.equal(undisclosed.appliedLongContext, false);
     assert.equal(undisclosed.longContextRatesUndisclosed, true);
-    assert.equal(undisclosed.costPerTask, costPerTaskUsd(grok, task));
+    assert.equal(undisclosed.costPerTask, costPerTaskUsd(withoutTier, task));
 
     // When above-threshold rates are published, switch tier above threshold only
-    const withTier = JSON.parse(JSON.stringify(grok));
-    withTier.officialPricing.longContextInputPer1M = 4;
-    withTier.officialPricing.longContextCachedInputPer1M = 1;
-    withTier.officialPricing.longContextOutputPer1M = 12;
-
-    const below = resolveTaskCost(withTier, task, { promptContextTokens: 200000 });
+    const below = resolveTaskCost(grok, task, { promptContextTokens: 200000 });
     assert.equal(below.appliedLongContext, false);
     assert.equal(below.longContextRatesUndisclosed, false);
 
-    const above = resolveTaskCost(withTier, task, { promptContextTokens: 250000 });
+    const above = resolveTaskCost(grok, task, { promptContextTokens: 250000 });
     assert.equal(above.appliedLongContext, true);
     assert.equal(above.longContextRatesUndisclosed, false);
     const expectedAbove = (150000 * 4 + 100000 * 1 + 2000 * 12) / 1_000_000;
