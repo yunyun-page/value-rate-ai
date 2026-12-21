@@ -2471,3 +2471,258 @@ describe('pricing provenance tier sync & fingerprint guards', () => {
     }
   });
 });
+
+describe('verification date refresh on confirmed syncs', () => {
+  it('refreshes lastVerifiedAt for all 19 plans on unchanged URLs (304 & matching hash) without false briefings', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-plans-unchanged-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const allPlans = clone(plans);
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(allPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const htmlByUrl = new Map<string, string>();
+      const planUrls = [...new Set(allPlans.flatMap((p) => p.sourceUrls))];
+      planUrls.forEach((url, idx) => {
+        htmlByUrl.set(url, `<html><body>Official pricing snapshot #${idx}</body></html>`);
+      });
+
+      const firstRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response(htmlByUrl.get(url) ?? '<html><body>default</body></html>', {
+          status: 200,
+          headers: { etag: `"etag-${url.length}"` },
+        });
+      };
+
+      // Seed fingerprints on 1st run via verified LLM quotes (required since PR #64)
+      const seedGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            const urlMatch = prompt.match(/--- URL: (https?:\/\/[^\s]+) ---/);
+            const pageUrl = urlMatch?.[1] ?? '';
+            const idx = planUrls.indexOf(pageUrl);
+            const matchedPlans = allPlans.filter((p) => p.sourceUrls.includes(pageUrl));
+            return JSON.stringify({
+              results: matchedPlans.map((p) => ({
+                url: pageUrl,
+                planId: p.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: `Official pricing snapshot #${idx}`,
+              })),
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: firstRunFetch,
+        geminiClient: seedGemini,
+        now: new Date('2026-12-19T00:00:00Z'),
+      });
+
+      // 2nd run: half return HTTP 304, half return identical body (matching contentHash)
+      const secondRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        const idx = planUrls.indexOf(url);
+        if (idx >= 0 && idx % 2 === 0) {
+          return new Response(null, { status: 304 });
+        }
+        return new Response(htmlByUrl.get(url) ?? '<html><body>default</body></html>', { status: 200 });
+      };
+
+      const targetIso = '2026-12-20T06:00:00Z';
+      const { report, plans: outPlans, briefings: outBriefings } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: secondRunFetch,
+        now: new Date(targetIso),
+      });
+
+      assert.equal(outPlans.length, 19);
+      assert.ok(outPlans.every((p) => p.lastVerifiedAt === targetIso));
+      assert.deepEqual(report.updatedPlanIds, []);
+      assert.equal(report.changedCount, 0);
+      assert.equal(report.requiresReview, false);
+      assert.equal(outBriefings.length, briefings.length);
+
+      const savedPlans = JSON.parse(readFileSync(join(tempDir, 'data/plans.json'), 'utf-8'));
+      assert.ok(savedPlans.every((p: { lastVerifiedAt: string }) => p.lastVerifiedAt === targetIso));
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('refreshes plan lastVerifiedAt when Tier 2 LLM confirms current values (planChanged=false) and ignores failed/unverified quotes', async () => {
+    const targetPlans = clone(plans).filter((p: { id: string }) =>
+      ['chatgpt-plus', 'claude-pro'].includes(p.id)
+    );
+    targetPlans.forEach((p) => {
+      p.lastVerifiedAt = '2026-12-10T00:00:00Z';
+    });
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-plus',
+                monthlyPriceUsd: 20,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Plus is $20/month',
+              },
+              {
+                url: 'https://claude.ai/pricing',
+                planId: 'claude-pro',
+                monthlyPriceUsd: 20,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'fabricated quote not present on page',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === 'https://chatgpt.com/pricing') {
+        return new Response('<html><body>ChatGPT Plus is $20/month</body></html>', { status: 200 });
+      }
+      if (url === 'https://claude.ai/pricing') {
+        return new Response('<html><body>Claude Pro pricing overview</body></html>', { status: 200 });
+      }
+      return new Response('error', { status: 500 });
+    };
+
+    const targetIso = '2026-12-20T08:00:00Z';
+    const { report, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: targetPlans,
+      models: [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date(targetIso),
+    });
+
+    const plus = outPlans.find((p) => p.id === 'chatgpt-plus')!;
+    const claude = outPlans.find((p) => p.id === 'claude-pro')!;
+    assert.equal(plus.lastVerifiedAt, targetIso);
+    assert.equal(claude.lastVerifiedAt, '2026-12-10T00:00:00Z');
+    assert.deepEqual(report.updatedPlanIds, []);
+  });
+
+  it('checks non-text models with per-1M pricing and caution models in catalog sync, refreshing lastVerifiedAt without auto-clearing caution on single-catalog match', async () => {
+    const targetIds = [
+      'cohere-transcribe-2.0',
+      'cohere-transcribe-nano',
+      'nano-banana-3',
+      'gemini-omni-1.2-flash',
+      'glm-5.4-economy',
+    ];
+    const seedModels = clone(models)
+      .filter((m: Model) => targetIds.includes(m.id))
+      .map((m: Model) => ({ ...m, lastVerifiedAt: '2026-12-10T00:00:00Z' }));
+
+    const modelsDevPayload = {
+      cohere: {
+        models: {
+          'transcribe-2.0': {
+            name: 'Cohere Transcribe 2.0',
+            cost: { input: 0.45, output: 0.9 },
+          },
+          'transcribe-nano': {
+            name: 'Cohere Transcribe Nano',
+            cost: { input: 0.12, output: 0.3 },
+          },
+        },
+      },
+      google: {
+        models: {
+          'nano-banana-3': {
+            name: 'Nano Banana 3',
+            cost: { input: 1.5, output: 7.5 },
+          },
+          'gemini-omni-1.2-flash': {
+            name: 'Gemini Omni 1.2 Flash',
+            cost: { input: 1.5, output: 9.0 },
+          },
+        },
+      },
+      zai: {
+        models: {
+          'glm-5.4-economy': {
+            name: 'GLM-5.4 Economy',
+            cost: { input: 1.05, output: 3.3 },
+          },
+        },
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const targetIso = '2026-12-20T09:00:00Z';
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans)[0]],
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date(targetIso),
+    });
+
+    for (const id of targetIds) {
+      const m = outModels.find((x) => x.id === id)!;
+      assert.equal(m.lastVerifiedAt, targetIso, `expected ${id} lastVerifiedAt to be refreshed`);
+    }
+    // Single-catalog match must NOT clear caution status or cautionReason
+    const glm = outModels.find((x) => x.id === 'glm-5.4-economy')!;
+    const nano = outModels.find((x) => x.id === 'cohere-transcribe-nano')!;
+    assert.equal(glm.status, 'caution');
+    assert.ok(glm.cautionReason);
+    assert.equal(nano.status, 'caution');
+    assert.ok(nano.cautionReason);
+    assert.deepEqual(report.updatedModelIds, []);
+  });
+});

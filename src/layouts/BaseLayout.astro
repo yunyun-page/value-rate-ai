@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { getVerifiedPlans, getVerifiedModels, getPlanKpis, getModelProvenanceSummary } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getPlanKpis, getModelProvenanceSummary, getFreshnessSummary } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
 
 interface Props {
@@ -20,6 +20,7 @@ const models = getVerifiedModels();
 const kpis = getPlanKpis(plans);
 const provenance = getModelProvenanceSummary(models);
 const catalogCount = provenance['multi-catalog'] + provenance['single-catalog'];
+const freshness = getFreshnessSummary(plans, models);
 
 const navItems = [
   { href: '/', label: '작업별 모델' },
@@ -193,10 +194,28 @@ function isActive(href: string) {
             모든 모델에 실제 단가 출처 티어(1차 문서 검증 {provenance['first-party-doc']} · 복수 카탈로그 {provenance['multi-catalog']} · 단일 카탈로그 {provenance['single-catalog']} · 정적 시드 {provenance['static-seed']})와 검증 시각을 투명하게 표기합니다. 미확인 수치는 추측 없이 미공개로 표기합니다 (데이터 기준 <code class="tnum">null</code> 처리).
           </p>
         </div>
-        <div class="flex flex-wrap items-center gap-3 tnum text-xs text-ink-variant">
+        <div class="flex flex-wrap items-center gap-2.5 tnum text-xs text-ink-variant">
           <span class="rounded-[4px] bg-stone-low border border-hairline px-2.5 py-1">
-            마지막 검증: {formatUtcTimestamp(kpis.latestVerifiedAt)}
+            최근 검증: {formatUtcTimestamp(freshness.latestVerifiedAt)}
           </span>
+          {freshness.staleCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+            >
+              7일+ 경과 {freshness.staleCount}건
+            </a>
+          )}
+          {freshness.cautionCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
+            >
+              주의 · 미검증 {freshness.cautionCount}건
+            </a>
+          )}
           <a
             href="/briefings"
             class="rounded-[8px] bg-accent-tint text-accent-ink font-semibold px-3 py-1 hover:bg-accent hover:text-paper transition-colors"

@@ -30,7 +30,8 @@ import {
   intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
-import { formatUsdRate, splitInlineCode } from '../src/lib/format.ts';
+import { formatUsdRate, formatUtcDate, isRecordStale, splitInlineCode } from '../src/lib/format.ts';
+import { getFreshnessSummary } from '../src/lib/data.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -353,6 +354,24 @@ describe('formatUsdRate precision & UI formatting', () => {
       { text: ':free', isCode: true },
       { text: ' 모델', isCode: false },
     ]);
+  });
+
+  it('formats UTC dates and flags records older than 7 days as stale', () => {
+    assert.equal(formatUtcDate('2026-12-20T10:44:40Z'), '2026-12-20');
+    assert.equal(isRecordStale('2026-12-10T02:14:09Z', '2026-12-20T12:00:00Z'), true);
+    assert.equal(isRecordStale('2026-12-19T00:00:00Z', '2026-12-20T12:00:00Z'), false);
+    assert.equal(isRecordStale('2026-12-13T12:00:00Z', '2026-12-20T12:00:00Z'), false);
+  });
+
+  it('computes a unified freshness summary across plans and models', () => {
+    const summary = getFreshnessSummary(plans, models, '2026-12-20T12:00:00Z');
+    const maxTimestamp = [...plans, ...models].map((r) => r.lastVerifiedAt).sort().at(-1);
+    assert.equal(summary.latestVerifiedAt, maxTimestamp);
+    assert.equal(summary.cautionModelCount, models.filter((m) => m.status === 'caution').length);
+    assert.equal(summary.cautionPlanCount, plans.filter((p) => p.status === 'caution').length);
+    assert.equal(summary.cautionCount, summary.cautionModelCount + summary.cautionPlanCount);
+    assert.equal(summary.staleCount, summary.staleModelCount + summary.stalePlanCount);
+    assert.ok(summary.staleModelCount >= 5);
   });
 });
 

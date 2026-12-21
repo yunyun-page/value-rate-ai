@@ -6,6 +6,7 @@ import {
   getVerifiedBriefings,
   getPlanKpis,
   getModelProvenanceSummary,
+  getFreshnessSummary,
   getTaskPresets,
 } from '../lib/data';
 import { formatMonthlyUsd, formatUsdRate, formatUtcTimestamp, splitInlineCode } from '../lib/format';
@@ -92,11 +93,7 @@ const heroPick = topValueModel
         metricSuffix: '',
       };
 
-const latestVerifiedAt =
-  [...plans, ...models]
-    .map((r) => r.lastVerifiedAt)
-    .sort()
-    .at(-1) ?? new Date().toISOString();
+const freshness = getFreshnessSummary(plans, models);
 const recentBriefings = briefings.slice(0, 3);
 
 const tierBands = [
@@ -120,8 +117,26 @@ const tierBands = [
             PRICING PROVENANCE LEDGER · 매일 00:00 UTC 자동 동기화
           </span>
           <span class="tnum text-xs text-ink-variant">
-            · {formatUtcTimestamp(latestVerifiedAt)}
+            · 최근 검증 {formatUtcTimestamp(freshness.latestVerifiedAt)}
           </span>
+          {freshness.staleCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+            >
+              7일+ 경과 {freshness.staleCount}건
+            </a>
+          )}
+          {freshness.cautionCount > 0 && (
+            <a
+              href="/models"
+              class="vr-badge vr-badge--caution"
+              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
+            >
+              주의 · 미검증 {freshness.cautionCount}건
+            </a>
+          )}
         </div>
         <h1
           id="hero-title"
