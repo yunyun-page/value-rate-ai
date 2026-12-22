@@ -27,7 +27,7 @@ import {
   PLAN_AUDIT_REGISTRY,
   normalizeProviderKey,
 } from '../shared/audit-registry';
-import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
 import { expectedNativeUnitForModality } from '../shared/pricing';
@@ -598,6 +598,7 @@ export async function runPlanDocAudit(
           continue;
         }
         const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
+        const verifyQuote = createEvidenceQuoteVerifier(text);
         const checked = scopedPlans.map((p) => {
           const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
           const doc = byPlan.get(p.id);
@@ -616,7 +617,17 @@ export async function runPlanDocAudit(
           const docStr = hasAnyValue
             ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
             : null;
-          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+          const expectedValues = [
+            doc.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, doc.monthlyPriceUsd)
+              ? doc.monthlyPriceUsd
+              : null,
+            doc.annualMonthlyPriceUsd !== null &&
+            (p.annualMonthlyPriceUsd === null ||
+              !isPriceEqual(p.annualMonthlyPriceUsd, doc.annualMonthlyPriceUsd))
+              ? doc.annualMonthlyPriceUsd
+              : null,
+          ];
+          if (!hasAnyValue || !verifyQuote(doc.evidenceQuote, expectedValues)) {
             return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           const entry: VerifiedPlanDoc = {
@@ -922,7 +933,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           ours: plan.annualMonthlyPriceUsd,
           doc: docVal,
         });
-        if (fix && !offline) {
+        if (fix && !offline && !(plan.priceTier === 'free' && docVal !== 0)) {
           plan.annualMonthlyPriceUsd = docVal;
           planChanged = true;
         }

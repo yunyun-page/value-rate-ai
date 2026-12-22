@@ -953,6 +953,256 @@ describe('subscription plan auditing', () => {
     }
   });
 
+  it('marks plan extraction unverified and leaves plans.json unchanged when changed prices are absent from evidenceQuote', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-plan-quote-binding-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const claudePro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)
+      ) as Plan;
+      claudePro.monthlyPriceUsd = 20;
+      claudePro.annualMonthlyPriceUsd = 17;
+
+      const copilotPro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'copilot-pro')!)
+      ) as Plan;
+      copilotPro.monthlyPriceUsd = 10;
+      copilotPro.annualMonthlyPriceUsd = null;
+
+      const subsetPlans = [claudePro, copilotPro];
+      const initialPlansJson = JSON.stringify(subsetPlans, null, 2);
+      writeFileSync(join(tempDir, 'data/plans.json'), initialPlansJson);
+
+      const anthropicPageHtml =
+        '<html><body><p>Anthropic Claude Pro official pricing overview updated weekly for subscribers.</p></body></html>';
+      const copilotPageHtml =
+        '<html><body><p>GitHub Copilot Pro official subscription overview for individual developers.</p></body></html>';
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://www.anthropic.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'claude-pro',
+                  monthlyPriceUsd: 999,
+                  annualMonthlyPriceUsd: 888,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Anthropic Claude Pro official pricing overview updated weekly',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://github.com/features/copilot/plans')) {
+            // annualMonthlyPriceUsd transitions from null -> 8 without 8 appearing in evidenceQuote
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'copilot-pro',
+                  monthlyPriceUsd: 10,
+                  annualMonthlyPriceUsd: 8,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'GitHub Copilot Pro official subscription overview for individual',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-20T00:00:00Z'),
+        rootDir: tempDir,
+        models: [],
+        plans: subsetPlans,
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://www.anthropic.com/pricing') {
+            return new Response(anthropicPageHtml, { status: 200 });
+          }
+          if (url === 'https://github.com/features/copilot/plans') {
+            return new Response(copilotPageHtml, { status: 200 });
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      const anthropicCoverage = report.planDocCoverage.find(
+        (d) => d.url === 'https://www.anthropic.com/pricing'
+      )!;
+      const claudeChecked = anthropicCoverage.checked.find((c) => c.planId === 'claude-pro')!;
+      assert.equal(claudeChecked.verdict, 'unverified');
+
+      const copilotCoverage = report.planDocCoverage.find(
+        (d) => d.url === 'https://github.com/features/copilot/plans'
+      )!;
+      const copilotChecked = copilotCoverage.checked.find((c) => c.planId === 'copilot-pro')!;
+      assert.equal(copilotChecked.verdict, 'unverified');
+
+      assert.equal(report.fixApplied, false);
+
+      const outClaude = outPlans.find((p) => p.id === 'claude-pro')!;
+      assert.equal(outClaude.monthlyPriceUsd, 20);
+      assert.equal(outClaude.annualMonthlyPriceUsd, 17);
+
+      const outCopilot = outPlans.find((p) => p.id === 'copilot-pro')!;
+      assert.equal(outCopilot.monthlyPriceUsd, 10);
+      assert.equal(outCopilot.annualMonthlyPriceUsd, null);
+
+      const persistedRaw = readFileSync(join(tempDir, 'data/plans.json'), 'utf-8');
+      assert.equal(persistedRaw, initialPlansJson);
+      const persistedPlans = PlansDatasetSchema.parse(JSON.parse(persistedRaw));
+      assert.equal(persistedPlans.find((p) => p.id === 'claude-pro')!.monthlyPriceUsd, 20);
+      assert.equal(persistedPlans.find((p) => p.id === 'claude-pro')!.annualMonthlyPriceUsd, 17);
+      assert.equal(persistedPlans.find((p) => p.id === 'copilot-pro')!.annualMonthlyPriceUsd, null);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('allows unchanged plan price confirmations with a verbatim quote that does not repeat prices', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-plan-unchanged-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const grokPlus = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'grok-plus')!)
+      ) as Plan;
+      grokPlus.monthlyPriceUsd = 30;
+      grokPlus.annualMonthlyPriceUsd = 25;
+      grokPlus.lastVerifiedAt = '2026-01-01T00:00:00Z';
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([grokPlus], null, 2));
+
+      const grokPageHtml =
+        '<html><body><p>Grok Plus official subscription overview confirmed active for subscribers.</p></body></html>';
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://grok.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'grok-plus',
+                  monthlyPriceUsd: 30,
+                  annualMonthlyPriceUsd: 25,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Grok Plus official subscription overview confirmed active',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-20T00:00:00Z'),
+        rootDir: tempDir,
+        models: [],
+        plans: [grokPlus],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://grok.com/pricing') {
+            return new Response(grokPageHtml, { status: 200 });
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      const grokCoverage = report.planDocCoverage.find(
+        (d) => d.url === 'https://grok.com/pricing'
+      )!;
+      const grokChecked = grokCoverage.checked.find((c) => c.planId === 'grok-plus')!;
+      assert.equal(grokChecked.verdict, 'ok');
+      assert.equal(report.fixApplied, true);
+      assert.equal(outPlans[0].lastVerifiedAt, '2026-12-20T00:00:00Z');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('prevents priceTier=free plans from receiving non-zero annualMonthlyPriceUsd during --fix', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-free-annual-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const claudeFree = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-free')!)
+      ) as Plan;
+      assert.equal(claudeFree.priceTier, 'free');
+      claudeFree.monthlyPriceUsd = 0;
+      claudeFree.annualMonthlyPriceUsd = null;
+      claudeFree.lastVerifiedAt = '2026-01-01T00:00:00Z';
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([claudeFree], null, 2));
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://www.anthropic.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'claude-free',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: 17,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Claude plans start at $20 per month or $17 billed annually',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-20T00:00:00Z'),
+        rootDir: tempDir,
+        models: [],
+        plans: [claudeFree],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://www.anthropic.com/pricing') {
+            return new Response(
+              '<html><body>Claude plans start at $20 per month or $17 billed annually</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.fixApplied, false);
+      assert.equal(outPlans[0].monthlyPriceUsd, 0);
+      assert.equal(outPlans[0].annualMonthlyPriceUsd, null);
+
+      const persistedPlans = PlansDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/plans.json'), 'utf-8'))
+      );
+      assert.equal(persistedPlans[0].monthlyPriceUsd, 0);
+      assert.equal(persistedPlans[0].annualMonthlyPriceUsd, null);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('refreshes lastVerifiedAt for ok verdicts with --fix and writes valid JSON', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-ok-'));
     try {
