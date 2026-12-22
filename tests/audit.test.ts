@@ -41,7 +41,7 @@ describe('audit --fix verified document comparison', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Document URL: https://qwen.ai')) {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
             return JSON.stringify({
               results: [
                 {
@@ -64,7 +64,7 @@ describe('audit --fix verified document comparison', () => {
         models: [target],
         geminiClient: mockGemini,
         fetchFn: async (url) => {
-          if (url === 'https://qwen.ai') {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response('<html><body>Qwen3.8 Flash input $0.113 output $0.382 per 1M tokens</body></html>', { status: 200 });
           }
           return new Response('<html><body>no pricing here</body></html>', { status: 200 });
@@ -75,11 +75,11 @@ describe('audit --fix verified document comparison', () => {
       assert.equal(report.summary.mismatch, 1);
       assert.equal(report.results[0].verdict, 'mismatch');
       assert.equal(report.results[0].mismatches.length, 2);
-      assert.deepEqual(report.results[0].foundIn, ['https://qwen.ai']);
+      assert.deepEqual(report.results[0].foundIn, ['https://www.alibabacloud.com/help/en/model-studio/models']);
       assert.equal(outModels[0].officialPricing.inputPer1M, 0.113);
       assert.equal(outModels[0].officialPricing.outputPer1M, 0.382);
       assert.equal(outModels[0].pricingProvenance.tier, 'first-party-doc');
-      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, 'https://qwen.ai');
+      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, 'https://www.alibabacloud.com/help/en/model-studio/models');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -100,7 +100,7 @@ describe('audit --fix verified document comparison', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Document URL: https://qwen.ai')) {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
             return JSON.stringify({
               results: [
                 {
@@ -124,7 +124,7 @@ describe('audit --fix verified document comparison', () => {
         geminiClient: mockGemini,
         now: new Date('2026-12-20T06:00:00Z'),
         fetchFn: async (url) => {
-          if (url === 'https://qwen.ai') {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
           }
           return new Response('<html><body>no pricing here</body></html>', { status: 200 });
@@ -134,7 +134,7 @@ describe('audit --fix verified document comparison', () => {
       assert.equal(report.fixApplied, true);
       assert.equal(report.results[0].verdict, 'ok');
       assert.equal(outModels[0].pricingProvenance.tier, 'first-party-doc');
-      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, 'https://qwen.ai');
+      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, 'https://www.alibabacloud.com/help/en/model-studio/models');
       assert.equal(outModels[0].pricingProvenance.verifiedAt, '2026-12-20T06:00:00Z');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
@@ -158,7 +158,7 @@ describe('audit --fix verified document comparison', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Document URL: https://docs.z.ai')) {
+          if (prompt.includes('Document URL: https://docs.z.ai/guides/overview/pricing')) {
             zaiPrompt = prompt;
             return JSON.stringify({
               results: [
@@ -183,7 +183,7 @@ describe('audit --fix verified document comparison', () => {
         models: testModels,
         geminiClient: mockGemini,
         fetchFn: async (url) => {
-          if (url === 'https://docs.z.ai') {
+          if (url === 'https://docs.z.ai/guides/overview/pricing') {
             return new Response(`<html><body>${MARKER}</body></html>`, { status: 200 });
           }
           return new Response('<html><body>no pricing here</body></html>', { status: 200 });
@@ -197,7 +197,7 @@ describe('audit --fix verified document comparison', () => {
         outModels.find((m) => m.id === 'openai-gpt-6-3-astra')!.officialPricing.inputPer1M,
         8
       );
-      const zaiCoverage = report.docCoverage.find((d) => d.url === 'https://docs.z.ai');
+      const zaiCoverage = report.docCoverage.find((d) => d.url === 'https://docs.z.ai/guides/overview/pricing');
       assert.ok(zaiCoverage);
       assert.deepEqual(zaiCoverage.ignoredUnownedModelIds, ['openai-gpt-6-3-astra']);
 
@@ -325,7 +325,7 @@ describe('audit --fix verified document comparison', () => {
           apiKey: 'test',
           sleepFn: async () => {},
           invokeFn: async (_model, prompt) => {
-            if (prompt.includes('Document URL: https://qwen.ai')) {
+            if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
               return JSON.stringify({
                 results: [
                   {
@@ -348,7 +348,7 @@ describe('audit --fix verified document comparison', () => {
           models: [target],
           geminiClient: mockGemini,
           fetchFn: async (url) => {
-            if (url === 'https://qwen.ai') {
+            if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
               return new Response(
                 '<html><body>Qwen3.8 Flash input $0.113 output $0.382 per 1M tokens</body></html>',
                 { status: 200 }
@@ -358,7 +358,7 @@ describe('audit --fix verified document comparison', () => {
           },
         });
 
-        const qwenDoc = report.docCoverage.find((d) => d.url === 'https://qwen.ai')!;
+        const qwenDoc = report.docCoverage.find((d) => d.url === 'https://www.alibabacloud.com/help/en/model-studio/models')!;
         assert.equal(qwenDoc.checked[0].verdict, 'unverified', `Expected unverified for ${tc.label}`);
         assert.equal(report.fixApplied, false, `Expected fixApplied=false for ${tc.label}`);
         assert.equal(report.results[0].verdict, 'not-found', `Expected not-found for ${tc.label}`);
@@ -453,7 +453,7 @@ describe('curated provider audit registry & scoping', () => {
           const url = urlMatch?.[1] ?? '';
           promptsByUrl.set(url, prompt);
 
-          if (url === 'https://ai.meta.com') {
+          if (url === 'https://www.llama.com/models/') {
             return JSON.stringify({
               results: [
                 {
@@ -477,7 +477,7 @@ describe('curated provider audit registry & scoping', () => {
               ],
             });
           }
-          if (url === 'https://docs.grok.com') {
+          if (url === 'https://docs.x.ai/docs/models') {
             return JSON.stringify({
               results: [
                 {
@@ -492,7 +492,7 @@ describe('curated provider audit registry & scoping', () => {
               ],
             });
           }
-          if (url === 'https://platform.moonshot.ai') {
+          if (url === 'https://platform.moonshot.ai/docs/pricing/chat') {
             return JSON.stringify({
               results: [
                 {
@@ -518,18 +518,18 @@ describe('curated provider audit registry & scoping', () => {
         plans: [],
         geminiClient: mockGemini,
         fetchFn: async (url) => {
-          if (url === 'https://ai.meta.com') {
+          if (url === 'https://www.llama.com/models/') {
             return new Response(
               `<html><body>${metaAiModel.name} official pricing verified. ${metaSlugModel.name} official pricing verified.</body></html>`,
               { status: 200 }
             );
           }
-          if (url === 'https://docs.grok.com') {
+          if (url === 'https://docs.x.ai/docs/models') {
             return new Response(`<html><body>${xaiModel.name} official grok docs</body></html>`, {
               status: 200,
             });
           }
-          if (url === 'https://platform.moonshot.ai') {
+          if (url === 'https://platform.moonshot.ai/docs/pricing/chat') {
             return new Response(
               `<html><body>${moonshotModel.name} official moonshot docs</body></html>`,
               { status: 200 }
@@ -541,25 +541,25 @@ describe('curated provider audit registry & scoping', () => {
 
       // Only the 3 provider URLs for our subset should be called
       assert.deepEqual([...promptsByUrl.keys()].sort(), [
-        'https://ai.meta.com',
-        'https://docs.grok.com',
-        'https://platform.moonshot.ai',
+        'https://docs.x.ai/docs/models',
+        'https://platform.moonshot.ai/docs/pricing/chat',
+        'https://www.llama.com/models/',
       ]);
 
       // Meta prompt includes both Meta AI and meta models, and excludes xAI and Moonshot
-      const metaPrompt = promptsByUrl.get('https://ai.meta.com')!;
+      const metaPrompt = promptsByUrl.get('https://www.llama.com/models/')!;
       assert.ok(metaPrompt.includes(`modelId=${metaAiModel.id}`));
       assert.ok(metaPrompt.includes(`modelId=${metaSlugModel.id}`));
       assert.ok(!metaPrompt.includes(`modelId=${xaiModel.id}`));
       assert.ok(!metaPrompt.includes(`modelId=${moonshotModel.id}`));
 
       // xAI prompt includes only xAI model
-      const xaiPrompt = promptsByUrl.get('https://docs.grok.com')!;
+      const xaiPrompt = promptsByUrl.get('https://docs.x.ai/docs/models')!;
       assert.ok(xaiPrompt.includes(`modelId=${xaiModel.id}`));
       assert.ok(!xaiPrompt.includes(`modelId=${metaAiModel.id}`));
 
       // Moonshot prompt includes only Moonshot model
-      const moonshotPrompt = promptsByUrl.get('https://platform.moonshot.ai')!;
+      const moonshotPrompt = promptsByUrl.get('https://platform.moonshot.ai/docs/pricing/chat')!;
       assert.ok(moonshotPrompt.includes(`modelId=${moonshotModel.id}`));
       assert.ok(!moonshotPrompt.includes(`modelId=${xaiModel.id}`));
 
@@ -610,7 +610,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
               ],
             });
           }
-          if (prompt.includes('Document URL: https://qwen.ai')) {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
             // Pricing-only page returns null for contextWindow/maxOutputTokens
             return JSON.stringify({
               results: [
@@ -643,7 +643,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
               status: 200,
             });
           }
-          if (url === 'https://qwen.ai') {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response('<html><body>Qwen3.8 Flash official pricing confirmed</body></html>', {
               status: 200,
             });
@@ -965,7 +965,7 @@ describe('subscription plan auditing', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Document URL: https://qwen.ai')) {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
             return JSON.stringify({
               results: [
                 {
@@ -990,7 +990,7 @@ describe('subscription plan auditing', () => {
         geminiClient: mockGemini,
         now: auditNow,
         fetchFn: async (url) => {
-          if (url === 'https://qwen.ai') {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response(
               `<html><body>Qwen3.8 Flash input $${target.officialPricing.inputPer1M} output $${target.officialPricing.outputPer1M} per 1M tokens</body></html>`,
               { status: 200 }
@@ -1076,7 +1076,7 @@ describe('subscription plan auditing', () => {
               ],
             });
           }
-          if (prompt.includes('Document URL: https://qwen.ai')) {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
             return JSON.stringify({
               results: [
                 {
@@ -1108,7 +1108,7 @@ describe('subscription plan auditing', () => {
               { status: 200 }
             );
           }
-          if (url === 'https://qwen.ai') {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response(
               '<html><body>Qwen3.8 Flash standard token pricing verified</body></html>',
               { status: 200 }

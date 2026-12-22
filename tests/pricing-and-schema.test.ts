@@ -539,12 +539,16 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(isRecordStale('2026-12-13T12:00:00Z', '2026-12-20T12:00:00Z'), false);
   });
 
-  it('computes a unified freshness summary across plans and models', () => {
-    const refNow = '2026-12-20T12:00:00Z';
+  it('computes a unified freshness summary across plans and models using pricingProvenance.verifiedAt for models', () => {
+    const refNow = '2026-12-21T12:00:00Z';
     const summary = getFreshnessSummary(plans, models, refNow);
     const maxTimestamp = [...plans, ...models].map((r) => r.lastVerifiedAt).sort().at(-1);
-    const expectedStaleModels = models.filter((m) => isRecordStale(m.lastVerifiedAt, refNow)).length;
-    const expectedStalePlans = plans.filter((p) => isRecordStale(p.lastVerifiedAt, refNow)).length;
+    const expectedStaleModels = models.filter(
+      (m) => m.status !== 'retired' && isRecordStale(m.pricingProvenance.verifiedAt, refNow)
+    ).length;
+    const expectedStalePlans = plans.filter(
+      (p) => p.status !== 'retired' && isRecordStale(p.lastVerifiedAt, refNow)
+    ).length;
     assert.equal(summary.latestVerifiedAt, maxTimestamp);
     assert.equal(summary.cautionModelCount, models.filter((m) => m.status === 'caution').length);
     assert.equal(summary.cautionPlanCount, plans.filter((p) => p.status === 'caution').length);
@@ -552,6 +556,15 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(summary.staleModelCount, expectedStaleModels);
     assert.equal(summary.stalePlanCount, expectedStalePlans);
     assert.equal(summary.staleCount, expectedStaleModels + expectedStalePlans);
+
+    // Cohere seed models with 11-day-old pricingProvenance.verifiedAt must be counted as stale
+    const cohereModels = models.filter((m) =>
+      ['cohere-transcribe-2.0', 'cohere-transcribe-nano'].includes(m.id)
+    );
+    assert.equal(cohereModels.length, 2);
+    const cohereSummary = getFreshnessSummary([], cohereModels, refNow);
+    assert.equal(cohereSummary.staleModelCount, 2);
+    assert.equal(cohereSummary.staleCount, 2);
 
     const futureSummary = getFreshnessSummary(plans, models, '2027-01-15T00:00:00Z');
     assert.equal(futureSummary.staleModelCount, models.length);

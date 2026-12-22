@@ -378,7 +378,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
             const priced = hasAnyOfficialRate(model);
-            const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+            const stale = isRecordStale(model.pricingProvenance.verifiedAt, effectiveReferenceTime);
             const isNonText = model.modality !== 'text';
             const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
             const nativeTierNote = isNonText
@@ -518,11 +518,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       {model.isReasoning ? ' · 추론' : ''}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
-                      검증 {formatUtcDate(model.lastVerifiedAt)}
+                    <span
+                      title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                    >
+                      단가 확인 {formatUtcDate(model.pricingProvenance.verifiedAt)}
                     </span>
                     {stale && (
-                      <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                      <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
                         7일+ 경과
                       </span>
                     )}
@@ -610,7 +612,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
-                const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+                const stale = isRecordStale(model.pricingProvenance.verifiedAt, effectiveReferenceTime);
                 const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
                 return (
                   <tr key={model.id} className="vr-row">
@@ -715,11 +717,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     </td>
                     <td data-col="7" className="px-4 py-3.5 tnum text-xs text-ink-variant whitespace-nowrap">
                       <div className="flex flex-col items-end sm:items-start gap-1">
-                        <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
-                          {formatUtcDate(model.lastVerifiedAt)}
+                        <span
+                          title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                        >
+                          {formatUtcDate(model.pricingProvenance.verifiedAt)}
                         </span>
                         {stale && (
-                          <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                          <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
                             7일+ 경과
                           </span>
                         )}

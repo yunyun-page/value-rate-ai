@@ -118,9 +118,10 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
 
   it('preserves deterministic docCoverage and verifiedByModel order even when earlier URLs resolve slower', async () => {
     const target = clone(baseModels.find((m) => m.id === 'qwen3.8-flash')!) as Model;
+    const qwenUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
     const delaysByUrl: Record<string, number> = {
       'https://ai.google.dev/gemini-api/docs/pricing': 60,
-      'https://qwen.ai': 10,
+      [qwenUrl]: 10,
       'https://platform.openai.com/docs/pricing': 5,
     };
 
@@ -139,7 +140,7 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
       invokeFn: async (_model, prompt) => {
         if (
           prompt.includes('Document URL: https://ai.google.dev/gemini-api/docs/pricing') ||
-          prompt.includes('Document URL: https://qwen.ai')
+          prompt.includes(`Document URL: ${qwenUrl}`)
         ) {
           return JSON.stringify({
             results: [
@@ -159,11 +160,11 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
 
     const { docCoverage, verifiedByModel } = await runDocAudit([target], mockFetch, 5000, false, mockGemini, 6);
     assert.ok(docCoverage.length >= 1);
-    assert.equal(docCoverage[0].url, 'https://qwen.ai');
+    assert.equal(docCoverage[0].url, qwenUrl);
     const verified = verifiedByModel.get('qwen3.8-flash') ?? [];
     assert.deepEqual(
       verified.map((v) => v.url),
-      ['https://qwen.ai']
+      [qwenUrl]
     );
   });
 });
@@ -275,7 +276,9 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
       );
 
       // Verify deterministic note ordering: Tier 1 notes in URL order, followed by Tier 2 notes in URL order
-      const t1Notes = report.tier2Notes.filter((n) => n.startsWith('Tier1 문서 수집 OK'));
+      const t1Notes = report.tier2Notes.filter(
+        (n) => n.startsWith('Tier1 문서 수집 OK') && n.includes('/model-')
+      );
       const t2Notes = report.tier2Notes.filter((n) => n.startsWith('Tier2 문서 수집 OK'));
       assert.equal(t1Notes.length, 20);
       assert.equal(t2Notes.length, 6);

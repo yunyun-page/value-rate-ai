@@ -45,7 +45,7 @@
     "summary": "Meta의 경량 실행 모델 Muse Ember의 후속 버전. 텍스트·이미지·파일·오디오·비디오 입력을 받아 텍스트를 출력하며 1M 토큰 컨텍스트를 제공한다. OpenRouter에는 :free 변형으로만 등재되어 있고, 유료 전작(Muse Ember)은 $0.10/$0.50 per 1M이다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com"
+      "https://www.llama.com/models/"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
   },
@@ -93,7 +93,7 @@
     "summary": "에이전틱 멀티스텝 도구 호출과 프론트엔드/백엔드 실무 패치 작성에서 가격 대비 최고 수준의 성공률을 제공하는 Z.ai의 주력 경량 모델.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://docs.z.ai"
+      "https://docs.z.ai/guides/overview/pricing"
     ],
     "lastVerifiedAt": "2026-12-20T03:32:11Z"
   },
@@ -141,7 +141,7 @@
     "summary": "고가 플래그십 모델($5/$15급)이 필요한 대규모 리팩터링과 아키텍처 설계를 1/4 비용으로 대체하는 Z.ai의 고성능 이코노미 티어.",
     "cautionReason": "공식 카탈로그들에서 확인되지 않음 (audit 2026-12-10) — 가격/스펙 미검증",
     "sourceUrls": [
-      "https://docs.z.ai"
+      "https://docs.z.ai/guides/overview/pricing"
     ],
     "lastVerifiedAt": "2026-12-10T02:14:09Z"
   },
@@ -189,7 +189,7 @@
     "summary": "사고(Thinking) 예산 온디맨드 제어와 다국어·풀스택 TypeScript 코드 생성 능력이 뛰어난 Qwen3.8 시리즈의 가성비 주력 모델.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://qwen.ai",
+      "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -606,6 +606,7 @@
     "summary": "OpenAI의 GPT-6 Luna는 105만 토큰의 컨텍스트 윈도우와 텍스트 및 이미지 모달리티를 지원하는 효율적인 추론 모델입니다. 구조화된 출력, 프롬프트 캐싱, 그리고 비용 효율적인 대규모 작업 처리를 위한 다양한 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -655,6 +656,7 @@
     "summary": "OpenAI의 GPT-5.6 Sol은 코딩, 생물학, 사이버 보안 분야의 장기 에이전트 작업에 특화된 플래그십 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -703,6 +705,7 @@
     "summary": "OpenAI의 GPT-6.3 Astra는 복잡한 코딩, 시각적 디자인, 연구를 지원하는 플래그십 추론 모델입니다. 1,050,000 토큰의 컨텍스트 윈도우와 텍스트 및 이미지 입력 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -751,6 +754,7 @@
     "summary": "OpenAI의 GPT-6.2 Sol은 텍스트, 이미지, 도구 사용을 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 최대 12만 8천 개의 출력 토큰을 제공합니다. 프롬프트 캐싱 및 웹 검색 등 다단계 워크플로우를 지원하는 기능을 갖추고 있습니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -800,6 +804,7 @@
     "summary": "OpenAI의 GPT-6.1 Terra는 시각적 추론과 정밀한 컴퓨터 제어, 자연스러운 글쓰기를 지원하며 약 105만 토큰의 컨텍스트 윈도우를 제공하는 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -848,6 +853,7 @@
     "summary": "OpenAI에서 개발한 GPT-6.2 Astra Pro는 텍스트 모달리티를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 12만 8천 토큰의 최대 출력 토큰을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -896,6 +902,7 @@
     "summary": "OpenAI의 GPT-6.2 Sol Pro는 텍스트 모달리티를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 최대 12만 8천 토큰의 출력 토큰을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -944,6 +951,7 @@
     "summary": "OpenAI의 GPT-6.2 Astra는 코딩 및 전문 업무를 지원하는 추론 모델로, 105만 토큰의 컨텍스트 윈도우와 웹 검색 등 다양한 도구를 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -992,6 +1000,7 @@
     "summary": "OpenAI의 GPT-6.1 Sol Pro는 텍스트 처리 능력을 갖춘 추론형 AI 모델로, 105만 토큰의 컨텍스트 윈도우와 12만 8천 토큰의 최대 출력 토큰을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1041,6 +1050,7 @@
     "summary": "Anthropic의 Claude Sonnet 5.5는 일상적인 업무와 문서 작성에서 향상된 성능을 제공하는 추론 지원 텍스트 AI 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1090,6 +1100,7 @@
     "summary": "Anthropic의 보급형 Haiku 모델로 일상 작업, 도구 사용, 에이전트 배포를 위한 적응형 추론 기능을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1139,6 +1150,7 @@
     "summary": "에이전트 코딩, 장기 에이전트 작업, 지식 노동에서 향상된 성능을 제공하는 앤스로픽의 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1188,6 +1200,7 @@
     "summary": "상시 작동하는 적응형 사고 기능과 조절 가능한 추론 수준을 통해 에이전트 코딩과 연구 작업을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1236,6 +1249,7 @@
     "summary": "100만 토큰의 컨텍스트 윈도우와 12만 8천 개의 최대 출력 토큰을 지원하는 Anthropic의 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1285,7 +1299,7 @@
     "summary": "50만 토큰의 컨텍스트 윈도우와 최대 50만 출력 토큰을 지원하며, 200K 초과 시 장문 할증 단가가 적용되는 xAI의 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://docs.grok.com"
+      "https://docs.x.ai/docs/models"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
   },
@@ -1582,7 +1596,7 @@
     "summary": "Muse Wonder. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com",
+      "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1632,7 +1646,7 @@
     "summary": "GLM-5.4. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://docs.z.ai",
+      "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-20T03:32:11Z"
@@ -1682,7 +1696,7 @@
     "summary": "Qwen3.8 Max (0902). Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://qwen.ai",
+      "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -1781,6 +1795,7 @@
     "summary": "GPT-6.1 Sol. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
@@ -1831,6 +1846,7 @@
     "summary": "GPT-6 Sol. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
@@ -1881,6 +1897,7 @@
     "summary": "GPT-6 Astra. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
+      "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
@@ -2128,7 +2145,7 @@
     "summary": "Qwen4-Max. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://qwen.ai",
+      "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -2177,7 +2194,7 @@
     "summary": "Qwen4-35B-A3B. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://qwen.ai",
+      "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -2227,7 +2244,7 @@
     "summary": "Muse Spark 1.3. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com",
+      "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -2277,7 +2294,7 @@
     "summary": "Muse Ember. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com",
+      "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -2424,7 +2441,7 @@
     "summary": "Kimi K3.1 Pro. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://platform.moonshot.ai",
+      "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
@@ -2473,7 +2490,7 @@
     "summary": "Muse Glimmer 1.5. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com"
+      "https://www.llama.com/models/"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"
   },
@@ -2521,7 +2538,7 @@
     "summary": "Muse Spark Open. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
-      "https://ai.meta.com",
+      "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
     "lastVerifiedAt": "2026-12-21T04:28:43Z"

@@ -32,6 +32,7 @@ import {
 import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl } from '../shared/ownership';
+import { getModelAuditUrlsForProvider } from '../shared/audit-registry';
 import { expectedNativeUnitForModality } from '../shared/pricing';
 import {
   buildCatalogProvenance,
@@ -113,6 +114,8 @@ export interface SyncReport {
   geminiUsage?: GeminiUsageSummary;
 }
 
+export const DEFAULT_TIER1_UNCHANGED_RETRY_CAP = 5;
+
 export interface RunSyncOptions {
   dryRun?: boolean;
   offline?: boolean;
@@ -126,6 +129,7 @@ export interface RunSyncOptions {
   rootDir?: string;
   timeoutMs?: number;
   concurrency?: number;
+  maxTier1UnchangedRetries?: number;
 }
 
 /**
@@ -316,28 +320,28 @@ const FIRST_PARTY_MODEL_DEV_PROVIDERS = [
 ] as const;
 
 const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
-  openai: 'https://platform.openai.com/docs/models',
+  openai: 'https://platform.openai.com/docs/pricing',
   anthropic: 'https://www.anthropic.com/pricing',
   google: 'https://ai.google.dev/gemini-api/docs/pricing',
   'google deepmind': 'https://ai.google.dev/gemini-api/docs/pricing',
   deepseek: 'https://api-docs.deepseek.com/quick_start/pricing',
-  xai: 'https://docs.grok.com',
-  'x-ai': 'https://docs.grok.com',
-  zai: 'https://docs.z.ai',
-  'z-ai': 'https://docs.z.ai',
-  'z.ai': 'https://docs.z.ai',
-  alibaba: 'https://qwen.ai',
-  qwen: 'https://qwen.ai',
+  xai: 'https://docs.x.ai/docs/models',
+  'x-ai': 'https://docs.x.ai/docs/models',
+  zai: 'https://docs.z.ai/guides/overview/pricing',
+  'z-ai': 'https://docs.z.ai/guides/overview/pricing',
+  'z.ai': 'https://docs.z.ai/guides/overview/pricing',
+  alibaba: 'https://www.alibabacloud.com/help/en/model-studio/models',
+  qwen: 'https://www.alibabacloud.com/help/en/model-studio/models',
   minimax: 'https://platform.minimax.io/docs/pricing/overview',
   cohere: 'https://cohere.com/pricing',
-  meta: 'https://ai.meta.com',
-  'meta ai': 'https://ai.meta.com',
+  meta: 'https://www.llama.com/models/',
+  'meta ai': 'https://www.llama.com/models/',
   mistral: 'https://mistral.ai/pricing',
   mistralai: 'https://mistral.ai/pricing',
   'mistral ai': 'https://mistral.ai/pricing',
-  moonshotai: 'https://platform.moonshot.ai',
-  moonshot: 'https://platform.moonshot.ai',
-  'moonshot ai': 'https://platform.moonshot.ai',
+  moonshotai: 'https://platform.moonshot.ai/docs/pricing/chat',
+  moonshot: 'https://platform.moonshot.ai/docs/pricing/chat',
+  'moonshot ai': 'https://platform.moonshot.ai/docs/pricing/chat',
 };
 
 const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
@@ -1974,15 +1978,19 @@ async function fetchWithFingerprint(
   fingerprints: SourceFingerprintMap,
   fetchFn: FetchFn,
   timeoutMs: number,
-  nowIso: string
+  nowIso: string,
+  options?: { returnTextOnUnchanged?: boolean }
 ): Promise<
   | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint; fingerprintUpdated?: boolean }
   | { ok: false; failure: SourceFailure }
 > {
   const prev = fingerprints[url];
+  const returnTextOnUnchanged = Boolean(options?.returnTextOnUnchanged);
   const headers: Record<string, string> = { 'User-Agent': 'ValueRateAI-Sync/1.0' };
-  if (prev?.etag) headers['If-None-Match'] = prev.etag;
-  if (prev?.lastModified) headers['If-Modified-Since'] = prev.lastModified;
+  if (!returnTextOnUnchanged) {
+    if (prev?.etag) headers['If-None-Match'] = prev.etag;
+    if (prev?.lastModified) headers['If-Modified-Since'] = prev.lastModified;
+  }
 
   try {
     const controller = new AbortController();
@@ -2015,7 +2023,20 @@ async function fetchWithFingerprint(
         fingerprints[url] = { ...prev, lastCheckedAt: nowIso };
         fingerprintUpdated = true;
       }
-      return { ok: true, changed: false, text: null, fingerprintUpdated };
+      return {
+        ok: true,
+        changed: false,
+        text: returnTextOnUnchanged ? text : null,
+        pendingFingerprint: returnTextOnUnchanged
+          ? {
+              etag: etag ?? prev.etag ?? null,
+              lastModified: lastModified ?? prev.lastModified ?? null,
+              contentHash,
+              lastCheckedAt: nowIso,
+            }
+          : undefined,
+        fingerprintUpdated,
+      };
     }
     return {
       ok: true,
@@ -2051,17 +2072,25 @@ async function runTier1Models(
   verifiedModelIds: string[],
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null,
-  concurrency = DEFAULT_HTTP_CONCURRENCY
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  maxUnchangedRetries = DEFAULT_TIER1_UNCHANGED_RETRY_CAP
 ): Promise<boolean> {
-  const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
+  const registryUrls = models
+    .filter((m) => m.status !== 'retired')
+    .flatMap((m) => getModelAuditUrlsForProvider(m.provider));
+  const modelUrls = [...new Set([...registryUrls, ...models.flatMap((m) => m.sourceUrls)])]
     .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
+  let unchangedRetriesUsed = 0;
+  let unchangedRetriesCapped = 0;
 
   type Tier1TaskResult = {
     url: string;
     fetchRes: Awaited<ReturnType<typeof fetchWithFingerprint>>;
     urlModels: Model[];
+    bypassedUnchanged?: boolean;
+    cappedUnchanged?: boolean;
     flFallbackError?: string;
     parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionSchema>>;
   };
@@ -2070,9 +2099,45 @@ async function runTier1Models(
     modelUrls,
     concurrency,
     async (url) => {
-      const fetchRes = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
-      const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
-      if (!fetchRes.ok || !fetchRes.changed || !fetchRes.text || !fetchRes.pendingFingerprint || !geminiClient) {
+      const urlModels = filterOwnedModelsForUrl(models, url, 'provider');
+      const hasUnverifiedActiveModel = urlModels.some(
+        (m) => m.status === 'active' && m.pricingProvenance.tier !== 'first-party-doc'
+      );
+      const wantsUnchangedText = Boolean(
+        geminiClient &&
+          hasUnverifiedActiveModel &&
+          fingerprints[url] &&
+          maxUnchangedRetries > 0 &&
+          unchangedRetriesUsed < maxUnchangedRetries
+      );
+      const fetchRes = await fetchWithFingerprint(
+        'tier1-doc',
+        url,
+        fingerprints,
+        fetchFn,
+        timeoutMs,
+        nowIso,
+        { returnTextOnUnchanged: wantsUnchangedText }
+      );
+      if (!fetchRes.ok || !geminiClient) {
+        return { url, fetchRes, urlModels };
+      }
+
+      let bypassedUnchanged = false;
+      let cappedUnchanged = false;
+      if (!fetchRes.changed) {
+        if (hasUnverifiedActiveModel && fetchRes.text && unchangedRetriesUsed < maxUnchangedRetries) {
+          unchangedRetriesUsed++;
+          bypassedUnchanged = true;
+        } else {
+          if (hasUnverifiedActiveModel && (unchangedRetriesUsed >= maxUnchangedRetries || maxUnchangedRetries <= 0)) {
+            cappedUnchanged = true;
+          }
+          return { url, fetchRes, urlModels, cappedUnchanged };
+        }
+      }
+
+      if (!fetchRes.text || !fetchRes.pendingFingerprint) {
         return { url, fetchRes, urlModels };
       }
 
@@ -2092,28 +2157,39 @@ async function runTier1Models(
         flFallbackError = parsed.error;
         parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
       }
-      return { url, fetchRes, urlModels, flFallbackError, parsed };
+      return { url, fetchRes, urlModels, bypassedUnchanged, flFallbackError, parsed };
     }
   );
 
   for (const item of taskResults) {
-    const { url, fetchRes: res, urlModels, flFallbackError, parsed } = item;
+    const { url, fetchRes: res, urlModels, bypassedUnchanged, cappedUnchanged, flFallbackError, parsed } = item;
     if (!res.ok) {
       failures.push(res.failure);
       continue;
     }
-    if (!res.changed || !res.text || !res.pendingFingerprint) {
+    if ((!res.changed && !bypassedUnchanged) || !res.text || !res.pendingFingerprint) {
       if (res.fingerprintUpdated) fingerprintChanged = true;
       if (!res.changed) {
-        for (const m of models) {
-          if (m.status !== 'retired' && m.sourceUrls.includes(url)) {
+        for (const m of urlModels) {
+          if (m.status === 'active' && m.pricingProvenance.tier === 'first-party-doc') {
             m.lastVerifiedAt = nowIso;
             if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
           }
         }
       }
+      if (cappedUnchanged) unchangedRetriesCapped++;
       skippedUnchanged++;
       continue;
+    }
+    if (bypassedUnchanged) {
+      if (res.fingerprintUpdated) fingerprintChanged = true;
+      for (const m of urlModels) {
+        if (m.status === 'active' && m.pricingProvenance.tier === 'first-party-doc') {
+          m.lastVerifiedAt = nowIso;
+          if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
+        }
+      }
+      notes.push(`Tier1 미검증 모델 재추출 (해시 동일): ${url}`);
     }
     const text = res.text;
     if (!geminiClient) {
@@ -2242,11 +2318,16 @@ async function runTier1Models(
       }
     }
     if (anyVerified) {
-      fingerprints[url] = res.pendingFingerprint;
-      fingerprintChanged = true;
-    } else {
+      if (res.changed) {
+        fingerprints[url] = res.pendingFingerprint;
+        fingerprintChanged = true;
+      }
+    } else if (res.changed) {
       notes.push(`Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})`);
     }
+  }
+  if (unchangedRetriesCapped > 0) {
+    notes.push(`Tier1 미검증 모델 재추출 상한 도달 (${unchangedRetriesCapped}개 URL 생략, 캡 ${maxUnchangedRetries}건)`);
   }
   if (skippedUnchanged > 0) {
     notes.push(`Tier1 변경 없음 스킵 (${skippedUnchanged}개 URL — AI 호출 0회)`);
@@ -2296,7 +2377,7 @@ async function runTier2Plans(
       if (res.fingerprintUpdated) fingerprintChanged = true;
       if (!res.changed) {
         for (const plan of plans) {
-          if (plan.status !== 'retired' && plan.sourceUrls.includes(url)) {
+          if (plan.status === 'active' && plan.sourceUrls.includes(url)) {
             plan.lastVerifiedAt = nowIso;
             if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
           }
@@ -3046,7 +3127,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         verifiedModelIds,
         fingerprints,
         geminiClient,
-        concurrency
+        concurrency,
+        options.maxTier1UnchangedRetries ?? DEFAULT_TIER1_UNCHANGED_RETRY_CAP
       );
 
       return { catalogRes, t1Changed };
