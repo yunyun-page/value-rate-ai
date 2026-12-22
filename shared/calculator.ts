@@ -125,6 +125,7 @@ export interface PlanBreakevenSummary {
   cheapest: ModelApiEstimate | null;
   apiCheaperCount: number;
   subCheaperCount: number;
+  capExhaustedCount: number;
   bestDiff: number | null;
   effectiveMonthlyPriceUsd: number;
   baseMonthlyPriceUsd: number;
@@ -492,25 +493,39 @@ export function summarizePlanBreakeven(
   const allRows = estimateModelApi(models, input);
   const includedSet = new Set(plan.includedModelIds);
   const includedRows = allRows.filter((r) => includedSet.has(r.modelId));
+  const modelById = new Map(models.map((m) => [m.id, m]));
 
   const includedPriced = includedRows.filter((r) => r.monthlyApiUsd !== null);
   const includedUndisclosedCount = includedRows.length - includedPriced.length;
   const undisclosedCount = allRows.filter((r) => r.monthlyApiUsd === null).length;
 
   const cheapest = includedPriced[0] ?? null;
+  let cheapestCmp: PlanBreakeven | null = null;
   let apiCheaperCount = 0;
   let subCheaperCount = 0;
-  for (const r of includedPriced) {
-    if ((r.monthlyApiUsd ?? 0) <= resolved.effectiveMonthlyPriceUsd) {
-      apiCheaperCount += 1;
-    } else {
+  let capExhaustedCount = 0;
+
+  for (const r of includedRows) {
+    const model = modelById.get(r.modelId);
+    if (!model) continue;
+    const cmp = breakevenForPlan(model, plan, input, r.costPerTask);
+    if (r.monthlyApiUsd === null) continue;
+    if (cheapest && r.modelId === cheapest.modelId && cheapestCmp === null) {
+      cheapestCmp = cmp;
+    }
+    if (cmp.subscriptionCheaper) {
       subCheaperCount += 1;
+    } else {
+      apiCheaperCount += 1;
+    }
+    if (cmp.capExhausted) {
+      capExhaustedCount += 1;
     }
   }
 
   const bestDiff =
-    cheapest && cheapest.monthlyApiUsd !== null
-      ? resolved.effectiveMonthlyPriceUsd - cheapest.monthlyApiUsd
+    cheapest && cheapest.monthlyApiUsd !== null && cheapestCmp !== null
+      ? cheapestCmp.effectiveMonthlyPlanUsd - cheapest.monthlyApiUsd
       : null;
   const hasQuotaLimit = plan.quotaType !== 'unlimited';
 
@@ -523,6 +538,7 @@ export function summarizePlanBreakeven(
     cheapest,
     apiCheaperCount,
     subCheaperCount,
+    capExhaustedCount,
     bestDiff,
     effectiveMonthlyPriceUsd: resolved.effectiveMonthlyPriceUsd,
     baseMonthlyPriceUsd: resolved.baseMonthlyPriceUsd,

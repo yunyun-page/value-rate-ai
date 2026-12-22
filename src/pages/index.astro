@@ -11,10 +11,7 @@ import {
   formatMonthlyUsd,
   splitInlineCode,
 } from '../lib/format';
-import {
-  allowedModalitiesForPreset,
-  costPerTaskFromPreset,
-} from '../../shared/pricing';
+import { summarizePlanBreakeven } from '../../shared/calculator';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import {
   projectActivePlanRefs,
@@ -35,14 +32,6 @@ const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
 const codingPreset = presets.find((p) => p.id === 'coding') ?? presets[0];
 
-const cheapestCoding = codingPreset
-  ? activeModels
-      .filter((m) => allowedModalitiesForPreset(codingPreset).includes(m.modality))
-      .map((m) => ({ model: m, cost: costPerTaskFromPreset(m, codingPreset) }))
-      .filter((r): r is { model: (typeof activeModels)[number]; cost: number } => r.cost !== null)
-      .sort((a, b) => a.cost - b.cost || a.model.name.localeCompare(b.model.name))[0] ?? null
-  : null;
-
 const referenceMonthlyRuns = 300;
 const referencePlan =
   activePlans.find((p) => p.monthlyPriceUsd === 20 && p.id.includes('claude')) ??
@@ -50,11 +39,16 @@ const referencePlan =
   activePlans.find((p) => p.monthlyPriceUsd > 0) ??
   null;
 
-const apiMonthlyUsd = cheapestCoding ? cheapestCoding.cost * referenceMonthlyRuns : null;
-const apiSavingsUsd =
-  referencePlan && apiMonthlyUsd !== null
-    ? referencePlan.monthlyPriceUsd - apiMonthlyUsd
+const referenceSummary =
+  referencePlan && codingPreset
+    ? summarizePlanBreakeven(activeModels, referencePlan, {
+        preset: codingPreset,
+        monthlyRuns: referenceMonthlyRuns,
+      })
     : null;
+
+const cheapestIncluded = referenceSummary?.cheapest ?? null;
+const apiSavingsUsd = referenceSummary?.bestDiff ?? null;
 
 const recentBriefings = briefings.slice(0, 2);
 
@@ -84,7 +78,7 @@ function formatShortDate(iso: string): string {
           <span class="tnum text-xs font-semibold text-ink-variant">
             구독 vs API 빠른 판정
           </span>
-          {referencePlan && apiSavingsUsd !== null ? (
+          {referencePlan && apiSavingsUsd !== null && cheapestIncluded ? (
             <>
               <h2 class="text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon">
                 {apiSavingsUsd >= 0 ? (
@@ -100,8 +94,8 @@ function formatShortDate(iso: string): string {
                 )}
               </h2>
               <p class="text-xs text-ink-variant">
-                {referencePlan.name} ({formatMonthlyUsd(referencePlan.monthlyPriceUsd)}/월) 대비{' '}
-                {cheapestCoding?.model.name ?? '최저가 모델'} 코딩 작업량 기준
+                {referencePlan.name} ({formatMonthlyUsd(referencePlan.monthlyPriceUsd)}/월) 대비 포함 모델{' '}
+                {cheapestIncluded.modelName} ({formatMonthlyUsd(cheapestIncluded.monthlyApiUsd)}/월) 코딩 작업량 기준
               </p>
             </>
           ) : (
