@@ -77,7 +77,7 @@ export function createApiEnvelope<T>(
 }
 
 export function jsonResponse(payload: unknown): Response {
-  return new Response(`${JSON.stringify(payload, null, 2)}\n`, {
+  return new Response(JSON.stringify(payload), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',

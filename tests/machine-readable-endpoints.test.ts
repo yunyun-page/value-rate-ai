@@ -191,6 +191,32 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
       assert.equal(new Set(fallbackIds).size, fallbackIds.length);
     }
   });
+
+  it('all 7 /api/v1/*.json handlers emit compact JSON without indentation or trailing newline', async () => {
+    const endpoints: Array<[string, typeof getModels]> = [
+      ['models.json', getModels],
+      ['plans.json', getPlans],
+      ['presets.json', getPresets],
+      ['briefings.json', getBriefings],
+      ['rankings.json', getRankings],
+      ['router-policy.json', getRouterPolicy],
+      ['openapi.json', getOpenApi],
+    ];
+
+    for (const [name, handler] of endpoints) {
+      const res = await handler(dummyContext);
+      assert.equal(res.status, 200, `${name} status`);
+      assert.match(res.headers.get('content-type') ?? '', /application\/json/, `${name} content-type`);
+      assert.equal(res.headers.get('access-control-allow-origin'), '*', `${name} CORS`);
+
+      const body = await res.text();
+      assert.equal(
+        body,
+        JSON.stringify(JSON.parse(body)),
+        `${name} response body should be compact JSON`
+      );
+    }
+  });
 });
 
 describe('null-preserving pricing and benchmark rules', () => {
@@ -411,6 +437,12 @@ describe('built static artifacts in dist/ (when present)', () => {
       assert.ok(sizeBytes > 0, `dist/${rel} should not be empty`);
       if (rel.endsWith('.json')) {
         assert.ok(sizeBytes < 1_000_000, `dist/${rel} exceeds 1 MB (${sizeBytes} bytes)`);
+        const content = readFileSync(fullPath, 'utf-8');
+        assert.equal(
+          content,
+          JSON.stringify(JSON.parse(content)),
+          `dist/${rel} should be compact JSON`
+        );
       }
     }
 
