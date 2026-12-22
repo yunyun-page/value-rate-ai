@@ -682,6 +682,66 @@ export function buildOpenApiDocument(
             coding: { ...nullableNumber, minimum: 0, maximum: 100 },
             reasoning: { ...nullableNumber, minimum: 0, maximum: 100 },
             sourceUrl: { ...nullableString, format: 'uri' },
+            provenance: {
+              type: 'object',
+              description: 'Optional per-metric benchmark source provenance (general, coding, reasoning).',
+              properties: {
+                general: {
+                  type: ['object', 'null'],
+                  properties: {
+                    source: {
+                      type: 'string',
+                      enum: [
+                        'epoch-ai',
+                        'artificial-analysis',
+                        'swebench',
+                        'livebench',
+                        'arena',
+                        'first-party-card',
+                      ],
+                    },
+                    sourceUrl: { type: 'string', format: 'uri' },
+                    verifiedAt: { type: 'string', format: 'date-time' },
+                  },
+                },
+                coding: {
+                  type: ['object', 'null'],
+                  properties: {
+                    source: {
+                      type: 'string',
+                      enum: [
+                        'epoch-ai',
+                        'artificial-analysis',
+                        'swebench',
+                        'livebench',
+                        'arena',
+                        'first-party-card',
+                      ],
+                    },
+                    sourceUrl: { type: 'string', format: 'uri' },
+                    verifiedAt: { type: 'string', format: 'date-time' },
+                  },
+                },
+                reasoning: {
+                  type: ['object', 'null'],
+                  properties: {
+                    source: {
+                      type: 'string',
+                      enum: [
+                        'epoch-ai',
+                        'artificial-analysis',
+                        'swebench',
+                        'livebench',
+                        'arena',
+                        'first-party-card',
+                      ],
+                    },
+                    sourceUrl: { type: 'string', format: 'uri' },
+                    verifiedAt: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+            },
           },
         },
         Model: {

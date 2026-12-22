@@ -25,6 +25,9 @@ import {
   isFirstPartyUrl,
   isFreeApiModelId,
   normalizeProviderName,
+  type BenchmarkMetric,
+  type BenchmarkMetricProvenance,
+  type BenchmarkSourceId,
   type Briefing,
   type Model,
   type Plan,
@@ -91,10 +94,21 @@ export interface PriceConflict {
   altPrice: { inputPer1M: number; outputPer1M: number };
 }
 
+export interface UnscoredActiveModel {
+  modelId: string;
+  apiModelId: string;
+  name: string;
+  provider: string;
+  performanceTier: Model['performanceTier'];
+  newlyAdded: boolean;
+}
+
 export interface SyncReport {
   dryRun: boolean;
   ranAt: string;
   failures: SourceFailure[];
+  warnings: string[];
+  unscoredActiveModels: UnscoredActiveModel[];
   priceJumps: PriceJump[];
   planPriceJumps: PlanPriceJump[];
   quotaChanges: string[];
@@ -164,11 +178,181 @@ const ModelDocExtractionSchema = z.preprocess(
 const AA_URL = 'https://artificialanalysis.ai/api/v2/language/models';
 const EPOCH_ZIP_URL = 'https://epoch.ai/data/benchmark_data.zip';
 const EPOCH_SOURCE_URL = 'https://epoch.ai/data/eci';
+const SWEBENCH_LEADERBOARD_URL = 'https://www.swebench.com/leaderboards.json';
+const SWEBENCH_SOURCE_URL = 'https://www.swebench.com/';
+const LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+const LIVEBENCH_SOURCE_URL = 'https://livebench.ai/';
+const ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
+const ARENA_SOURCE_URL = 'https://lmarena.ai/';
 const MODELS_DEV_URL = 'https://models.dev/api.json';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
 const LITELLM_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/models';
 const GENAI_PRICES_URL = 'https://raw.githubusercontent.com/pydantic/genai-prices/main/prices/data.json';
+
+/**
+ * 결정적 벤치마크 출처 우선순위 (낮을수록 우선순위 높음)
+ * 1) Epoch AI Benchmarking Hub
+ * 2) Artificial Analysis Data API
+ * 3) 공용 폴백 피드 (SWE-bench -> LiveBench -> Arena -> 1차 모델 카드)
+ */
+const BENCHMARK_SOURCE_PRIORITY: Record<BenchmarkSourceId, number> = {
+  'epoch-ai': 1,
+  'artificial-analysis': 2,
+  swebench: 3,
+  livebench: 4,
+  arena: 5,
+  'first-party-card': 6,
+};
+
+export function getBenchmarkSourcePriority(source: BenchmarkSourceId): number {
+  return BENCHMARK_SOURCE_PRIORITY[source];
+}
+
+export function inferBenchmarkSourceFromUrl(
+  sourceUrl: string | null | undefined
+): BenchmarkSourceId | null {
+  if (!sourceUrl) return null;
+  try {
+    const host = new URL(sourceUrl).hostname.toLowerCase();
+    if (host === 'epoch.ai' || host.endsWith('.epoch.ai')) return 'epoch-ai';
+    if (host === 'artificialanalysis.ai' || host.endsWith('.artificialanalysis.ai')) {
+      return 'artificial-analysis';
+    }
+    if (host === 'swebench.com' || host.endsWith('.swebench.com')) return 'swebench';
+    if (host === 'livebench.ai' || host.endsWith('.livebench.ai')) return 'livebench';
+    if (
+      host === 'lmarena.ai' ||
+      host.endsWith('.lmarena.ai') ||
+      host === 'arena.ai' ||
+      host.endsWith('.arena.ai')
+    ) {
+      return 'arena';
+    }
+    if (isFirstPartyUrl(sourceUrl)) return 'first-party-card';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface FallbackBenchmarkEntry {
+  displayName: string;
+  key: string;
+  general: number | null;
+  coding: number | null;
+  reasoning: number | null;
+  source: BenchmarkSourceId;
+  sourceUrl: string;
+}
+
+export function applyBenchmarkScoresWithPrecedence(
+  model: Model,
+  candidate: {
+    general?: number | null;
+    coding?: number | null;
+    reasoning?: number | null;
+    source: BenchmarkSourceId;
+    sourceUrl: string;
+    verifiedAt: string;
+  }
+): boolean {
+  if (model.modality !== 'text') return false;
+  if (!isFirstPartyUrl(candidate.sourceUrl)) return false;
+
+  const b = model.benchmarks;
+  const candidatePriority = getBenchmarkSourcePriority(candidate.source);
+  const metrics: BenchmarkMetric[] = ['general', 'coding', 'reasoning'];
+  let changed = false;
+
+  const nextProvenance: Partial<Record<BenchmarkMetric, BenchmarkMetricProvenance | null>> = {
+    ...(b.provenance ?? {}),
+  };
+
+  for (const metric of metrics) {
+    const rawVal = candidate[metric] ?? null;
+    if (rawVal === null || !Number.isFinite(rawVal) || rawVal < 0 || rawVal > 100) {
+      continue;
+    }
+    const nextScore = round1(rawVal);
+    const curScore = b[metric];
+    const curProv = nextProvenance[metric] ?? null;
+    const curSource =
+      curProv?.source ?? (curScore !== null ? inferBenchmarkSourceFromUrl(b.sourceUrl) : null);
+
+    if (curScore === null) {
+      b[metric] = nextScore;
+      nextProvenance[metric] = {
+        source: candidate.source,
+        sourceUrl: candidate.sourceUrl,
+        verifiedAt: candidate.verifiedAt,
+      };
+      changed = true;
+    } else {
+      const curPriority =
+        curSource !== null ? getBenchmarkSourcePriority(curSource) : Number.POSITIVE_INFINITY;
+      if (candidatePriority < curPriority) {
+        b[metric] = nextScore;
+        nextProvenance[metric] = {
+          source: candidate.source,
+          sourceUrl: candidate.sourceUrl,
+          verifiedAt: candidate.verifiedAt,
+        };
+        changed = true;
+      } else if (candidatePriority === curPriority) {
+        if (Math.abs(curScore - nextScore) >= 0.1) {
+          b[metric] = nextScore;
+          nextProvenance[metric] = {
+            source: candidate.source,
+            sourceUrl: candidate.sourceUrl,
+            verifiedAt: candidate.verifiedAt,
+          };
+          changed = true;
+        } else if (!curProv) {
+          nextProvenance[metric] = {
+            source: candidate.source,
+            sourceUrl: candidate.sourceUrl,
+            verifiedAt: candidate.verifiedAt,
+          };
+        }
+      }
+      // candidatePriority > curPriority: never overwrite higher-priority verified scores
+    }
+  }
+
+  if (Object.keys(nextProvenance).length > 0) {
+    b.provenance = nextProvenance;
+  }
+
+  // Keep top-level sourceUrl aligned with the highest-priority populated metric for backward compatibility
+  let bestSourceUrl: string | null = null;
+  let bestPriority = Number.POSITIVE_INFINITY;
+  for (const metric of metrics) {
+    if (b[metric] === null) continue;
+    const prov = b.provenance?.[metric];
+    if (prov) {
+      const prio = getBenchmarkSourcePriority(prov.source);
+      if (prio < bestPriority) {
+        bestPriority = prio;
+        bestSourceUrl = prov.sourceUrl;
+      }
+    } else if (b.sourceUrl) {
+      const inferred = inferBenchmarkSourceFromUrl(b.sourceUrl);
+      const prio = inferred ? getBenchmarkSourcePriority(inferred) : Number.POSITIVE_INFINITY;
+      if (prio < bestPriority) {
+        bestPriority = prio;
+        bestSourceUrl = b.sourceUrl;
+      }
+    }
+  }
+
+  if (bestSourceUrl !== null && b.sourceUrl !== bestSourceUrl) {
+    b.sourceUrl = bestSourceUrl;
+    changed = true;
+  }
+
+  return changed;
+}
 
 const BatchPlanDocExtractionSchema = z.preprocess(
   (val) => (Array.isArray(val) ? { results: val } : val),
@@ -823,29 +1007,18 @@ async function runEpochBenchmarks(
 
   let matchedCount = 0;
   for (const model of models) {
+    if (model.modality !== 'text') continue;
     const hit = lookupBenchmarkEntry(index, model);
     if (!hit) continue;
     matchedCount++;
-    let changed = false;
-    const b = model.benchmarks;
-    const diffOrFill = (cur: number | null, next: number | null): boolean =>
-      next !== null && (cur === null || Math.abs(cur - next) >= 0.1);
-    if (diffOrFill(b.general, hit.general)) {
-      b.general = hit.general;
-      changed = true;
-    }
-    if (diffOrFill(b.coding, hit.coding)) {
-      b.coding = hit.coding;
-      changed = true;
-    }
-    if (diffOrFill(b.reasoning, hit.reasoning)) {
-      b.reasoning = hit.reasoning;
-      changed = true;
-    }
-    if ((b.general !== null || b.coding !== null || b.reasoning !== null) && b.sourceUrl !== EPOCH_SOURCE_URL) {
-      b.sourceUrl = EPOCH_SOURCE_URL;
-      changed = true;
-    }
+    const changed = applyBenchmarkScoresWithPrecedence(model, {
+      general: hit.general,
+      coding: hit.coding,
+      reasoning: hit.reasoning,
+      source: 'epoch-ai',
+      sourceUrl: EPOCH_SOURCE_URL,
+      verifiedAt: nowIso,
+    });
     if (changed) {
       model.lastVerifiedAt = nowIso;
       if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
@@ -853,6 +1026,595 @@ async function runEpochBenchmarks(
   }
   notes.push(`Epoch AI Benchmarking Hub 동기화 완료 (모델 매칭 ${matchedCount}/${models.length}개)`);
   return index;
+}
+
+/**
+ * 0~100 퍼센트 점수를 결정적으로 정규화한다.
+ * - allowUnitFraction=true이면 (0, 1] 비율을 0~100으로 환산한다.
+ * - 범위 밖(음수, >100, NaN)은 거부하고 null을 반환한다(추측/보간 금지).
+ */
+export function calibratePercentageScore(raw: unknown, allowUnitFraction = false): number | null {
+  if (raw === null || raw === undefined) return null;
+  let hadPercentSign = false;
+  let num: number;
+  if (typeof raw === 'number') {
+    num = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    hadPercentSign = trimmed.endsWith('%');
+    const cleaned = trimmed.replace(/%$/, '').trim();
+    if (!cleaned) return null;
+    num = Number(cleaned);
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(num) || num < 0) return null;
+  if (allowUnitFraction && !hadPercentSign && num > 0 && num <= 1) {
+    num = num * 100;
+  }
+  if (num > 100) return null;
+  return round1(num);
+}
+
+/**
+ * LMArena / Chatbot Arena Elo 점수를 0~100 스케일로 결정적으로 보정한다.
+ * - 유효한 Elo 범위 [600, 2200] 밖의 값은 비정상 데이터로 거부(null).
+ * - [1000, 1500] Elo 구간을 선형으로 [0, 100]에 매핑한다 (1250→50.0, 1400→80.0, 1500→100.0).
+ */
+export function calibrateArenaElo(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const num = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : Number.NaN;
+  if (!Number.isFinite(num) || num < 600 || num > 2200) return null;
+  return round1(clamp((num - 1000) / 5, 0, 100));
+}
+
+function registerFallbackEntry(
+  index: Map<string, FallbackBenchmarkEntry>,
+  entry: FallbackBenchmarkEntry,
+  preferOverride = false
+): void {
+  const keys = [entry.key, stripDateStampSuffix(entry.key)];
+  const alias = BENCHMARK_ALIASES[entry.key];
+  if (alias) keys.push(alias);
+  for (const k of keys) {
+    if (!k) continue;
+    const prev = index.get(k);
+    if (!prev) {
+      index.set(k, entry);
+    } else if (preferOverride) {
+      index.set(k, {
+        ...prev,
+        general: entry.general ?? prev.general,
+        coding: entry.coding ?? prev.coding,
+        reasoning: entry.reasoning ?? prev.reasoning,
+      });
+    } else {
+      const prevCount =
+        (prev.general !== null ? 1 : 0) +
+        (prev.coding !== null ? 1 : 0) +
+        (prev.reasoning !== null ? 1 : 0);
+      const curCount =
+        (entry.general !== null ? 1 : 0) +
+        (entry.coding !== null ? 1 : 0) +
+        (entry.reasoning !== null ? 1 : 0);
+      if (curCount > prevCount) {
+        index.set(k, entry);
+      }
+    }
+  }
+}
+
+export function lookupFallbackBenchmarkEntry(
+  index: Map<string, FallbackBenchmarkEntry>,
+  model: Pick<Model, 'name' | 'apiModelId' | 'id'>
+): FallbackBenchmarkEntry | null {
+  const candidates = [
+    normalizeBenchmarkKey(model.name),
+    normalizeBenchmarkKey(model.apiModelId.split('/').pop() ?? model.apiModelId),
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    const direct = index.get(c);
+    if (direct) return direct;
+    const alias = BENCHMARK_ALIASES[c];
+    if (alias && index.has(alias)) return index.get(alias)!;
+    const stripped = stripDateStampSuffix(c);
+    if (stripped !== c && index.has(stripped)) return index.get(stripped)!;
+  }
+  return null;
+}
+
+/**
+ * SWE-bench 공식 리더보드 JSON 파서 (coding 전용)
+ */
+export function parseSweBenchData(payload: unknown): Map<string, FallbackBenchmarkEntry> {
+  const index = new Map<string, FallbackBenchmarkEntry>();
+  if (!payload || typeof payload !== 'object') return index;
+
+  const extractList = (
+    list: unknown[],
+    preferOverride: boolean
+  ): void => {
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const nameRaw = String(obj.model ?? obj.model_name ?? obj.name ?? '').trim();
+      if (!nameRaw) continue;
+      const key = normalizeBenchmarkKey(nameRaw);
+      if (!key) continue;
+      const coding = calibratePercentageScore(
+        obj.resolved ?? obj.resolved_rate ?? obj.percent_resolved ?? obj.score,
+        true
+      );
+      if (coding === null) continue;
+      registerFallbackEntry(
+        index,
+        {
+          displayName: nameRaw,
+          key,
+          general: null,
+          coding,
+          reasoning: null,
+          source: 'swebench',
+          sourceUrl: SWEBENCH_SOURCE_URL,
+        },
+        preferOverride
+      );
+    }
+  };
+
+  if (Array.isArray(payload)) {
+    extractList(payload, false);
+    return index;
+  }
+
+  const root = payload as Record<string, unknown>;
+  if (Array.isArray(root.leaderboards)) {
+    // Non-verified splits first, then Verified split overrides for highest fidelity
+    const nonVerified: unknown[] = [];
+    const verified: unknown[] = [];
+    for (const lb of root.leaderboards) {
+      if (!lb || typeof lb !== 'object') continue;
+      const lbObj = lb as Record<string, unknown>;
+      const lbName = String(lbObj.name ?? '').toLowerCase();
+      const results = Array.isArray(lbObj.results) ? lbObj.results : [];
+      if (lbName.includes('verified')) {
+        verified.push(...results);
+      } else {
+        nonVerified.push(...results);
+      }
+    }
+    extractList(nonVerified, false);
+    extractList(verified, true);
+    return index;
+  }
+
+  if (Array.isArray(root.results)) {
+    extractList(root.results, false);
+  }
+  return index;
+}
+
+/**
+ * LiveBench 공개 테이블 (CSV 또는 JSON) 파서 (general, coding, reasoning)
+ */
+export function parseLiveBenchData(raw: string | unknown): Map<string, FallbackBenchmarkEntry> {
+  const index = new Map<string, FallbackBenchmarkEntry>();
+
+  if (typeof raw === 'string') {
+    const lines = raw.trim().split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return index;
+    const headers = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+    const findCol = (patterns: RegExp[]): number =>
+      headers.findIndex((h) => patterns.some((p) => p.test(h)));
+    const modelCol = findCol([/^model$/, /^model[_\s-]?name$/, /^name$/]);
+    const generalCol = findCol([/^global[_\s-]?average$/, /^average$/, /^overall$/]);
+    const codingCol = findCol([/^coding[_\s-]?average$/, /^coding$/]);
+    const reasoningCol = findCol([/^reasoning[_\s-]?average$/, /^reasoning$/]);
+    if (modelCol === -1) return index;
+
+    for (const line of lines.slice(1)) {
+      const cols = parseCsvLine(line);
+      const nameRaw = (cols[modelCol] ?? '').trim();
+      if (!nameRaw) continue;
+      const key = normalizeBenchmarkKey(nameRaw);
+      if (!key) continue;
+      const general = generalCol >= 0 ? calibratePercentageScore(cols[generalCol], false) : null;
+      const coding = codingCol >= 0 ? calibratePercentageScore(cols[codingCol], false) : null;
+      const reasoning = reasoningCol >= 0 ? calibratePercentageScore(cols[reasoningCol], false) : null;
+      if (general === null && coding === null && reasoning === null) continue;
+      registerFallbackEntry(index, {
+        displayName: nameRaw,
+        key,
+        general,
+        coding,
+        reasoning,
+        source: 'livebench',
+        sourceUrl: LIVEBENCH_SOURCE_URL,
+      });
+    }
+    return index;
+  }
+
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { data?: unknown }).data)
+      ? (raw as { data: unknown[] }).data
+      : [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const nameRaw = String(obj.model ?? obj.model_name ?? obj.name ?? '').trim();
+    if (!nameRaw) continue;
+    const key = normalizeBenchmarkKey(nameRaw);
+    if (!key) continue;
+    const general = calibratePercentageScore(
+      obj.global_average ?? obj['Global Average'] ?? obj.average ?? obj.overall,
+      false
+    );
+    const coding = calibratePercentageScore(
+      obj.coding_average ?? obj['Coding Average'] ?? obj.coding,
+      false
+    );
+    const reasoning = calibratePercentageScore(
+      obj.reasoning_average ?? obj['Reasoning Average'] ?? obj.reasoning,
+      false
+    );
+    if (general === null && coding === null && reasoning === null) continue;
+    registerFallbackEntry(index, {
+      displayName: nameRaw,
+      key,
+      general,
+      coding,
+      reasoning,
+      source: 'livebench',
+      sourceUrl: LIVEBENCH_SOURCE_URL,
+    });
+  }
+  return index;
+}
+
+/**
+ * LMArena / Chatbot Arena 리더보드 (JSON 또는 CSV) 파서 (general, 선택적 coding)
+ */
+export function parseArenaLeaderboardData(
+  raw: string | unknown
+): Map<string, FallbackBenchmarkEntry> {
+  const index = new Map<string, FallbackBenchmarkEntry>();
+
+  if (typeof raw === 'string') {
+    const lines = raw.trim().split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return index;
+    const headers = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+    const findCol = (patterns: RegExp[]): number =>
+      headers.findIndex((h) => patterns.some((p) => p.test(h)));
+    const modelCol = findCol([/^model$/, /^model[_\s-]?name$/, /^name$/]);
+    const eloCol = findCol([/^arena[_\s-]?score$/, /^rating$/, /^elo$/, /^score$/]);
+    const codingEloCol = findCol([/^coding[_\s-]?rating$/, /^coding[_\s-]?elo$/, /^coding[_\s-]?score$/]);
+    if (modelCol === -1 || (eloCol === -1 && codingEloCol === -1)) return index;
+
+    for (const line of lines.slice(1)) {
+      const cols = parseCsvLine(line);
+      const nameRaw = (cols[modelCol] ?? '').trim();
+      if (!nameRaw) continue;
+      const key = normalizeBenchmarkKey(nameRaw);
+      if (!key) continue;
+      const general = eloCol >= 0 ? calibrateArenaElo(cols[eloCol]) : null;
+      const coding = codingEloCol >= 0 ? calibrateArenaElo(cols[codingEloCol]) : null;
+      if (general === null && coding === null) continue;
+      registerFallbackEntry(index, {
+        displayName: nameRaw,
+        key,
+        general,
+        coding,
+        reasoning: null,
+        source: 'arena',
+        sourceUrl: ARENA_SOURCE_URL,
+      });
+    }
+    return index;
+  }
+
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? Array.isArray((raw as { data?: unknown }).data)
+        ? (raw as { data: unknown[] }).data
+        : Array.isArray((raw as { models?: unknown }).models)
+          ? (raw as { models: unknown[] }).models
+          : []
+      : [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const nameRaw = String(obj.model ?? obj.model_name ?? obj.name ?? '').trim();
+    if (!nameRaw) continue;
+    const key = normalizeBenchmarkKey(nameRaw);
+    if (!key) continue;
+    const general = calibrateArenaElo(
+      obj.arena_score ?? obj.rating ?? obj.elo ?? obj.overall_elo ?? obj.score
+    );
+    const coding = calibrateArenaElo(
+      obj.coding_rating ?? obj.coding_elo ?? obj.coding_score
+    );
+    if (general === null && coding === null) continue;
+    registerFallbackEntry(index, {
+      displayName: nameRaw,
+      key,
+      general,
+      coding,
+      reasoning: null,
+      source: 'arena',
+      sourceUrl: ARENA_SOURCE_URL,
+    });
+  }
+  return index;
+}
+
+const FIRST_PARTY_CARD_BENCHMARK_PATTERNS: Record<BenchmarkMetric, RegExp[]> = {
+  coding: [
+    /\bswe[-\s]?bench(?:\s+verified)?\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\blivecodebench\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\baider\s+polyglot\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+  ],
+  reasoning: [
+    /\bgpqa(?:\s+diamond)?\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\baime(?:\s+202[456])?\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\barc[-\s]?agi[-\s]?2\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\b(?:humanity'?s\s+last\s+exam|hle)\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+  ],
+  general: [
+    /\bmmlu[-\s]?pro\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+    /\bmmlu\s*[:=\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:%|\/\s*100)/gi,
+  ],
+};
+
+function findModelMentions(textLower: string, model: Pick<Model, 'name' | 'apiModelId'>): number[] {
+  const slug = (model.apiModelId.split('/').pop() ?? model.apiModelId).replace(/:free$/i, '').toLowerCase();
+  const terms = [...new Set([model.name.toLowerCase().trim(), slug.trim()])].filter(
+    (t) => t.length >= 4
+  );
+  const positions: number[] = [];
+  for (const term of terms) {
+    let idx = textLower.indexOf(term);
+    while (idx !== -1) {
+      positions.push(idx);
+      idx = textLower.indexOf(term, idx + term.length);
+    }
+  }
+  return positions;
+}
+
+/**
+ * 1차 공식 모델 카드(HTML/텍스트)에서 명시적으로 표기된 표준 벤치마크 점수를
+ * 결정적으로 추출한다 (0~100% 또는 /100 명시 표기만 인정, 추측·보간 금지).
+ */
+export function parseFirstPartyModelCardBenchmarks(
+  rawText: string,
+  sourceUrl: string,
+  targetModels: ReadonlyArray<Pick<Model, 'id' | 'apiModelId' | 'name' | 'modality'>>
+): Map<string, FallbackBenchmarkEntry> {
+  const out = new Map<string, FallbackBenchmarkEntry>();
+  if (!rawText || !isFirstPartyUrl(sourceUrl)) return out;
+  const textModels = targetModels.filter((m) => m.modality === 'text');
+  if (textModels.length === 0) return out;
+
+  const text = /<[a-z][\s\S]*>/i.test(rawText) ? normalizeHtmlToText(rawText, 60000) : rawText;
+  const textLower = text.toLowerCase();
+
+  const mentionsByModelId = new Map<string, number[]>();
+  for (const model of textModels) {
+    const pos = findModelMentions(textLower, model);
+    if (pos.length > 0) mentionsByModelId.set(model.id, pos);
+  }
+  if (mentionsByModelId.size === 0) return out;
+
+  const singleTargetMode = textModels.length === 1;
+  const maxWindowChars = 240;
+
+  for (const model of textModels) {
+    const modelPositions = mentionsByModelId.get(model.id);
+    if (!modelPositions || modelPositions.length === 0) continue;
+
+    const scoresByMetric: Record<BenchmarkMetric, number[]> = {
+      general: [],
+      coding: [],
+      reasoning: [],
+    };
+
+    for (const metric of ['general', 'coding', 'reasoning'] as const) {
+      for (const pattern of FIRST_PARTY_CARD_BENCHMARK_PATTERNS[metric]) {
+        const re = new RegExp(pattern.source, pattern.flags);
+        let match: RegExpExecArray | null;
+        while ((match = re.exec(text)) !== null) {
+          const calibrated = calibratePercentageScore(match[1], false);
+          if (calibrated === null) continue;
+          const matchIdx = match.index;
+
+          if (!singleTargetMode) {
+            const precedingDist = (positions: number[]): number => {
+              let best = Number.POSITIVE_INFINITY;
+              for (const p of positions) {
+                if (p <= matchIdx && matchIdx - p < best) {
+                  best = matchIdx - p;
+                }
+              }
+              return best;
+            };
+            let bestPrecedingOwner: string | null = null;
+            let bestPrecedingDist = Number.POSITIVE_INFINITY;
+            for (const [mId, positions] of mentionsByModelId) {
+              const d = precedingDist(positions);
+              if (d <= maxWindowChars && d < bestPrecedingDist) {
+                bestPrecedingDist = d;
+                bestPrecedingOwner = mId;
+              }
+            }
+            if (bestPrecedingOwner !== null) {
+              if (bestPrecedingOwner !== model.id) continue;
+            } else {
+              const ownDist = Math.min(...modelPositions.map((p) => Math.abs(matchIdx - p)));
+              if (ownDist > maxWindowChars) continue;
+              let closerOther = false;
+              for (const [otherId, otherPositions] of mentionsByModelId) {
+                if (otherId === model.id) continue;
+                const otherDist = Math.min(...otherPositions.map((p) => Math.abs(matchIdx - p)));
+                if (otherDist < ownDist) {
+                  closerOther = true;
+                  break;
+                }
+              }
+              if (closerOther) continue;
+            }
+          }
+
+          scoresByMetric[metric].push(calibrated);
+        }
+      }
+    }
+
+    const avg = (vals: number[]): number | null =>
+      vals.length > 0 ? round1(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+
+    const general = avg(scoresByMetric.general);
+    const coding = avg(scoresByMetric.coding);
+    const reasoning = avg(scoresByMetric.reasoning);
+    if (general === null && coding === null && reasoning === null) continue;
+
+    out.set(model.id, {
+      displayName: model.name,
+      key: normalizeBenchmarkKey(model.name),
+      general,
+      coding,
+      reasoning,
+      source: 'first-party-card',
+      sourceUrl,
+    });
+  }
+
+  return out;
+}
+
+async function runPublicFallbackBenchmarks(
+  models: Model[],
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  failures: SourceFailure[],
+  notes: string[],
+  nowIso: string,
+  updatedModelIds: string[]
+): Promise<void> {
+  const needsFallback = models.some(
+    (m) =>
+      m.status === 'active' &&
+      m.modality === 'text' &&
+      (m.benchmarks.general === null ||
+        m.benchmarks.coding === null ||
+        m.benchmarks.reasoning === null)
+  );
+  if (!needsFallback) return;
+
+  const [sweRes, liveRes, arenaRes] = await Promise.all([
+    fetchIsolated('tier1-swebench', SWEBENCH_LEADERBOARD_URL, fetchFn, timeoutMs, {
+      Accept: 'application/json',
+    }),
+    fetchIsolated('tier1-livebench', LIVEBENCH_TABLE_URL, fetchFn, timeoutMs, {
+      Accept: 'text/csv,application/json',
+    }),
+    fetchIsolated('tier1-arena', ARENA_LEADERBOARD_URL, fetchFn, timeoutMs, {
+      Accept: 'application/json,text/csv',
+    }),
+  ]);
+
+  const parseFeed = async (
+    label: string,
+    sourceId: string,
+    url: string,
+    res: Awaited<ReturnType<typeof fetchIsolated>>,
+    parser: (data: string | unknown) => Map<string, FallbackBenchmarkEntry>
+  ): Promise<Map<string, FallbackBenchmarkEntry>> => {
+    if (!res.ok) {
+      failures.push(res.failure);
+      return new Map();
+    }
+    try {
+      const text = await readBoundedResponseText(res.response);
+      const trimmed = text.trim();
+      if (!trimmed) return new Map();
+      let parsedData: string | unknown = trimmed;
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        parsedData = JSON.parse(trimmed);
+      }
+      const index = parser(parsedData);
+      notes.push(`${label} 폴백 벤치마크 수집 완료 (항목 ${index.size}개)`);
+      return index;
+    } catch (err) {
+      failures.push({
+        source: sourceId,
+        url,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return new Map();
+    }
+  };
+
+  const sweIndex = await parseFeed(
+    'SWE-bench',
+    'tier1-swebench',
+    SWEBENCH_LEADERBOARD_URL,
+    sweRes,
+    parseSweBenchData
+  );
+  const liveIndex = await parseFeed(
+    'LiveBench',
+    'tier1-livebench',
+    LIVEBENCH_TABLE_URL,
+    liveRes,
+    parseLiveBenchData
+  );
+  const arenaIndex = await parseFeed(
+    'LMArena',
+    'tier1-arena',
+    ARENA_LEADERBOARD_URL,
+    arenaRes,
+    parseArenaLeaderboardData
+  );
+
+  // Apply in deterministic precedence order: SWE-bench -> LiveBench -> Arena
+  const orderedIndices: Array<Map<string, FallbackBenchmarkEntry>> = [
+    sweIndex,
+    liveIndex,
+    arenaIndex,
+  ];
+  let filledModels = 0;
+  for (const model of models) {
+    if (model.modality !== 'text') continue;
+    let modelChanged = false;
+    for (const idx of orderedIndices) {
+      if (idx.size === 0) continue;
+      const hit = lookupFallbackBenchmarkEntry(idx, model);
+      if (!hit) continue;
+      const changed = applyBenchmarkScoresWithPrecedence(model, {
+        general: hit.general,
+        coding: hit.coding,
+        reasoning: hit.reasoning,
+        source: hit.source,
+        sourceUrl: hit.sourceUrl,
+        verifiedAt: nowIso,
+      });
+      if (changed) modelChanged = true;
+    }
+    if (modelChanged) {
+      filledModels++;
+      model.lastVerifiedAt = nowIso;
+      if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
+    }
+  }
+
+  if (filledModels > 0) {
+    notes.push(`공용 폴백 벤치마크 보강 완료 (${filledModels}개 모델)`);
+  }
 }
 
 export function isDerivativeModelSlug(slug: string): boolean {
@@ -1334,6 +2096,23 @@ async function runStructuredPricingCatalogs(
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
 
+    // :free 변형 모델 및 단가가 null인 모델은 잔존 카탈로그 출처(multi-catalog/single-catalog)를 정리한다
+    if (
+      p.inputPer1M === null &&
+      p.outputPer1M === null &&
+      (isFreeVariant || model.modality !== 'text') &&
+      (model.pricingProvenance.tier === 'multi-catalog' ||
+        model.pricingProvenance.tier === 'single-catalog')
+    ) {
+      model.pricingProvenance = {
+        tier: 'static-seed',
+        sources: ['static-seed'],
+        pricingSourceUrl: null,
+        verifiedAt: nowIso,
+      };
+      changed = true;
+    }
+
     // :free 변형 모델 및 비텍스트 모델은 유료 토큰 카탈로그 단가를 덮어쓰지 않고 비가격 메타데이터만 보강한다
     if (!isFreeVariant && model.modality === 'text') {
       const agreeingMdSources = (): CatalogSourceId[] => {
@@ -1549,7 +2328,7 @@ async function runStructuredPricingCatalogs(
   const releaseCutoffDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   const existingIds = new Set(models.map((m) => m.id));
-  const existingApiIds = new Set(models.map((m) => m.apiModelId.toLowerCase().replace(/:free$/i, '')));
+  const existingApiIds = new Set(models.map((m) => m.apiModelId.toLowerCase()));
   const existingKeys = new Set<string>();
   const registerExistingKey = (raw: string | null | undefined) => {
     if (!raw) return;
@@ -1563,6 +2342,14 @@ async function runStructuredPricingCatalogs(
     }
   };
   for (const m of models) {
+    // :free 미과금 변형은 동일 모델의 유료 SKU 별도 편입을 차단하지 않는다
+    if (
+      isFreeApiModelId(m.apiModelId) &&
+      m.officialPricing.inputPer1M === null &&
+      m.officialPricing.outputPer1M === null
+    ) {
+      continue;
+    }
     registerExistingKey(m.name);
     const slug = m.apiModelId.split('/').pop() ?? m.apiModelId;
     registerExistingKey(slug);
@@ -1624,8 +2411,16 @@ async function runStructuredPricingCatalogs(
     const pricing = mdHasPaid && mdHit ? mdHit : (vgHasPaid && vgHit ? vgHit : (orHit ?? candidate));
     const targetId = pricing.canonicalId;
     const targetSlug = pricing.modelSlug;
-    const modelId = targetId.replace(/[^a-z0-9.]+/g, '-').replace(/(^-|-$)/g, '');
-    if (!modelId) continue;
+    const baseModelId = targetId.replace(/[^a-z0-9.]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!baseModelId) continue;
+    const existingFreeWithSameId = models.find(
+      (m) =>
+        m.id === baseModelId &&
+        isFreeApiModelId(m.apiModelId) &&
+        m.officialPricing.inputPer1M === null &&
+        m.officialPricing.outputPer1M === null
+    );
+    const modelId = existingFreeWithSameId ? `${baseModelId}-paid` : baseModelId;
 
     const epochHit = lookupBenchmarkEntry(epochIndex, {
       name: pricing.name,
@@ -1725,6 +2520,39 @@ async function runStructuredPricingCatalogs(
         coding: epochHit?.coding ?? null,
         reasoning: epochHit?.reasoning ?? null,
         sourceUrl: epochHit ? EPOCH_SOURCE_URL : null,
+        ...(epochHit
+          ? {
+              provenance: {
+                ...(epochHit.general !== null
+                  ? {
+                      general: {
+                        source: 'epoch-ai' as const,
+                        sourceUrl: EPOCH_SOURCE_URL,
+                        verifiedAt: nowIso,
+                      },
+                    }
+                  : {}),
+                ...(epochHit.coding !== null
+                  ? {
+                      coding: {
+                        source: 'epoch-ai' as const,
+                        sourceUrl: EPOCH_SOURCE_URL,
+                        verifiedAt: nowIso,
+                      },
+                    }
+                  : {}),
+                ...(epochHit.reasoning !== null
+                  ? {
+                      reasoning: {
+                        source: 'epoch-ai' as const,
+                        sourceUrl: EPOCH_SOURCE_URL,
+                        verifiedAt: nowIso,
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       },
       contextWindow: ctxWin,
       maxOutputTokens: mdHit?.maxOutputTokens ?? vgHit?.maxOutputTokens ?? orHit?.maxOutputTokens ?? null,
@@ -1803,6 +2631,7 @@ async function runArtificialAnalysis(
   fetchFn: FetchFn,
   timeoutMs: number,
   failures: SourceFailure[],
+  warnings: string[],
   notes: string[],
   nowIso: string,
   addedModelIds: string[],
@@ -1810,7 +2639,10 @@ async function runArtificialAnalysis(
 ): Promise<void> {
   const aaKey = (process.env.ARTIFICIAL_ANALYSIS_API_KEY ?? '').trim();
   if (!aaKey) {
-    notes.push('Artificial Analysis API 키 미설정 — 생략 (ARTIFICIAL_ANALYSIS_API_KEY)');
+    const warnMsg =
+      'Artificial Analysis API 키 미설정 — 벤치마크 수집 생략 (ARTIFICIAL_ANALYSIS_API_KEY 시크릿을 설정하세요)';
+    warnings.push(warnMsg);
+    notes.push(warnMsg);
     return;
   }
   const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
@@ -1838,28 +2670,51 @@ async function runArtificialAnalysis(
     return;
   }
   const byKey = new Map<string, Model>();
-  for (const m of models) byKey.set(m.id, m);
+  for (const m of models) {
+    byKey.set(m.id, m);
+    byKey.set(m.apiModelId.toLowerCase().replace(/:free$/i, ''), m);
+  }
   const nameIndex = new Map<string, Model>();
   for (const m of models) {
-    const key = m.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-    if (!nameIndex.has(key)) nameIndex.set(key, m);
+    const rawKey = m.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const normName = normalizeBenchmarkKey(m.name);
+    const normSlug = normalizeBenchmarkKey(m.apiModelId.split('/').pop() ?? m.apiModelId);
+    for (const k of [rawKey, normName, normSlug]) {
+      if (k && !nameIndex.has(k)) nameIndex.set(k, m);
+    }
   }
   for (const raw of list) {
     if (typeof raw !== 'object' || raw === null) continue;
     const entry = raw as Record<string, unknown>;
-    const nameRaw = String(entry.name ?? entry.model_name ?? entry.id ?? '');
+    const nameRaw = String(entry.name ?? entry.model_name ?? entry.slug ?? entry.id ?? '');
     if (!nameRaw) continue;
-    const providerRaw = String(entry.provider ?? entry.organization ?? entry.vendor ?? '');
-    const input = pickNumber(entry.pricing as Record<string, unknown> ?? {}, ['input', 'input_per_million', 'input_price_per_million', 'prompt']);
-    const cached = pickNumber(entry.pricing as Record<string, unknown> ?? {}, ['cached_input', 'input_cache_read', 'cached']);
-    const output = pickNumber(entry.pricing as Record<string, unknown> ?? {}, ['output', 'output_per_million', 'output_price_per_million', 'completion']);
-    const benchGeneral = clampScore(pickNumber(entry, ['intelligence_index', 'intelligence', 'general_score']));
-    const benchCoding = clampScore(pickNumber(entry, ['coding_index', 'coding_score']));
-    const benchReasoning = clampScore(pickNumber(entry, ['reasoning_index', 'reasoning_score']));
+    const slugRaw = String(entry.slug ?? '');
+    const creator = (entry.model_creator ?? {}) as Record<string, unknown>;
+    const providerRaw = String(entry.provider ?? entry.organization ?? entry.vendor ?? creator.name ?? '');
+    const pricingObj = (entry.pricing ?? {}) as Record<string, unknown>;
+    const evalsObj = (entry.evaluations ?? {}) as Record<string, unknown>;
+    const input = pickNumber(pricingObj, ['input', 'input_per_million', 'input_price_per_million', 'price_1m_input_tokens', 'prompt']);
+    const cached = pickNumber(pricingObj, ['cached_input', 'input_cache_read', 'cached']);
+    const output = pickNumber(pricingObj, ['output', 'output_per_million', 'output_price_per_million', 'price_1m_output_tokens', 'completion']);
+    const benchGeneral = clampScore(
+      pickNumber(evalsObj, ['artificial_analysis_intelligence_index', 'intelligence_index']) ??
+        pickNumber(entry, ['intelligence_index', 'intelligence', 'general_score'])
+    );
+    const benchCoding = clampScore(
+      pickNumber(evalsObj, ['artificial_analysis_coding_index', 'coding_index']) ??
+        pickNumber(entry, ['coding_index', 'coding_score'])
+    );
+    const benchReasoning = clampScore(
+      pickNumber(evalsObj, ['artificial_analysis_math_index', 'reasoning_index', 'gpqa']) ??
+        pickNumber(entry, ['reasoning_index', 'reasoning_score'])
+    );
     const major = /openai|anthropic|x-?ai|google|meta|deepseek|qwen|z\.?ai|mistral|cohere/i.test(providerRaw + ' ' + nameRaw);
     const existing =
       byKey.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, '-')) ??
-      nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
+      (slugRaw ? byKey.get(slugRaw.toLowerCase()) : undefined) ??
+      nameIndex.get(nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()) ??
+      nameIndex.get(normalizeBenchmarkKey(nameRaw)) ??
+      (slugRaw ? nameIndex.get(normalizeBenchmarkKey(slugRaw)) : undefined);
     if (existing) {
       let changed = false;
       if (!isFreeApiModelId(existing.apiModelId) && existing.modality === 'text') {
@@ -1885,22 +2740,15 @@ async function runArtificialAnalysis(
           existing.officialPricing.unitNote = builtAa.unitNote;
         }
       }
-      if (benchGeneral !== null && existing.benchmarks.general === null) {
-        existing.benchmarks.general = benchGeneral;
-        changed = true;
-      }
-      if (benchCoding !== null && existing.benchmarks.coding === null) {
-        existing.benchmarks.coding = benchCoding;
-        changed = true;
-      }
-      if (benchReasoning !== null && existing.benchmarks.reasoning === null) {
-        existing.benchmarks.reasoning = benchReasoning;
-        changed = true;
-      }
-      if (existing.benchmarks.sourceUrl === null) {
-        existing.benchmarks.sourceUrl = AA_URL;
-        changed = true;
-      }
+      const benchChanged = applyBenchmarkScoresWithPrecedence(existing, {
+        general: benchGeneral,
+        coding: benchCoding,
+        reasoning: benchReasoning,
+        source: 'artificial-analysis',
+        sourceUrl: AA_URL,
+        verifiedAt: nowIso,
+      });
+      if (benchChanged) changed = true;
       if (changed) {
         existing.lastVerifiedAt = nowIso;
         if (!updatedModelIds.includes(existing.id)) updatedModelIds.push(existing.id);
@@ -1911,6 +2759,7 @@ async function runArtificialAnalysis(
       const normalizedProvider = normalizeProviderName(providerRaw);
       if (!normalizedProvider) continue;
       const builtAa = buildCatalogProvenance(['artificial-analysis'], nowIso);
+      const hasAnyAaBench = benchGeneral !== null || benchCoding !== null || benchReasoning !== null;
       const newModel: Model = {
         id: slug,
         apiModelId: nameRaw,
@@ -1924,7 +2773,40 @@ async function runArtificialAnalysis(
           general: benchGeneral,
           coding: benchCoding,
           reasoning: benchReasoning,
-          sourceUrl: AA_URL,
+          sourceUrl: hasAnyAaBench ? AA_URL : null,
+          ...(hasAnyAaBench
+            ? {
+                provenance: {
+                  ...(benchGeneral !== null
+                    ? {
+                        general: {
+                          source: 'artificial-analysis' as const,
+                          sourceUrl: AA_URL,
+                          verifiedAt: nowIso,
+                        },
+                      }
+                    : {}),
+                  ...(benchCoding !== null
+                    ? {
+                        coding: {
+                          source: 'artificial-analysis' as const,
+                          sourceUrl: AA_URL,
+                          verifiedAt: nowIso,
+                        },
+                      }
+                    : {}),
+                  ...(benchReasoning !== null
+                    ? {
+                        reasoning: {
+                          source: 'artificial-analysis' as const,
+                          sourceUrl: AA_URL,
+                          verifiedAt: nowIso,
+                        },
+                      }
+                    : {}),
+                },
+              }
+            : {}),
         },
         contextWindow: null,
         maxOutputTokens: null,
@@ -2054,7 +2936,11 @@ async function runTier1Models(
   concurrency = DEFAULT_HTTP_CONCURRENCY
 ): Promise<boolean> {
   const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
-    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
+    .filter(
+      (u) =>
+        isFirstPartyUrl(u) &&
+        !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
+    );
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
@@ -2116,6 +3002,33 @@ async function runTier1Models(
       continue;
     }
     const text = res.text;
+    // 1차 공식 모델 카드 폴백 벤치마크 추출 (LLM 없이 결정적 파싱, 상위 우선순위 점수 덮어쓰기 금지)
+    const cardBenchCandidates = urlModels.filter(
+      (m) =>
+        m.modality === 'text' &&
+        (m.benchmarks.general === null ||
+          m.benchmarks.coding === null ||
+          m.benchmarks.reasoning === null)
+    );
+    if (cardBenchCandidates.length > 0) {
+      const cardScores = parseFirstPartyModelCardBenchmarks(text, url, cardBenchCandidates);
+      for (const target of cardBenchCandidates) {
+        const cardHit = cardScores.get(target.id);
+        if (!cardHit) continue;
+        const benchChanged = applyBenchmarkScoresWithPrecedence(target, {
+          general: cardHit.general,
+          coding: cardHit.coding,
+          reasoning: cardHit.reasoning,
+          source: 'first-party-card',
+          sourceUrl: cardHit.sourceUrl,
+          verifiedAt: nowIso,
+        });
+        if (benchChanged) {
+          target.lastVerifiedAt = nowIso;
+          if (!updatedModelIds.includes(target.id)) updatedModelIds.push(target.id);
+        }
+      }
+    }
     if (!geminiClient) {
       // LLM 미설정 시 해시를 저장하지 않아 키 설정 후 다음 실행에서 자동 추출되도록 한다
       notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 및 해시 저장 생략): ${url}`);
@@ -2955,6 +3868,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const briefings: Briefing[] = JSON.parse(JSON.stringify(loaded.briefings));
 
   const failures: SourceFailure[] = [];
+  const warnings: string[] = [];
   const tier2Notes: string[] = [];
   const addedModelIds: string[] = [];
   const updatedModelIds: string[] = [];
@@ -2996,19 +3910,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     );
 
     const modelStagesPromise = (async () => {
-      // ---------- Tier 1-A: Artificial Analysis 공식 Data API (API 키 설정 시) ----------
-      await runArtificialAnalysis(
-        models,
-        fetchFn,
-        timeoutMs,
-        failures,
-        tier2Notes,
-        nowIso,
-        addedModelIds,
-        updatedModelIds
-      );
-
-      // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
+      // ---------- Tier 1-A: Epoch AI Benchmarking Hub (우선순위 1, 무인증 공개 데이터) ----------
       const epochIndex = await runEpochBenchmarks(
         models,
         fetchFn,
@@ -3019,7 +3921,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         updatedModelIds
       );
 
-      // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
+      // ---------- Tier 1-B: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
       const catalogRes = await runStructuredPricingCatalogs(
         models,
         epochIndex,
@@ -3034,7 +3936,31 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         verifiedModelIds
       );
 
-      // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
+      // ---------- Tier 1-C: Artificial Analysis 공식 Data API (우선순위 2, API 키 설정 시) ----------
+      await runArtificialAnalysis(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        warnings,
+        tier2Notes,
+        nowIso,
+        addedModelIds,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-D: 공용 폴백 벤치마크 피드 (우선순위 3: SWE-bench · LiveBench · Arena) ----------
+      await runPublicFallbackBenchmarks(
+        models,
+        fetchFn,
+        timeoutMs,
+        failures,
+        tier2Notes,
+        nowIso,
+        updatedModelIds
+      );
+
+      // ---------- Tier 1-E: 제조사 공식 모델 문서 (1차 모델 카드 폴백 벤치마크 + 해시 변경분 가격 추출) ----------
       const t1Changed = await runTier1Models(
         models,
         fetchFn,
@@ -3281,10 +4207,38 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const provenanceCounts = summarizePricingProvenance(models);
   tier2Notes.push(formatProvenanceSummaryLine(provenanceCounts));
 
+  const unscoredActiveModels: UnscoredActiveModel[] = models
+    .filter(
+      (m) =>
+        m.status === 'active' &&
+        m.modality === 'text' &&
+        m.benchmarks.general === null &&
+        m.benchmarks.coding === null &&
+        m.benchmarks.reasoning === null
+    )
+    .map((m) => ({
+      modelId: m.id,
+      apiModelId: m.apiModelId,
+      name: m.name,
+      provider: m.provider,
+      performanceTier: m.performanceTier,
+      newlyAdded: addedModelIds.includes(m.id),
+    }));
+
+  const newlyAddedUnscored = unscoredActiveModels.filter((m) => m.newlyAdded);
+  if (newlyAddedUnscored.length > 0) {
+    const ids = newlyAddedUnscored.map((m) => m.modelId).join(', ');
+    const warnMsg = `신규 자동 편입 모델 중 벤치마크 미매칭 ${newlyAddedUnscored.length}개: ${ids}`;
+    warnings.push(warnMsg);
+    tier2Notes.push(warnMsg);
+  }
+
   const report: SyncReport = {
     dryRun,
     ranAt: nowIso,
     failures,
+    warnings,
+    unscoredActiveModels,
     priceJumps,
     planPriceJumps,
     quotaChanges,
@@ -3362,11 +4316,20 @@ if (isMain) {
     `${JSON.stringify(summary, null, 2)}\n`,
     'utf-8'
   );
+  if (report.warnings.length > 0) {
+    for (const warning of report.warnings) {
+      if (process.env.GITHUB_ACTIONS === 'true') {
+        console.warn(`::warning::${warning}`);
+      } else {
+        console.warn(`[WARN] ${warning}`);
+      }
+    }
+  }
   if (process.env.GITHUB_OUTPUT) {
     const reasonsLine = report.reviewReasons.join(' | ').replace(/[\r\n]+/g, ' ').slice(0, 600);
     writeFileSync(
       process.env.GITHUB_OUTPUT,
-      `requires_review=${report.requiresReview}\nchanged_count=${report.changedCount}\nfailures=${report.failures.length}\nreview_reasons=${reasonsLine}\n`,
+      `requires_review=${report.requiresReview}\nchanged_count=${report.changedCount}\nfailures=${report.failures.length}\nwarnings_count=${report.warnings.length}\nunscored_active_models=${report.unscoredActiveModels.length}\nreview_reasons=${reasonsLine}\n`,
       { encoding: 'utf-8', flag: 'a' }
     );
   }

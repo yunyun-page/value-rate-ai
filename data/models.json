@@ -28,12 +28,11 @@
       "unitNote": "1.1 유료 단가는 공식 카탈로그에 미등재 — 공개 카탈로그 :free 변형만 확인됨. 전작 Muse Ember 유료는 $0.10/$0.50 per 1M"
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "static-seed",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
+      "pricingSourceUrl": null,
       "verifiedAt": "2026-12-20T03:32:11Z"
     },
     "highlights": [
@@ -485,11 +484,11 @@
       }
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "static-seed",
       "sources": [
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "pricingSourceUrl": null,
       "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
@@ -540,12 +539,11 @@
       }
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "static-seed",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
+      "pricingSourceUrl": null,
       "verifiedAt": "2026-12-10T02:09:58Z"
     },
     "highlights": [

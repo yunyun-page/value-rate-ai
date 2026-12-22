@@ -1,0 +1,650 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  BriefingsDatasetSchema,
+  isFirstPartyUrl,
+  ModelBenchmarksSchema,
+  ModelsDatasetSchema,
+  PlansDatasetSchema,
+  TaskPresetsDatasetSchema,
+  type Model,
+} from '../shared/schema.ts';
+import { solveWorkload } from '../shared/optimizer.ts';
+import {
+  buildRouterPolicyPayload,
+  computePresetRankings,
+} from '../src/lib/machine-readable.ts';
+import { assertPricingProvenanceHygiene } from '../scripts/validate-data.ts';
+import {
+  applyBenchmarkScoresWithPrecedence,
+  calibrateArenaElo,
+  calibratePercentageScore,
+  getBenchmarkSourcePriority,
+  parseArenaLeaderboardData,
+  parseFirstPartyModelCardBenchmarks,
+  parseLiveBenchData,
+  parseSweBenchData,
+  runSync,
+  type FetchFn,
+} from '../scripts/sync.ts';
+
+const livePlans = PlansDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
+);
+const liveModels = ModelsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
+);
+const liveBriefings = BriefingsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8'))
+);
+const livePresets = TaskPresetsDatasetSchema.parse(
+  JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+);
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+function makeSyntheticModel(overrides: Partial<Model> = {}): Model {
+  const base = clone(liveModels.find((m) => m.modality === 'text' && m.officialPricing.inputPer1M !== null)!);
+  return {
+    ...base,
+    id: 'synthetic-frontier-1',
+    apiModelId: 'openai/synthetic-frontier-1',
+    name: 'Synthetic Frontier 1',
+    provider: 'OpenAI',
+    modality: 'text',
+    status: 'active',
+    performanceTier: 'frontier',
+    benchmarks: {
+      general: null,
+      coding: null,
+      reasoning: null,
+      sourceUrl: null,
+    },
+    sourceUrls: ['https://platform.openai.com/docs/models'],
+    ...overrides,
+  };
+}
+
+describe('benchmark domain whitelist and per-metric provenance schema', () => {
+  it('whitelists public fallback benchmark leaderboard domains while blocking 2nd-party blogs', () => {
+    assert.equal(isFirstPartyUrl('https://www.swebench.com/'), true);
+    assert.equal(isFirstPartyUrl('https://swebench.com/leaderboards.json'), true);
+    assert.equal(isFirstPartyUrl('https://livebench.ai/'), true);
+    assert.equal(isFirstPartyUrl('https://lmarena.ai/'), true);
+    assert.equal(isFirstPartyUrl('https://arena.ai/leaderboard'), true);
+    assert.equal(isFirstPartyUrl('https://medium.com/some-benchmark'), false);
+    assert.equal(isFirstPartyUrl('https://reddit.com/r/LocalLLaMA'), false);
+  });
+
+  it('validates backward-compatible ModelBenchmarks with and without per-metric provenance', () => {
+    const legacy = ModelBenchmarksSchema.parse({
+      general: 85.2,
+      coding: null,
+      reasoning: 88.1,
+      sourceUrl: 'https://epoch.ai/data/eci',
+    });
+    assert.equal(legacy.provenance, undefined);
+
+    const extended = ModelBenchmarksSchema.parse({
+      general: 85.2,
+      coding: 74.6,
+      reasoning: 88.1,
+      sourceUrl: 'https://epoch.ai/data/eci',
+      provenance: {
+        general: {
+          source: 'epoch-ai',
+          sourceUrl: 'https://epoch.ai/data/eci',
+          verifiedAt: '2026-12-20T00:00:00Z',
+        },
+        coding: {
+          source: 'swebench',
+          sourceUrl: 'https://www.swebench.com/',
+          verifiedAt: '2026-12-20T00:00:00Z',
+        },
+      },
+    });
+    assert.equal(extended.provenance?.coding?.source, 'swebench');
+
+    assert.throws(() =>
+      ModelBenchmarksSchema.parse({
+        general: 80,
+        coding: null,
+        reasoning: null,
+        sourceUrl: 'https://epoch.ai/data/eci',
+        provenance: {
+          general: {
+            source: 'arena',
+            sourceUrl: 'https://medium.com/untrusted',
+            verifiedAt: '2026-12-20T00:00:00Z',
+          },
+        },
+      })
+    );
+  });
+});
+
+describe('deterministic 0-to-100 calibration and fallback benchmark parsers', () => {
+  it('calibrates percentage scores strictly and rejects out-of-range or NaN inputs', () => {
+    assert.equal(calibratePercentageScore(74.56), 74.6);
+    assert.equal(calibratePercentageScore('81.2%'), 81.2);
+    assert.equal(calibratePercentageScore(0.745, true), 74.5);
+    assert.equal(calibratePercentageScore('0.8%', true), 0.8);
+    assert.equal(calibratePercentageScore(-1), null);
+    assert.equal(calibratePercentageScore(100.1), null);
+    assert.equal(calibratePercentageScore('NaN'), null);
+    assert.equal(calibratePercentageScore(null), null);
+  });
+
+  it('calibrates Arena Elo linearly on [1000, 1500] -> [0, 100] and rejects non-Elo values', () => {
+    assert.equal(calibrateArenaElo(1000), 0);
+    assert.equal(calibrateArenaElo(1250), 50);
+    assert.equal(calibrateArenaElo(1400), 80);
+    assert.equal(calibrateArenaElo(1500), 100);
+    assert.equal(calibrateArenaElo(1600), 100);
+    assert.equal(calibrateArenaElo(50), null);
+    assert.equal(calibrateArenaElo(599), null);
+    assert.equal(calibrateArenaElo(2500), null);
+    assert.equal(calibrateArenaElo('invalid'), null);
+  });
+
+  it('parses SWE-bench Verified over Lite and leaves general/reasoning null', () => {
+    const idx = parseSweBenchData({
+      leaderboards: [
+        {
+          name: 'Lite',
+          results: [{ name: 'Synthetic Frontier 1', resolved: 0.55 }],
+        },
+        {
+          name: 'Verified',
+          results: [
+            { name: 'Synthetic Frontier 1', resolved: 76.4 },
+            { name: 'Invalid Score Model', resolved: 145 },
+          ],
+        },
+      ],
+    });
+    const hit = idx.get('synthetic frontier 1');
+    assert.ok(hit);
+    assert.equal(hit.coding, 76.4);
+    assert.equal(hit.general, null);
+    assert.equal(hit.reasoning, null);
+    assert.equal(hit.source, 'swebench');
+    assert.equal(idx.has('invalid score model'), false);
+  });
+
+  it('parses LiveBench CSV and JSON without imputing missing columns', () => {
+    const csv = [
+      'model,Global Average,Reasoning Average,Coding Average',
+      'Synthetic Frontier 1,82.4,89.1,77.3',
+      'Partial Model,68.0,,',
+    ].join('\n');
+    const idx = parseLiveBenchData(csv);
+    const full = idx.get('synthetic frontier 1');
+    assert.ok(full);
+    assert.equal(full.general, 82.4);
+    assert.equal(full.reasoning, 89.1);
+    assert.equal(full.coding, 77.3);
+
+    const partial = idx.get('partial model');
+    assert.ok(partial);
+    assert.equal(partial.general, 68.0);
+    assert.equal(partial.coding, null);
+    assert.equal(partial.reasoning, null);
+  });
+
+  it('parses Arena leaderboard JSON and CSV into calibrated general/coding scores', () => {
+    const idx = parseArenaLeaderboardData({
+      data: [
+        { model: 'Synthetic Frontier 1', rating: 1425, coding_rating: 1450 },
+        { model: 'Broken Elo', rating: 99 },
+      ],
+    });
+    const hit = idx.get('synthetic frontier 1');
+    assert.ok(hit);
+    assert.equal(hit.general, 85);
+    assert.equal(hit.coding, 90);
+    assert.equal(hit.reasoning, null);
+    assert.equal(idx.has('broken elo'), false);
+  });
+
+  it('parses first-party model card benchmarks without cross-model contamination', () => {
+    const m1 = makeSyntheticModel({
+      id: 'openai-alpha-1',
+      apiModelId: 'openai/alpha-1',
+      name: 'Alpha 1',
+    });
+    const m2 = makeSyntheticModel({
+      id: 'openai-beta-2',
+      apiModelId: 'openai/beta-2',
+      name: 'Beta 2',
+    });
+    const html = `
+      <section>
+        <h2>Alpha 1</h2>
+        <p>Alpha 1 achieves SWE-bench Verified: 74.2% and GPQA Diamond: 86.0%.</p>
+      </section>
+      <section>
+        <h2>Beta 2</h2>
+        <p>Beta 2 achieves MMLU-Pro: 79.5% on general reasoning tasks.</p>
+      </section>
+    `;
+    const res = parseFirstPartyModelCardBenchmarks(
+      html,
+      'https://platform.openai.com/docs/models',
+      [m1, m2]
+    );
+    const hit1 = res.get('openai-alpha-1');
+    assert.ok(hit1);
+    assert.equal(hit1.coding, 74.2);
+    assert.equal(hit1.reasoning, 86.0);
+    assert.equal(hit1.general, null);
+
+    const hit2 = res.get('openai-beta-2');
+    assert.ok(hit2);
+    assert.equal(hit2.general, 79.5);
+    assert.equal(hit2.coding, null);
+    assert.equal(hit2.reasoning, null);
+  });
+});
+
+describe('deterministic source precedence and non-text scope guard', () => {
+  it('enforces Epoch AI > Artificial Analysis > public fallbacks without overwriting higher-priority scores', () => {
+    assert.ok(
+      getBenchmarkSourcePriority('epoch-ai') < getBenchmarkSourcePriority('artificial-analysis')
+    );
+    assert.ok(
+      getBenchmarkSourcePriority('artificial-analysis') < getBenchmarkSourcePriority('swebench')
+    );
+    assert.ok(
+      getBenchmarkSourcePriority('swebench') < getBenchmarkSourcePriority('livebench')
+    );
+    assert.ok(getBenchmarkSourcePriority('livebench') < getBenchmarkSourcePriority('arena'));
+    assert.ok(getBenchmarkSourcePriority('arena') < getBenchmarkSourcePriority('first-party-card'));
+
+    const model = makeSyntheticModel({
+      benchmarks: {
+        general: 88.5,
+        coding: null,
+        reasoning: 91.0,
+        sourceUrl: 'https://epoch.ai/data/eci',
+      },
+    });
+
+    // Lower-priority SWE-bench fills missing coding, never overwrites Epoch general/reasoning
+    const changedSwe = applyBenchmarkScoresWithPrecedence(model, {
+      general: 60.0,
+      coding: 78.4,
+      reasoning: 50.0,
+      source: 'swebench',
+      sourceUrl: 'https://www.swebench.com/',
+      verifiedAt: '2026-12-20T00:00:00Z',
+    });
+    assert.equal(changedSwe, true);
+    assert.equal(model.benchmarks.general, 88.5);
+    assert.equal(model.benchmarks.reasoning, 91.0);
+    assert.equal(model.benchmarks.coding, 78.4);
+    assert.equal(model.benchmarks.sourceUrl, 'https://epoch.ai/data/eci');
+    assert.equal(model.benchmarks.provenance?.coding?.source, 'swebench');
+
+    // Higher-priority Artificial Analysis upgrades SWE-bench coding, still does not overwrite Epoch general
+    const changedAa = applyBenchmarkScoresWithPrecedence(model, {
+      general: 70.0,
+      coding: 82.1,
+      reasoning: null,
+      source: 'artificial-analysis',
+      sourceUrl: 'https://artificialanalysis.ai/api/v2/language/models',
+      verifiedAt: '2026-12-20T01:00:00Z',
+    });
+    assert.equal(changedAa, true);
+    assert.equal(model.benchmarks.general, 88.5);
+    assert.equal(model.benchmarks.coding, 82.1);
+    assert.equal(model.benchmarks.provenance?.coding?.source, 'artificial-analysis');
+    assert.equal(model.benchmarks.sourceUrl, 'https://epoch.ai/data/eci');
+
+    // Non-text models must remain untouched
+    const audioModel = makeSyntheticModel({ modality: 'audio' });
+    const audioChanged = applyBenchmarkScoresWithPrecedence(audioModel, {
+      general: 80,
+      coding: 80,
+      reasoning: 80,
+      source: 'epoch-ai',
+      sourceUrl: 'https://epoch.ai/data/eci',
+      verifiedAt: '2026-12-20T00:00:00Z',
+    });
+    assert.equal(audioChanged, false);
+    assert.equal(audioModel.benchmarks.general, null);
+  });
+});
+
+describe('free-tier pricing provenance hygiene', () => {
+  it('enforces zero stale catalog provenance on live data/models.json and rejects violations', () => {
+    assert.doesNotThrow(() => assertPricingProvenanceHygiene(liveModels));
+
+    const badMulti = makeSyntheticModel({
+      id: 'bad-free-multi',
+      apiModelId: 'meta/bad-free:free',
+      officialPricing: {
+        ...makeSyntheticModel().officialPricing,
+        inputPer1M: null,
+        outputPer1M: null,
+        cachedInputPer1M: null,
+      },
+      pricingProvenance: {
+        tier: 'multi-catalog',
+        sources: ['models.dev', 'openrouter'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-20T00:00:00Z',
+      },
+    });
+    assert.throws(() => assertPricingProvenanceHygiene([badMulti]), /multi-catalog/);
+
+    const badSingle = {
+      ...badMulti,
+      id: 'bad-free-single',
+      pricingProvenance: {
+        tier: 'single-catalog' as const,
+        sources: ['openrouter'],
+        pricingSourceUrl: 'https://openrouter.ai/api/v1/models',
+        verifiedAt: '2026-12-20T00:00:00Z',
+      },
+    };
+    assert.throws(() => assertPricingProvenanceHygiene([badSingle]), /single-catalog/);
+  });
+
+  it('clears stale multi-catalog provenance on :free SKUs and tracks paid SKU separately when listed', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const freeMuse = clone(liveModels.find((m) => m.id === 'meta-muse-ember-1.1')!);
+      freeMuse.pricingProvenance = {
+        tier: 'multi-catalog',
+        sources: ['models.dev', 'openrouter'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-19T00:00:00Z',
+      };
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) {
+          return new Response(
+            JSON.stringify({
+              meta: {
+                models: {
+                  'muse-ember-1.1': {
+                    name: 'Meta Muse Ember 1.1',
+                    release_date: '2026-12-15',
+                    reasoning: false,
+                    modalities: { input: ['text'], output: ['text'] },
+                    cost: { input: 0.12, output: 0.48 },
+                    limit: { context: 1048576, output: 524288 },
+                  },
+                },
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const { report, models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: clone(livePlans),
+        models: [freeMuse],
+        briefings: clone(liveBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      const outFree = outModels.find((m) => m.id === 'meta-muse-ember-1.1')!;
+      assert.equal(outFree.officialPricing.inputPer1M, null);
+      assert.equal(outFree.officialPricing.outputPer1M, null);
+      assert.equal(outFree.pricingProvenance.tier, 'static-seed');
+      assert.equal(outFree.pricingProvenance.pricingSourceUrl, null);
+
+      const outPaid = outModels.find((m) => m.id === 'meta-muse-ember-1.1-paid');
+      assert.ok(outPaid, 'expected separate paid SKU to be tracked when listed in catalog');
+      assert.equal(outPaid.apiModelId, 'meta/muse-ember-1.1');
+      assert.equal(outPaid.officialPricing.inputPer1M, 0.12);
+      assert.equal(outPaid.officialPricing.outputPer1M, 0.48);
+
+      assert.doesNotThrow(() => assertPricingProvenanceHygiene(outModels));
+      assert.ok(
+        report.warnings.some((w) => w.includes('ARTIFICIAL_ANALYSIS_API_KEY')),
+        'expected visible warning when ARTIFICIAL_ANALYSIS_API_KEY is missing'
+      );
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+});
+
+describe('end-to-end multi-source ingestion, unscored reporting, rankings, and optimizer', () => {
+  it('populates frontier and coding-fallback models via AA + public fallbacks, isolates failures, ranks in APIs, and reduces directBenchmarkOnly exclusions', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+    try {
+      const unscoredFrontier = makeSyntheticModel({
+        id: 'openai-gpt-6-2-astra-pro',
+        apiModelId: 'openai/gpt-6.2-astra-pro',
+        name: 'GPT-6.2 Astra Pro',
+        provider: 'OpenAI',
+        performanceTier: 'frontier',
+        officialPricing: {
+          ...makeSyntheticModel().officialPricing,
+          inputPer1M: 5,
+          outputPer1M: 20,
+          cachedInputPer1M: 0.5,
+        },
+      });
+      const codingFallbackModel = makeSyntheticModel({
+        id: 'mistralai-mistral-5-flash',
+        apiModelId: 'mistralai/mistral-5-flash',
+        name: 'Mistral 5 Flash',
+        provider: 'Mistral AI',
+        performanceTier: 'economy',
+        benchmarks: {
+          general: 72.0,
+          coding: null,
+          reasoning: 80.1,
+          sourceUrl: 'https://epoch.ai/data/eci',
+        },
+        officialPricing: {
+          ...makeSyntheticModel().officialPricing,
+          inputPer1M: 0.2,
+          outputPer1M: 0.6,
+          cachedInputPer1M: 0.05,
+        },
+        sourceUrls: ['https://mistral.ai/pricing'],
+      });
+      const cardOnlyModel = makeSyntheticModel({
+        id: 'anthropic-claude-mythos-5-2',
+        apiModelId: 'anthropic/claude-mythos-5.2',
+        name: 'Claude Mythos 5.2',
+        provider: 'Anthropic',
+        performanceTier: 'frontier',
+        officialPricing: {
+          ...makeSyntheticModel().officialPricing,
+          inputPer1M: 4,
+          outputPer1M: 18,
+          cachedInputPer1M: 0.4,
+        },
+        sourceUrls: ['https://www.anthropic.com/pricing'],
+      });
+
+      const codingPreset = livePresets.find((p) => p.id === 'coding')!;
+      const codingQuery = {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1000,
+        objective: 'composite' as const,
+        minScore: null,
+        maxMonthlyBudgetUsd: null,
+        useBatchDiscount: false,
+        directBenchmarkOnly: true,
+        performanceWeight: 0.65,
+        costWeight: 0.35,
+      };
+      const beforeOpt = solveWorkload(
+        [unscoredFrontier, codingFallbackModel, cardOnlyModel],
+        livePlans,
+        livePresets,
+        codingQuery
+      );
+      assert.equal(beforeOpt.excluded.length, 3);
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('artificialanalysis.ai')) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  name: 'GPT-6.2 Astra Pro',
+                  slug: 'gpt-6.2-astra-pro',
+                  provider: 'OpenAI',
+                  evaluations: {
+                    artificial_analysis_intelligence_index: 91.4,
+                    artificial_analysis_coding_index: 89.2,
+                    artificial_analysis_math_index: 93.0,
+                  },
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('swebench.com')) {
+          return new Response(
+            JSON.stringify({
+              leaderboards: [
+                {
+                  name: 'Verified',
+                  results: [{ name: 'Mistral 5 Flash', resolved: 71.8 }],
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        // Simulate isolated LiveBench outage
+        if (url.includes('livebench.ai')) {
+          return new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+        }
+        if (url.includes('lmarena.ai')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('models.dev')) {
+          return new Response(
+            JSON.stringify({
+              openai: {
+                models: {
+                  'gpt-6.5-unscored': {
+                    name: 'GPT-6.5 Unscored',
+                    release_date: '2026-12-18',
+                    reasoning: true,
+                    modalities: { input: ['text'], output: ['text'] },
+                    cost: { input: 3, output: 12 },
+                    limit: { context: 256000, output: 32768 },
+                  },
+                },
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url.includes('anthropic.com/pricing')) {
+          return new Response(
+            '<html><body><h1>Claude Mythos 5.2</h1><p>Claude Mythos 5.2 scores SWE-bench Verified: 81.5% and GPQA Diamond: 87.2%.</p></body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const { report, models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: clone(livePlans),
+        models: [unscoredFrontier, codingFallbackModel, cardOnlyModel],
+        briefings: clone(liveBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      // LiveBench outage is isolated
+      assert.ok(report.failures.some((f) => f.source === 'tier1-livebench'));
+
+      // AA scored GPT-6.2 Astra Pro
+      const astra = outModels.find((m) => m.id === 'openai-gpt-6-2-astra-pro')!;
+      assert.equal(astra.benchmarks.general, 91.4);
+      assert.equal(astra.benchmarks.coding, 89.2);
+      assert.equal(astra.benchmarks.reasoning, 93.0);
+      assert.equal(astra.benchmarks.provenance?.general?.source, 'artificial-analysis');
+
+      // SWE-bench filled Mistral 5 Flash coding without overwriting Epoch AI general/reasoning
+      const mistral = outModels.find((m) => m.id === 'mistralai-mistral-5-flash')!;
+      assert.equal(mistral.benchmarks.general, 72.0);
+      assert.equal(mistral.benchmarks.reasoning, 80.1);
+      assert.equal(mistral.benchmarks.coding, 71.8);
+      assert.equal(mistral.benchmarks.sourceUrl, 'https://epoch.ai/data/eci');
+      assert.equal(mistral.benchmarks.provenance?.coding?.source, 'swebench');
+
+      // First-party model card scored Claude Mythos 5.2
+      const mythos = outModels.find((m) => m.id === 'anthropic-claude-mythos-5-2')!;
+      assert.equal(mythos.benchmarks.coding, 81.5);
+      assert.equal(mythos.benchmarks.reasoning, 87.2);
+      assert.equal(mythos.benchmarks.provenance?.coding?.source, 'first-party-card');
+
+      // Brand-new auto-added release with 0 benchmark matches is reported in unscoredActiveModels
+      const unscoredEntry = report.unscoredActiveModels.find(
+        (u) => u.modelId === 'openai-gpt-6.5-unscored'
+      );
+      assert.ok(unscoredEntry, 'expected brand-new unscored model in SyncReport.unscoredActiveModels');
+      assert.equal(unscoredEntry.newlyAdded, true);
+
+      // Machine-readable rankings and router-policy rank the newly scored models
+      const rankings = computePresetRankings(outModels, codingPreset);
+      for (const scoredId of [
+        'openai-gpt-6-2-astra-pro',
+        'mistralai-mistral-5-flash',
+        'anthropic-claude-mythos-5-2',
+      ]) {
+        const entry = rankings.rankings.find((r) => r.modelId === scoredId);
+        assert.ok(entry && entry.rank !== null && entry.valueScore !== null, `expected ${scoredId} to be ranked`);
+      }
+
+      const routerPolicy = buildRouterPolicyPayload(outModels, [codingPreset]);
+      const codingPolicy = routerPolicy.data.presets['coding'];
+      assert.ok(codingPolicy.bestValue !== null);
+      assert.ok(codingPolicy.paretoFrontier.length >= 1);
+
+      // Optimizer in directBenchmarkOnly mode now includes all 3 newly scored models
+      const afterOpt = solveWorkload(
+        [astra, mistral, mythos],
+        livePlans,
+        livePresets,
+        codingQuery
+      );
+      assert.equal(afterOpt.excluded.length, 0);
+      assert.equal(afterOpt.feasible.length, 3);
+    } finally {
+      if (prevAaKey === undefined) {
+        delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+      } else {
+        process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      }
+    }
+  });
+});
