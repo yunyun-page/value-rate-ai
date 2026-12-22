@@ -1,12 +1,11 @@
-import {
-  RoutingPolicySchema,
-  type BenchmarkMetric,
-  type Model,
-  type OptimizationObjective,
-  type Plan,
-  type RoutingPolicy,
-  type RoutingPolicyEndpoint,
-  type TaskPreset,
+import type {
+  BenchmarkMetric,
+  Model,
+  OptimizationObjective,
+  Plan,
+  RoutingPolicy,
+  RoutingPolicyEndpoint,
+  TaskPreset,
 } from './schema';
 import {
   allowedModalitiesForPreset,
@@ -21,7 +20,6 @@ import {
   type TaskCostInput,
 } from './pricing';
 
-export { RoutingPolicySchema };
 export type { OptimizationObjective, RoutingPolicy, RoutingPolicyEndpoint };
 
 export interface WorkloadProfile extends TaskCostInput {
@@ -650,7 +648,7 @@ export function buildRoutingPolicy(params: {
         savingsPercent: null,
       },
     };
-    return RoutingPolicySchema.parse(candidate);
+    return candidate;
   }
 
   if (
@@ -708,7 +706,7 @@ export function buildRoutingPolicy(params: {
     },
   };
 
-  return RoutingPolicySchema.parse(twoTierPolicy);
+  return twoTierPolicy;
 }
 
 export interface OptimizerUrlState {
