@@ -575,7 +575,7 @@ describe('formatUsdRate precision & UI formatting', () => {
 
 describe('pricing provenance schema & classification', () => {
   it('requires explicit pricingProvenance on every model and enforces tier invariants', () => {
-    assert.equal(models.length, 51);
+    assert.equal(models.length, 54);
     const counts = summarizePricingProvenance(models);
     assert.equal(counts.total, models.length);
     assert.equal(
@@ -678,11 +678,11 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
   const summarize = presets.find((p: { id: string }) => p.id === 'summarize')!;
   const chat = presets.find((p: { id: string }) => p.id === 'chat')!;
 
-  it('applies batch discounts for all 23 batch-discounted models and updates openai-gpt-6-astra by $290.00/mo on heavy summarize', () => {
+  it('applies batch discounts for all 29 batch-discounted models and updates openai-gpt-6-astra by $290.00/mo on heavy summarize', () => {
     const batchModels = models.filter(
       (m) => m.officialPricing.batchDiscountPercent !== null && m.officialPricing.batchDiscountPercent > 0
     );
-    assert.equal(batchModels.length, 23);
+    assert.equal(batchModels.length, 29);
 
     for (const m of batchModels) {
       const std = costPerTaskFromPreset(m, summarize, { executionMode: 'standard' });

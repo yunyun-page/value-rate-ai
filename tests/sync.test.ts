@@ -4613,7 +4613,7 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
     assert.equal(outPlans.find((p) => p.id === 'grok-plus')!.lastVerifiedAt, oldIso);
   });
 
-  it('merges MODEL_AUDIT_REGISTRY URLs in runTier1Models and scopes all 12 OpenAI and 6 Anthropic models to their official pricing URLs', async () => {
+  it('merges MODEL_AUDIT_REGISTRY URLs in runTier1Models and scopes all 13 OpenAI and 8 Anthropic models to their official pricing URLs', async () => {
     const openaiAndAnthropic = clone(models)
       .filter((m: Model) => m.provider === 'OpenAI' || m.provider === 'Anthropic')
       .map((m: Model) => ({
@@ -4624,8 +4624,8 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
           : ['https://www.anthropic.com/claude/sonnet'],
       }));
 
-    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'OpenAI').length, 12);
-    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'Anthropic').length, 6);
+    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'OpenAI').length, 13);
+    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'Anthropic').length, 8);
 
     const fetchedUrls = new Set<string>();
     const promptsByUrl = new Map<string, string>();
