@@ -16,8 +16,14 @@ import {
   parseOptimizerStateFromQuery,
   serializeOptimizerStateToQuery,
   solveWorkload,
+  type OptimizerModelInput,
   type OptimizerQuery,
 } from '../shared/optimizer.ts';
+import {
+  projectOptimizerModels,
+  projectOptimizerPlans,
+  projectTaskPresets,
+} from '../src/lib/island-props.ts';
 
 const models = ModelsDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
@@ -50,7 +56,7 @@ describe('client-side constraint solver', () => {
     assert.equal(result.recommended.model.id, 'deepseek-v4.1-flash');
     assert.equal(Number(result.recommended.monthlyApiUsd.toFixed(2)), 6.3);
     assert.equal(result.recommended.usedGeneralFallback, false);
-    assert.ok(result.recommended.benchmarkScore >= 75);
+    assert.ok(result.recommended.benchmarkScore !== null && result.recommended.benchmarkScore >= 75);
 
     // Verify meta-muse-ember-1.1 is explicitly excluded due to general-fallback
     const metaExcluded = result.excluded.find((e) => e.model.id === 'meta-muse-ember-1.1');
@@ -145,7 +151,11 @@ describe('client-side constraint solver', () => {
 
     assert.ok(perfHeavy.recommended && costHeavy.recommended);
     assert.notEqual(perfHeavy.recommended.model.id, costHeavy.recommended.model.id);
-    assert.ok(perfHeavy.recommended.benchmarkScore >= costHeavy.recommended.benchmarkScore);
+    assert.ok(
+      perfHeavy.recommended.benchmarkScore !== null &&
+        costHeavy.recommended.benchmarkScore !== null &&
+        perfHeavy.recommended.benchmarkScore >= costHeavy.recommended.benchmarkScore
+    );
     assert.ok(costHeavy.recommended.monthlyApiUsd <= perfHeavy.recommended.monthlyApiUsd);
   });
 
@@ -350,5 +360,465 @@ describe('two-tier routing optimizer & policy export', () => {
     assert.equal(parsed.primaryModelId, 'anthropic-claude-haiku-5-5');
     assert.equal(parsed.fallbackModelId, 'anthropic-claude-fable-5-2');
     assert.equal(parsed.primaryTrafficRatio, 0.8);
+  });
+});
+
+function makeSyntheticModel(overrides: Partial<OptimizerModelInput> & { id: string }): OptimizerModelInput {
+  return {
+    id: overrides.id,
+    apiModelId: overrides.apiModelId ?? `synthetic/${overrides.id}`,
+    name: overrides.name ?? overrides.id,
+    provider: overrides.provider ?? 'OpenAI',
+    modality: overrides.modality ?? 'text',
+    status: overrides.status ?? 'active',
+    performanceTier: overrides.performanceTier ?? 'balanced',
+    contextWindow: overrides.contextWindow !== undefined ? overrides.contextWindow : 128_000,
+    maxOutputTokens: overrides.maxOutputTokens !== undefined ? overrides.maxOutputTokens : 16_000,
+    benchmarks: overrides.benchmarks ?? { general: 80, coding: 82, reasoning: 78 },
+    officialPricing: overrides.officialPricing ?? {
+      inputPer1M: 1,
+      cachedInputPer1M: 0.5,
+      outputPer1M: 4,
+      longContextThreshold: null,
+      longContextInputPer1M: null,
+      longContextCachedInputPer1M: null,
+      longContextOutputPer1M: null,
+      batchDiscountPercent: null,
+    },
+  };
+}
+
+describe('non-text presets, token limits, long-context disclosures, and island prop projections', () => {
+  it('prices audio-transcription, image-generation, and video-generation presets natively, ranks by monthlyApiUsd, and supports batch discount', () => {
+    const syntheticNonTextModels: OptimizerModelInput[] = [
+      makeSyntheticModel({
+        id: 'audio-expensive',
+        name: 'Audio Pro',
+        modality: 'audio',
+        benchmarks: { general: null, coding: null, reasoning: null },
+        officialPricing: {
+          inputPer1M: null,
+          cachedInputPer1M: null,
+          outputPer1M: null,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: 50,
+          nativePricing: {
+            unit: 'per_audio_minute',
+            rateUsd: 0.01,
+            tierQualifier: 'Standard',
+            sourceUrl: 'https://example.com/audio-pro',
+          },
+        },
+      }),
+      makeSyntheticModel({
+        id: 'audio-cheap',
+        name: 'Audio Lite',
+        modality: 'audio',
+        benchmarks: { general: null, coding: null, reasoning: null },
+        officialPricing: {
+          inputPer1M: null,
+          cachedInputPer1M: null,
+          outputPer1M: null,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+          nativePricing: {
+            unit: 'per_audio_minute',
+            rateUsd: 0.006,
+            tierQualifier: 'Standard',
+            sourceUrl: 'https://example.com/audio-lite',
+          },
+        },
+      }),
+      makeSyntheticModel({
+        id: 'image-std',
+        name: 'Image Gen',
+        modality: 'image',
+        benchmarks: { general: null, coding: null, reasoning: null },
+        officialPricing: {
+          inputPer1M: null,
+          cachedInputPer1M: null,
+          outputPer1M: null,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+          nativePricing: {
+            unit: 'per_image',
+            rateUsd: 0.04,
+            tierQualifier: '1024x1024',
+            sourceUrl: 'https://example.com/image',
+          },
+        },
+      }),
+      makeSyntheticModel({
+        id: 'video-std',
+        name: 'Video Gen',
+        modality: 'video',
+        benchmarks: { general: null, coding: null, reasoning: null },
+        officialPricing: {
+          inputPer1M: null,
+          cachedInputPer1M: null,
+          outputPer1M: null,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+          nativePricing: {
+            unit: 'per_video_second',
+            rateUsd: 0.15,
+            tierQualifier: '720p',
+            sourceUrl: 'https://example.com/video',
+          },
+        },
+      }),
+    ];
+
+    // Audio standard: audio-cheap ($0.06/task * 100 = $6) beats audio-expensive ($0.10/task * 100 = $10)
+    const audioQuery: OptimizerQuery = {
+      presetId: 'audio-transcription',
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: 75,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+    };
+    const audioRes = solveWorkload(syntheticNonTextModels, plans, presets, audioQuery);
+    assert.equal(audioRes.feasible.length, 2);
+    assert.equal(audioRes.recommended?.model.id, 'audio-cheap');
+    assert.equal(Number(audioRes.recommended!.costPerTaskUsd.toFixed(4)), 0.06);
+    assert.equal(Number(audioRes.recommended!.monthlyApiUsd.toFixed(2)), 6);
+    assert.equal(audioRes.recommended!.benchmarkScore, null);
+    assert.equal(audioRes.recommended!.benchmarkMetric, null);
+    assert.equal(audioRes.recommended!.appliedLongContext, false);
+    assert.equal(audioRes.recommended!.longContextRatesUndisclosed, false);
+
+    // RoutingPolicySchema validates single-model non-text policy with null benchmarkScore/benchmarkMetric
+    const audioPolicy = buildRoutingPolicy({
+      query: audioQuery,
+      mode: 'single',
+      singleCandidate: audioRes.recommended,
+      generatedAt: '2026-12-22T00:00:00Z',
+    });
+    assert.ok(audioPolicy);
+    assert.equal(RoutingPolicySchema.safeParse(audioPolicy).success, true);
+    assert.equal(audioPolicy.primary.benchmarkScore, null);
+    assert.equal(audioPolicy.primary.benchmarkMetric, null);
+
+    // Audio batch: audio-expensive with 50% batch discount ($0.05/task * 100 = $5) beats audio-cheap ($6)
+    const audioBatchRes = solveWorkload(syntheticNonTextModels, plans, presets, {
+      ...audioQuery,
+      useBatchDiscount: true,
+    });
+    assert.equal(audioBatchRes.recommended?.model.id, 'audio-expensive');
+    assert.equal(audioBatchRes.recommended?.batchDiscountAppliedPercent, 50);
+    assert.equal(Number(audioBatchRes.recommended!.monthlyApiUsd.toFixed(2)), 5);
+
+    // Image generation: 4 images * $0.04 = $0.16/task * 50 = $8/mo
+    const imageRes = solveWorkload(syntheticNonTextModels, plans, presets, {
+      ...audioQuery,
+      presetId: 'image-generation',
+      monthlyRuns: 50,
+    });
+    assert.equal(imageRes.feasible.length, 1);
+    assert.equal(imageRes.recommended?.model.id, 'image-std');
+    assert.equal(Number(imageRes.recommended!.costPerTaskUsd.toFixed(4)), 0.16);
+    assert.equal(Number(imageRes.recommended!.monthlyApiUsd.toFixed(2)), 8);
+
+    // Video generation: 10s * $0.15 = $1.50/task * 20 = $30/mo
+    const videoRes = solveWorkload(syntheticNonTextModels, plans, presets, {
+      ...audioQuery,
+      presetId: 'video-generation',
+      monthlyRuns: 20,
+    });
+    assert.equal(videoRes.feasible.length, 1);
+    assert.equal(videoRes.recommended?.model.id, 'video-std');
+    assert.equal(Number(videoRes.recommended!.costPerTaskUsd.toFixed(4)), 1.5);
+    assert.equal(Number(videoRes.recommended!.monthlyApiUsd.toFixed(2)), 30);
+
+    // Zero priced models for a non-text preset returns missing-pricing infeasibility diagnostic
+    const unpricedAudio = [
+      makeSyntheticModel({
+        id: 'audio-unpriced',
+        modality: 'audio',
+        benchmarks: { general: null, coding: null, reasoning: null },
+        officialPricing: {
+          inputPer1M: null,
+          cachedInputPer1M: null,
+          outputPer1M: null,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+        },
+      }),
+    ];
+    const unpricedRes = solveWorkload(unpricedAudio, plans, presets, audioQuery);
+    assert.equal(unpricedRes.feasible.length, 0);
+    assert.equal(unpricedRes.infeasibility?.primaryEliminatingConstraint, 'missing-pricing');
+    assert.equal(unpricedRes.infeasibility?.countsByReason['missing-pricing'], 1);
+  });
+
+  it('enforces contextWindow and maxOutputTokens in solveWorkload and evaluateTwoTierRouting without excluding null limits', () => {
+    const limitModels: OptimizerModelInput[] = [
+      makeSyntheticModel({
+        id: 'small-ctx',
+        name: 'Small Context',
+        contextWindow: 100_000,
+        maxOutputTokens: 16_000,
+        benchmarks: { general: 90, coding: 90, reasoning: 90 },
+        officialPricing: {
+          inputPer1M: 0.5,
+          cachedInputPer1M: 0.25,
+          outputPer1M: 2,
+          longContextThreshold: null,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+        },
+      }),
+      makeSyntheticModel({
+        id: 'small-out',
+        name: 'Small Output',
+        contextWindow: 1_000_000,
+        maxOutputTokens: 8_000,
+        benchmarks: { general: 88, coding: 88, reasoning: 88 },
+      }),
+      makeSyntheticModel({
+        id: 'null-limits',
+        name: 'Null Limits',
+        contextWindow: null,
+        maxOutputTokens: null,
+        benchmarks: { general: 80, coding: 80, reasoning: 80 },
+      }),
+      makeSyntheticModel({
+        id: 'large-ok',
+        name: 'Large OK',
+        contextWindow: 1_000_000,
+        maxOutputTokens: 128_000,
+        benchmarks: { general: 85, coding: 85, reasoning: 85 },
+      }),
+    ];
+
+    const heavyQuery: OptimizerQuery = {
+      presetId: 'coding',
+      inputTokens: 150_000,
+      cachedInputTokens: 0,
+      outputTokens: 32_000,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+    };
+
+    const res = solveWorkload(limitModels, plans, presets, heavyQuery);
+    const feasibleIds = res.feasible.map((f) => f.model.id).sort();
+    assert.deepEqual(feasibleIds, ['large-ok', 'null-limits']);
+
+    const smallCtxEx = res.excluded.find((e) => e.model.id === 'small-ctx');
+    assert.ok(smallCtxEx);
+    assert.ok(smallCtxEx.reasons.includes('exceeds-context-window'));
+    assert.ok(smallCtxEx.reasons.includes('exceeds-max-output'));
+
+    const smallOutEx = res.excluded.find((e) => e.model.id === 'small-out');
+    assert.ok(smallOutEx);
+    assert.deepEqual(smallOutEx.reasons, ['exceeds-max-output']);
+
+    // Infeasibility diagnostic reports context-window / max-output clearly in Korean
+    const allExcludedCtx = solveWorkload([limitModels[0]], plans, presets, {
+      ...heavyQuery,
+      outputTokens: 4_000,
+    });
+    assert.equal(allExcludedCtx.feasible.length, 0);
+    assert.equal(allExcludedCtx.infeasibility?.primaryEliminatingConstraint, 'exceeds-context-window');
+    assert.ok(allExcludedCtx.infeasibility?.summary.includes('컨텍스트'));
+
+    const allExcludedOut = solveWorkload([limitModels[1]], plans, presets, heavyQuery);
+    assert.equal(allExcludedOut.feasible.length, 0);
+    assert.equal(allExcludedOut.infeasibility?.primaryEliminatingConstraint, 'exceeds-max-output');
+    assert.ok(allExcludedOut.infeasibility?.summary.includes('출력 토큰'));
+
+    // Two-tier routing flags violations and withholds blended cost & policy
+    const routingViolation = evaluateTwoTierRouting(limitModels, plans, presets, {
+      workload: heavyQuery,
+      primaryModelId: 'small-out',
+      fallbackModelId: 'large-ok',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(routingViolation);
+    assert.equal(routingViolation.primaryExceedsMaxOutput, true);
+    assert.equal(routingViolation.primaryExceedsContextWindow, false);
+    assert.equal(routingViolation.fallbackExceedsMaxOutput, false);
+    assert.equal(routingViolation.fallbackExceedsContextWindow, false);
+    assert.equal(routingViolation.hasLimitViolation, true);
+    assert.equal(routingViolation.blendedCostPerTaskUsd, null);
+    assert.equal(routingViolation.blendedMonthlyUsd, null);
+    assert.equal(routingViolation.savingsUsd, null);
+    assert.equal(routingViolation.savingsPercent, null);
+    assert.deepEqual(routingViolation.planComparisons, []);
+
+    const withheldPolicy = buildRoutingPolicy({
+      query: heavyQuery,
+      mode: 'two-tier',
+      twoTierResult: routingViolation,
+      generatedAt: '2026-12-22T00:00:00Z',
+    });
+    assert.equal(withheldPolicy, null);
+  });
+
+  it('surfaces disclosed and undisclosed long-context surcharge flags on EvaluatedModel and TwoTierRoutingResult', () => {
+    const longCtxModels: OptimizerModelInput[] = [
+      makeSyntheticModel({
+        id: 'lc-disclosed',
+        name: 'LongCtx Disclosed',
+        contextWindow: 1_000_000,
+        maxOutputTokens: 64_000,
+        benchmarks: { general: 85, coding: 85, reasoning: 85 },
+        officialPricing: {
+          inputPer1M: 1,
+          cachedInputPer1M: 0.5,
+          outputPer1M: 4,
+          longContextThreshold: 200_000,
+          longContextInputPer1M: 2,
+          longContextCachedInputPer1M: 1,
+          longContextOutputPer1M: 8,
+          batchDiscountPercent: null,
+        },
+      }),
+      makeSyntheticModel({
+        id: 'lc-undisclosed',
+        name: 'LongCtx Undisclosed',
+        contextWindow: 1_000_000,
+        maxOutputTokens: 64_000,
+        benchmarks: { general: 85, coding: 85, reasoning: 85 },
+        officialPricing: {
+          inputPer1M: 1,
+          cachedInputPer1M: 0.5,
+          outputPer1M: 4,
+          longContextThreshold: 200_000,
+          longContextInputPer1M: null,
+          longContextCachedInputPer1M: null,
+          longContextOutputPer1M: null,
+          batchDiscountPercent: null,
+        },
+      }),
+    ];
+
+    const longPromptQuery: OptimizerQuery = {
+      presetId: 'coding',
+      inputTokens: 250_000,
+      cachedInputTokens: 50_000,
+      outputTokens: 2_000,
+      monthlyRuns: 10,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+    };
+
+    const res = solveWorkload(longCtxModels, plans, presets, longPromptQuery);
+    const disclosed = res.feasible.find((f) => f.model.id === 'lc-disclosed')!;
+    const undisclosed = res.feasible.find((f) => f.model.id === 'lc-undisclosed')!;
+
+    assert.equal(disclosed.appliedLongContext, true);
+    assert.equal(disclosed.longContextRatesUndisclosed, false);
+    // (250k * $2 + 50k * $1 + 2k * $8) / 1M = (500k + 50k + 16k) / 1M = $0.566
+    assert.equal(Number(disclosed.costPerTaskUsd.toFixed(6)), 0.566);
+
+    assert.equal(undisclosed.appliedLongContext, false);
+    assert.equal(undisclosed.longContextRatesUndisclosed, true);
+    // Base rate fallback: (250k * $1 + 50k * $0.5 + 2k * $4) / 1M = $0.283
+    assert.equal(Number(undisclosed.costPerTaskUsd.toFixed(6)), 0.283);
+
+    const routing = evaluateTwoTierRouting(longCtxModels, plans, presets, {
+      workload: longPromptQuery,
+      primaryModelId: 'lc-undisclosed',
+      fallbackModelId: 'lc-disclosed',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(routing);
+    assert.equal(routing.hasLimitViolation, false);
+    assert.equal(routing.primaryAppliedLongContext, false);
+    assert.equal(routing.primaryLongContextRatesUndisclosed, true);
+    assert.equal(routing.fallbackAppliedLongContext, true);
+    assert.equal(routing.fallbackLongContextRatesUndisclosed, false);
+    assert.ok(routing.blendedMonthlyUsd !== null);
+  });
+
+  it('produces identical solveWorkload and evaluateTwoTierRouting outputs with projectOptimizerModels and projectOptimizerPlans', () => {
+    const projectedModels = projectOptimizerModels(models);
+    const projectedPlans = projectOptimizerPlans(plans);
+    const projectedPresets = projectTaskPresets(presets);
+
+    // Verify unused metadata fields are stripped
+    for (const m of projectedModels) {
+      assert.equal('summary' in m, false);
+      assert.equal('highlights' in m, false);
+      assert.equal('sourceUrls' in m, false);
+      assert.equal('pricingProvenance' in m, false);
+    }
+    for (const p of projectedPlans) {
+      assert.equal('sourceUrls' in p, false);
+      assert.equal('quotaSummary' in p, false);
+      assert.equal('overagePolicy' in p, false);
+    }
+
+    for (const preset of presets) {
+      const query: OptimizerQuery = {
+        presetId: preset.id,
+        inputTokens: preset.inputTokens,
+        cachedInputTokens: preset.cachedInputTokens,
+        outputTokens: preset.outputTokens,
+        monthlyRuns: preset.runsPerMonthHeavy,
+        useBatchDiscount: false,
+        objective: 'min-cost',
+        minScore: 75,
+        maxMonthlyBudgetUsd: null,
+        directBenchmarkOnly: true,
+      };
+      const fullRes = solveWorkload(models, plans, presets, query);
+      const projRes = solveWorkload(projectedModels, projectedPlans, projectedPresets, query);
+
+      assert.equal(projRes.recommended?.model.id, fullRes.recommended?.model.id);
+      assert.deepEqual(
+        projRes.feasible.map((f) => ({
+          id: f.model.id,
+          monthlyApiUsd: f.monthlyApiUsd,
+          benchmarkScore: f.benchmarkScore,
+          appliedLongContext: f.appliedLongContext,
+          longContextRatesUndisclosed: f.longContextRatesUndisclosed,
+          isPareto: f.isPareto,
+        })),
+        fullRes.feasible.map((f) => ({
+          id: f.model.id,
+          monthlyApiUsd: f.monthlyApiUsd,
+          benchmarkScore: f.benchmarkScore,
+          appliedLongContext: f.appliedLongContext,
+          longContextRatesUndisclosed: f.longContextRatesUndisclosed,
+          isPareto: f.isPareto,
+        })),
+        `projected vs full mismatch for preset ${preset.id}`
+      );
+      assert.deepEqual(
+        projRes.planComparisons.map((c) => ({ id: c.plan.id, savings: c.apiSavingsVsPlanUsd })),
+        fullRes.planComparisons.map((c) => ({ id: c.plan.id, savings: c.apiSavingsVsPlanUsd }))
+      );
+    }
   });
 });
