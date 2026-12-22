@@ -747,11 +747,11 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       {/* 3. Ranked Feasible Models Table */}
       <section aria-label="제약 충족 모델 순위" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h3 className="text-lg font-semibold tracking-[-0.01em] text-carbon">
               제약 충족 모델 순위 ({result.feasible.length}개)
             </h3>
-            <span className="vr-badge vr-badge--soft tnum">
+            <span className="vr-badge vr-badge--soft tnum whitespace-normal break-words">
               {activePreset.label} · {query.inputTokens.toLocaleString()}/
               {query.cachedInputTokens.toLocaleString()}/
               {query.outputTokens.toLocaleString()} tok

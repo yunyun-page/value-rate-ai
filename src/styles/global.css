@@ -452,6 +452,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    max-width: 100%;
     white-space: nowrap;
     border: 1px solid transparent;
     border-radius: var(--radius-tag);
