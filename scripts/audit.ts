@@ -32,6 +32,7 @@ import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
 import { expectedNativeUnitForModality } from '../shared/pricing';
 import { buildFirstPartyDocProvenance } from '../shared/provenance';
+import { firstPartyHostPolicy, safeFetch } from '../shared/safe-fetch';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient } from './gemini-client';
 
@@ -194,9 +195,11 @@ async function fetchDocumentTextUncached(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let html: string;
   try {
-    const res = await fetchFn(url, {
+    const res = await safeFetch(url, {
+      fetchFn,
       signal: controller.signal,
       headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
+      hostPolicy: firstPartyHostPolicy,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     html = await readBoundedResponseText(res, undefined, controller.signal);
@@ -738,7 +741,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
 }> {
   const fix = options.fix ?? false;
   const offline = options.offline ?? false;
-  const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 30000;
   const now = options.now ?? new Date();
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z');

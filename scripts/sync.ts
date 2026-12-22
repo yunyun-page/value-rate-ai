@@ -42,6 +42,13 @@ import {
   type ProvenanceCounts,
 } from '../shared/provenance';
 import {
+  createDomainHostPolicy,
+  createExactOriginPolicy,
+  firstPartyHostPolicy,
+  safeFetch,
+  type HostPolicy,
+} from '../shared/safe-fetch';
+import {
   DEFAULT_HTTP_CONCURRENCY,
   createConcurrencyLimiter,
   mapWithConcurrency,
@@ -173,6 +180,13 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
 const LITELLM_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/models';
 const GENAI_PRICES_URL = 'https://raw.githubusercontent.com/pydantic/genai-prices/main/prices/data.json';
+
+const AA_HOST_POLICY = createExactOriginPolicy('https://artificialanalysis.ai');
+const EPOCH_HOST_POLICY = createDomainHostPolicy(['epoch.ai'], { allowSubdomains: true });
+const MODELS_DEV_HOST_POLICY = createDomainHostPolicy(['models.dev'], { allowSubdomains: true });
+const OPENROUTER_HOST_POLICY = createDomainHostPolicy(['openrouter.ai'], { allowSubdomains: true });
+const RAW_GITHUB_HOST_POLICY = createDomainHostPolicy(['raw.githubusercontent.com'], { allowSubdomains: false });
+const VERCEL_GATEWAY_HOST_POLICY = createDomainHostPolicy(['ai-gateway.vercel.sh'], { allowSubdomains: false });
 
 const BatchPlanDocExtractionSchema = z.preprocess(
   (val) => (Array.isArray(val) ? { results: val } : val),
@@ -893,9 +907,10 @@ async function prefetchJsonIsolated<T>(
   url: string,
   fetchFn: FetchFn,
   timeoutMs: number,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  hostPolicy: HostPolicy = firstPartyHostPolicy
 ): Promise<PrefetchedJsonResult<T>> {
-  return fetchIsolatedJson<T>(source, url, fetchFn, timeoutMs, headers);
+  return fetchIsolatedJson<T>(source, url, fetchFn, timeoutMs, headers, undefined, hostPolicy);
 }
 
 async function prefetchEpochZip(
@@ -908,6 +923,7 @@ async function prefetchEpochZip(
     fetchFn,
     timeoutMs,
     MAX_ZIP_DOWNLOAD_BYTES,
+    EPOCH_HOST_POLICY,
     undefined,
     'ZIP response'
   );
@@ -920,11 +936,11 @@ function prefetchStructuredCatalogs(
   timeoutMs: number
 ): Promise<PrefetchedCatalogsResult> {
   return Promise.all([
-    prefetchJsonIsolated<Record<string, { models?: Record<string, Record<string, unknown>> }>>('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    prefetchJsonIsolated<Record<string, Record<string, unknown>>>('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    prefetchJsonIsolated<Array<{ id?: string; models?: Array<Record<string, unknown>> }>>('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    prefetchJsonIsolated<Record<string, { models?: Record<string, Record<string, unknown>> }>>('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, MODELS_DEV_HOST_POLICY),
+    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, OPENROUTER_HOST_POLICY),
+    prefetchJsonIsolated<Record<string, Record<string, unknown>>>('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, RAW_GITHUB_HOST_POLICY),
+    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, VERCEL_GATEWAY_HOST_POLICY),
+    prefetchJsonIsolated<Array<{ id?: string; models?: Array<Record<string, unknown>> }>>('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, RAW_GITHUB_HOST_POLICY),
   ]);
 }
 
@@ -1961,7 +1977,7 @@ async function runArtificialAnalysis(
     prefetchJsonIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
       Accept: 'application/json',
       'x-api-key': aaKey,
-    })
+    }, AA_HOST_POLICY)
   );
   if (!res.ok) {
     failures.push(res.failure);
@@ -2153,7 +2169,12 @@ async function fetchDocumentWithFingerprintSnapshot(
     let response: Response;
     let html: string;
     try {
-      response = await fetchFn(url, { signal: controller.signal, headers });
+      response = await safeFetch(url, {
+        fetchFn,
+        signal: controller.signal,
+        headers,
+        hostPolicy: firstPartyHostPolicy,
+      });
       if (response.status === 304) {
         return { ok: true, changed: false, text: null };
       }
@@ -3004,15 +3025,18 @@ async function fetchIsolatedWithReader<T>(
   fetchFn: FetchFn,
   timeoutMs: number,
   readBody: (response: Response, signal: AbortSignal) => Promise<T>,
+  hostPolicy: HostPolicy = firstPartyHostPolicy,
   headers?: Record<string, string>
 ): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetchFn(url, {
+      const response = await safeFetch(url, {
+        fetchFn,
         signal: controller.signal,
         headers: { 'User-Agent': 'ValueRateAI-Sync/1.0', ...(headers ?? {}) },
+        hostPolicy,
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
@@ -3044,6 +3068,7 @@ async function fetchIsolatedBuffer(
   fetchFn: FetchFn,
   timeoutMs: number,
   maxBytes: number,
+  hostPolicy: HostPolicy = firstPartyHostPolicy,
   headers?: Record<string, string>,
   label = 'Response'
 ): Promise<{ ok: true; data: Buffer } | { ok: false; failure: SourceFailure }> {
@@ -3053,6 +3078,7 @@ async function fetchIsolatedBuffer(
     fetchFn,
     timeoutMs,
     (response, signal) => readResponseBufferWithLimit(response, maxBytes, signal, label),
+    hostPolicy,
     headers
   );
 }
@@ -3063,7 +3089,8 @@ async function fetchIsolatedJson<T = unknown>(
   fetchFn: FetchFn,
   timeoutMs: number,
   headers?: Record<string, string>,
-  maxBytes = MAX_CATALOG_JSON_BYTES
+  maxBytes = MAX_CATALOG_JSON_BYTES,
+  hostPolicy: HostPolicy = firstPartyHostPolicy
 ): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
   return fetchIsolatedWithReader(
     source,
@@ -3079,6 +3106,7 @@ async function fetchIsolatedJson<T = unknown>(
       );
       return JSON.parse(new TextDecoder('utf-8').decode(buf)) as T;
     },
+    hostPolicy,
     headers
   );
 }
@@ -3236,7 +3264,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 }> {
   const dryRun = options.dryRun ?? false;
   const offline = options.offline ?? false;
-  const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 15000;
   const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
   const now = options.now ?? new Date();
@@ -3284,7 +3312,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       ? prefetchJsonIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
           Accept: 'application/json',
           'x-api-key': aaKey,
-        })
+        }, AA_HOST_POLICY)
       : null;
     const epochPrefetchPromise = prefetchEpochZip(fetchFn, timeoutMs);
     const catalogsPrefetchPromise = prefetchStructuredCatalogs(fetchFn, timeoutMs);
