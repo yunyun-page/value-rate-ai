@@ -4,11 +4,13 @@ import {
   IsoDateTimeSchema,
   ModelsDatasetSchema,
   PlansDatasetSchema,
+  PricingProvenanceSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
   type Model,
   type ModelPerformanceTier,
   type Plan,
+  type PricingProvenance,
   type TaskPreset,
 } from '../../shared/schema';
 import {
@@ -20,6 +22,11 @@ import {
   presetTotalTokens,
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
+import {
+  evaluateTwoTierRouting,
+  solveWorkload,
+  type EvaluatedModel,
+} from '../../shared/optimizer';
 import {
   getTaskPresets,
   getVerifiedBriefings,
@@ -164,6 +171,40 @@ export interface RouterPolicyCandidate {
   performanceScore: number | null;
   costScore: number | null;
   isPareto: boolean;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
+  longContextThreshold: number | null;
+  batchDiscountPercent: number | null;
+  pricingProvenance: PricingProvenance;
+  lastVerifiedAt: string;
+}
+
+export interface BatchRouterPolicy {
+  bestValue: RouterPolicyCandidate | null;
+  lowestCost: RouterPolicyCandidate | null;
+  highestPerformance: RouterPolicyCandidate | null;
+  paretoFrontier: RouterPolicyCandidate[];
+  fallbackChain: RouterPolicyCandidate[];
+  byTier: Record<ModelPerformanceTier, RouterPolicyCandidate | null>;
+}
+
+export interface TwoTierPolicyEntry {
+  id: string;
+  label: string;
+  primaryTrafficRatio: number;
+  fallbackTrafficRatio: number;
+  monthlyRuns: number;
+  useBatchDiscount: boolean;
+  primary: RouterPolicyCandidate;
+  fallback: RouterPolicyCandidate;
+  blendedCostPerTaskUsd: number;
+  blendedMonthlyUsd: number;
+  singleFallbackMonthlyUsd: number;
+  savingsUsd: number;
+  savingsPercent: number | null;
+  blendedScore: number | null;
+  providerDiverse: boolean;
+  providers: string[];
 }
 
 export interface PresetRouterPolicy {
@@ -176,6 +217,9 @@ export interface PresetRouterPolicy {
   paretoFrontier: RouterPolicyCandidate[];
   fallbackChain: RouterPolicyCandidate[];
   byTier: Record<ModelPerformanceTier, RouterPolicyCandidate | null>;
+  batchPolicy: BatchRouterPolicy | null;
+  twoTierPolicies: TwoTierPolicyEntry[];
+  unbenchmarkedPriced: RouterPolicyCandidate[];
 }
 
 export interface RouterPolicyData {
@@ -240,6 +284,44 @@ export const RouterPolicyCandidateSchema = z.object({
   performanceScore: z.number().min(0).max(100).nullable(),
   costScore: z.number().min(0).max(100).nullable(),
   isPareto: z.boolean(),
+  contextWindow: z.number().int().positive().nullable(),
+  maxOutputTokens: z.number().int().positive().nullable(),
+  longContextThreshold: z.number().min(0).nullable(),
+  batchDiscountPercent: z.number().min(0).max(100).nullable(),
+  pricingProvenance: PricingProvenanceSchema,
+  lastVerifiedAt: IsoDateTimeSchema,
+});
+
+export const BatchRouterPolicySchema = z.object({
+  bestValue: RouterPolicyCandidateSchema.nullable(),
+  lowestCost: RouterPolicyCandidateSchema.nullable(),
+  highestPerformance: RouterPolicyCandidateSchema.nullable(),
+  paretoFrontier: z.array(RouterPolicyCandidateSchema),
+  fallbackChain: z.array(RouterPolicyCandidateSchema),
+  byTier: z.object({
+    frontier: RouterPolicyCandidateSchema.nullable(),
+    balanced: RouterPolicyCandidateSchema.nullable(),
+    economy: RouterPolicyCandidateSchema.nullable(),
+  }),
+});
+
+export const TwoTierPolicyEntrySchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  primaryTrafficRatio: z.number().min(0).max(1),
+  fallbackTrafficRatio: z.number().min(0).max(1),
+  monthlyRuns: z.number().int().positive(),
+  useBatchDiscount: z.boolean(),
+  primary: RouterPolicyCandidateSchema,
+  fallback: RouterPolicyCandidateSchema,
+  blendedCostPerTaskUsd: z.number().min(0),
+  blendedMonthlyUsd: z.number().min(0),
+  singleFallbackMonthlyUsd: z.number().min(0),
+  savingsUsd: z.number(),
+  savingsPercent: z.number().nullable(),
+  blendedScore: z.number().min(0).max(100).nullable(),
+  providerDiverse: z.boolean(),
+  providers: z.array(z.string().min(1)).min(1),
 });
 
 export const PresetRouterPolicySchema = z.object({
@@ -256,6 +338,9 @@ export const PresetRouterPolicySchema = z.object({
     balanced: RouterPolicyCandidateSchema.nullable(),
     economy: RouterPolicyCandidateSchema.nullable(),
   }),
+  batchPolicy: BatchRouterPolicySchema.nullable(),
+  twoTierPolicies: z.array(TwoTierPolicyEntrySchema),
+  unbenchmarkedPriced: z.array(RouterPolicyCandidateSchema),
 });
 
 export const RouterPolicyDataSchema = z.object({
@@ -356,15 +441,18 @@ export function computePresetRankings(
     (m) => intelligenceForPreset(m, preset.id)
   );
 
-  const taskInput = {
-    inputTokens: preset.inputTokens,
-    cachedInputTokens: preset.cachedInputTokens,
-    outputTokens: preset.outputTokens,
-  };
+  const isTextPreset = preset.modality === 'text';
+  const taskInput = isTextPreset
+    ? {
+        inputTokens: preset.inputTokens,
+        cachedInputTokens: preset.cachedInputTokens,
+        outputTokens: preset.outputTokens,
+      }
+    : null;
 
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
-    const batchCost = batchCostPerTaskUsd(model, taskInput);
+    const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;
     return {
       rank: null,
       modelId: model.id,
@@ -430,7 +518,7 @@ export function buildRankingsPayload(
   );
 }
 
-function toRouterCandidate(entry: RankingEntry): RouterPolicyCandidate {
+function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandidate {
   return {
     modelId: entry.modelId,
     apiModelId: entry.apiModelId,
@@ -446,7 +534,246 @@ function toRouterCandidate(entry: RankingEntry): RouterPolicyCandidate {
     performanceScore: entry.performanceScore,
     costScore: entry.costScore,
     isPareto: entry.isPareto,
+    contextWindow: model.contextWindow,
+    maxOutputTokens: model.maxOutputTokens,
+    longContextThreshold: model.officialPricing.longContextThreshold,
+    batchDiscountPercent: model.officialPricing.batchDiscountPercent,
+    pricingProvenance: model.pricingProvenance,
+    lastVerifiedAt: model.lastVerifiedAt,
   };
+}
+
+function evaluatedToRouterCandidate(
+  ev: EvaluatedModel,
+  batchCost: number | null
+): RouterPolicyCandidate {
+  const { model } = ev;
+  return {
+    modelId: model.id,
+    apiModelId: model.apiModelId,
+    name: model.name,
+    provider: model.provider,
+    modality: model.modality,
+    performanceTier: model.performanceTier,
+    isReasoning: model.isReasoning,
+    costPerTask: ev.baseCostPerTaskUsd,
+    costPerTaskUsd: ev.baseCostPerTaskUsd,
+    batchCostPerTaskUsd: batchCost,
+    valueScore: ev.compositeScore,
+    performanceScore: ev.benchmarkScore,
+    costScore: ev.costEfficiencyScore,
+    isPareto: ev.isPareto,
+    contextWindow: model.contextWindow,
+    maxOutputTokens: model.maxOutputTokens,
+    longContextThreshold: model.officialPricing.longContextThreshold,
+    batchDiscountPercent: model.officialPricing.batchDiscountPercent,
+    pricingProvenance: model.pricingProvenance,
+    lastVerifiedAt: model.lastVerifiedAt,
+  };
+}
+
+/**
+ * Deterministic provider-diverse ordering: preserves priority rank while avoiding
+ * consecutive duplicate providers whenever another provider remains available.
+ */
+function orderWithProviderDiversity(
+  candidates: RouterPolicyCandidate[]
+): RouterPolicyCandidate[] {
+  const deduped: RouterPolicyCandidate[] = [];
+  const seen = new Set<string>();
+  for (const c of candidates) {
+    if (seen.has(c.modelId)) continue;
+    seen.add(c.modelId);
+    deduped.push(c);
+  }
+
+  const remaining = [...deduped];
+  const ordered: RouterPolicyCandidate[] = [];
+  while (remaining.length > 0) {
+    const lastProvider = ordered.at(-1)?.provider ?? null;
+    const nextIdx =
+      lastProvider === null
+        ? 0
+        : remaining.findIndex((c) => c.provider !== lastProvider);
+    const pickIdx = nextIdx >= 0 ? nextIdx : 0;
+    const [picked] = remaining.splice(pickIdx, 1);
+    ordered.push(picked);
+  }
+  return ordered;
+}
+
+function buildTextPresetPolicySection(
+  models: Model[],
+  presets: TaskPreset[],
+  preset: TaskPreset,
+  useBatchDiscount: boolean
+): {
+  bestValue: RouterPolicyCandidate | null;
+  lowestCost: RouterPolicyCandidate | null;
+  highestPerformance: RouterPolicyCandidate | null;
+  paretoFrontier: RouterPolicyCandidate[];
+  fallbackChain: RouterPolicyCandidate[];
+  byTier: Record<ModelPerformanceTier, RouterPolicyCandidate | null>;
+  feasibleById: Map<string, RouterPolicyCandidate>;
+} {
+  const baseQuery = {
+    presetId: preset.id,
+    inputTokens: preset.inputTokens,
+    cachedInputTokens: preset.cachedInputTokens,
+    outputTokens: preset.outputTokens,
+    monthlyRuns: preset.runsPerMonthHeavy,
+    useBatchDiscount,
+    minScore: null,
+    maxMonthlyBudgetUsd: null,
+    directBenchmarkOnly: false,
+  };
+
+  const compositeResult = solveWorkload(models, [], presets, {
+    ...baseQuery,
+    objective: 'composite',
+  });
+  const minCostResult = solveWorkload(models, [], presets, {
+    ...baseQuery,
+    objective: 'min-cost',
+  });
+  const maxQualityResult = solveWorkload(models, [], presets, {
+    ...baseQuery,
+    objective: 'max-quality',
+  });
+
+  const taskInput = {
+    inputTokens: preset.inputTokens,
+    cachedInputTokens: preset.cachedInputTokens,
+    outputTokens: preset.outputTokens,
+  };
+
+  const toCandidate = (ev: EvaluatedModel): RouterPolicyCandidate => {
+    const batchCost = useBatchDiscount
+      ? ev.costPerTaskUsd
+      : batchCostPerTaskUsd(ev.model, taskInput);
+    return evaluatedToRouterCandidate(ev, batchCost);
+  };
+
+  const compositeCandidates = compositeResult.feasible.map(toCandidate);
+  const feasibleById = new Map<string, RouterPolicyCandidate>(
+    compositeCandidates.map((c) => [c.modelId, c])
+  );
+
+  const paretoFrontier = compositeCandidates.filter((c) => c.isPareto);
+  const fallbackChain = orderWithProviderDiversity([
+    ...paretoFrontier,
+    ...compositeCandidates,
+  ]);
+
+  const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null =>
+    compositeCandidates.find((c) => c.performanceTier === tier) ?? null;
+
+  return {
+    bestValue: compositeResult.recommended ? toCandidate(compositeResult.recommended) : null,
+    lowestCost: minCostResult.recommended ? toCandidate(minCostResult.recommended) : null,
+    highestPerformance: maxQualityResult.recommended
+      ? toCandidate(maxQualityResult.recommended)
+      : null,
+    paretoFrontier,
+    fallbackChain,
+    byTier: {
+      frontier: pickByTier('frontier'),
+      balanced: pickByTier('balanced'),
+      economy: pickByTier('economy'),
+    },
+    feasibleById,
+  };
+}
+
+function buildCanonicalTwoTierPolicies(
+  models: Model[],
+  presets: TaskPreset[],
+  preset: TaskPreset,
+  section: ReturnType<typeof buildTextPresetPolicySection>
+): TwoTierPolicyEntry[] {
+  const frontierTarget = section.byTier.frontier ?? section.highestPerformance;
+  if (!frontierTarget) return [];
+
+  const specs: Array<{
+    id: string;
+    label: string;
+    primary: RouterPolicyCandidate | null;
+    fallback: RouterPolicyCandidate | null;
+    primaryTrafficRatio: number;
+  }> = [
+    {
+      id: 'economy-to-frontier-80-20',
+      label: '80/20 Economy → Frontier',
+      primary: section.byTier.economy ?? section.lowestCost,
+      fallback: frontierTarget,
+      primaryTrafficRatio: 0.8,
+    },
+    {
+      id: 'balanced-to-frontier-80-20',
+      label: '80/20 Balanced → Frontier',
+      primary: section.byTier.balanced,
+      fallback: frontierTarget,
+      primaryTrafficRatio: 0.8,
+    },
+  ];
+
+  const entries: TwoTierPolicyEntry[] = [];
+  const seenPairs = new Set<string>();
+
+  for (const spec of specs) {
+    if (!spec.primary || !spec.fallback) continue;
+    if (spec.primary.modelId === spec.fallback.modelId) continue;
+
+    const pairKey = `${spec.primary.modelId}->${spec.fallback.modelId}@${spec.primaryTrafficRatio}`;
+    if (seenPairs.has(pairKey)) continue;
+
+    const twoTier = evaluateTwoTierRouting(models, [], presets, {
+      workload: {
+        presetId: preset.id,
+        inputTokens: preset.inputTokens,
+        cachedInputTokens: preset.cachedInputTokens,
+        outputTokens: preset.outputTokens,
+        monthlyRuns: preset.runsPerMonthHeavy,
+        useBatchDiscount: false,
+      },
+      primaryModelId: spec.primary.modelId,
+      fallbackModelId: spec.fallback.modelId,
+      primaryTrafficRatio: spec.primaryTrafficRatio,
+    });
+
+    if (
+      !twoTier ||
+      twoTier.blendedCostPerTaskUsd === null ||
+      twoTier.blendedMonthlyUsd === null ||
+      twoTier.fallbackMonthlyUsd === null ||
+      twoTier.savingsUsd === null
+    ) {
+      continue;
+    }
+
+    seenPairs.add(pairKey);
+    const providers = Array.from(new Set([spec.primary.provider, spec.fallback.provider]));
+    entries.push({
+      id: spec.id,
+      label: spec.label,
+      primaryTrafficRatio: twoTier.primaryTrafficRatio,
+      fallbackTrafficRatio: twoTier.fallbackTrafficRatio,
+      monthlyRuns: preset.runsPerMonthHeavy,
+      useBatchDiscount: false,
+      primary: spec.primary,
+      fallback: spec.fallback,
+      blendedCostPerTaskUsd: twoTier.blendedCostPerTaskUsd,
+      blendedMonthlyUsd: twoTier.blendedMonthlyUsd,
+      singleFallbackMonthlyUsd: twoTier.fallbackMonthlyUsd,
+      savingsUsd: twoTier.savingsUsd,
+      savingsPercent: twoTier.savingsPercent,
+      blendedScore: twoTier.blendedScore,
+      providerDiverse: spec.primary.provider !== spec.fallback.provider,
+      providers,
+    });
+  }
+
+  return entries;
 }
 
 export function buildRouterPolicyPayload(
@@ -455,9 +782,60 @@ export function buildRouterPolicyPayload(
   generatedAt?: string
 ): ApiEnvelope<RouterPolicyData> {
   const policyByPreset: Record<string, PresetRouterPolicy> = {};
+  const modelById = new Map<string, Model>(models.map((m) => [m.id, m]));
 
   for (const preset of presets) {
-    const { rankings, allowedModalities } = computePresetRankings(models, preset);
+    const allowedModalities = allowedModalitiesForPreset(preset);
+
+    if (preset.modality === 'text') {
+      const standard = buildTextPresetPolicySection(models, presets, preset, false);
+      const batch = buildTextPresetPolicySection(models, presets, preset, true);
+      const hasBatchCandidates = batch.fallbackChain.length > 0;
+
+      const { rankings } = computePresetRankings(models, preset);
+      const unbenchmarkedPriced = rankings
+        .filter((r) => r.costPerTaskUsd !== null && r.performanceScore === null)
+        .sort(
+          (a, b) =>
+            (a.costPerTaskUsd as number) - (b.costPerTaskUsd as number) ||
+            a.name.localeCompare(b.name)
+        )
+        .map((r) => toRouterCandidate(r, modelById.get(r.modelId)!));
+
+      const twoTierPolicies = buildCanonicalTwoTierPolicies(models, presets, preset, standard);
+
+      policyByPreset[preset.id] = {
+        presetId: preset.id,
+        label: preset.label,
+        allowedModalities,
+        bestValue: standard.bestValue,
+        lowestCost: standard.lowestCost,
+        highestPerformance: standard.highestPerformance,
+        paretoFrontier: standard.paretoFrontier,
+        fallbackChain: standard.fallbackChain,
+        byTier: standard.byTier,
+        batchPolicy: hasBatchCandidates
+          ? {
+              bestValue: batch.bestValue,
+              lowestCost: batch.lowestCost,
+              highestPerformance: batch.highestPerformance,
+              paretoFrontier: batch.paretoFrontier,
+              fallbackChain: batch.fallbackChain,
+              byTier: batch.byTier,
+            }
+          : null,
+        twoTierPolicies,
+        unbenchmarkedPriced,
+      };
+      continue;
+    }
+
+    // Non-text presets (audio, image, video): use native unit pricing from computePresetRankings
+    // and cleanly omit batchPolicy / twoTierPolicies without zero-token calculations.
+    const { rankings } = computePresetRankings(models, preset);
+    const toCandidate = (entry: RankingEntry) =>
+      toRouterCandidate(entry, modelById.get(entry.modelId)!);
+
     const scored = rankings.filter((r) => r.valueScore !== null);
     const priced = [...rankings]
       .filter((r) => r.costPerTaskUsd !== null)
@@ -477,36 +855,28 @@ export function buildRouterPolicyPayload(
           a.name.localeCompare(b.name)
       );
 
-    const paretoFrontier = rankings.filter((r) => r.isPareto).map(toRouterCandidate);
-
-    // Fallback order: Pareto leaders (by valueScore desc), then remaining scored models, then priced-only models
-    const seen = new Set<string>();
-    const fallbackChain: RouterPolicyCandidate[] = [];
-    for (const candidate of [
-      ...rankings.filter((r) => r.isPareto),
-      ...scored,
-      ...priced,
-    ]) {
-      if (seen.has(candidate.modelId)) continue;
-      seen.add(candidate.modelId);
-      fallbackChain.push(toRouterCandidate(candidate));
-    }
+    const paretoFrontier = rankings.filter((r) => r.isPareto).map(toCandidate);
+    const fallbackChain = orderWithProviderDiversity([
+      ...rankings.filter((r) => r.isPareto).map(toCandidate),
+      ...scored.map(toCandidate),
+      ...priced.map(toCandidate),
+    ]);
 
     const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null => {
       const match =
         scored.find((r) => r.performanceTier === tier) ??
         priced.find((r) => r.performanceTier === tier) ??
         null;
-      return match ? toRouterCandidate(match) : null;
+      return match ? toCandidate(match) : null;
     };
 
     policyByPreset[preset.id] = {
       presetId: preset.id,
       label: preset.label,
       allowedModalities,
-      bestValue: scored[0] ? toRouterCandidate(scored[0]) : null,
-      lowestCost: priced[0] ? toRouterCandidate(priced[0]) : null,
-      highestPerformance: benchmarked[0] ? toRouterCandidate(benchmarked[0]) : null,
+      bestValue: scored[0] ? toCandidate(scored[0]) : null,
+      lowestCost: priced[0] ? toCandidate(priced[0]) : null,
+      highestPerformance: benchmarked[0] ? toCandidate(benchmarked[0]) : null,
       paretoFrontier,
       fallbackChain,
       byTier: {
@@ -514,6 +884,9 @@ export function buildRouterPolicyPayload(
         balanced: pickByTier('balanced'),
         economy: pickByTier('economy'),
       },
+      batchPolicy: null,
+      twoTierPolicies: [],
+      unbenchmarkedPriced: [],
     };
   }
 
@@ -926,6 +1299,20 @@ export function buildOpenApiDocument(
             presets: { type: 'array', items: { $ref: '#/components/schemas/PresetRankings' } },
           },
         },
+        PricingProvenance: {
+          type: 'object',
+          description: 'Pricing verification tier, catalog sources, and verification timestamp.',
+          required: ['tier', 'sources', 'pricingSourceUrl', 'verifiedAt'],
+          properties: {
+            tier: {
+              type: 'string',
+              enum: ['first-party-doc', 'multi-catalog', 'single-catalog', 'static-seed'],
+            },
+            sources: { type: 'array', items: { type: 'string' }, minItems: 1 },
+            pricingSourceUrl: { ...nullableString, format: 'uri' },
+            verifiedAt: { type: 'string', format: 'date-time' },
+          },
+        },
         RouterPolicyCandidate: {
           type: 'object',
           required: [
@@ -943,6 +1330,12 @@ export function buildOpenApiDocument(
             'performanceScore',
             'costScore',
             'isPareto',
+            'contextWindow',
+            'maxOutputTokens',
+            'longContextThreshold',
+            'batchDiscountPercent',
+            'pricingProvenance',
+            'lastVerifiedAt',
           ],
           properties: {
             modelId: { type: 'string' },
@@ -959,6 +1352,98 @@ export function buildOpenApiDocument(
             performanceScore: { ...nullableNumber, minimum: 0, maximum: 100 },
             costScore: { ...nullableNumber, minimum: 0, maximum: 100 },
             isPareto: { type: 'boolean' },
+            contextWindow: { ...nullableInteger, minimum: 1 },
+            maxOutputTokens: { ...nullableInteger, minimum: 1 },
+            longContextThreshold: { ...nullableNumber, minimum: 0 },
+            batchDiscountPercent: { ...nullableNumber, minimum: 0, maximum: 100 },
+            pricingProvenance: { $ref: '#/components/schemas/PricingProvenance' },
+            lastVerifiedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        BatchRouterPolicy: {
+          type: 'object',
+          description: 'Batch-discounted routing picks computed via shared/optimizer.ts with useBatchDiscount=true.',
+          required: [
+            'bestValue',
+            'lowestCost',
+            'highestPerformance',
+            'paretoFrontier',
+            'fallbackChain',
+            'byTier',
+          ],
+          properties: {
+            bestValue: {
+              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+            },
+            lowestCost: {
+              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+            },
+            highestPerformance: {
+              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+            },
+            paretoFrontier: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/RouterPolicyCandidate' },
+            },
+            fallbackChain: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/RouterPolicyCandidate' },
+            },
+            byTier: {
+              type: 'object',
+              required: ['frontier', 'balanced', 'economy'],
+              properties: {
+                frontier: {
+                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+                },
+                balanced: {
+                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+                },
+                economy: {
+                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
+                },
+              },
+            },
+          },
+        },
+        TwoTierPolicyEntry: {
+          type: 'object',
+          description: 'Precomputed two-tier primary-to-fallback routing split from evaluateTwoTierRouting.',
+          required: [
+            'id',
+            'label',
+            'primaryTrafficRatio',
+            'fallbackTrafficRatio',
+            'monthlyRuns',
+            'useBatchDiscount',
+            'primary',
+            'fallback',
+            'blendedCostPerTaskUsd',
+            'blendedMonthlyUsd',
+            'singleFallbackMonthlyUsd',
+            'savingsUsd',
+            'savingsPercent',
+            'blendedScore',
+            'providerDiverse',
+            'providers',
+          ],
+          properties: {
+            id: { type: 'string' },
+            label: { type: 'string' },
+            primaryTrafficRatio: { type: 'number', minimum: 0, maximum: 1 },
+            fallbackTrafficRatio: { type: 'number', minimum: 0, maximum: 1 },
+            monthlyRuns: { type: 'integer', minimum: 1 },
+            useBatchDiscount: { type: 'boolean' },
+            primary: { $ref: '#/components/schemas/RouterPolicyCandidate' },
+            fallback: { $ref: '#/components/schemas/RouterPolicyCandidate' },
+            blendedCostPerTaskUsd: { type: 'number', minimum: 0 },
+            blendedMonthlyUsd: { type: 'number', minimum: 0 },
+            singleFallbackMonthlyUsd: { type: 'number', minimum: 0 },
+            savingsUsd: { type: 'number' },
+            savingsPercent: nullableNumber,
+            blendedScore: { ...nullableNumber, minimum: 0, maximum: 100 },
+            providerDiverse: { type: 'boolean' },
+            providers: { type: 'array', items: { type: 'string' }, minItems: 1 },
           },
         },
         PresetRouterPolicy: {
@@ -973,6 +1458,9 @@ export function buildOpenApiDocument(
             'paretoFrontier',
             'fallbackChain',
             'byTier',
+            'batchPolicy',
+            'twoTierPolicies',
+            'unbenchmarkedPriced',
           ],
           properties: {
             presetId: { type: 'string' },
@@ -1009,6 +1497,17 @@ export function buildOpenApiDocument(
                   oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
                 },
               },
+            },
+            batchPolicy: {
+              oneOf: [{ $ref: '#/components/schemas/BatchRouterPolicy' }, { type: 'null' }],
+            },
+            twoTierPolicies: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/TwoTierPolicyEntry' },
+            },
+            unbenchmarkedPriced: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/RouterPolicyCandidate' },
             },
           },
         },
