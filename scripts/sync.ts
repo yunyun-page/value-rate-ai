@@ -104,6 +104,7 @@ export interface PriceConflict {
   modelsDevPrice: { inputPer1M: number; outputPer1M: number };
   altSource: string;
   altPrice: { inputPer1M: number; outputPer1M: number };
+  blocking?: boolean;
 }
 
 export interface SyncReport {
@@ -125,6 +126,8 @@ export interface SyncReport {
   provenanceCounts?: ProvenanceCounts;
   priceConflictsCount?: number;
   priceConflicts?: PriceConflict[];
+  informationalPriceConflictsCount?: number;
+  informationalPriceConflicts?: PriceConflict[];
   geminiUsage?: GeminiUsageSummary;
 }
 
@@ -1083,6 +1086,7 @@ function toDisplayName(raw: string): string {
 interface StructuredCatalogResult {
   descriptions: Map<string, string>;
   priceConflicts: PriceConflict[];
+  informationalPriceConflicts: PriceConflict[];
 }
 
 async function runStructuredPricingCatalogs(
@@ -1469,6 +1473,7 @@ async function runStructuredPricingCatalogs(
   let updatedPricingCount = 0;
   let enrichedMetaCount = 0;
   const priceConflicts: PriceConflict[] = [];
+  const informationalPriceConflicts: PriceConflict[] = [];
   const matchesCatalogPrice = (
     entry: { inputPer1M: number | null; outputPer1M: number | null } | null,
     curIn: number,
@@ -1488,6 +1493,7 @@ async function runStructuredPricingCatalogs(
     const gpHit = findGeneric(gpById, gpByKey, model);
     if (!mdHit && !vgHit && !orHit && !lmHit && !gpHit) continue;
     let changed = false;
+    let basePriceChanged = false;
     let verifiedByCatalog = false;
     const p = model.officialPricing;
     const isFreeVariant = isFreeApiModelId(model.apiModelId);
@@ -1521,6 +1527,7 @@ async function runStructuredPricingCatalogs(
         return agreedSources;
       };
 
+      // Stage 1: 누락 기본 단가(inputPer1M/outputPer1M) 보강
       if (p.inputPer1M === null || p.outputPer1M === null) {
         if (mdHasPaid && mdHit) {
           p.inputPer1M = mdHit.inputPer1M;
@@ -1532,6 +1539,7 @@ async function runStructuredPricingCatalogs(
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
           changed = true;
+          basePriceChanged = true;
           filledPricingCount++;
         } else if (vgHasPaid && vgHit) {
           p.inputPer1M = vgHit.inputPer1M;
@@ -1541,6 +1549,7 @@ async function runStructuredPricingCatalogs(
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
           changed = true;
+          basePriceChanged = true;
           filledPricingCount++;
         } else if (orHasPaid && orHit) {
           p.inputPer1M = orHit.inputPer1M;
@@ -1550,9 +1559,16 @@ async function runStructuredPricingCatalogs(
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
           changed = true;
+          basePriceChanged = true;
           filledPricingCount++;
         }
-      } else if (
+      }
+
+      // Stage 2: 활성 비-first-party-doc 텍스트 모델의 기본 단가(models.dev) 갱신
+      if (
+        !basePriceChanged &&
+        p.inputPer1M !== null &&
+        p.outputPer1M !== null &&
         mdHasPaid &&
         mdHit &&
         model.status === 'active' &&
@@ -1564,54 +1580,58 @@ async function runStructuredPricingCatalogs(
         if (inputChanged || outputChanged) {
           p.inputPer1M = mdHit.inputPer1M;
           p.outputPer1M = mdHit.outputPer1M;
-          if (
-            mdHit.cachedInputPer1M !== null &&
-            (p.cachedInputPer1M === null || Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001)
-          ) {
-            p.cachedInputPer1M = mdHit.cachedInputPer1M;
-          }
           const built = buildCatalogProvenance(agreeingMdSources(), nowIso);
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
           changed = true;
+          basePriceChanged = true;
           updatedPricingCount++;
         }
-      } else if (p.cachedInputPer1M === null) {
-        const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
-        if (nextCache !== null) {
-          p.cachedInputPer1M = nextCache;
-          changed = true;
-          updatedPricingCount++;
-        } else {
-          const mdMatches = matchesCatalogPrice(mdHit, p.inputPer1M, p.outputPer1M);
-          const vgMatches = matchesCatalogPrice(vgHit, p.inputPer1M, p.outputPer1M);
-          const orMatches = matchesCatalogPrice(orHit, p.inputPer1M, p.outputPer1M);
-          const agreed = (mdMatches && (orMatches || vgMatches)) || (orMatches && vgMatches);
-          if (mdMatches || vgMatches || orMatches) {
-            verifiedByCatalog = true;
-            if (model.status === 'caution' && agreed) {
-              model.status = 'active';
-              model.cautionReason = null;
-              changed = true;
-            }
+      }
+
+      // Stage 3: 캐시 입력 단가(cachedInputPer1M) 독립 동기화 및 누락 보강
+      if (p.inputPer1M !== null && p.outputPer1M !== null) {
+        if (
+          mdHasPaid &&
+          mdHit &&
+          mdHit.cachedInputPer1M !== null &&
+          model.status === 'active' &&
+          model.pricingProvenance.tier !== 'first-party-doc'
+        ) {
+          if (
+            p.cachedInputPer1M === null ||
+            Math.abs(p.cachedInputPer1M - mdHit.cachedInputPer1M) > 0.001
+          ) {
+            p.cachedInputPer1M = mdHit.cachedInputPer1M;
+            changed = true;
+            if (!basePriceChanged) updatedPricingCount++;
+          }
+        } else if (p.cachedInputPer1M === null) {
+          const nextCache =
+            mdHit?.cachedInputPer1M ??
+            vgHit?.cachedInputPer1M ??
+            orHit?.cachedInputPer1M ??
+            lmHit?.cachedInputPer1M ??
+            null;
+          if (nextCache !== null) {
+            p.cachedInputPer1M = nextCache;
+            changed = true;
+            if (!basePriceChanged) updatedPricingCount++;
           }
         }
-      } else {
+      }
+
+      // Stage 4: 카탈로그 단가 교차 검증(verifiedByCatalog) — 변경 없는 정상 상태에서도 lastVerifiedAt 갱신
+      if (p.inputPer1M !== null && p.outputPer1M !== null) {
         const mdMatches = matchesCatalogPrice(mdHit, p.inputPer1M, p.outputPer1M);
         const vgMatches = matchesCatalogPrice(vgHit, p.inputPer1M, p.outputPer1M);
         const orMatches = matchesCatalogPrice(orHit, p.inputPer1M, p.outputPer1M);
         if (mdMatches || vgMatches || orMatches) {
           verifiedByCatalog = true;
-          if (model.status === 'caution' && vgHasPaid && orHasPaid && vgMatches && orMatches) {
+          const agreed = (mdMatches && (orMatches || vgMatches)) || (orMatches && vgMatches);
+          if (model.status === 'caution' && agreed) {
             model.status = 'active';
             model.cautionReason = null;
-            changed = true;
-          }
-        }
-        if (p.cachedInputPer1M === null) {
-          const nextCache = mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? null;
-          if (nextCache !== null) {
-            p.cachedInputPer1M = nextCache;
             changed = true;
           }
         }
@@ -1669,24 +1689,36 @@ async function runStructuredPricingCatalogs(
       }
     }
 
-    // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (미들급 최종 검수·판정 대상)
-    if (!isFreeVariant && mdHasPaid && mdHit) {
+    // 1차 카탈로그 간 15% 이상 단가 충돌 기록 (first-party-doc 제외, 기본 단가 변경분만 검토 차단)
+    if (!isFreeVariant && mdHasPaid && mdHit && model.pricingProvenance.tier !== 'first-party-doc') {
       const alts: Array<[string, { inputPer1M: number | null; outputPer1M: number | null } | null]> = [
         ['litellm', lmHit],
         ['vercel-gateway', vgHit],
         ['genai-prices', gpHit],
       ];
+      const mismatchedAlts: Array<[string, { inputPer1M: number; outputPer1M: number }]> = [];
       for (const [altSource, alt] of alts) {
         if (!alt || alt.inputPer1M === null || alt.outputPer1M === null || alt.inputPer1M <= 0 || alt.outputPer1M <= 0) continue;
         if (!isWithinTolerance(mdHit.inputPer1M!, alt.inputPer1M, 0.15) || !isWithinTolerance(mdHit.outputPer1M!, alt.outputPer1M, 0.15)) {
-          priceConflicts.push({
-            modelId: model.id,
-            name: model.name,
-            modelsDevPrice: { inputPer1M: mdHit.inputPer1M!, outputPer1M: mdHit.outputPer1M! },
-            altSource,
-            altPrice: { inputPer1M: alt.inputPer1M, outputPer1M: alt.outputPer1M },
-          });
-          break;
+          mismatchedAlts.push([altSource, { inputPer1M: alt.inputPer1M, outputPer1M: alt.outputPer1M }]);
+        }
+      }
+      if (mismatchedAlts.length > 0) {
+        const [altSource, altPrice] = mismatchedAlts[0];
+        // 기본 단가가 바뀌었거나, 대체 출처 2개 이상이 models.dev와 불일치하면 검토를 차단한다
+        const blocking = basePriceChanged || mismatchedAlts.length >= 2;
+        const conflict: PriceConflict = {
+          modelId: model.id,
+          name: model.name,
+          modelsDevPrice: { inputPer1M: mdHit.inputPer1M!, outputPer1M: mdHit.outputPer1M! },
+          altSource,
+          altPrice,
+          blocking,
+        };
+        if (blocking) {
+          priceConflicts.push(conflict);
+        } else {
+          informationalPriceConflicts.push(conflict);
         }
       }
     }
@@ -1703,7 +1735,15 @@ async function runStructuredPricingCatalogs(
     `카탈로그 단가 보강 (${filledPricingCount}개) · 카탈로그 단가 갱신 (${updatedPricingCount}개) · 배치/장문 할증 보강 (${enrichedMetaCount}건)`
   );
   if (priceConflicts.length > 0) {
-    notes.push(`출처 간 15%+ 단가 충돌 감지 (${priceConflicts.length}개 모델)`);
+    notes.push(`출처 간 15%+ 단가 충돌 감지 — 검토 필요 (${priceConflicts.length}개 모델)`);
+  }
+  if (informationalPriceConflicts.length > 0) {
+    notes.push(
+      `출처 간 15%+ 단가 차이 참고 (${informationalPriceConflicts.length}개 미변경 모델): ${informationalPriceConflicts
+        .slice(0, 10)
+        .map((c) => `${c.modelId}(${c.altSource})`)
+        .join(', ')}`
+    );
   }
 
   // 2) 규칙 기반 신규 1차 모델 동적 편입 (특정 모델 ID 하드코딩 없음)
@@ -1940,7 +1980,7 @@ async function runStructuredPricingCatalogs(
     if (!addedModelIds.includes(modelId)) addedModelIds.push(modelId);
   }
   notes.push(`신규 모델 자동 편입 완료 (${addedModelIds.length}개 모델)`);
-  return { descriptions, priceConflicts };
+  return { descriptions, priceConflicts, informationalPriceConflicts };
 }
 
 function pickNumber(entry: Record<string, unknown>, keys: string[]): number | null {
@@ -3291,7 +3331,7 @@ export function evaluateReviewGate(params: {
         .join(', ')}`
     );
   }
-  const priceConflicts = params.priceConflicts ?? [];
+  const priceConflicts = (params.priceConflicts ?? []).filter((c) => c.blocking !== false);
   if (priceConflicts.length > 0) {
     reasons.push(
       `교차 출처 가격 충돌(>=15%) ${priceConflicts.length}건: ${priceConflicts
@@ -3357,6 +3397,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     : loadFingerprints(rootDir);
   let fingerprintChanged = false;
   let priceConflicts: PriceConflict[] = [];
+  let informationalPriceConflicts: PriceConflict[] = [];
   const geminiApiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
   const geminiClient = options.geminiClient ?? (geminiApiKey ? new GeminiClient({ apiKey: geminiApiKey }) : null);
   const nowDate = nowIso.slice(0, 10);
@@ -3461,6 +3502,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       tier2Promise,
     ]);
     priceConflicts = catalogRes.priceConflicts;
+    informationalPriceConflicts = catalogRes.informationalPriceConflicts;
     fingerprintChanged = fingerprintChanged || t1Changed || t2Res.fingerprintChanged;
     failures.push(...t2Failures);
     tier2Notes.push(...t2Notes);
@@ -3756,6 +3798,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     provenanceCounts,
     priceConflictsCount: priceConflicts.length,
     ...(priceConflicts.length > 0 ? { priceConflicts: priceConflicts.slice(0, 10) } : {}),
+    informationalPriceConflictsCount: informationalPriceConflicts.length,
+    ...(informationalPriceConflicts.length > 0
+      ? { informationalPriceConflicts: informationalPriceConflicts.slice(0, 10) }
+      : {}),
     ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
   };
 
