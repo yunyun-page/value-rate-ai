@@ -249,7 +249,7 @@ export function TaskCostLeaderboard({
               </a>
               <a
                 href="/plans"
-                className="text-xs font-semibold text-primary hover:text-carbon underline-offset-4 hover:underline transition-colors"
+                className="vr-touch-link underline-offset-4 hover:underline"
               >
                 구독 플랜 {totalActivePlans}개 비교
               </a>
@@ -577,7 +577,7 @@ export function TaskCostLeaderboard({
           </span>
           <a
             href="/models"
-            className="font-semibold text-primary hover:text-carbon transition-colors"
+            className="vr-touch-link"
           >
             전체 {totalActiveModels}개 모델 보기 →
           </a>

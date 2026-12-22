@@ -935,7 +935,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               type="button"
               onClick={() => setShowExcluded((v) => !v)}
               aria-expanded={showExcluded}
-              className="w-full flex items-center justify-between gap-2 text-left text-xs font-semibold text-ink-variant hover:text-carbon cursor-pointer"
+              className="vr-touch-link w-full flex items-center justify-between gap-2 text-left text-ink-variant hover:text-carbon"
             >
               <span>
                 제외된 모델 {result.excluded.length}개 사유 투명 공개 (미공개·미집계 수치 추측 없음)
