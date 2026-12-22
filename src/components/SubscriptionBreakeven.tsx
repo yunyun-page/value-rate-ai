@@ -19,7 +19,9 @@ import {
 import { formatUsdRate, formatMonthlyUsd } from '../lib/format';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
+import { PaginationControls } from './PaginationControls';
 import { SrOnlyContext, ToggleGroup } from './a11y';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
 
 interface SubscriptionBreakevenProps {
   models: BreakevenModel[];
@@ -183,7 +185,19 @@ export function SubscriptionBreakeven({
     };
   }, [rowsWithComparison]);
 
-  const visibleRows = compactPreview ? rowsWithComparison.slice(0, 6) : rowsWithComparison;
+  const paginationResetKey = `${presetId}|${comparePlan.id}|${executionMode}|${billingPeriod}|${promptContextTokens ?? 'default'}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(rowsWithComparison.length, paginationResetKey);
+
+  const visibleRows = compactPreview
+    ? rowsWithComparison.slice(0, 6)
+    : rowsWithComparison.slice(0, visibleCount);
   const apiFavoredOverall = verdict.bestDiff === null ? null : verdict.bestDiff >= 0;
 
   const handlePromptPreset = (tokens: number | null) => {
@@ -733,6 +747,17 @@ export function SubscriptionBreakeven({
             </tbody>
           </table>
         </div>
+
+        {!compactPreview && (
+          <PaginationControls
+            displayedCount={displayedCount}
+            totalCount={rowsWithComparison.length}
+            remainingCount={remainingCount}
+            pageSize={pageSize}
+            onShowMore={showMore}
+            onShowAll={showAll}
+          />
+        )}
       </div>
 
       {compactPreview && rowsWithComparison.length > 6 && (
