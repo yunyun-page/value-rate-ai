@@ -856,7 +856,7 @@ async function runEpochBenchmarks(
 }
 
 export function isDerivativeModelSlug(slug: string): boolean {
-  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-decision-|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$))/i.test(slug);
+  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-decision-|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$)|-batch$|-tee$|-exacto$)/i.test(slug);
 }
 
 export function meetsDynamicAutoAddCriteria(params: {
