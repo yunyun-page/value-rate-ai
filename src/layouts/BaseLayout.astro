@@ -185,41 +185,77 @@ function isActive(href: string) {
     </main>
 
     <footer class="mt-6 sm:mt-8 border-t border-hairline bg-stone-low">
-      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 tnum text-xs text-ink-variant">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
-          <span>최근 검증 {formatUtcTimestamp(freshness.latestVerifiedAt)}</span>
-          {freshness.staleCount > 0 && (
+      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 py-3.5 flex flex-col gap-2.5 tnum text-xs text-ink-variant">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
+            <span>최근 검증 {formatUtcTimestamp(freshness.latestVerifiedAt)}</span>
+            {freshness.staleCount > 0 && (
+              <a
+                href="/models"
+                class="vr-badge vr-badge--caution"
+                title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+              >
+                7일+ 경과 {freshness.staleCount}건
+              </a>
+            )}
+            {freshness.cautionCount > 0 && (
+              <a
+                href="/models"
+                class="vr-badge vr-badge--caution"
+                title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
+              >
+                주의·미검증 {freshness.cautionCount}건
+              </a>
+            )}
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span>
+              1차 {provenance['first-party-doc']} · 복수 {provenance['multi-catalog']} · 단일 {provenance['single-catalog']} · 시드 {provenance['static-seed']}
+            </span>
+            <span aria-hidden="true" class="text-hairline">|</span>
             <a
-              href="/models"
-              class="vr-badge vr-badge--caution"
-              title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
+              href="/briefings"
+              class="font-semibold text-primary hover:text-carbon transition-colors"
             >
-              7일+ 경과 {freshness.staleCount}건
+              일일 브리핑 로그 →
             </a>
-          )}
-          {freshness.cautionCount > 0 && (
-            <a
-              href="/models"
-              class="vr-badge vr-badge--caution"
-              title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
-            >
-              주의·미검증 {freshness.cautionCount}건
-            </a>
-          )}
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span>
-            1차 {provenance['first-party-doc']} · 복수 {provenance['multi-catalog']} · 단일 {provenance['single-catalog']} · 시드 {provenance['static-seed']}
-          </span>
+        <nav
+          aria-label="머신 리더블 API 및 피드"
+          class="pt-2 border-t border-hairline/70 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+        >
+          <span class="font-medium text-ink-variant/80">API · Feeds</span>
           <span aria-hidden="true" class="text-hairline">|</span>
           <a
-            href="/briefings"
-            class="font-semibold text-primary hover:text-carbon transition-colors"
+            href="/api/v1/openapi.json"
+            class="text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
           >
-            일일 브리핑 로그 →
+            OpenAPI 3.1
           </a>
-        </div>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/api/v1/router-policy.json"
+            class="text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            Router Policy
+          </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/llms.txt"
+            class="text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            llms.txt
+          </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/rss.xml"
+            class="text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            RSS
+          </a>
+        </nav>
       </div>
     </footer>
     <!-- Shared Floating Back-to-Top Button -->

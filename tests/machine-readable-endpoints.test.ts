@@ -26,13 +26,19 @@ import {
   PresetsApiResponseSchema,
   RankingsApiResponseSchema,
   RouterPolicyApiResponseSchema,
+  buildBriefingsPayload,
   buildDatasetJsonLd,
+  buildModelsPayload,
+  buildOpenApiDocument,
+  buildPlansPayload,
+  buildPresetsPayload,
   buildRankingsPayload,
   buildRouterPolicyPayload,
   buildRssXml,
   escapeXml,
   type RankingEntry,
 } from '../src/lib/machine-readable.ts';
+import { getModelProvenanceSummary } from '../src/lib/data.ts';
 import { GET as getModels } from '../src/pages/api/v1/models.json.ts';
 import { GET as getPlans } from '../src/pages/api/v1/plans.json.ts';
 import { GET as getPresets } from '../src/pages/api/v1/presets.json.ts';
@@ -86,7 +92,7 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
     assert.equal(payload.data.length, rawPlans.length);
   });
 
-  it('presets.json returns valid envelope matching all 5 task presets', async () => {
+  it('presets.json returns valid envelope matching all task presets', async () => {
     const res = await getPresets(dummyContext);
     assert.equal(res.status, 200);
 
@@ -114,7 +120,7 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
     }
   });
 
-  it('rankings.json matches valueRateBreakdownForPreset and markParetoOptimal across all 5 presets', async () => {
+  it('rankings.json matches valueRateBreakdownForPreset and markParetoOptimal across all task presets', async () => {
     const res = await getRankings(dummyContext);
     assert.equal(res.status, 200);
 
@@ -161,7 +167,7 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
     }
   });
 
-  it('router-policy.json exposes consistent Pareto frontier and fallback chains across all 5 presets', async () => {
+  it('router-policy.json exposes consistent Pareto frontier and fallback chains across all task presets', async () => {
     const res = await getRouterPolicy(dummyContext);
     assert.equal(res.status, 200);
 
@@ -296,6 +302,265 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     ]);
   });
 
+  it('validates every live /api/v1/*.json payload against its OpenAPI 3.1.0 response schema with zero drift', () => {
+    type JsonSchema = {
+      $ref?: string;
+      type?: string | string[];
+      properties?: Record<string, JsonSchema>;
+      required?: string[];
+      additionalProperties?: boolean | JsonSchema;
+      items?: JsonSchema;
+      minItems?: number;
+      minimum?: number;
+      maximum?: number;
+      exclusiveMinimum?: number;
+      exclusiveMaximum?: number;
+      minLength?: number;
+      pattern?: string;
+      enum?: unknown[];
+      const?: unknown;
+      anyOf?: JsonSchema[];
+      oneOf?: JsonSchema[];
+      format?: string;
+    };
+
+    const spec = buildOpenApiDocument() as {
+      paths: Record<
+        string,
+        {
+          get: {
+            description: string;
+            responses: {
+              '200': {
+                content: { 'application/json': { schema: JsonSchema } };
+              };
+            };
+          };
+        }
+      >;
+      components: { schemas: Record<string, JsonSchema> };
+    };
+
+    const schemas = spec.components.schemas;
+
+    // 1. Ensure no $schema or $id keywords leak into OpenAPI 3.1.0 components.schemas
+    const forbiddenKeywords: string[] = [];
+    const scanForForbidden = (node: unknown, path: string) => {
+      if (Array.isArray(node)) {
+        node.forEach((item, idx) => scanForForbidden(item, `${path}[${idx}]`));
+        return;
+      }
+      if (!node || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === '$schema' || k === '$id') {
+          forbiddenKeywords.push(`${path}.${k}`);
+        }
+        scanForForbidden(v, `${path}.${k}`);
+      }
+    };
+    scanForForbidden(schemas, 'components.schemas');
+    assert.deepEqual(forbiddenKeywords, [], 'components.schemas must not contain $schema or $id');
+
+    // 2. Verify expected component schemas, property counts, and previously drifted constraints
+    for (const componentName of [
+      'OfficialPricing',
+      'NativePricing',
+      'PricingProvenance',
+      'ModelBenchmarks',
+      'Model',
+      'Plan',
+      'TaskPreset',
+      'BriefingDelta',
+      'Briefing',
+      'RankingEntry',
+      'PresetRankings',
+      'RankingsData',
+      'RouterPolicyCandidate',
+      'PresetRouterPolicy',
+      'RouterPolicyData',
+      'ModelsEnvelope',
+      'PlansEnvelope',
+      'PresetsEnvelope',
+      'BriefingsEnvelope',
+      'RankingsEnvelope',
+      'RouterPolicyEnvelope',
+    ]) {
+      assert.ok(schemas[componentName], `OpenAPI missing component schema ${componentName}`);
+    }
+
+    assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 18);
+    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 10);
+    assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 18);
+    assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 12);
+    assert.equal(schemas.TaskPreset.properties?.inputTokens?.minimum, 0);
+    assert.equal(schemas.TaskPreset.properties?.outputTokens?.minimum, 0);
+    assert.equal(schemas.Briefing.properties?.type?.enum?.length, 6);
+    assert.ok(schemas.Briefing.properties?.type?.enum?.includes('price-increase'));
+
+    // 3. Verify path descriptions dynamically reflect live preset count
+    assert.ok(
+      spec.paths['/api/v1/presets.json'].get.description.includes(String(rawPresets.length)),
+      'presets.json OpenAPI description must reflect live preset count'
+    );
+    assert.ok(
+      spec.paths['/api/v1/rankings.json'].get.description.includes(String(rawPresets.length)),
+      'rankings.json OpenAPI description must reflect live preset count'
+    );
+
+    // 4. Strict recursive JSON Schema 2020-12 validator against live payloads
+    const resolveRef = (ref: string): JsonSchema => {
+      const prefix = '#/components/schemas/';
+      assert.ok(ref.startsWith(prefix), `Unsupported $ref: ${ref}`);
+      const key = ref.slice(prefix.length);
+      const target = schemas[key];
+      assert.ok(target, `Unresolved $ref target: ${ref}`);
+      return target;
+    };
+
+    const matchesType = (value: unknown, expected: string): boolean => {
+      switch (expected) {
+        case 'null':
+          return value === null;
+        case 'boolean':
+          return typeof value === 'boolean';
+        case 'string':
+          return typeof value === 'string';
+        case 'number':
+          return typeof value === 'number' && Number.isFinite(value);
+        case 'integer':
+          return typeof value === 'number' && Number.isInteger(value);
+        case 'array':
+          return Array.isArray(value);
+        case 'object':
+          return value !== null && typeof value === 'object' && !Array.isArray(value);
+        default:
+          return false;
+      }
+    };
+
+    const validate = (value: unknown, schema: JsonSchema, path: string): string[] => {
+      if (schema.$ref) {
+        return validate(value, resolveRef(schema.$ref), path);
+      }
+
+      if (schema.anyOf) {
+        const branchErrors = schema.anyOf.map((branch) => validate(value, branch, path));
+        if (branchErrors.some((errs) => errs.length === 0)) {
+          return [];
+        }
+        return [`${path}: failed all anyOf branches (${branchErrors.map((e) => e[0]).join(' | ')})`];
+      }
+
+      if (schema.oneOf) {
+        const passing = schema.oneOf.filter((branch) => validate(value, branch, path).length === 0);
+        if (passing.length === 1) {
+          return [];
+        }
+        return [`${path}: expected exactly 1 matching oneOf branch, matched ${passing.length}`];
+      }
+
+      const errors: string[] = [];
+
+      if (schema.type !== undefined) {
+        const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
+        if (!allowed.some((t) => matchesType(value, t))) {
+          errors.push(`${path}: expected type ${allowed.join('|')}, got ${value === null ? 'null' : typeof value}`);
+          return errors;
+        }
+      }
+
+      if (schema.enum !== undefined && !schema.enum.includes(value)) {
+        errors.push(`${path}: value ${JSON.stringify(value)} not in enum ${JSON.stringify(schema.enum)}`);
+      }
+
+      if (schema.const !== undefined && value !== schema.const) {
+        errors.push(`${path}: expected const ${JSON.stringify(schema.const)}, got ${JSON.stringify(value)}`);
+      }
+
+      if (typeof value === 'number') {
+        if (schema.minimum !== undefined && value < schema.minimum) {
+          errors.push(`${path}: ${value} < minimum ${schema.minimum}`);
+        }
+        if (schema.maximum !== undefined && value > schema.maximum) {
+          errors.push(`${path}: ${value} > maximum ${schema.maximum}`);
+        }
+        if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) {
+          errors.push(`${path}: ${value} <= exclusiveMinimum ${schema.exclusiveMinimum}`);
+        }
+        if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) {
+          errors.push(`${path}: ${value} >= exclusiveMaximum ${schema.exclusiveMaximum}`);
+        }
+      }
+
+      if (typeof value === 'string') {
+        if (schema.minLength !== undefined && value.length < schema.minLength) {
+          errors.push(`${path}: length ${value.length} < minLength ${schema.minLength}`);
+        }
+        if (schema.pattern !== undefined && !new RegExp(schema.pattern).test(value)) {
+          errors.push(`${path}: string ${JSON.stringify(value)} failed pattern ${schema.pattern}`);
+        }
+        if (schema.format === 'uri') {
+          try {
+            new URL(value);
+          } catch {
+            errors.push(`${path}: invalid uri ${JSON.stringify(value)}`);
+          }
+        }
+        if (schema.format === 'date-time' && Number.isNaN(Date.parse(value))) {
+          errors.push(`${path}: invalid date-time ${JSON.stringify(value)}`);
+        }
+      }
+
+      if (Array.isArray(value)) {
+        if (schema.minItems !== undefined && value.length < schema.minItems) {
+          errors.push(`${path}: array length ${value.length} < minItems ${schema.minItems}`);
+        }
+        if (schema.items) {
+          value.forEach((item, idx) => {
+            errors.push(...validate(item, schema.items!, `${path}[${idx}]`));
+          });
+        }
+      }
+
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        const obj = value as Record<string, unknown>;
+        const props = schema.properties ?? {};
+        for (const reqKey of schema.required ?? []) {
+          if (!(reqKey in obj) || obj[reqKey] === undefined) {
+            errors.push(`${path}: missing required property "${reqKey}"`);
+          }
+        }
+        for (const [k, v] of Object.entries(obj)) {
+          if (v === undefined) continue;
+          if (k in props) {
+            errors.push(...validate(v, props[k], `${path}.${k}`));
+          } else if (schema.additionalProperties === false) {
+            errors.push(`${path}: undocumented property "${k}"`);
+          } else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
+            errors.push(...validate(v, schema.additionalProperties, `${path}.${k}`));
+          }
+        }
+      }
+
+      return errors;
+    };
+
+    const endpointPayloads: Array<[string, unknown]> = [
+      ['/api/v1/models.json', buildModelsPayload()],
+      ['/api/v1/plans.json', buildPlansPayload()],
+      ['/api/v1/presets.json', buildPresetsPayload()],
+      ['/api/v1/briefings.json', buildBriefingsPayload()],
+      ['/api/v1/rankings.json', buildRankingsPayload()],
+      ['/api/v1/router-policy.json', buildRouterPolicyPayload()],
+    ];
+
+    for (const [route, payload] of endpointPayloads) {
+      const responseSchema = spec.paths[route].get.responses['200'].content['application/json'].schema;
+      const errors = validate(payload, responseSchema, route);
+      assert.deepEqual(errors, [], `OpenAPI validation failed for ${route}:\n${errors.slice(0, 10).join('\n')}`);
+    }
+  });
+
   it('rss.xml produces valid RSS 2.0 XML containing every verified briefing', async () => {
     const res = await getRss(dummyContext);
     assert.equal(res.status, 200);
@@ -357,6 +622,38 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     }
     assert.match(text, /00:00 UTC/);
     assert.match(text, /null/);
+
+    // Verify all live preset IDs appear in llms.txt
+    for (const preset of rawPresets) {
+      assert.ok(text.includes(preset.id), `llms.txt missing live preset ID ${preset.id}`);
+    }
+
+    // Verify WorkloadOptimizer and RoutingPolicy are documented
+    assert.ok(text.includes('WorkloadOptimizer'), 'llms.txt missing WorkloadOptimizer documentation');
+    assert.ok(text.includes('RoutingPolicy'), 'llms.txt missing RoutingPolicy documentation');
+
+    // Verify live pricing provenance tier counts are reported accurately
+    const provenance = getModelProvenanceSummary(rawModels);
+    assert.ok(
+      text.includes(`\`first-party-doc\`: ${provenance['first-party-doc']}`),
+      'llms.txt missing live first-party-doc provenance count'
+    );
+    assert.ok(
+      text.includes(`\`multi-catalog\`: ${provenance['multi-catalog']}`),
+      'llms.txt missing live multi-catalog provenance count'
+    );
+    assert.ok(
+      text.includes(`\`single-catalog\`: ${provenance['single-catalog']}`),
+      'llms.txt missing live single-catalog provenance count'
+    );
+    assert.ok(
+      text.includes(`\`static-seed\`: ${provenance['static-seed']}`),
+      'llms.txt missing live static-seed provenance count'
+    );
+    assert.ok(
+      !text.includes('Strict 1st-party whitelist only'),
+      'llms.txt should not claim strict 1st-party whitelist only for pricing'
+    );
   });
 
   it('Dataset JSON-LD includes valid Schema.org Dataset metadata and distributions', () => {
@@ -449,5 +746,21 @@ describe('built static artifacts in dist/ (when present)', () => {
     const ldJson = JSON.parse(ldMatch[1]) as { '@type': string; '@context': string };
     assert.equal(ldJson['@context'], 'https://schema.org');
     assert.equal(ldJson['@type'], 'Dataset');
+
+    // Verify visible footer discovery links to machine-readable endpoints
+    const footerMatch = indexHtml.match(/<footer[\s\S]*?<\/footer>/);
+    assert.ok(footerMatch, 'index.html missing <footer>');
+    const footerHtml = footerMatch[0];
+    for (const href of [
+      '/api/v1/openapi.json',
+      '/api/v1/router-policy.json',
+      '/llms.txt',
+      '/rss.xml',
+    ]) {
+      assert.ok(
+        footerHtml.includes(`href="${href}"`),
+        `footer missing visible anchor link to ${href}`
+      );
+    }
   });
 });

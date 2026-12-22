@@ -1,9 +1,18 @@
 import { z } from 'zod';
 import {
+  BriefingDeltaSchema,
+  BriefingSchema,
   BriefingsDatasetSchema,
   IsoDateTimeSchema,
+  ModelBenchmarksSchema,
+  ModelSchema,
   ModelsDatasetSchema,
+  NativePricingSchema,
+  OfficialPricingSchema,
+  PlanSchema,
   PlansDatasetSchema,
+  PricingProvenanceSchema,
+  TaskPresetSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
   type Model,
@@ -21,6 +30,7 @@ import {
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
 import {
+  getModelProvenanceSummary,
   getTaskPresets,
   getVerifiedBriefings,
   getVerifiedModels,
@@ -524,25 +534,142 @@ export function buildRouterPolicyPayload(
   );
 }
 
+type JsonSchemaObject = Record<string, unknown>;
+
+const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
+  OfficialPricing:
+    'Official 1st-party API pricing per 1M tokens in USD (and optional native unit pricing). Any undisclosed rate is strictly null.',
+  NativePricing:
+    'Native per-unit pricing for non-text modalities (audio minutes, images, video seconds) or token rates.',
+  PricingProvenance:
+    'Pricing verification tier, catalog/document sources, pricing source URL, and verification timestamp.',
+  ModelBenchmarks: 'Normalized 0-100 benchmark scores. Unmeasured scores are strictly null.',
+  ModelsEnvelope: 'Verified models response envelope.',
+  PlansEnvelope: 'Verified plans response envelope.',
+  PresetsEnvelope: 'Task presets response envelope.',
+  BriefingsEnvelope: 'Verified briefings response envelope.',
+  RankingsEnvelope: 'Precomputed rankings response envelope.',
+  RouterPolicyEnvelope: 'Precomputed router policy response envelope.',
+};
+
+function normalizeOpenApiSchemaNode(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(normalizeOpenApiSchemaNode);
+  }
+  if (!node || typeof node !== 'object') {
+    return node;
+  }
+
+  const record = node as JsonSchemaObject;
+  const out: JsonSchemaObject = {};
+
+  for (const [key, value] of Object.entries(record)) {
+    if (key === '$schema' || key === '$id') {
+      continue;
+    }
+    out[key] = normalizeOpenApiSchemaNode(value);
+  }
+
+  // Collapse simple nullable primitive unions emitted by Zod v4 (`anyOf: [{ type: 'number', ... }, { type: 'null' }]`)
+  // into OpenAPI 3.1.0 type arrays (`type: ['number', 'null']`) when no enum/const/$ref/composition keywords conflict.
+  if (Array.isArray(out.anyOf) && out.anyOf.length === 2) {
+    const branches = out.anyOf as JsonSchemaObject[];
+    const nullIndex = branches.findIndex(
+      (b) => b && typeof b === 'object' && b.type === 'null' && Object.keys(b).length === 1
+    );
+    if (nullIndex !== -1) {
+      const other = branches[nullIndex === 0 ? 1 : 0];
+      if (
+        other &&
+        typeof other === 'object' &&
+        typeof other.type === 'string' &&
+        other.type !== 'null' &&
+        !('enum' in other) &&
+        !('const' in other) &&
+        !('$ref' in other) &&
+        !('anyOf' in other) &&
+        !('oneOf' in other) &&
+        !('allOf' in other)
+      ) {
+        const { anyOf: _removed, ...outerRest } = out;
+        return {
+          ...outerRest,
+          ...other,
+          type: [other.type, 'null'],
+        };
+      }
+    }
+  }
+
+  return out;
+}
+
+function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
+  const registry = z.registry<{ id: string }>();
+
+  registry.add(NativePricingSchema, { id: 'NativePricing' });
+  registry.add(OfficialPricingSchema, { id: 'OfficialPricing' });
+  registry.add(PricingProvenanceSchema, { id: 'PricingProvenance' });
+  registry.add(ModelBenchmarksSchema, { id: 'ModelBenchmarks' });
+  registry.add(ModelSchema, { id: 'Model' });
+  registry.add(PlanSchema, { id: 'Plan' });
+  registry.add(TaskPresetSchema, { id: 'TaskPreset' });
+  registry.add(BriefingDeltaSchema, { id: 'BriefingDelta' });
+  registry.add(BriefingSchema, { id: 'Briefing' });
+  registry.add(RankingEntrySchema, { id: 'RankingEntry' });
+  registry.add(PresetRankingsSchema, { id: 'PresetRankings' });
+  registry.add(RankingsDataSchema, { id: 'RankingsData' });
+  registry.add(RouterPolicyCandidateSchema, { id: 'RouterPolicyCandidate' });
+  registry.add(PresetRouterPolicySchema, { id: 'PresetRouterPolicy' });
+  registry.add(RouterPolicyDataSchema, { id: 'RouterPolicyData' });
+  registry.add(ModelsDatasetSchema, { id: 'ModelsList' });
+  registry.add(PlansDatasetSchema, { id: 'PlansList' });
+  registry.add(TaskPresetsDatasetSchema, { id: 'PresetsList' });
+  registry.add(BriefingsDatasetSchema, { id: 'BriefingsList' });
+  registry.add(ModelsApiResponseSchema, { id: 'ModelsEnvelope' });
+  registry.add(PlansApiResponseSchema, { id: 'PlansEnvelope' });
+  registry.add(PresetsApiResponseSchema, { id: 'PresetsEnvelope' });
+  registry.add(BriefingsApiResponseSchema, { id: 'BriefingsEnvelope' });
+  registry.add(RankingsApiResponseSchema, { id: 'RankingsEnvelope' });
+  registry.add(RouterPolicyApiResponseSchema, { id: 'RouterPolicyEnvelope' });
+
+  const generated = z.toJSONSchema(registry, {
+    target: 'draft-2020-12',
+    io: 'output',
+    uri: (id) => `#/components/schemas/${id}`,
+  });
+
+  const schemas: Record<string, JsonSchemaObject> = {};
+  for (const [name, rawSchema] of Object.entries(generated.schemas)) {
+    const normalized = normalizeOpenApiSchemaNode(rawSchema) as JsonSchemaObject;
+    const description = OPENAPI_COMPONENT_DESCRIPTIONS[name];
+    if (description && !normalized.description) {
+      normalized.description = description;
+    }
+    if (
+      name.endsWith('Envelope') &&
+      normalized.properties &&
+      typeof normalized.properties === 'object' &&
+      'schemaVersion' in normalized.properties
+    ) {
+      const props = normalized.properties as Record<string, JsonSchemaObject>;
+      props.schemaVersion = {
+        ...props.schemaVersion,
+        example: API_SCHEMA_VERSION,
+      };
+    }
+    schemas[name] = normalized;
+  }
+
+  return schemas;
+}
+
 export function buildOpenApiDocument(
   latestVerifiedAt: string = getOverallLatestVerifiedAt(),
-  generatedAt: string = new Date().toISOString()
+  generatedAt: string = new Date().toISOString(),
+  presets: TaskPreset[] = getTaskPresets()
 ) {
-  const nullableNumber = { type: ['number', 'null'] };
-  const nullableInteger = { type: ['integer', 'null'] };
-  const nullableString = { type: ['string', 'null'] };
-
-  const envelopeSchema = (dataRef: string, description: string) => ({
-    type: 'object',
-    description,
-    required: ['schemaVersion', 'generatedAt', 'latestVerifiedAt', 'data'],
-    properties: {
-      schemaVersion: { type: 'string', example: API_SCHEMA_VERSION },
-      generatedAt: { type: 'string', format: 'date-time' },
-      latestVerifiedAt: { type: 'string', format: 'date-time' },
-      data: { $ref: dataRef },
-    },
-  });
+  const presetCount = presets.length;
 
   const jsonGetOp = (
     operationId: string,
@@ -599,7 +726,7 @@ export function buildOpenApiDocument(
       '/api/v1/models.json': jsonGetOp(
         'getModels',
         'List verified AI models',
-        'Returns all 1st-party verified AI models with official API pricing, benchmarks, and metadata. Undisclosed pricing and benchmark values are null.',
+        'Returns all verified AI models with official API pricing, pricing provenance, benchmarks, and metadata. Undisclosed pricing and benchmark values are null.',
         '#/components/schemas/ModelsEnvelope'
       ),
       '/api/v1/plans.json': jsonGetOp(
@@ -611,7 +738,7 @@ export function buildOpenApiDocument(
       '/api/v1/presets.json': jsonGetOp(
         'getPresets',
         'List task token presets',
-        'Returns the 5 canonical workload presets used for cost-per-task and ValueRate score calculations.',
+        `Returns the ${presetCount} canonical workload presets used for cost-per-task and ValueRate score calculations.`,
         '#/components/schemas/PresetsEnvelope'
       ),
       '/api/v1/briefings.json': jsonGetOp(
@@ -623,7 +750,7 @@ export function buildOpenApiDocument(
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
         'Get precomputed cost-per-task and ValueRate rankings',
-        'Returns precomputed valueRateBreakdownForPreset and markParetoOptimal rankings across all 5 task presets for active models.',
+        `Returns precomputed valueRateBreakdownForPreset and markParetoOptimal rankings across all ${presetCount} task presets for active models.`,
         '#/components/schemas/RankingsEnvelope'
       ),
       '/api/v1/router-policy.json': jsonGetOp(
@@ -651,388 +778,7 @@ export function buildOpenApiDocument(
       },
     },
     components: {
-      schemas: {
-        OfficialPricing: {
-          type: 'object',
-          description:
-            'Official 1st-party API pricing per 1M tokens in USD. Any undisclosed rate is strictly null.',
-          required: [
-            'inputPer1M',
-            'outputPer1M',
-            'cachedInputPer1M',
-            'longContextThreshold',
-            'batchDiscountPercent',
-            'unitNote',
-          ],
-          properties: {
-            inputPer1M: { ...nullableNumber, minimum: 0 },
-            outputPer1M: { ...nullableNumber, minimum: 0 },
-            cachedInputPer1M: { ...nullableNumber, minimum: 0 },
-            longContextThreshold: { ...nullableNumber, minimum: 0 },
-            batchDiscountPercent: { ...nullableNumber, minimum: 0, maximum: 100 },
-            unitNote: nullableString,
-          },
-        },
-        ModelBenchmarks: {
-          type: 'object',
-          description: 'Normalized 0-100 benchmark scores. Unmeasured scores are strictly null.',
-          required: ['general', 'coding', 'reasoning', 'sourceUrl'],
-          properties: {
-            general: { ...nullableNumber, minimum: 0, maximum: 100 },
-            coding: { ...nullableNumber, minimum: 0, maximum: 100 },
-            reasoning: { ...nullableNumber, minimum: 0, maximum: 100 },
-            sourceUrl: { ...nullableString, format: 'uri' },
-          },
-        },
-        Model: {
-          type: 'object',
-          required: [
-            'id',
-            'apiModelId',
-            'name',
-            'provider',
-            'modality',
-            'status',
-            'performanceTier',
-            'isReasoning',
-            'benchmarks',
-            'contextWindow',
-            'maxOutputTokens',
-            'officialPricing',
-            'highlights',
-            'summary',
-            'cautionReason',
-            'sourceUrls',
-            'lastVerifiedAt',
-          ],
-          properties: {
-            id: { type: 'string' },
-            apiModelId: { type: 'string' },
-            name: { type: 'string' },
-            provider: { type: 'string' },
-            modality: { type: 'string', enum: ['text', 'audio', 'image', 'video'] },
-            status: { type: 'string', enum: ['active', 'caution', 'retired'] },
-            performanceTier: { type: 'string', enum: ['frontier', 'balanced', 'economy'] },
-            isReasoning: { type: 'boolean' },
-            benchmarks: { $ref: '#/components/schemas/ModelBenchmarks' },
-            contextWindow: { ...nullableInteger, minimum: 1 },
-            maxOutputTokens: { ...nullableInteger, minimum: 1 },
-            officialPricing: { $ref: '#/components/schemas/OfficialPricing' },
-            highlights: { type: 'array', items: { type: 'string' } },
-            summary: { type: 'string' },
-            cautionReason: nullableString,
-            sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
-            lastVerifiedAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        Plan: {
-          type: 'object',
-          required: [
-            'id',
-            'vendor',
-            'name',
-            'category',
-            'priceTier',
-            'monthlyPriceUsd',
-            'annualMonthlyPriceUsd',
-            'quotaType',
-            'quotaSummary',
-            'overagePolicy',
-            'includedModelIds',
-            'bestForTasks',
-            'status',
-            'cautionReason',
-            'sourceUrls',
-            'lastVerifiedAt',
-          ],
-          properties: {
-            id: { type: 'string' },
-            vendor: { type: 'string' },
-            name: { type: 'string' },
-            category: { type: 'string', enum: ['general', 'coding', 'multimodal', 'team'] },
-            priceTier: { type: 'string', enum: ['free', 'budget', 'standard', 'power', 'team'] },
-            monthlyPriceUsd: { type: 'number', minimum: 0 },
-            annualMonthlyPriceUsd: { ...nullableNumber, minimum: 0 },
-            quotaType: {
-              type: 'string',
-              enum: ['rolling-window', 'credits', 'fast-slow-pool', 'unlimited', 'undisclosed'],
-            },
-            quotaSummary: nullableString,
-            overagePolicy: {
-              type: 'string',
-              enum: ['hard-cap', 'slow-queue', 'payg-api', 'topup-credits', 'unknown'],
-            },
-            includedModelIds: { type: 'array', items: { type: 'string' }, minItems: 1 },
-            bestForTasks: { type: 'array', items: { type: 'string' }, minItems: 1 },
-            status: { type: 'string', enum: ['active', 'caution', 'retired'] },
-            cautionReason: nullableString,
-            sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
-            lastVerifiedAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        TaskPreset: {
-          type: 'object',
-          required: [
-            'id',
-            'label',
-            'description',
-            'inputTokens',
-            'cachedInputTokens',
-            'outputTokens',
-            'runsPerMonthLight',
-            'runsPerMonthHeavy',
-            'modality',
-          ],
-          properties: {
-            id: { type: 'string' },
-            label: { type: 'string' },
-            description: nullableString,
-            inputTokens: { type: 'integer', minimum: 1 },
-            cachedInputTokens: { type: 'integer', minimum: 0 },
-            outputTokens: { type: 'integer', minimum: 1 },
-            runsPerMonthLight: { type: 'integer', minimum: 1 },
-            runsPerMonthHeavy: { type: 'integer', minimum: 1 },
-            modality: { type: ['string', 'null'], enum: ['text', 'audio', 'image', 'video', null] },
-          },
-        },
-        BriefingDelta: {
-          type: 'object',
-          required: ['label', 'before', 'after'],
-          properties: {
-            label: { type: 'string' },
-            before: nullableString,
-            after: { type: 'string' },
-          },
-        },
-        Briefing: {
-          type: 'object',
-          required: [
-            'id',
-            'date',
-            'detectedAt',
-            'type',
-            'severity',
-            'title',
-            'summary',
-            'relatedPlanIds',
-            'relatedModelIds',
-            'metricsDelta',
-            'verifiedBy',
-            'sourceUrls',
-          ],
-          properties: {
-            id: { type: 'string' },
-            date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
-            detectedAt: { type: 'string', format: 'date-time' },
-            type: {
-              type: 'string',
-              enum: ['price-drop', 'new-model', 'plan-price-change', 'quota-change', 'deprecation'],
-            },
-            severity: { type: 'string', enum: ['signal', 'info', 'caution'] },
-            title: { type: 'string' },
-            summary: { type: 'string' },
-            relatedPlanIds: { type: 'array', items: { type: 'string' } },
-            relatedModelIds: { type: 'array', items: { type: 'string' } },
-            metricsDelta: {
-              oneOf: [{ $ref: '#/components/schemas/BriefingDelta' }, { type: 'null' }],
-            },
-            verifiedBy: { type: 'string', enum: ['tier1-api', 'tier2-llm-doc', 'seed-audit'] },
-            sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
-          },
-        },
-        RankingEntry: {
-          type: 'object',
-          required: [
-            'rank',
-            'modelId',
-            'apiModelId',
-            'name',
-            'provider',
-            'modality',
-            'performanceTier',
-            'isReasoning',
-            'valueScore',
-            'performanceScore',
-            'costScore',
-            'costPerTask',
-            'costPerTaskUsd',
-            'batchCostPerTaskUsd',
-            'effectiveRatePer1M',
-            'metric',
-            'usedGeneralFallback',
-            'isPareto',
-            'sourceUrls',
-            'lastVerifiedAt',
-          ],
-          properties: {
-            rank: { ...nullableInteger, minimum: 1 },
-            modelId: { type: 'string' },
-            apiModelId: { type: 'string' },
-            name: { type: 'string' },
-            provider: { type: 'string' },
-            modality: { type: 'string', enum: ['text', 'audio', 'image', 'video'] },
-            performanceTier: { type: 'string', enum: ['frontier', 'balanced', 'economy'] },
-            isReasoning: { type: 'boolean' },
-            valueScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            performanceScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            costScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            costPerTask: { ...nullableNumber, minimum: 0 },
-            costPerTaskUsd: { ...nullableNumber, minimum: 0 },
-            batchCostPerTaskUsd: { ...nullableNumber, minimum: 0 },
-            effectiveRatePer1M: { ...nullableNumber, minimum: 0 },
-            metric: { type: ['string', 'null'], enum: ['coding', 'reasoning', 'general', null] },
-            usedGeneralFallback: { type: 'boolean' },
-            isPareto: { type: 'boolean' },
-            sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
-            lastVerifiedAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        PresetRankings: {
-          type: 'object',
-          required: [
-            'presetId',
-            'label',
-            'description',
-            'modality',
-            'allowedModalities',
-            'tokenProfile',
-            'paretoModelIds',
-            'rankings',
-          ],
-          properties: {
-            presetId: { type: 'string' },
-            label: { type: 'string' },
-            description: nullableString,
-            modality: { type: ['string', 'null'], enum: ['text', 'audio', 'image', 'video', null] },
-            allowedModalities: { type: 'array', items: { type: 'string' } },
-            tokenProfile: {
-              type: 'object',
-              required: ['inputTokens', 'cachedInputTokens', 'outputTokens', 'totalTokens'],
-              properties: {
-                inputTokens: { type: 'integer' },
-                cachedInputTokens: { type: 'integer' },
-                outputTokens: { type: 'integer' },
-                totalTokens: { type: 'integer' },
-              },
-            },
-            paretoModelIds: { type: 'array', items: { type: 'string' } },
-            rankings: { type: 'array', items: { $ref: '#/components/schemas/RankingEntry' } },
-          },
-        },
-        RankingsData: {
-          type: 'object',
-          required: ['presets'],
-          properties: {
-            presets: { type: 'array', items: { $ref: '#/components/schemas/PresetRankings' } },
-          },
-        },
-        RouterPolicyCandidate: {
-          type: 'object',
-          required: [
-            'modelId',
-            'apiModelId',
-            'name',
-            'provider',
-            'modality',
-            'performanceTier',
-            'isReasoning',
-            'costPerTask',
-            'costPerTaskUsd',
-            'batchCostPerTaskUsd',
-            'valueScore',
-            'performanceScore',
-            'costScore',
-            'isPareto',
-          ],
-          properties: {
-            modelId: { type: 'string' },
-            apiModelId: { type: 'string' },
-            name: { type: 'string' },
-            provider: { type: 'string' },
-            modality: { type: 'string', enum: ['text', 'audio', 'image', 'video'] },
-            performanceTier: { type: 'string', enum: ['frontier', 'balanced', 'economy'] },
-            isReasoning: { type: 'boolean' },
-            costPerTask: { ...nullableNumber, minimum: 0 },
-            costPerTaskUsd: { ...nullableNumber, minimum: 0 },
-            batchCostPerTaskUsd: { ...nullableNumber, minimum: 0 },
-            valueScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            performanceScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            costScore: { ...nullableNumber, minimum: 0, maximum: 100 },
-            isPareto: { type: 'boolean' },
-          },
-        },
-        PresetRouterPolicy: {
-          type: 'object',
-          required: [
-            'presetId',
-            'label',
-            'allowedModalities',
-            'bestValue',
-            'lowestCost',
-            'highestPerformance',
-            'paretoFrontier',
-            'fallbackChain',
-            'byTier',
-          ],
-          properties: {
-            presetId: { type: 'string' },
-            label: { type: 'string' },
-            allowedModalities: { type: 'array', items: { type: 'string' } },
-            bestValue: {
-              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-            },
-            lowestCost: {
-              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-            },
-            highestPerformance: {
-              oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-            },
-            paretoFrontier: {
-              type: 'array',
-              items: { $ref: '#/components/schemas/RouterPolicyCandidate' },
-            },
-            fallbackChain: {
-              type: 'array',
-              items: { $ref: '#/components/schemas/RouterPolicyCandidate' },
-            },
-            byTier: {
-              type: 'object',
-              required: ['frontier', 'balanced', 'economy'],
-              properties: {
-                frontier: {
-                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-                },
-                balanced: {
-                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-                },
-                economy: {
-                  oneOf: [{ $ref: '#/components/schemas/RouterPolicyCandidate' }, { type: 'null' }],
-                },
-              },
-            },
-          },
-        },
-        RouterPolicyData: {
-          type: 'object',
-          required: ['presets'],
-          properties: {
-            presets: {
-              type: 'object',
-              additionalProperties: { $ref: '#/components/schemas/PresetRouterPolicy' },
-            },
-          },
-        },
-        ModelsList: { type: 'array', items: { $ref: '#/components/schemas/Model' } },
-        PlansList: { type: 'array', items: { $ref: '#/components/schemas/Plan' } },
-        PresetsList: { type: 'array', items: { $ref: '#/components/schemas/TaskPreset' } },
-        BriefingsList: { type: 'array', items: { $ref: '#/components/schemas/Briefing' } },
-        ModelsEnvelope: envelopeSchema('#/components/schemas/ModelsList', 'Verified models response envelope.'),
-        PlansEnvelope: envelopeSchema('#/components/schemas/PlansList', 'Verified plans response envelope.'),
-        PresetsEnvelope: envelopeSchema('#/components/schemas/PresetsList', 'Task presets response envelope.'),
-        BriefingsEnvelope: envelopeSchema('#/components/schemas/BriefingsList', 'Verified briefings response envelope.'),
-        RankingsEnvelope: envelopeSchema('#/components/schemas/RankingsData', 'Precomputed rankings response envelope.'),
-        RouterPolicyEnvelope: envelopeSchema('#/components/schemas/RouterPolicyData', 'Precomputed router policy response envelope.'),
-      },
+      schemas: generateOpenApiComponentSchemas(),
     },
   };
 }
@@ -1104,22 +850,29 @@ export function buildLlmsTxt(
   const latestVerifiedAt = getOverallLatestVerifiedAt(models, plans, briefings);
   const activeModelsCount = models.filter((m) => m.status === 'active').length;
   const activePlansCount = plans.filter((p) => p.status === 'active').length;
+  const provenance = getModelProvenanceSummary(models);
+  const presetIds = presets.map((p) => p.id).join(', ');
 
   return [
     '# ValueRate AI',
     '',
-    '> 1st-party verified AI model cost-per-task pricing, benchmark rankings, Pareto leaders, and subscription plan ledger.',
+    '> Verified AI model cost-per-task pricing, benchmark rankings, Pareto leaders, pricing provenance tiers, and subscription plan ledger.',
     '> All machine-readable endpoints are compiled statically at build time, served with `Access-Control-Allow-Origin: *`, and preserve `null` for any undisclosed or unverified pricing/benchmark field.',
     '',
     '## Machine-Readable API Endpoints (v1)',
     '',
-    `- [Verified Models (${models.length} total, ${activeModelsCount} active)](${SITE_URL}/api/v1/models.json): Official API pricing per 1M tokens, context windows, benchmarks, and 1st-party source URLs.`,
-    `- [Verified Subscription Plans (${plans.length} total, ${activePlansCount} active)](${SITE_URL}/api/v1/plans.json): Monthly/annual prices, quota types, overage policies, and included models.`,
-    `- [Task Presets (${presets.length} workloads)](${SITE_URL}/api/v1/presets.json): Canonical token profiles (input, cached input, output, light/heavy monthly runs) for coding, summarize, reasoning, chat, and multimodal.`,
-    `- [Verified Briefings (${briefings.length} entries)](${SITE_URL}/api/v1/briefings.json): Automated 1st-party price drops, new models, plan updates, and deprecations sorted newest-first.`,
+    `- [Verified Models (${models.length} total, ${activeModelsCount} active)](${SITE_URL}/api/v1/models.json): Official API pricing per 1M tokens, native modality rates, \`pricingProvenance\`, context windows, benchmarks, and 1st-party \`sourceUrls\`.`,
+    `- [Verified Subscription Plans (${plans.length} total, ${activePlansCount} active)](${SITE_URL}/api/v1/plans.json): Monthly/annual prices, quota types, credit allowances, overage policies, and included models.`,
+    `- [Task Presets (${presets.length} workloads)](${SITE_URL}/api/v1/presets.json): Canonical workload profiles (tokens and native modality units, light/heavy monthly runs) for: ${presetIds}.`,
+    `- [Verified Briefings (${briefings.length} entries)](${SITE_URL}/api/v1/briefings.json): Automated price drops, price increases, new models, plan updates, quota changes, and deprecations sorted newest-first.`,
     `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`costPerTask\`, \`costPerTaskUsd\`, \`valueScore\`, \`performanceScore\`, \`costScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
     `- [LLM Router Policy](${SITE_URL}/api/v1/router-policy.json): Per-preset \`bestValue\`, \`lowestCost\`, \`highestPerformance\`, \`paretoFrontier\`, \`fallbackChain\`, and tier picks for automated routing.`,
-    `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
+    `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete Zod-generated machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
+    '',
+    '## Client-Side Optimization & Routing Policy',
+    '',
+    `- \`WorkloadOptimizer\` (${SITE_URL}/calculator): Interactive constraint optimizer supporting \`min-cost\`, \`max-quality\`, and \`composite\` objectives, budget/quality bounds, batch discount toggles, and single vs. two-tier traffic splitting.`,
+    `- \`RoutingPolicy\` (schema v${API_SCHEMA_VERSION}): Client-exported deterministic JSON routing policy (\`mode\`: \`single\` or \`two-tier\`) containing workload profile, constraints, \`primary\`/\`fallback\` endpoints with \`trafficRatio\`, and blended cost/savings summary.`,
     '',
     '## Feeds & Discovery',
     '',
@@ -1131,8 +884,9 @@ export function buildLlmsTxt(
     `- Schema version: \`${API_SCHEMA_VERSION}\``,
     `- Latest verified watermark: \`${latestVerifiedAt}\``,
     '- Standard JSON envelope: `{ "schemaVersion", "generatedAt", "latestVerifiedAt", "data" }`',
-    '- Update cadence: Daily automated 1st-party sync at 00:00 UTC + weekly catalog audit.',
-    '- Source policy: Strict 1st-party whitelist only (secondary blogs, reviews, and forums are rejected).',
+    '- Update cadence: Daily automated sync at 00:00 UTC + weekly catalog audit.',
+    `- Pricing provenance (${provenance.total} models): \`first-party-doc\`: ${provenance['first-party-doc']}, \`multi-catalog\`: ${provenance['multi-catalog']}, \`single-catalog\`: ${provenance['single-catalog']}, \`static-seed\`: ${provenance['static-seed']}.`,
+    '- Source URL policy: All `sourceUrls` enforce the 1st-party domain whitelist (secondary blogs, reviews, and forums are rejected); pricing verification tiers are disclosed per model in `pricingProvenance`.',
     '- Null policy: Undisclosed or unverified pricing and benchmark numbers are strictly `null` (never estimated).',
     '',
     '## Human-Readable Pages',
@@ -1140,7 +894,7 @@ export function buildLlmsTxt(
     `- [Task Leaderboard](${SITE_URL}/)`,
     `- [All Models](${SITE_URL}/models)`,
     `- [Subscription Plans](${SITE_URL}/plans)`,
-    `- [Breakeven Calculator](${SITE_URL}/calculator)`,
+    `- [Breakeven Calculator & WorkloadOptimizer](${SITE_URL}/calculator)`,
     `- [Model Compare](${SITE_URL}/compare)`,
     `- [Daily Briefings](${SITE_URL}/briefings)`,
     '',
