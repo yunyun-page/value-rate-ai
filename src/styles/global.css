@@ -463,6 +463,13 @@ body {
     color: var(--color-carbon);
   }
 
+  .vr-badge--interactive {
+    min-height: 1.5rem;
+    min-width: 1.5rem;
+    justify-content: center;
+    cursor: pointer;
+  }
+
   .vr-badge--signal {
     background-color: var(--color-signal-tint);
     border-color: var(--color-caution-border);
