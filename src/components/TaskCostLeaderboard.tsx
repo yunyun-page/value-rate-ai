@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type {
   ActivePlanRef,
   LeaderboardModel,
@@ -38,6 +38,8 @@ interface TaskCostLeaderboardProps {
 
 type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
 type SortMode = 'value' | 'intelligence' | 'cost';
+
+const DEFAULT_VISIBLE_ROWS = 8;
 
 const SORT_LABELS: Record<SortMode, string> = {
   value: '가성비 종합',
@@ -90,6 +92,35 @@ export function TaskCostLeaderboard({
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [expanded, setExpanded] = useState<boolean>(false);
+
+  const presetScrollerRef = useRef<HTMLDivElement>(null);
+  const [canScrollPrev, setCanScrollPrev] = useState<boolean>(false);
+  const [canScrollNext, setCanScrollNext] = useState<boolean>(false);
+
+  const updatePresetScrollState = useCallback(() => {
+    const el = presetScrollerRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollPrev(el.scrollLeft > 2);
+    setCanScrollNext(maxScroll > 2 && el.scrollLeft < maxScroll - 2);
+  }, []);
+
+  useEffect(() => {
+    updatePresetScrollState();
+    window.addEventListener('resize', updatePresetScrollState);
+    return () => window.removeEventListener('resize', updatePresetScrollState);
+  }, [updatePresetScrollState, presets.length]);
+
+  const scrollPresetsBy = useCallback((delta: number) => {
+    const el = presetScrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [presetId, tierFilter, onlyComplete]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const totalActiveModels = activeModelCount ?? models.filter((m) => m.status === 'active').length;
@@ -173,6 +204,9 @@ export function TaskCostLeaderboard({
 
   const topPick = rankedRows[0]?.row ?? null;
   const topPickIsPareto = topPick ? (hasBenchmark && (paretoMap.get(topPick.model.id) ?? false)) : false;
+  const hasMoreRows = rankedRows.length > DEFAULT_VISIBLE_ROWS;
+  const isExpanded = expanded && hasMoreRows;
+  const displayedRows = isExpanded ? rankedRows : rankedRows.slice(0, DEFAULT_VISIBLE_ROWS);
 
   const isNativePreset = preset.modality !== 'text';
   const rateHeaderLabel =
@@ -218,25 +252,63 @@ export function TaskCostLeaderboard({
               작업별 가성비 AI 모델, 한눈에 비교
             </h1>
 
-            <div
-              role="group"
-              aria-label="작업 프리셋 선택"
-              className="pill-scroller focus-safe-scroller"
-            >
-              {presets.map((p) => {
-                const active = presetId === p.id;
-                return (
+            <div className="relative">
+              <div
+                ref={presetScrollerRef}
+                role="group"
+                aria-label="작업 프리셋 선택"
+                onScroll={updatePresetScrollState}
+                className="pill-scroller pill-scroller--wrap-sm focus-safe-scroller"
+              >
+                {presets.map((p) => {
+                  const active = presetId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPresetId(p.id)}
+                      className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {canScrollPrev && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pill-scroller-fade pill-scroller-fade--left sm:hidden"
+                  />
                   <button
-                    key={p.id}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => setPresetId(p.id)}
-                    className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
+                    aria-label="이전 작업 프리셋 보기"
+                    data-testid="preset-scroll-prev"
+                    onClick={() => scrollPresetsBy(-180)}
+                    className="pill-scroller-cue pill-scroller-cue--prev sm:hidden"
                   >
-                    {p.label}
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                );
-              })}
+                </>
+              )}
+              {canScrollNext && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pill-scroller-fade pill-scroller-fade--right sm:hidden"
+                  />
+                  <button
+                    type="button"
+                    aria-label="다음 작업 프리셋 보기"
+                    data-testid="preset-scroll-next"
+                    onClick={() => scrollPresetsBy(180)}
+                    className="pill-scroller-cue pill-scroller-cue--next sm:hidden"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-0.5">
@@ -365,29 +437,32 @@ export function TaskCostLeaderboard({
           className="border-b border-hairline bg-caution-bg px-4 py-2 text-xs leading-relaxed text-caution-ink"
         />
 
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="task-cost-caption"
-          className="ledger-table-region ledger-table-region--embedded ledger-table-region--compact"
-        >
-          <table className="ledger-table ledger-table-stacked" style={tableLabels as React.CSSProperties}>
-            <caption id="task-cost-caption" className="sr-only">
-              작업 프리셋 기준 비용·성능 종합 가성비 점수 리더보드
-            </caption>
-            <colgroup>
-              <col style={{ width: '27%' }} />
-              <col style={{ width: '14%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '10%' }} />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-hairline text-left">
-                <th scope="col" className="px-4 py-2.5 ledger-label text-left min-w-[240px] max-w-[330px]">
-                  순위 · 모델
-                </th>
+        <div className="relative">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="task-cost-caption"
+            className={`ledger-table-region ledger-table-region--embedded ${
+              isExpanded ? 'ledger-table-region--compact' : 'ledger-table-region--unbounded'
+            }`}
+          >
+            <table className="ledger-table ledger-table-stacked" style={tableLabels as React.CSSProperties}>
+              <caption id="task-cost-caption" className="sr-only">
+                작업 프리셋 기준 비용·성능 종합 가성비 점수 리더보드
+              </caption>
+              <colgroup>
+                <col style={{ width: '35%' }} />
+                <col style={{ width: '11%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '21%' }} />
+                <col style={{ width: '10%' }} />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-hairline text-left">
+                  <th scope="col" className="px-4 py-2.5 ledger-label text-left min-w-[240px] max-w-[440px]">
+                    순위 · 모델
+                  </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap text-primary">
                   종합 점수
                 </th>
@@ -409,7 +484,7 @@ export function TaskCostLeaderboard({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
-              {rankedRows.map(({ row, rank }) => {
+              {displayedRows.map(({ row, rank }) => {
                 const m = row.model;
                 const p = m.officialPricing;
                 const isPareto = hasBenchmark && (paretoMap.get(m.id) ?? false);
@@ -433,7 +508,7 @@ export function TaskCostLeaderboard({
                     key={m.id}
                     className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                   >
-                    <th scope="row" className="px-3 py-2.5 text-left font-medium text-carbon vr-th-model max-w-[330px]">
+                    <th scope="row" className="px-3 py-2.5 text-left font-medium text-carbon vr-th-model max-w-[440px]">
                       <div className="flex items-center gap-2">
                         {rank === 1 ? (
                           <span className="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-tag bg-signal px-1.5 tnum text-xs font-bold text-carbon">
@@ -569,12 +644,25 @@ export function TaskCostLeaderboard({
               })}
             </tbody>
           </table>
+          </div>
+          {isExpanded && <div aria-hidden="true" className="ledger-table-scroll-fade" />}
         </div>
 
-        <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-variant">
+        <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-variant">
           <span className="tnum">
             {preset.label} · 종합 산정 {completeCount}개 / 전체 {rows.length}개 · Epoch AI 성능 × API 단가
           </span>
+          {hasMoreRows && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              data-testid="leaderboard-expand-toggle"
+              onClick={() => setExpanded((v) => !v)}
+              className="rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
+            >
+              {isExpanded ? `상위 ${DEFAULT_VISIBLE_ROWS}개만 보기` : `전체 ${rankedRows.length}개 보기`}
+            </button>
+          )}
           <a
             href="/models"
             className="font-semibold text-primary hover:text-carbon transition-colors"

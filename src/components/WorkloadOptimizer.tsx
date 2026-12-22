@@ -118,6 +118,8 @@ function defaultRoutingPair(models: Model[], preset: TaskPreset): {
   };
 }
 
+const DEFAULT_VISIBLE_ROWS = 8;
+
 export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerProps) {
   const initialPreset = presets[0];
   const initialPair = useMemo(
@@ -133,8 +135,13 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   const [fallbackModelId, setFallbackModelId] = useState<string>(initialPair.fallbackId);
   const [primaryTrafficRatio, setPrimaryTrafficRatio] = useState<number>(0.8);
   const [showExcluded, setShowExcluded] = useState<boolean>(false);
+  const [showAllFeasible, setShowAllFeasible] = useState<boolean>(false);
   const [showPolicyJson, setShowPolicyJson] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<'json' | 'url' | null>(null);
+
+  useEffect(() => {
+    setShowAllFeasible(false);
+  }, [query.presetId, query.objective]);
 
   // Hydrate state from URL query params on mount (browser-only)
   useEffect(() => {
@@ -198,6 +205,12 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     () => solveWorkload(models, plans, presets, query),
     [models, plans, presets, query]
   );
+
+  const hasMoreFeasible = result.feasible.length > DEFAULT_VISIBLE_ROWS;
+  const isFeasibleExpanded = showAllFeasible && hasMoreFeasible;
+  const displayedFeasible = isFeasibleExpanded
+    ? result.feasible
+    : result.feasible.slice(0, DEFAULT_VISIBLE_ROWS);
 
   const routingResult = useMemo(() => {
     if (!primaryModelId || !fallbackModelId) return null;
@@ -763,43 +776,47 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
         </div>
 
         {result.feasible.length > 0 && (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby="optimizer-table-caption"
-            className="ledger-table-region"
-          >
-            <table
-              className="ledger-table ledger-table-stacked"
-              style={
-                {
-                  '--label-1': '"성능 점수"',
-                  '--label-2': '"1회당 비용"',
-                  '--label-3': '"월간 API 비용"',
-                  '--label-4': '"제약 여유"',
-                  '--label-5': '"가중 종합"',
-                  '--label-6': '"라우팅 지정"',
-                } as React.CSSProperties
-              }
-            >
-              <caption id="optimizer-table-caption" className="sr-only">
-                사용자 워크로드 및 제약 조건을 충족하는 AI 모델 순위표
-              </caption>
-              <thead>
-                <tr className="border-b border-hairline text-left">
-                  <th className="px-4 py-3 ledger-label min-w-[230px]">순위 · 모델 · 제공사</th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능 점수</th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">월간 API 비용</th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">제약 여유</th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
-                    가중 종합 ({perfWeightPct}/{costWeightPct})
-                  </th>
-                  <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">2-티어 지정</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {result.feasible.slice(0, 15).map((row, idx) => {
+          <div className="surface-frame overflow-hidden">
+            <div className="relative">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-labelledby="optimizer-table-caption"
+                className={`ledger-table-region ledger-table-region--embedded ${
+                  isFeasibleExpanded ? '' : 'ledger-table-region--unbounded'
+                }`}
+              >
+                <table
+                  className="ledger-table ledger-table-stacked"
+                  style={
+                    {
+                      '--label-1': '"성능 점수"',
+                      '--label-2': '"1회당 비용"',
+                      '--label-3': '"월간 API 비용"',
+                      '--label-4': '"제약 여유"',
+                      '--label-5': '"가중 종합"',
+                      '--label-6': '"라우팅 지정"',
+                    } as React.CSSProperties
+                  }
+                >
+                  <caption id="optimizer-table-caption" className="sr-only">
+                    사용자 워크로드 및 제약 조건을 충족하는 AI 모델 순위표
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-hairline text-left">
+                      <th className="px-4 py-3 ledger-label min-w-[230px]">순위 · 모델 · 제공사</th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능 점수</th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">월간 API 비용</th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">제약 여유</th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
+                        가중 종합 ({perfWeightPct}/{costWeightPct})
+                      </th>
+                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">2-티어 지정</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {displayedFeasible.map((row, idx) => {
                   const m = row.model;
                   const rank = idx + 1;
                   const tierBadge = TIER_BADGE_CLASS[m.performanceTier] ?? 'vr-badge vr-badge--soft';
@@ -884,8 +901,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                       </td>
 
                       <td data-col="5" className="px-4 py-3 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
-                        {row.compositeScore.toFixed(1)}
-                        <span className="text-xs font-normal text-ink-variant">/100</span>
+                        <span>
+                          {row.compositeScore.toFixed(1)}
+                          <span className="text-xs font-normal text-ink-variant">/100</span>
+                        </span>
                       </td>
 
                       <td data-col="6" className="px-4 py-3 text-right whitespace-nowrap">
@@ -923,8 +942,33 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
+                  </tbody>
+                </table>
+              </div>
+              {isFeasibleExpanded && <div aria-hidden="true" className="ledger-table-scroll-fade" />}
+            </div>
+
+            {hasMoreFeasible && (
+              <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-variant">
+                <span className="tnum">
+                  제약 충족 {result.feasible.length}개 중 {displayedFeasible.length}개 표시
+                </span>
+                <button
+                  type="button"
+                  aria-expanded={isFeasibleExpanded}
+                  data-testid="optimizer-expand-toggle"
+                  onClick={() => setShowAllFeasible((v) => !v)}
+                  className="rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
+                >
+                  {isFeasibleExpanded
+                    ? `상위 ${DEFAULT_VISIBLE_ROWS}개만 보기`
+                    : `전체 ${result.feasible.length}개 보기`}
+                </button>
+                <span className="hidden sm:inline tnum">
+                  가중치 성능 {perfWeightPct}% · 비용 {costWeightPct}%
+                </span>
+              </div>
+            )}
           </div>
         )}
 
