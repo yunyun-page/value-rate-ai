@@ -152,6 +152,11 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
         assert.equal(entry.performanceScore, expected.performanceScore, `${preset.id}:${model.id} performanceScore`);
         assert.equal(entry.costScore, expected.costScore, `${preset.id}:${model.id} costScore`);
         assert.equal(entry.isPareto, expectedPareto.get(model.id) ?? false, `${preset.id}:${model.id} isPareto`);
+        assert.deepEqual(
+          entry.pricingProvenance,
+          model.pricingProvenance,
+          `${preset.id}:${model.id} pricingProvenance`
+        );
       }
 
       const expectedParetoIds = new Set(

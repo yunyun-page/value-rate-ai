@@ -292,8 +292,9 @@ describe('sync and audit ReDoS and body-timeout resilience', () => {
     assert.ok(syncFailure, 'Expected runSync to record a failure when body read times out');
     assert.match(syncFailure.error, /abort/i);
 
+    const qwenAuditUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
     const auditFetch: FetchFn = async (url) => {
-      if (url === 'https://qwen.ai') return createStalledResponse();
+      if (url === qwenAuditUrl) return createStalledResponse();
       return new Response('not found', { status: 404, statusText: 'Not Found' });
     };
 
@@ -303,11 +304,11 @@ describe('sync and audit ReDoS and body-timeout resilience', () => {
       provider: 'Qwen',
       apiModelId: 'qwen/test-model',
       name: 'Qwen Test Model',
-      sourceUrls: ['https://qwen.ai'],
+      sourceUrls: [qwenAuditUrl],
     };
     const { docCoverage } = await runDocAudit([qwenOwnedModel], auditFetch, 40, false, stubGemini);
-    const qwenEntry = docCoverage.find((e) => e.url === 'https://qwen.ai');
-    assert.ok(qwenEntry, 'Expected runDocAudit to include https://qwen.ai entry');
+    const qwenEntry = docCoverage.find((e) => e.url === qwenAuditUrl);
+    assert.ok(qwenEntry, `Expected runDocAudit to include ${qwenAuditUrl} entry`);
     assert.equal(qwenEntry.ok, false);
     assert.match(qwenEntry.error ?? '', /abort/i);
   });

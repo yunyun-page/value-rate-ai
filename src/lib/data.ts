@@ -85,7 +85,7 @@ export function getFreshnessSummary(
     isRecordStale(p.lastVerifiedAt, referenceAt, thresholdDays)
   ).length;
   const staleModelCount = nonRetiredModels.filter((m) =>
-    isRecordStale(m.lastVerifiedAt, referenceAt, thresholdDays)
+    isRecordStale(m.pricingProvenance.verifiedAt, referenceAt, thresholdDays)
   ).length;
   const cautionPlanCount = plans.filter((p) => p.status === 'caution').length;
   const cautionModelCount = models.filter((m) => m.status === 'caution').length;

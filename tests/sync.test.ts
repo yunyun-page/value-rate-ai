@@ -18,6 +18,7 @@ import {
   evaluateReviewGate,
   extractZipFiles,
   generateModelBriefings,
+  hashNormalizedContent,
   isDerivativeModelSlug,
   isOwnFamilyModelSlug,
   lookupBenchmarkEntry,
@@ -34,6 +35,7 @@ import {
   type FetchFn,
   type SourceFingerprintMap,
 } from '../scripts/sync.ts';
+import { normalizeHtmlToText } from '../shared/html.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -816,7 +818,15 @@ describe('dynamic 1st-party model ingestion rules', () => {
     try {
       mkdirSync(join(tempDir, 'data'), { recursive: true });
       const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
-      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      const seedModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+      // Already verified against 1st-party doc so unchanged fingerprint skips LLM on 2nd run
+      seedModel.pricingProvenance = {
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: 'https://ai.google.dev/gemini-api/docs/pricing',
+        verifiedAt: '2026-12-20T00:00:00Z',
+      };
+      const seedModels = [seedModel];
       writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
       writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
@@ -1526,7 +1536,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Document URL: https://docs.z.ai')) {
+          if (prompt.includes('Document URL: https://docs.z.ai/guides/overview/pricing')) {
             return JSON.stringify({
               results: [
                 {
@@ -1557,7 +1567,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
       });
 
       const mockFetch: FetchFn = async (url) => {
-        if (url === 'https://docs.z.ai') {
+        if (url === 'https://docs.z.ai/guides/overview/pricing') {
           return new Response(`<html><body>${SYNC_MARKER}</body></html>`, { status: 200 });
         }
         if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
@@ -1589,7 +1599,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
           (n) =>
             n.includes('Tier1 출처 미소유 모델 무시') &&
             n.includes('openai-gpt-6-3-astra') &&
-            n.includes('https://docs.z.ai')
+            n.includes('https://docs.z.ai/guides/overview/pricing')
         )
       );
       assert.ok(
@@ -1597,7 +1607,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
           (n) =>
             n.includes('Tier1 출처 미소유 모델 무시') &&
             n.includes(openaiModel.apiModelId) &&
-            n.includes('https://docs.z.ai')
+            n.includes('https://docs.z.ai/guides/overview/pricing')
         )
       );
 
@@ -1623,7 +1633,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
       apiKey: 'test',
       sleepFn: async () => {},
       invokeFn: async (_model, prompt) => {
-        if (prompt.includes('Document URL: https://docs.z.ai')) {
+        if (prompt.includes('Document URL: https://docs.z.ai/guides/overview/pricing')) {
           return JSON.stringify({
             results: [
               {
@@ -1644,7 +1654,7 @@ describe('Tier 1 source-URL ownership enforcement', () => {
     });
 
     const mockFetch: FetchFn = async (url) => {
-      if (url === 'https://docs.z.ai') {
+      if (url === 'https://docs.z.ai/guides/overview/pricing') {
         return new Response(`<html><body>${QUOTE}</body></html>`, { status: 200 });
       }
       if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
@@ -4340,5 +4350,285 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     assert.equal(report.priceConflictsCount, 0);
     assert.equal(report.informationalPriceConflictsCount, 0);
     assert.equal(report.requiresReview, false);
+  });
+});
+
+describe('fingerprint cache gating, registry sync unification, and bounded unchanged retry', () => {
+  it('leaves lastVerifiedAt unchanged on static-seed, single-catalog, multi-catalog, and caution models on unchanged fingerprint while stamping active first-party-doc models', async () => {
+    const oldIso = '2026-12-10T02:14:09Z';
+    const targetIso = '2026-12-21T12:00:00Z';
+
+    const verifiedDocModel = clone(models).find((m: Model) => m.id === 'minimax-m4')!;
+    verifiedDocModel.status = 'active';
+    verifiedDocModel.lastVerifiedAt = oldIso;
+    verifiedDocModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://platform.minimax.io/docs/pricing/overview',
+      verifiedAt: oldIso,
+    };
+
+    const seedModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    seedModel.status = 'active';
+    seedModel.lastVerifiedAt = oldIso;
+    seedModel.pricingProvenance.tier = 'static-seed';
+    seedModel.pricingProvenance.verifiedAt = oldIso;
+
+    const cautionModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-nano')!;
+    cautionModel.status = 'caution';
+    cautionModel.lastVerifiedAt = oldIso;
+    cautionModel.pricingProvenance.tier = 'static-seed';
+    cautionModel.pricingProvenance.verifiedAt = oldIso;
+
+    const singleCatalogModel = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    singleCatalogModel.status = 'active';
+    singleCatalogModel.lastVerifiedAt = oldIso;
+    singleCatalogModel.pricingProvenance.tier = 'single-catalog';
+    singleCatalogModel.pricingProvenance.verifiedAt = oldIso;
+
+    const multiCatalogModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    multiCatalogModel.status = 'active';
+    multiCatalogModel.lastVerifiedAt = oldIso;
+    multiCatalogModel.pricingProvenance.tier = 'multi-catalog';
+    multiCatalogModel.pricingProvenance.verifiedAt = oldIso;
+
+    const testModels = [verifiedDocModel, seedModel, cautionModel, singleCatalogModel, multiCatalogModel];
+    const fp: SourceFingerprintMap = {};
+    for (const m of testModels) {
+      for (const u of m.sourceUrls) {
+        fp[u] = { etag: '"cached"', lastModified: null, contentHash: 'same-hash', lastCheckedAt: oldIso };
+      }
+    }
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(null, { status: 304 });
+    };
+
+    const { models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: testModels,
+      plans: [clone(plans)[0]],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      now: new Date(targetIso),
+    });
+
+    assert.equal(outModels.find((m) => m.id === 'minimax-m4')!.lastVerifiedAt, targetIso);
+    assert.equal(outModels.find((m) => m.id === 'cohere-transcribe-2.0')!.lastVerifiedAt, oldIso);
+    assert.equal(outModels.find((m) => m.id === 'cohere-transcribe-nano')!.lastVerifiedAt, oldIso);
+    assert.equal(outModels.find((m) => m.id === 'qwen3.8-flash')!.lastVerifiedAt, oldIso);
+    assert.equal(outModels.find((m) => m.id === 'gemini-3.5-flash-lite')!.lastVerifiedAt, oldIso);
+  });
+
+  it('never stamps lastVerifiedAt on caution or retired plans on unchanged Tier 2 fingerprint', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-21T12:00:00Z';
+    const activePlan = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+    activePlan.status = 'active';
+    activePlan.lastVerifiedAt = oldIso;
+
+    const cautionPlan = clone(plans).find((p: Plan) => p.id === 'claude-pro')!;
+    cautionPlan.status = 'caution';
+    cautionPlan.cautionReason = 'Pricing under review';
+    cautionPlan.lastVerifiedAt = oldIso;
+
+    const retiredPlan = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    retiredPlan.status = 'retired';
+    retiredPlan.cautionReason = 'Plan discontinued';
+    retiredPlan.lastVerifiedAt = oldIso;
+
+    const testPlans = [activePlan, cautionPlan, retiredPlan];
+    const fp: SourceFingerprintMap = {};
+    for (const p of testPlans) {
+      for (const u of p.sourceUrls) {
+        fp[u] = { etag: '"cached"', lastModified: null, contentHash: 'same-hash', lastCheckedAt: oldIso };
+      }
+    }
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(null, { status: 304 });
+    };
+
+    const { plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: [clone(models).find((m: Model) => m.id === 'minimax-m4')!],
+      plans: testPlans,
+      briefings: clone(briefings),
+      fingerprints: fp,
+      now: new Date(targetIso),
+    });
+
+    assert.equal(outPlans.find((p) => p.id === 'chatgpt-plus')!.lastVerifiedAt, targetIso);
+    assert.equal(outPlans.find((p) => p.id === 'claude-pro')!.lastVerifiedAt, oldIso);
+    assert.equal(outPlans.find((p) => p.id === 'grok-plus')!.lastVerifiedAt, oldIso);
+  });
+
+  it('merges MODEL_AUDIT_REGISTRY URLs in runTier1Models and scopes all 12 OpenAI and 6 Anthropic models to their official pricing URLs', async () => {
+    const openaiAndAnthropic = clone(models)
+      .filter((m: Model) => m.provider === 'OpenAI' || m.provider === 'Anthropic')
+      .map((m: Model) => ({
+        ...m,
+        // Even if a model only had /docs/models or /claude/sonnet, registry merge + host/provider matching must cover it
+        sourceUrls: m.provider === 'OpenAI'
+          ? ['https://platform.openai.com/docs/models']
+          : ['https://www.anthropic.com/claude/sonnet'],
+      }));
+
+    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'OpenAI').length, 12);
+    assert.equal(openaiAndAnthropic.filter((m: Model) => m.provider === 'Anthropic').length, 6);
+
+    const fetchedUrls = new Set<string>();
+    const promptsByUrl = new Map<string, string>();
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        const match = prompt.match(/Document URL: (\S+)/);
+        if (match) promptsByUrl.set(match[1], prompt);
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      fetchedUrls.add(url);
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>Official pricing page</body></html>', { status: 200 });
+    };
+
+    await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: openaiAndAnthropic,
+      plans: [clone(plans)[0]],
+      briefings: clone(briefings),
+      fingerprints: {},
+      geminiClient: mockGemini,
+      now: new Date('2026-12-21T12:00:00Z'),
+    });
+
+    assert.ok(fetchedUrls.has('https://platform.openai.com/docs/pricing'));
+    assert.ok(fetchedUrls.has('https://www.anthropic.com/pricing'));
+
+    const openaiPrompt = promptsByUrl.get('https://platform.openai.com/docs/pricing')!;
+    const anthropicPrompt = promptsByUrl.get('https://www.anthropic.com/pricing')!;
+    assert.ok(openaiPrompt, 'Expected Gemini prompt for OpenAI pricing URL');
+    assert.ok(anthropicPrompt, 'Expected Gemini prompt for Anthropic pricing URL');
+
+    for (const m of openaiAndAnthropic) {
+      if (m.provider === 'OpenAI') {
+        assert.ok(openaiPrompt.includes(`modelId=${m.id}`), `OpenAI pricing prompt missing ${m.id}`);
+        assert.equal(anthropicPrompt.includes(`modelId=${m.id}`), false);
+      } else {
+        assert.ok(anthropicPrompt.includes(`modelId=${m.id}`), `Anthropic pricing prompt missing ${m.id}`);
+        assert.equal(openaiPrompt.includes(`modelId=${m.id}`), false);
+      }
+    }
+  });
+
+  it('bypasses unchanged hash skip for cached URLs with unverified active models and enforces per-run retry cap', async () => {
+    const modelA = clone(models).find((m: Model) => m.id === 'deepseek-v4.1-flash')!;
+    modelA.pricingProvenance.tier = 'static-seed';
+    const modelB = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    modelB.pricingProvenance.tier = 'single-catalog';
+    const deepseekUrl = 'https://api-docs.deepseek.com/quick_start/pricing';
+    const qwenUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
+    modelB.sourceUrls = [qwenUrl];
+    const deepseekHtml = `<html><body>DeepSeek V4.1 Flash input $${modelA.officialPricing.inputPer1M} output $${modelA.officialPricing.outputPer1M} per 1M tokens</body></html>`;
+    const qwenHtml = `<html><body>Qwen3.8 Flash input $${modelB.officialPricing.inputPer1M} output $${modelB.officialPricing.outputPer1M} per 1M tokens</body></html>`;
+
+    const fp: SourceFingerprintMap = {
+      [deepseekUrl]: {
+        etag: '"ds-1"',
+        lastModified: null,
+        contentHash: hashNormalizedContent(normalizeHtmlToText(deepseekHtml, 60000)),
+        lastCheckedAt: '2026-12-20T00:00:00Z',
+      },
+      [qwenUrl]: {
+        etag: '"qw-1"',
+        lastModified: null,
+        contentHash: hashNormalizedContent(normalizeHtmlToText(qwenHtml, 60000)),
+        lastCheckedAt: '2026-12-20T00:00:00Z',
+      },
+    };
+
+    const extractedUrls: string[] = [];
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        const match = prompt.match(/Document URL: (\S+)/);
+        if (match) {
+          extractedUrls.push(match[1]);
+          if (match[1] === deepseekUrl) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: modelA.id,
+                  inputPer1M: modelA.officialPricing.inputPer1M,
+                  cachedInputPer1M: null,
+                  outputPer1M: modelA.officialPricing.outputPer1M,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: `DeepSeek V4.1 Flash input $${modelA.officialPricing.inputPer1M} output $${modelA.officialPricing.outputPer1M} per 1M tokens`,
+                },
+              ],
+            });
+          }
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === deepseekUrl) return new Response(deepseekHtml, { status: 200 });
+      if (url === qwenUrl) return new Response(qwenHtml, { status: 200 });
+      return new Response('<html><body>other</body></html>', { status: 200 });
+    };
+
+    const targetIso = '2026-12-21T12:00:00Z';
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: [modelA, modelB],
+      plans: [clone(plans)[0]],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      geminiClient: mockGemini,
+      concurrency: 1,
+      maxTier1UnchangedRetries: 1,
+      now: new Date(targetIso),
+    });
+
+    // Only 1 unchanged cached URL is retried due to maxTier1UnchangedRetries: 1
+    assert.deepEqual(extractedUrls, [deepseekUrl]);
+    assert.equal(outModels.find((m) => m.id === modelA.id)!.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(outModels.find((m) => m.id === modelB.id)!.pricingProvenance.tier, 'single-catalog');
+    assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
   });
 });

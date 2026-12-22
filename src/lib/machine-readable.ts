@@ -4,11 +4,13 @@ import {
   IsoDateTimeSchema,
   ModelsDatasetSchema,
   PlansDatasetSchema,
+  PricingProvenanceSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
   type Model,
   type ModelPerformanceTier,
   type Plan,
+  type PricingProvenance,
   type TaskPreset,
 } from '../../shared/schema';
 import {
@@ -126,6 +128,7 @@ export interface RankingEntry {
   usedGeneralFallback: boolean;
   isPareto: boolean;
   sourceUrls: string[];
+  pricingProvenance: PricingProvenance;
   lastVerifiedAt: string;
 }
 
@@ -202,6 +205,7 @@ export const RankingEntrySchema = z.object({
   usedGeneralFallback: z.boolean(),
   isPareto: z.boolean(),
   sourceUrls: z.array(z.string().url()).min(1),
+  pricingProvenance: PricingProvenanceSchema,
   lastVerifiedAt: IsoDateTimeSchema,
 });
 
@@ -385,6 +389,7 @@ export function computePresetRankings(
       usedGeneralFallback: breakdown.usedGeneralFallback,
       isPareto: paretoMap.get(model.id) ?? false,
       sourceUrls: model.sourceUrls,
+      pricingProvenance: model.pricingProvenance,
       lastVerifiedAt: model.lastVerifiedAt,
     };
   });
@@ -840,6 +845,20 @@ export function buildOpenApiDocument(
             sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
           },
         },
+        PricingProvenance: {
+          type: 'object',
+          description: 'Pricing verification tier, sources, source URL, and verification timestamp.',
+          required: ['tier', 'sources', 'pricingSourceUrl', 'verifiedAt'],
+          properties: {
+            tier: {
+              type: 'string',
+              enum: ['first-party-doc', 'multi-catalog', 'single-catalog', 'static-seed'],
+            },
+            sources: { type: 'array', items: { type: 'string' }, minItems: 1 },
+            pricingSourceUrl: { ...nullableString, format: 'uri' },
+            verifiedAt: { type: 'string', format: 'date-time' },
+          },
+        },
         RankingEntry: {
           type: 'object',
           required: [
@@ -862,6 +881,7 @@ export function buildOpenApiDocument(
             'usedGeneralFallback',
             'isPareto',
             'sourceUrls',
+            'pricingProvenance',
             'lastVerifiedAt',
           ],
           properties: {
@@ -884,6 +904,7 @@ export function buildOpenApiDocument(
             usedGeneralFallback: { type: 'boolean' },
             isPareto: { type: 'boolean' },
             sourceUrls: { type: 'array', items: { type: 'string', format: 'uri' }, minItems: 1 },
+            pricingProvenance: { $ref: '#/components/schemas/PricingProvenance' },
             lastVerifiedAt: { type: 'string', format: 'date-time' },
           },
         },
