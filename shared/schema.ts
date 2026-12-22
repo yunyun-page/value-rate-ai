@@ -389,6 +389,19 @@ export const ModelSchema = z
         '장문 컨텍스트 단가가 있는데 longContextThreshold가 null 입니다.'
       );
     }
+    // 공식 단가가 모두 null(미공개)인 모델은 검증된 단가 출처 티어를 가질 수 없다 (명시적 0 단가는 허용)
+    const hasNumericPrice =
+      model.officialPricing.inputPer1M !== null ||
+      model.officialPricing.outputPer1M !== null ||
+      model.officialPricing.cachedInputPer1M !== null ||
+      (model.officialPricing.nativePricing != null &&
+        model.officialPricing.nativePricing.rateUsd !== null);
+    if (!hasNumericPrice && model.pricingProvenance.tier !== 'static-seed') {
+      issue(
+        ['pricingProvenance', 'tier'],
+        `공식 단가가 모두 미공개(null)인데 pricingProvenance.tier가 ${model.pricingProvenance.tier}입니다. 미공개 단가는 static-seed만 허용됩니다.`
+      );
+    }
   });
 export type Model = z.infer<typeof ModelSchema>;
 

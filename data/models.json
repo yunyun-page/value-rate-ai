@@ -28,13 +28,12 @@
       "unitNote": "1.1 유료 단가는 공식 카탈로그에 미등재 — 공개 카탈로그 :free 변형만 확인됨. 전작 Muse Ember 유료는 $0.10/$0.50 per 1M"
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "static-seed",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T03:32:11Z"
+      "pricingSourceUrl": null,
+      "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [
       "1M Context",
@@ -131,7 +130,7 @@
         "static-seed"
       ],
       "pricingSourceUrl": null,
-      "verifiedAt": "2026-12-10T02:14:09Z"
+      "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [
       "프론티어급 심층 추론",
@@ -139,11 +138,11 @@
       "256K Context"
     ],
     "summary": "고가 플래그십 모델($5/$15급)이 필요한 대규모 리팩터링과 아키텍처 설계를 1/4 비용으로 대체하는 Z.ai의 고성능 이코노미 티어.",
-    "cautionReason": "공식 카탈로그들에서 확인되지 않음 (audit 2026-12-10) — 가격/스펙 미검증",
+    "cautionReason": "공식 카탈로그들에서 확인되지 않음 (audit 2026-12-21) — 가격/스펙 미검증",
     "sourceUrls": [
       "https://docs.z.ai"
     ],
-    "lastVerifiedAt": "2026-12-10T02:14:09Z"
+    "lastVerifiedAt": "2026-12-21T04:28:43Z"
   },
   {
     "id": "qwen3.8-flash",
@@ -380,7 +379,7 @@
         "static-seed"
       ],
       "pricingSourceUrl": null,
-      "verifiedAt": "2026-12-10T02:14:09Z"
+      "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [
       "다국어 화자 분리 STT",
@@ -435,11 +434,11 @@
         "static-seed"
       ],
       "pricingSourceUrl": null,
-      "verifiedAt": "2026-12-10T02:14:09Z"
+      "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [
       "실시간 음성 명령 STT",
-      "$0.12 초저비용",
+      "$0.002/분 초저비용",
       "엣지 저지연"
     ],
     "summary": "음성 코딩 입력, 고객 응대 보이스 봇 및 대량 오디오 배치 인덱싱 비용을 획기적으로 낮춘 초경량 STT 모델.",
@@ -546,7 +545,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-10T02:09:58Z"
+      "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [
       "3s–15s 비디오 생성·편집",

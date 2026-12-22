@@ -12,11 +12,18 @@ import {
   formatProvenanceSummaryLine,
   summarizePricingProvenance,
 } from '../shared/provenance';
+import { STALE_THRESHOLD_DAYS } from '../src/lib/format';
 
 const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
+const PER_1M_PRICING_RE = /(?:per\s*1m|\/\s*1m\b|1m\s*(?:토큰|tokens?))/i;
+const MAX_PROVENANCE_DRIFT_DAYS = 7;
 
 function claimsFreePricing(afterText: string): boolean {
   return FREE_PRICING_AFTER_RE.test(afterText);
+}
+
+function claimsPer1MPricing(text: string): boolean {
+  return PER_1M_PRICING_RE.test(text);
 }
 
 function hasNonZeroOfficialPricing(model: Model): boolean {
@@ -28,7 +35,12 @@ function hasNonZeroOfficialPricing(model: Model): boolean {
   );
 }
 
-export function loadAndValidateDatasets(rootDir = process.cwd()) {
+function usesNonTokenNativePricing(model: Model): boolean {
+  const np = model.officialPricing.nativePricing;
+  return np != null && np.unit !== 'per_1m_tokens';
+}
+
+export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs = Date.now()) {
   const plansRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/plans.json'), 'utf-8')
   );
@@ -72,11 +84,38 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
   if (presetIds.size !== presets.length) {
     throw new Error('data/task-presets.json 내 중복된 preset id가 존재합니다.');
   }
-  const nowMs = Date.now();
+  const nowMs = referenceNowMs;
   const oneDayMs = 24 * 60 * 60 * 1000;
+  const staleThresholdMs = STALE_THRESHOLD_DAYS * oneDayMs;
+  const maxDriftMs = MAX_PROVENANCE_DRIFT_DAYS * oneDayMs;
   for (const record of [...plans, ...models]) {
-    if (new Date(record.lastVerifiedAt).getTime() > nowMs + oneDayMs) {
+    const lastVerifiedMs = new Date(record.lastVerifiedAt).getTime();
+    if (lastVerifiedMs > nowMs + oneDayMs) {
       throw new Error(`레코드 "${record.id}"의 lastVerifiedAt이 미래입니다: ${record.lastVerifiedAt}`);
+    }
+    if (nowMs - lastVerifiedMs > staleThresholdMs) {
+      throw new Error(
+        `레코드 "${record.id}"의 lastVerifiedAt이 ${STALE_THRESHOLD_DAYS}일 기준을 초과해 만료(stale)되었습니다: ${record.lastVerifiedAt}`
+      );
+    }
+  }
+  for (const model of models) {
+    const lastVerifiedMs = new Date(model.lastVerifiedAt).getTime();
+    const provVerifiedMs = new Date(model.pricingProvenance.verifiedAt).getTime();
+    if (provVerifiedMs > nowMs + oneDayMs) {
+      throw new Error(
+        `모델 "${model.id}"의 pricingProvenance.verifiedAt이 미래입니다: ${model.pricingProvenance.verifiedAt}`
+      );
+    }
+    if (nowMs - provVerifiedMs > staleThresholdMs) {
+      throw new Error(
+        `모델 "${model.id}"의 pricingProvenance.verifiedAt이 ${STALE_THRESHOLD_DAYS}일 기준을 초과해 만료(stale)되었습니다: ${model.pricingProvenance.verifiedAt}`
+      );
+    }
+    if (Math.abs(lastVerifiedMs - provVerifiedMs) > maxDriftMs) {
+      throw new Error(
+        `모델 "${model.id}"의 pricingProvenance.verifiedAt(${model.pricingProvenance.verifiedAt})과 lastVerifiedAt(${model.lastVerifiedAt})의 차이가 ${MAX_PROVENANCE_DRIFT_DAYS}일을 초과합니다.`
+      );
     }
   }
   for (const brief of briefings) {
@@ -114,25 +153,53 @@ export function loadAndValidateDatasets(rootDir = process.cwd()) {
     }
   }
 
-  // 무료 단가($0/$0·무료) 브리핑이 유료 단가 모델과 모순되는지 교차 검증 (후속 유료 전환 브리핑이 있으면 허용)
+  // 무료 단가($0/$0·무료) 브리핑이 유료 단가 모델과 모순되는지,
+  // 또는 per 1M 토큰 단가 브리핑이 비토큰 nativePricing 모델과 모순되는지 교차 검증
   for (const brief of briefings) {
-    if (!brief.metricsDelta || !claimsFreePricing(brief.metricsDelta.after)) continue;
+    if (!brief.metricsDelta) continue;
     const briefMs = new Date(brief.detectedAt).getTime();
-    for (const mId of brief.relatedModelIds) {
-      const model = modelsById.get(mId);
-      if (!model || !hasNonZeroOfficialPricing(model)) continue;
-      const supersededByPaidBriefing = briefings.some(
-        (other) =>
-          other.id !== brief.id &&
-          other.relatedModelIds.includes(mId) &&
-          new Date(other.detectedAt).getTime() > briefMs &&
-          other.metricsDelta !== null &&
-          !claimsFreePricing(other.metricsDelta.after)
-      );
-      if (!supersededByPaidBriefing) {
-        throw new Error(
-          `브리핑 "${brief.id}"의 metricsDelta.after("${brief.metricsDelta.after}")가 무료 단가를 표기하지만 참조 모델 "${mId}"은 유료 단가를 갖고 있습니다.`
+
+    if (claimsFreePricing(brief.metricsDelta.after)) {
+      for (const mId of brief.relatedModelIds) {
+        const model = modelsById.get(mId);
+        if (!model || !hasNonZeroOfficialPricing(model)) continue;
+        const supersededByPaidBriefing = briefings.some(
+          (other) =>
+            other.id !== brief.id &&
+            other.relatedModelIds.includes(mId) &&
+            new Date(other.detectedAt).getTime() > briefMs &&
+            other.metricsDelta !== null &&
+            !claimsFreePricing(other.metricsDelta.after)
         );
+        if (!supersededByPaidBriefing) {
+          throw new Error(
+            `브리핑 "${brief.id}"의 metricsDelta.after("${brief.metricsDelta.after}")가 무료 단가를 표기하지만 참조 모델 "${mId}"은 유료 단가를 갖고 있습니다.`
+          );
+        }
+      }
+    }
+
+    if (
+      claimsPer1MPricing(brief.metricsDelta.after) ||
+      claimsPer1MPricing(brief.metricsDelta.label)
+    ) {
+      for (const mId of brief.relatedModelIds) {
+        const model = modelsById.get(mId);
+        if (!model || !usesNonTokenNativePricing(model)) continue;
+        const supersededByNativeUnitBriefing = briefings.some(
+          (other) =>
+            other.id !== brief.id &&
+            other.relatedModelIds.includes(mId) &&
+            new Date(other.detectedAt).getTime() > briefMs &&
+            other.metricsDelta !== null &&
+            !claimsPer1MPricing(other.metricsDelta.after) &&
+            !claimsPer1MPricing(other.metricsDelta.label)
+        );
+        if (!supersededByNativeUnitBriefing) {
+          throw new Error(
+            `브리핑 "${brief.id}"의 metricsDelta("${brief.metricsDelta.after}")가 1M 토큰 단가를 표기하지만 참조 모델 "${mId}"은 비토큰 네이티브 단위(${model.officialPricing.nativePricing!.unit})로 과금됩니다.`
+          );
+        }
       }
     }
   }
