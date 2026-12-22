@@ -1702,8 +1702,8 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     );
   });
 
-  it('evaluateReviewGate returns requiresReview=true when priceConflicts is non-empty', () => {
-    const res = evaluateReviewGate({
+  it('evaluateReviewGate returns requiresReview=true only for blocking priceConflicts and ignores informational conflicts', () => {
+    const blockingRes = evaluateReviewGate({
       priceJumps: [],
       planPriceJumps: [],
       quotaChanges: [],
@@ -1715,13 +1715,35 @@ describe('hardened deterministic gates and fail-closed QA', () => {
           modelsDevPrice: { inputPer1M: 0.1, outputPer1M: 0.4 },
           altSource: 'openrouter',
           altPrice: { inputPer1M: 0.25, outputPer1M: 0.9 },
+          blocking: true,
         },
       ],
       changedCount: 1,
       totalCount: 100,
     });
-    assert.equal(res.requiresReview, true);
-    assert.ok(res.reasons.some((r) => r.includes('교차 출처 가격 충돌') && r.includes('glm-5.3-flash')));
+    assert.equal(blockingRes.requiresReview, true);
+    assert.ok(blockingRes.reasons.some((r) => r.includes('교차 출처 가격 충돌') && r.includes('glm-5.3-flash')));
+
+    const informationalRes = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      priceConflicts: [
+        {
+          modelId: 'qwen3.8-flash',
+          name: 'Qwen3.8 Flash',
+          modelsDevPrice: { inputPer1M: 0.113, outputPer1M: 0.382 },
+          altSource: 'litellm',
+          altPrice: { inputPer1M: 0.2, outputPer1M: 0.8 },
+          blocking: false,
+        },
+      ],
+      changedCount: 0,
+      totalCount: 100,
+    });
+    assert.equal(informationalRes.requiresReview, false);
+    assert.equal(informationalRes.reasons.length, 0);
   });
 
   it('fails closed in runSync when final QA hits a Gemini error or invalid JSON on changed data', async () => {
@@ -2891,5 +2913,296 @@ describe('native unit pricing sync', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('decoupled cache sync, steady-state verification, and scoped price conflicts', () => {
+  it('updates cachedInputPer1M, backfills null cache from fallback catalog, and refreshes lastVerifiedAt on steady-state active text models', async () => {
+    const qwen = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    const glm = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+    const deepseek = clone(models).find((m: Model) => m.id === 'deepseek-deepseek-v4-flash')!;
+
+    qwen.lastVerifiedAt = '2026-12-10T00:00:00Z';
+    qwen.officialPricing.inputPer1M = 0.113;
+    qwen.officialPricing.outputPer1M = 0.382;
+    qwen.officialPricing.cachedInputPer1M = 0.014;
+
+    // Backfill case: cachedInputPer1M is null, models.dev omits cache_read, litellm supplies it
+    glm.lastVerifiedAt = '2026-12-10T00:00:00Z';
+    glm.officialPricing.inputPer1M = 0.1;
+    glm.officialPricing.outputPer1M = 0.4;
+    glm.officialPricing.cachedInputPer1M = null;
+
+    // Pure steady-state case: base & cache prices unchanged
+    deepseek.lastVerifiedAt = '2026-12-10T00:00:00Z';
+    deepseek.officialPricing.inputPer1M = 0.28;
+    deepseek.officialPricing.outputPer1M = 0.42;
+    deepseek.officialPricing.cachedInputPer1M = 0.028;
+
+    const modelsDevPayload = {
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            cost: { input: 0.113, output: 0.382, cache_read: 0.011 },
+          },
+        },
+      },
+      zai: {
+        models: {
+          'glm-5.3-flash': {
+            name: 'GLM-5.3 Flash',
+            cost: { input: 0.1, output: 0.4 },
+          },
+        },
+      },
+      deepseek: {
+        models: {
+          'deepseek-v4-flash': {
+            name: 'DeepSeek V4 Flash',
+            cost: { input: 0.28, output: 0.42, cache_read: 0.028 },
+          },
+        },
+      },
+    };
+    const litellmPayload = {
+      [glm.apiModelId]: {
+        litellm_provider: 'zai',
+        input_cost_per_token: 0.1 / 1_000_000,
+        output_cost_per_token: 0.4 / 1_000_000,
+        cache_read_input_token_cost: 0.02 / 1_000_000,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const targetIso = '2026-12-21T18:00:00Z';
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!],
+      models: [qwen, glm, deepseek],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date(targetIso),
+    });
+
+    const outQwen = outModels.find((m) => m.id === 'qwen3.8-flash')!;
+    const outGlm = outModels.find((m) => m.id === 'glm-5.3-flash')!;
+    const outDeepseek = outModels.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+
+    assert.equal(outQwen.officialPricing.cachedInputPer1M, 0.011);
+    assert.equal(outQwen.lastVerifiedAt, targetIso);
+    assert.ok(report.updatedModelIds.includes('qwen3.8-flash'));
+
+    assert.equal(outGlm.officialPricing.cachedInputPer1M, 0.02);
+    assert.equal(outGlm.lastVerifiedAt, targetIso);
+    assert.ok(report.updatedModelIds.includes('glm-5.3-flash'));
+
+    assert.equal(outDeepseek.officialPricing.cachedInputPer1M, 0.028);
+    assert.equal(outDeepseek.lastVerifiedAt, targetIso);
+    assert.ok(!report.updatedModelIds.includes('deepseek-deepseek-v4-flash'));
+  });
+
+  it('records 15%+ disagreements on unchanged models as informational without blocking review', async () => {
+    const qwen = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    qwen.lastVerifiedAt = '2026-12-10T00:00:00Z';
+    qwen.officialPricing.inputPer1M = 0.113;
+    qwen.officialPricing.outputPer1M = 0.382;
+    qwen.officialPricing.cachedInputPer1M = 0.014;
+
+    const modelsDevPayload = {
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            cost: { input: 0.113, output: 0.382, cache_read: 0.014 },
+          },
+        },
+      },
+    };
+    const litellmPayload = {
+      [qwen.apiModelId]: {
+        litellm_provider: 'dashscope',
+        input_cost_per_token: 0.25 / 1_000_000,
+        output_cost_per_token: 0.8 / 1_000_000,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const targetIso = '2026-12-21T18:00:00Z';
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!],
+      models: [qwen],
+      briefings: clone(briefings),
+      now: new Date(targetIso),
+    });
+
+    assert.equal(report.requiresReview, false);
+    assert.equal(report.priceConflictsCount, 0);
+    assert.equal(report.priceConflicts, undefined);
+    assert.equal(report.informationalPriceConflictsCount, 1);
+    assert.equal(report.informationalPriceConflicts?.[0]?.modelId, 'qwen3.8-flash');
+    assert.equal(report.informationalPriceConflicts?.[0]?.blocking, false);
+    assert.ok(report.tier2Notes.some((n) => n.includes('참고') && n.includes('qwen3.8-flash')));
+    assert.equal(outModels[0].lastVerifiedAt, targetIso);
+  });
+
+  it('triggers requiresReview when a 15%+ cross-catalog disagreement occurs on a newly filled or updated base price', async () => {
+    const updatedModel = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    updatedModel.officialPricing.inputPer1M = 0.15;
+    updatedModel.officialPricing.outputPer1M = 0.45;
+
+    const filledModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+    filledModel.officialPricing.inputPer1M = null;
+    filledModel.officialPricing.outputPer1M = null;
+
+    const modelsDevPayload = {
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            cost: { input: 0.12, output: 0.4 },
+          },
+        },
+      },
+      zai: {
+        models: {
+          'glm-5.3-flash': {
+            name: 'GLM-5.3 Flash',
+            cost: { input: 0.1, output: 0.35 },
+          },
+        },
+      },
+    };
+    const litellmPayload = {
+      [updatedModel.apiModelId]: {
+        litellm_provider: 'dashscope',
+        input_cost_per_token: 0.25 / 1_000_000,
+        output_cost_per_token: 0.8 / 1_000_000,
+      },
+      [filledModel.apiModelId]: {
+        litellm_provider: 'zai',
+        input_cost_per_token: 0.2 / 1_000_000,
+        output_cost_per_token: 0.7 / 1_000_000,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!],
+      models: [updatedModel, filledModel],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-21T18:00:00Z'),
+    });
+
+    assert.equal(report.requiresReview, true);
+    assert.equal(report.priceConflictsCount, 2);
+    assert.equal(report.informationalPriceConflictsCount, 0);
+    assert.ok(report.priceConflicts?.every((c) => c.blocking === true));
+    assert.ok(report.reviewReasons.some((r) => r.includes('교차 출처 가격 충돌') && r.includes('qwen3.8-flash')));
+    assert.ok(report.reviewReasons.some((r) => r.includes('교차 출처 가격 충돌') && r.includes('glm-5.3-flash')));
+  });
+
+  it('exempts first-party-doc models from catalog price overwrites and third-party conflict detection', async () => {
+    const minimax = clone(models).find((m: Model) => m.id === 'minimax-m4')!;
+    assert.equal(minimax.pricingProvenance.tier, 'first-party-doc');
+    const origInput = minimax.officialPricing.inputPer1M;
+    const origOutput = minimax.officialPricing.outputPer1M;
+    const origCached = minimax.officialPricing.cachedInputPer1M;
+
+    const modelsDevPayload = {
+      minimax: {
+        models: {
+          'minimax-m4': {
+            name: 'MiniMax M4',
+            cost: { input: 0.99, output: 3.99, cache_read: 0.25 },
+          },
+        },
+      },
+    };
+    const litellmPayload = {
+      [minimax.apiModelId]: {
+        litellm_provider: 'minimax',
+        input_cost_per_token: 2.5 / 1_000_000,
+        output_cost_per_token: 8.0 / 1_000_000,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!],
+      models: [minimax],
+      briefings: clone(briefings),
+      now: new Date('2026-12-21T18:00:00Z'),
+    });
+
+    const outMinimax = outModels.find((m) => m.id === 'minimax-m4')!;
+    assert.equal(outMinimax.officialPricing.inputPer1M, origInput);
+    assert.equal(outMinimax.officialPricing.outputPer1M, origOutput);
+    assert.equal(outMinimax.officialPricing.cachedInputPer1M, origCached);
+    assert.equal(report.priceConflictsCount, 0);
+    assert.equal(report.informationalPriceConflictsCount, 0);
+    assert.equal(report.requiresReview, false);
   });
 });
