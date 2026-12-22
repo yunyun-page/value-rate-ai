@@ -423,6 +423,7 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+export const MAX_CATALOG_JSON_BYTES = 16 * 1024 * 1024;
 export const MAX_ZIP_DOWNLOAD_BYTES = 25 * 1024 * 1024;
 export const MAX_ZIP_ENTRY_BYTES = 20 * 1024 * 1024;
 export const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
@@ -432,17 +433,32 @@ export interface ExtractZipOptions {
   maxTotalBytes?: number;
 }
 
+function createAbortError(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  return new DOMException(
+    typeof signal.reason === 'string' ? signal.reason : 'The operation was aborted.',
+    'AbortError'
+  );
+}
+
 export async function readResponseBufferWithLimit(
   response: Response,
-  maxBytes: number
+  maxBytes: number,
+  signal?: AbortSignal,
+  label = 'Response'
 ): Promise<Buffer> {
-  const contentLengthHeader = response.headers.get('content-length');
+  if (signal?.aborted) {
+    await response.body?.cancel().catch(() => {});
+    throw createAbortError(signal);
+  }
+
+  const contentLengthHeader = response.headers?.get('content-length') ?? null;
   if (contentLengthHeader !== null && contentLengthHeader.trim() !== '') {
     const contentLength = Number(contentLengthHeader);
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {
       await response.body?.cancel().catch(() => {});
       throw new Error(
-        `ZIP response Content-Length (${contentLength} bytes) exceeds limit of ${maxBytes} bytes`
+        `${label} Content-Length (${contentLength} bytes) exceeds limit of ${maxBytes} bytes`
       );
     }
   }
@@ -451,31 +467,100 @@ export async function readResponseBufferWithLimit(
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let total = 0;
+
+    let onAbort: (() => void) | null = null;
+    let abortPromise: Promise<never> | null = null;
+
+    if (signal) {
+      abortPromise = new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+          const err = createAbortError(signal);
+          reject(err);
+          reader.cancel(err).catch(() => {});
+        };
+        if (signal.aborted) {
+          onAbort();
+        } else {
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+      });
+      abortPromise.catch(() => {});
+    }
+
     try {
       while (true) {
-        const { done, value } = await reader.read();
+        const { done, value } = abortPromise
+          ? await Promise.race([reader.read(), abortPromise])
+          : await reader.read();
+        if (signal?.aborted) {
+          throw createAbortError(signal);
+        }
         if (done) break;
         if (!value || value.byteLength === 0) continue;
         total += value.byteLength;
         if (total > maxBytes) {
           await reader.cancel().catch(() => {});
-          throw new Error(`ZIP response size exceeds limit of ${maxBytes} bytes`);
+          throw new Error(`${label} size exceeds limit of ${maxBytes} bytes`);
         }
         chunks.push(Buffer.from(value));
       }
     } finally {
+      if (signal && onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
       reader.releaseLock();
     }
     return Buffer.concat(chunks, total);
   }
 
-  const ab = await response.arrayBuffer();
-  if (ab.byteLength > maxBytes) {
-    throw new Error(
-      `ZIP response size (${ab.byteLength} bytes) exceeds limit of ${maxBytes} bytes`
-    );
+  let onAbort: (() => void) | null = null;
+  let abortPromise: Promise<never> | null = null;
+  if (signal) {
+    abortPromise = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(createAbortError(signal));
+      if (signal.aborted) {
+        onAbort();
+      } else {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+    });
+    abortPromise.catch(() => {});
   }
-  return Buffer.from(ab);
+
+  try {
+    if (typeof response.arrayBuffer === 'function') {
+      const ab = abortPromise
+        ? await Promise.race([response.arrayBuffer(), abortPromise])
+        : await response.arrayBuffer();
+      if (signal?.aborted) {
+        throw createAbortError(signal);
+      }
+      if (ab.byteLength > maxBytes) {
+        throw new Error(
+          `${label} size (${ab.byteLength} bytes) exceeds limit of ${maxBytes} bytes`
+        );
+      }
+      return Buffer.from(ab);
+    }
+
+    const raw = abortPromise
+      ? await Promise.race([response.text(), abortPromise])
+      : await response.text();
+    if (signal?.aborted) {
+      throw createAbortError(signal);
+    }
+    const byteLength = Buffer.byteLength(raw, 'utf8');
+    if (byteLength > maxBytes) {
+      throw new Error(
+        `${label} size (${byteLength} bytes) exceeds limit of ${maxBytes} bytes`
+      );
+    }
+    return Buffer.from(raw, 'utf8');
+  } finally {
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
 }
 
 export function extractZipFiles(
@@ -793,15 +878,22 @@ async function runEpochBenchmarks(
   updatedModelIds: string[]
 ): Promise<Map<string, EpochBenchmarkEntry>> {
   const empty = new Map<string, EpochBenchmarkEntry>();
-  const res = await fetchIsolated('tier1-epoch-benchmarks', EPOCH_ZIP_URL, fetchFn, timeoutMs);
+  const res = await fetchIsolatedBuffer(
+    'tier1-epoch-benchmarks',
+    EPOCH_ZIP_URL,
+    fetchFn,
+    timeoutMs,
+    MAX_ZIP_DOWNLOAD_BYTES,
+    undefined,
+    'ZIP response'
+  );
   if (!res.ok) {
     failures.push(res.failure);
     return empty;
   }
   let index: Map<string, EpochBenchmarkEntry>;
   try {
-    const buf = await readResponseBufferWithLimit(res.response, MAX_ZIP_DOWNLOAD_BYTES);
-    const extracted = extractZipFiles(buf, [
+    const extracted = extractZipFiles(res.data, [
       'epoch_capabilities_index/eci_scores.csv',
       'epoch_capabilities_index/processed_data_for_eci.csv',
     ]);
@@ -934,11 +1026,41 @@ async function runStructuredPricingCatalogs(
   verifiedModelIds: string[]
 ): Promise<StructuredCatalogResult> {
   const [mdRes, orRes, lmRes, vgRes, gpRes] = await Promise.all([
-    fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    fetchIsolatedJson<Record<string, { models?: Record<string, Record<string, unknown>> }>>(
+      'tier1-modelsdev',
+      MODELS_DEV_URL,
+      fetchFn,
+      timeoutMs,
+      { Accept: 'application/json' }
+    ),
+    fetchIsolatedJson<{ data?: Record<string, unknown>[] }>(
+      'tier1-openrouter',
+      OPENROUTER_URL,
+      fetchFn,
+      timeoutMs,
+      { Accept: 'application/json' }
+    ),
+    fetchIsolatedJson<Record<string, Record<string, unknown>>>(
+      'tier1-litellm',
+      LITELLM_URL,
+      fetchFn,
+      timeoutMs,
+      { Accept: 'application/json' }
+    ),
+    fetchIsolatedJson<{ data?: Record<string, unknown>[] }>(
+      'tier1-vercel-gateway',
+      VERCEL_GATEWAY_URL,
+      fetchFn,
+      timeoutMs,
+      { Accept: 'application/json' }
+    ),
+    fetchIsolatedJson<Array<{ id?: string; models?: Array<Record<string, unknown>> }>>(
+      'tier1-genai-prices',
+      GENAI_PRICES_URL,
+      fetchFn,
+      timeoutMs,
+      { Accept: 'application/json' }
+    ),
   ]);
 
   const mdEntries = new Map<string, CatalogPricingEntry>();
@@ -947,7 +1069,7 @@ async function runStructuredPricingCatalogs(
     failures.push(mdRes.failure);
   } else {
     try {
-      const payload = (await mdRes.response.json()) as Record<string, { models?: Record<string, Record<string, unknown>> }>;
+      const payload = mdRes.data;
       for (const provId of FIRST_PARTY_MODEL_DEV_PROVIDERS) {
         const prov = payload?.[provId];
         if (!prov?.models) continue;
@@ -1007,7 +1129,7 @@ async function runStructuredPricingCatalogs(
     failures.push(orRes.failure);
   } else {
     try {
-      const payload = (await orRes.response.json()) as { data?: Record<string, unknown>[] };
+      const payload = orRes.data;
       const list = Array.isArray(payload?.data) ? payload.data : [];
       for (const raw of list) {
         const id = String(raw.id ?? '').toLowerCase();
@@ -1074,7 +1196,7 @@ async function runStructuredPricingCatalogs(
     failures.push(lmRes.failure);
   } else {
     try {
-      const payload = (await lmRes.response.json()) as Record<string, Record<string, unknown>>;
+      const payload = lmRes.data;
       for (const [rawKey, raw] of Object.entries(payload ?? {})) {
         if (!raw || typeof raw !== 'object') continue;
         const prov = normalizeLiteLlmProvider(String(raw.litellm_provider ?? ''));
@@ -1149,7 +1271,7 @@ async function runStructuredPricingCatalogs(
     failures.push(vgRes.failure);
   } else {
     try {
-      const payload = (await vgRes.response.json()) as { data?: Record<string, unknown>[] };
+      const payload = vgRes.data;
       const list = Array.isArray(payload?.data) ? payload.data : [];
       for (const raw of list) {
         const rawId = String(raw.id ?? '').toLowerCase();
@@ -1212,7 +1334,7 @@ async function runStructuredPricingCatalogs(
     failures.push(gpRes.failure);
   } else {
     try {
-      const payload = (await gpRes.response.json()) as Array<{ id?: string; models?: Array<Record<string, unknown>> }>;
+      const payload = gpRes.data;
       if (Array.isArray(payload)) {
         for (const provObj of payload) {
           const canonicalProv = normalizeVercelProvider(String(provObj?.id ?? ''));
@@ -1813,7 +1935,7 @@ async function runArtificialAnalysis(
     notes.push('Artificial Analysis API 키 미설정 — 생략 (ARTIFICIAL_ANALYSIS_API_KEY)');
     return;
   }
-  const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
+  const res = await fetchIsolatedJson('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
     Accept: 'application/json',
     'x-api-key': aaKey,
   });
@@ -1821,17 +1943,7 @@ async function runArtificialAnalysis(
     failures.push(res.failure);
     return;
   }
-  let payload: unknown;
-  try {
-    payload = await res.response.json();
-  } catch (err) {
-    failures.push({
-      source: 'tier1-artificialanalysis',
-      url: AA_URL,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return;
-  }
+  const payload = res.data;
   const list = Array.isArray(payload) ? payload : Array.isArray((payload as { data?: unknown })?.data) ? (payload as { data: unknown[] }).data : null;
   if (!list) {
     notes.push('Artificial Analysis 응답 구조 미인식 (격리)');
@@ -2748,13 +2860,14 @@ async function runMidTierFinalReview(
   return res.data;
 }
 
-async function fetchIsolated(
+async function fetchIsolatedWithReader<T>(
   source: string,
   url: string,
   fetchFn: FetchFn,
   timeoutMs: number,
+  readBody: (response: Response, signal: AbortSignal) => Promise<T>,
   headers?: Record<string, string>
-): Promise<{ ok: true; response: Response } | { ok: false; failure: SourceFailure }> {
+): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -2764,12 +2877,14 @@ async function fetchIsolated(
         headers: { 'User-Agent': 'ValueRateAI-Sync/1.0', ...(headers ?? {}) },
       });
       if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
         return {
           ok: false,
           failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
         };
       }
-      return { ok: true, response };
+      const data = await readBody(response, controller.signal);
+      return { ok: true, data };
     } finally {
       clearTimeout(timer);
     }
@@ -2783,6 +2898,51 @@ async function fetchIsolated(
       },
     };
   }
+}
+
+async function fetchIsolatedBuffer(
+  source: string,
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  maxBytes: number,
+  headers?: Record<string, string>,
+  label = 'Response'
+): Promise<{ ok: true; data: Buffer } | { ok: false; failure: SourceFailure }> {
+  return fetchIsolatedWithReader(
+    source,
+    url,
+    fetchFn,
+    timeoutMs,
+    (response, signal) => readResponseBufferWithLimit(response, maxBytes, signal, label),
+    headers
+  );
+}
+
+async function fetchIsolatedJson<T = unknown>(
+  source: string,
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  headers?: Record<string, string>,
+  maxBytes = MAX_CATALOG_JSON_BYTES
+): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
+  return fetchIsolatedWithReader(
+    source,
+    url,
+    fetchFn,
+    timeoutMs,
+    async (response, signal) => {
+      const buf = await readResponseBufferWithLimit(
+        response,
+        maxBytes,
+        signal,
+        'JSON response'
+      );
+      return JSON.parse(new TextDecoder('utf-8').decode(buf)) as T;
+    },
+    headers
+  );
 }
 
 function loadDatasets(rootDir: string) {
