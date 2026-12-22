@@ -281,7 +281,8 @@ export function effectiveCostPerTaskUsd(
       };
     }
     const discount = model.officialPricing.batchDiscountPercent ?? null;
-    if (discount === null || discount <= 0) {
+    const batch = costPerTaskFromPreset(model, preset, { executionMode: 'batch' });
+    if (discount === null || discount <= 0 || batch === null) {
       return {
         effective: base,
         base,
@@ -291,7 +292,7 @@ export function effectiveCostPerTaskUsd(
       };
     }
     return {
-      effective: base * (1 - discount / 100),
+      effective: batch,
       base,
       discountAppliedPercent: discount,
       appliedLongContext: false,

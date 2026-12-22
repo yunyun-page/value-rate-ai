@@ -224,7 +224,12 @@ export function costPerTaskFromPreset(
   }
 
   if (quantity == null || quantity <= 0) return null;
-  return np.rateUsd * quantity;
+  let cost = np.rateUsd * quantity;
+  if (options?.executionMode === 'batch') {
+    const discount = model.officialPricing.batchDiscountPercent ?? null;
+    if (discount !== null && discount > 0) cost = cost * (1 - discount / 100);
+  }
+  return cost;
 }
 
 /**

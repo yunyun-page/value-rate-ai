@@ -6,6 +6,7 @@ import type {
   PricingProvenance,
   TaskPreset,
 } from '../../shared/schema';
+import type { OptimizerModelInput, OptimizerPlanInput } from '../../shared/optimizer';
 
 export type ProjectedTaskPreset = Pick<
   TaskPreset,
@@ -76,37 +77,8 @@ export type BreakevenPlan = Pick<
   | 'status'
 >;
 
-export type OptimizerModel = Pick<
-  Model,
-  | 'id'
-  | 'apiModelId'
-  | 'name'
-  | 'provider'
-  | 'modality'
-  | 'status'
-  | 'performanceTier'
-  | 'contextWindow'
-  | 'maxOutputTokens'
-> & {
-  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
-  officialPricing: Pick<
-    OfficialPricing,
-    | 'inputPer1M'
-    | 'cachedInputPer1M'
-    | 'outputPer1M'
-    | 'longContextThreshold'
-    | 'longContextInputPer1M'
-    | 'longContextCachedInputPer1M'
-    | 'longContextOutputPer1M'
-    | 'batchDiscountPercent'
-    | 'nativePricing'
-  >;
-};
-
-export type OptimizerPlan = Pick<
-  Plan,
-  'id' | 'vendor' | 'name' | 'monthlyPriceUsd' | 'includedModelIds' | 'status'
->;
+export type OptimizerModel = OptimizerModelInput;
+export type OptimizerPlan = OptimizerPlanInput;
 
 export type CompareModel = Pick<
   Model,

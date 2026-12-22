@@ -232,6 +232,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   const canUseTwoTier = pricedModalityModels.length >= 2;
 
+  // 프리셋/토큰 한도 변화로 후보가 줄면 선택된 라우팅 모델을 유효한 후보로 보정한다
+  useEffect(() => {
+    if (pricedModalityModels.length === 0) return;
+    const ids = pricedModalityModels.map((m) => m.id);
+    if (!ids.includes(primaryModelId)) setPrimaryModelId(ids[0]);
+    if (!ids.includes(fallbackModelId)) setFallbackModelId(ids[1] ?? ids[0]);
+  }, [pricedModalityModels, primaryModelId, fallbackModelId]);
+
   const result = useMemo(
     () => solveWorkload(models, plans, presets, query),
     [models, plans, presets, query]
