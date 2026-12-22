@@ -25,7 +25,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "chatgpt-go",
@@ -53,7 +53,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "chatgpt-plus",
@@ -85,7 +85,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "chatgpt-pro-100",
@@ -96,7 +96,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; lowest of the three Pro tiers); Ultrafast not included; Instant text chats unlimited",
+    "quotaSummary": "Weekly usage allowance shared across ChatGPT and Codex (lowest of the three tiers); no five-hour limit; Ultrafast not included; unlimited Instant text chats subject to abuse safeguards.",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -116,7 +116,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -127,7 +127,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; more than Pro 100); Ultrafast for GPT-6.2 Sol Work only; Instant text chats unlimited",
+    "quotaSummary": "Weekly usage allowance shared across ChatGPT and Codex (more than Pro 100); no five-hour limit; Ultrafast for GPT-6.2 Sol Work only; unlimited Instant text chats subject to abuse safeguards.",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -145,7 +145,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -156,7 +156,7 @@
     "monthlyPriceUsd": 500,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; highest of the three Pro tiers); Ultrafast for GPT-6.2 Sol Work and up to 3 additional models; Instant text chats unlimited",
+    "quotaSummary": "Weekly usage allowance shared across ChatGPT and Codex (highest of the three tiers); no five-hour limit; Ultrafast for GPT-6.2 Sol Work and up to 3 additional models; unlimited Instant text chats subject to abuse safeguards.",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -175,7 +175,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "claude-free",
@@ -203,7 +203,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "claude-pro",
@@ -234,7 +234,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "claude-max",
@@ -245,7 +245,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "5x Pro usage every 5 hours and every week · Fable up to half weekly limit · $100/mo API credits",
+    "quotaSummary": "5x Pro usage every 5 hours and every week; Fable included up to half of weekly limit (50% of weekly limits)",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 100,
     "overageCreditMultiplier": 1,
@@ -265,7 +265,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "claude-ultra",
@@ -276,7 +276,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "No 5-hour limit (verified accounts) · 10x Pro usage every week · Fable up to half weekly limit · $200/mo API credits",
+    "quotaSummary": "No 5-hour limit for verified accounts; 10x Pro usage every week; Fable included up to 50% of weekly limits",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
@@ -297,7 +297,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "copilot-free",
@@ -326,7 +326,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "copilot-pro",
@@ -355,7 +355,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "copilot-pro-plus",
@@ -385,7 +385,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "copilot-max",
@@ -417,7 +417,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "grok-free",
@@ -443,7 +443,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "grok-plus",
@@ -470,7 +470,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "grok-premium",
@@ -498,7 +498,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "grok-super",
@@ -525,7 +525,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "grok-ultra",
@@ -552,6 +552,6 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T08:23:45Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z"
   }
 ]
