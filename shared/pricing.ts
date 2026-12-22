@@ -228,17 +228,21 @@ export function costPerTaskFromPreset(
 }
 
 /**
- * 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (null이면 미공개)
+ * 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (배치 할인이 미공개이면 null)
  */
 export function batchCostPerTaskUsd(
   model: BatchPricedModel,
   task: TaskCostInput,
   options?: Omit<TaskCostOptions, 'executionMode'>
 ): number | null {
-  return resolveTaskCost(model, task, {
+  const resolved = resolveTaskCost(model, task, {
     ...options,
     executionMode: 'batch',
-  }).costPerTask;
+  });
+  if (resolved.appliedBatchDiscountPercent === null) {
+    return null;
+  }
+  return resolved.costPerTask;
 }
 
 /**
