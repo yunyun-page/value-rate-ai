@@ -41,6 +41,13 @@ import {
   type CatalogSourceId,
   type ProvenanceCounts,
 } from '../shared/provenance';
+import {
+  createDomainHostPolicy,
+  createExactOriginPolicy,
+  firstPartyHostPolicy,
+  safeFetch,
+  type HostPolicy,
+} from '../shared/safe-fetch';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient, type GeminiJsonResult, type GeminiUsageSummary } from './gemini-client';
 
@@ -169,6 +176,13 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
 const LITELLM_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/models';
 const GENAI_PRICES_URL = 'https://raw.githubusercontent.com/pydantic/genai-prices/main/prices/data.json';
+
+const AA_HOST_POLICY = createExactOriginPolicy('https://artificialanalysis.ai');
+const EPOCH_HOST_POLICY = createDomainHostPolicy(['epoch.ai'], { allowSubdomains: true });
+const MODELS_DEV_HOST_POLICY = createDomainHostPolicy(['models.dev'], { allowSubdomains: true });
+const OPENROUTER_HOST_POLICY = createDomainHostPolicy(['openrouter.ai'], { allowSubdomains: true });
+const RAW_GITHUB_HOST_POLICY = createDomainHostPolicy(['raw.githubusercontent.com'], { allowSubdomains: false });
+const VERCEL_GATEWAY_HOST_POLICY = createDomainHostPolicy(['ai-gateway.vercel.sh'], { allowSubdomains: false });
 
 const BatchPlanDocExtractionSchema = z.preprocess(
   (val) => (Array.isArray(val) ? { results: val } : val),
@@ -793,7 +807,13 @@ async function runEpochBenchmarks(
   updatedModelIds: string[]
 ): Promise<Map<string, EpochBenchmarkEntry>> {
   const empty = new Map<string, EpochBenchmarkEntry>();
-  const res = await fetchIsolated('tier1-epoch-benchmarks', EPOCH_ZIP_URL, fetchFn, timeoutMs);
+  const res = await fetchIsolated(
+    'tier1-epoch-benchmarks',
+    EPOCH_ZIP_URL,
+    fetchFn,
+    timeoutMs,
+    EPOCH_HOST_POLICY
+  );
   if (!res.ok) {
     failures.push(res.failure);
     return empty;
@@ -934,11 +954,11 @@ async function runStructuredPricingCatalogs(
   verifiedModelIds: string[]
 ): Promise<StructuredCatalogResult> {
   const [mdRes, orRes, lmRes, vgRes, gpRes] = await Promise.all([
-    fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, MODELS_DEV_HOST_POLICY, { Accept: 'application/json' }),
+    fetchIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, OPENROUTER_HOST_POLICY, { Accept: 'application/json' }),
+    fetchIsolated('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, RAW_GITHUB_HOST_POLICY, { Accept: 'application/json' }),
+    fetchIsolated('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, VERCEL_GATEWAY_HOST_POLICY, { Accept: 'application/json' }),
+    fetchIsolated('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, RAW_GITHUB_HOST_POLICY, { Accept: 'application/json' }),
   ]);
 
   const mdEntries = new Map<string, CatalogPricingEntry>();
@@ -1813,7 +1833,7 @@ async function runArtificialAnalysis(
     notes.push('Artificial Analysis API 키 미설정 — 생략 (ARTIFICIAL_ANALYSIS_API_KEY)');
     return;
   }
-  const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
+  const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, AA_HOST_POLICY, {
     Accept: 'application/json',
     'x-api-key': aaKey,
   });
@@ -1990,7 +2010,12 @@ async function fetchWithFingerprint(
     let response: Response;
     let html: string;
     try {
-      response = await fetchFn(url, { signal: controller.signal, headers });
+      response = await safeFetch(url, {
+        fetchFn,
+        signal: controller.signal,
+        headers,
+        hostPolicy: firstPartyHostPolicy,
+      });
       if (response.status === 304) {
         return { ok: true, changed: false, text: null };
       }
@@ -2753,15 +2778,18 @@ async function fetchIsolated(
   url: string,
   fetchFn: FetchFn,
   timeoutMs: number,
+  hostPolicy: HostPolicy,
   headers?: Record<string, string>
 ): Promise<{ ok: true; response: Response } | { ok: false; failure: SourceFailure }> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetchFn(url, {
+      const response = await safeFetch(url, {
+        fetchFn,
         signal: controller.signal,
         headers: { 'User-Agent': 'ValueRateAI-Sync/1.0', ...(headers ?? {}) },
+        hostPolicy,
       });
       if (!response.ok) {
         return {
@@ -2938,7 +2966,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 }> {
   const dryRun = options.dryRun ?? false;
   const offline = options.offline ?? false;
-  const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 15000;
   const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
   const now = options.now ?? new Date();
