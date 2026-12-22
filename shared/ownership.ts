@@ -1,6 +1,7 @@
 import { isFirstPartyUrl, type Model } from './schema';
+import { getModelAuditUrlsForProvider } from './audit-registry';
 
-export type OwnershipMatchMode = 'exact' | 'host';
+export type OwnershipMatchMode = 'exact' | 'host' | 'provider';
 
 /**
  * Multi-vendor hubs/aggregators that may appear in model.sourceUrls
@@ -55,14 +56,24 @@ export function hostsBelongToSameVendor(hostA: string, hostB: string): boolean {
  * - `exact`: `model.sourceUrls` must contain `url` verbatim.
  * - `host`: `model.sourceUrls` contains `url` verbatim OR shares a canonical
  *   first-party vendor hostname with `url` (e.g. `/docs/pricing` vs `/docs/models`).
+ * - `provider`: `host` match OR `url` is a curated 1st-party URL in
+ *   `MODEL_AUDIT_REGISTRY` for the model's normalized provider key.
  */
 export function isModelOwnedByUrl(
-  model: Pick<Model, 'sourceUrls'>,
+  model: Pick<Model, 'sourceUrls'> & Partial<Pick<Model, 'provider'>>,
   url: string,
   mode: OwnershipMatchMode = 'exact'
 ): boolean {
   if (model.sourceUrls.includes(url)) return true;
   if (mode === 'exact') return false;
+
+  if (
+    mode === 'provider' &&
+    model.provider &&
+    getModelAuditUrlsForProvider(model.provider).includes(url)
+  ) {
+    return true;
+  }
 
   const targetHost = canonicalizeVendorHost(url);
   if (!targetHost) return false;
@@ -76,7 +87,9 @@ export function isModelOwnedByUrl(
 /**
  * Filters a list of models to only those owned by `url` under the requested mode.
  */
-export function filterOwnedModelsForUrl<T extends Pick<Model, 'sourceUrls'>>(
+export function filterOwnedModelsForUrl<
+  T extends Pick<Model, 'sourceUrls'> & Partial<Pick<Model, 'provider'>>
+>(
   models: T[],
   url: string,
   mode: OwnershipMatchMode = 'exact'

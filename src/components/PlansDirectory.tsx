@@ -300,13 +300,13 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <h3 className="text-sm font-bold text-carbon truncate">
+                                <h3 className="min-w-0 max-w-full text-base sm:text-sm font-bold text-carbon">
                                   <button
                                     type="button"
                                     onClick={() => setSelectedPlan(plan)}
-                                    className="cursor-pointer text-left hover:text-primary transition-colors"
+                                    className="vr-card-title-btn"
                                   >
-                                    {plan.name}
+                                    <span className="truncate">{plan.name}</span>
                                   </button>
                                 </h3>
                                 {isFeatured && (
@@ -325,7 +325,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                               </p>
                             </div>
 
-                            <div className="text-right shrink-0">
+                            <div className="text-right shrink-0 pt-2 sm:pt-0">
                               <div
                                 className={`tnum text-lg font-bold leading-tight ${
                                   isFeatured
@@ -365,11 +365,11 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                             모델 <strong className="text-carbon">{plan.includedModelIds.length}</strong>종
                           </span>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => setSelectedPlan(plan)}
-                              className="cursor-pointer inline-flex items-center gap-0.5 rounded-btn px-2 py-1 text-xs font-semibold text-primary hover:text-carbon hover:bg-stone-low transition-colors"
+                              className="vr-btn-sm text-primary hover:text-carbon hover:bg-stone-low"
                             >
                               <span>원장</span>
                               <SrOnlyContext>{plan.name}</SrOnlyContext>
@@ -380,10 +380,10 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                               onClick={(e) => toggleCompare(plan.id, e)}
                               aria-pressed={inCompare}
                               title="최대 4개 비교함에 추가"
-                              className={`inline-flex cursor-pointer items-center gap-1 rounded-btn border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                              className={`vr-btn-sm border ${
                                 inCompare
                                   ? 'bg-signal text-carbon border-carbon'
-                                  : 'bg-stone-low text-carbon border-hairline hover:border-outline-strong'
+                                  : 'bg-stone-low text-carbon border-control-border hover:border-outline-strong'
                               }`}
                             >
                               {inCompare && <Check className="h-3 w-3" aria-hidden="true" />}

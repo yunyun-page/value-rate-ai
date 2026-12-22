@@ -52,6 +52,149 @@ describe('breakeven calculator scoping & plan model inclusion', () => {
     assert.equal(astraResult.quotaCaveat, false);
   });
 
+  it('maintains exact credit-cap parity between summarizePlanBreakeven and breakevenForPlan across all active credit-capped plans', () => {
+    const creditCappedPlans = plans.filter(
+      (p) => p.status === 'active' && p.monthlyCreditAllowanceUsd !== null
+    );
+    assert.ok(creditCappedPlans.length >= 5, 'expected at least 5 active credit-capped plans');
+
+    const modelById = new Map(models.map((m) => [m.id, m]));
+    for (const monthlyRuns of [300, 3000, 10000]) {
+      const input = { preset: codingPreset, monthlyRuns };
+      for (const plan of creditCappedPlans) {
+        const summary = summarizePlanBreakeven(models, plan, input);
+        const includedPriced = summary.includedRows.filter((r) => r.monthlyApiUsd !== null);
+
+        let expectedApiCheaper = 0;
+        let expectedSubCheaper = 0;
+        let expectedCapExhausted = 0;
+        for (const row of includedPriced) {
+          const cmp = breakevenForPlan(modelById.get(row.modelId)!, plan, input, row.costPerTask);
+          assert.equal(cmp.isIncluded, true, `${plan.id} should include ${row.modelId}`);
+          if (cmp.subscriptionCheaper) {
+            expectedSubCheaper += 1;
+          } else {
+            expectedApiCheaper += 1;
+          }
+          if (cmp.capExhausted) {
+            expectedCapExhausted += 1;
+          }
+        }
+
+        assert.equal(
+          summary.apiCheaperCount,
+          expectedApiCheaper,
+          `${plan.id} apiCheaperCount mismatch at ${monthlyRuns} runs`
+        );
+        assert.equal(
+          summary.subCheaperCount,
+          expectedSubCheaper,
+          `${plan.id} subCheaperCount mismatch at ${monthlyRuns} runs`
+        );
+        assert.equal(
+          summary.capExhaustedCount,
+          expectedCapExhausted,
+          `${plan.id} capExhaustedCount mismatch at ${monthlyRuns} runs`
+        );
+        assert.equal(
+          summary.apiCheaperCount + summary.subCheaperCount,
+          summary.pricedCount
+        );
+        assert.ok(
+          summary.capExhaustedCount <= summary.pricedCount,
+          `${plan.id} capExhaustedCount must never exceed included priced models`
+        );
+
+        if (summary.cheapest && summary.cheapest.monthlyApiUsd !== null) {
+          const cheapestCmp = breakevenForPlan(
+            modelById.get(summary.cheapest.modelId)!,
+            plan,
+            input,
+            summary.cheapest.costPerTask
+          );
+          assert.ok(
+            summary.bestDiff !== null &&
+              Math.abs(
+                summary.bestDiff -
+                  (cheapestCmp.effectiveMonthlyPlanUsd - summary.cheapest.monthlyApiUsd)
+              ) < 1e-9,
+            `${plan.id} bestDiff mismatch at ${monthlyRuns} runs`
+          );
+        }
+      }
+    }
+  });
+
+  it('scopes capExhaustedCount and credit-cap overage verdicts strictly to included models on deterministic fixtures', () => {
+    const templateModel = models.find((m) => m.status === 'active' && m.modality === 'text')!;
+    const templatePlan = plans.find((p) => p.id === 'claude-max')!;
+
+    const makeModel = (id: string, inputPer1M: number, outputPer1M: number): Model => ({
+      ...structuredClone(templateModel),
+      id,
+      name: id,
+      officialPricing: {
+        ...templateModel.officialPricing,
+        inputPer1M,
+        cachedInputPer1M: inputPer1M,
+        outputPer1M,
+        batchDiscountPercent: null,
+        longContextThreshold: null,
+        longContextInputPer1M: null,
+        longContextCachedInputPer1M: null,
+        longContextOutputPer1M: null,
+      },
+    });
+
+    // At 3,000 coding runs (14k input+cached, 1.2k output):
+    // low: ~$16.80/mo (under $100 allowance -> API cheaper)
+    // high: ~$168.00/mo (over $100 allowance -> 1:1 topup makes effective plan = $168.00 -> NOT subscriptionCheaper)
+    // externalHigh: ~$336.00/mo (NOT included -> must not affect counts or capExhaustedCount)
+    const low = makeModel('synth-low', 0.35, 0.5);
+    const high = makeModel('synth-high', 3.5, 5.0);
+    const externalHigh = makeModel('synth-external-high', 7.0, 10.0);
+
+    const creditPlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-credit-100',
+      monthlyPriceUsd: 100,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: 100,
+      overagePolicy: 'topup-credits' as const,
+      overageCreditMultiplier: 1,
+      includedModelIds: [low.id, high.id],
+    };
+
+    const summary = summarizePlanBreakeven([low, high, externalHigh], creditPlan, {
+      preset: codingPreset,
+      monthlyRuns: 3000,
+    });
+
+    assert.equal(summary.includedRows.length, 2);
+    assert.equal(summary.capExhaustedCount, 1);
+    assert.equal(summary.subCheaperCount, 0);
+    assert.equal(summary.apiCheaperCount, 2);
+    assert.equal(summary.quotaCaveat, false);
+  });
+
+  it('returns empty includedRows and null verdict fields when plan includes no models for preset modality', () => {
+    const audioPreset = presets.find((p) => p.modality === 'audio')!;
+    const chatgptPlus = plans.find((p) => p.id === 'chatgpt-plus')!;
+
+    const summary = summarizePlanBreakeven(models, chatgptPlus, {
+      preset: audioPreset,
+      monthlyRuns: 300,
+    });
+
+    assert.equal(summary.includedRows.length, 0);
+    assert.equal(summary.pricedCount, 0);
+    assert.equal(summary.apiCheaperCount, 0);
+    assert.equal(summary.subCheaperCount, 0);
+    assert.equal(summary.capExhaustedCount, 0);
+    assert.equal(summary.cheapest, null);
+    assert.equal(summary.bestDiff, null);
+  });
+
   it('never flags any excluded model as subscriptionCheaper across all 15 active paid plans', () => {
     const activePaidPlans = plans.filter(
       (p) => p.status === 'active' && p.monthlyPriceUsd > 0
@@ -156,6 +299,37 @@ describe('quota disclosures and caveats', () => {
     assert.equal(cmp.subscriptionCheaper, true);
     assert.equal(cmp.hasQuotaLimit, false);
     assert.equal(cmp.quotaCaveat, false);
+  });
+
+  it('returns credit-allowance-unknown warning for grok-plus, grok-premium, grok-super, and grok-ultra when credit allowance is null and overagePolicy is unknown', () => {
+    const grokIds = ['grok-plus', 'grok-premium', 'grok-super', 'grok-ultra'];
+    const grokModel = models.find((m) => m.id === 'x-ai-grok-4-7')!;
+
+    for (const planId of grokIds) {
+      const plan = plans.find((p) => p.id === planId)!;
+      assert.equal(plan.quotaType, 'credits', planId);
+      assert.equal(plan.monthlyCreditAllowanceUsd, null, planId);
+      assert.equal(plan.overagePolicy, 'unknown', planId);
+
+      const cmp = breakevenForPlan(grokModel, plan, {
+        preset: codingPreset,
+        monthlyRuns: 300,
+      });
+      assert.equal(cmp.quotaWarningType, 'credit-allowance-unknown', planId);
+      assert.equal(cmp.hasQuotaWarning, true, planId);
+      assert.equal(cmp.overageCostUsd, 0, planId);
+    }
+
+    // Also warn when a credit plan has a known allowance but unknown overagePolicy
+    const creditUnknownOverage = structuredClone(plans.find((p) => p.id === 'copilot-pro')!);
+    creditUnknownOverage.overagePolicy = 'unknown';
+    const copilotModel = models.find((m) => m.id === creditUnknownOverage.includedModelIds[0])!;
+    const cmpUnknownOverage = breakevenForPlan(copilotModel, creditUnknownOverage, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+    });
+    assert.equal(cmpUnknownOverage.quotaWarningType, 'credit-allowance-unknown');
+    assert.equal(cmpUnknownOverage.hasQuotaWarning, true);
   });
 });
 

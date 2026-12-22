@@ -57,8 +57,8 @@ describe('leaderboard layout and sticky table headers', () => {
         `Expected no horizontal overflow at 1280x800, got scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`
       );
       assert.ok(
-        metrics.bodyThWidth <= 340,
-        `Expected tbody th width <= 340px, got ${metrics.bodyThWidth.toFixed(1)}px`
+        metrics.bodyThWidth <= 440,
+        `Expected tbody th width <= 440px, got ${metrics.bodyThWidth.toFixed(1)}px`
       );
       assert.ok(
         metrics.lastHeaderRight <= metrics.regionRight + 1,
@@ -68,22 +68,89 @@ describe('leaderboard layout and sticky table headers', () => {
         metrics.compareRight <= metrics.regionRight + 1,
         `Expected compare button to be unclipped (${metrics.compareRight} <= ${metrics.regionRight})`
       );
+
+      // Verify 8 complete rows by default with zero mid-row clipping and zero truncated model/provider labels
+      const defaultState = await page.evaluate(() => {
+        const region = document.querySelector<HTMLElement>('.ledger-table-region');
+        if (!region) return null;
+        const regionRect = region.getBoundingClientRect();
+        const rows = Array.from(region.querySelectorAll<HTMLElement>('tbody tr'));
+        const clippedRows = rows.filter((tr) => {
+          const r = tr.getBoundingClientRect();
+          return r.bottom > regionRect.bottom + 1 || r.top < regionRect.top - 1;
+        });
+
+        const truncatedLabels: string[] = [];
+        for (const tr of rows) {
+          const modelSpan = tr.querySelector<HTMLElement>('tbody th .font-semibold.truncate, th .font-semibold.truncate');
+          if (modelSpan && modelSpan.scrollWidth > modelSpan.clientWidth + 1) {
+            truncatedLabels.push(`model:${modelSpan.textContent?.trim()}`);
+          }
+          const providerSpan = tr.querySelector<HTMLElement>('th .tnum span.truncate');
+          if (providerSpan && providerSpan.scrollWidth > providerSpan.clientWidth + 1) {
+            truncatedLabels.push(`provider:${providerSpan.textContent?.trim()}`);
+          }
+        }
+
+        // Verify all 7 hero presets are visible without horizontal clipping
+        const presetGroup = document.querySelector<HTMLElement>('[role="group"][aria-label="작업 프리셋 선택"]');
+        const presetButtons = presetGroup
+          ? Array.from(presetGroup.querySelectorAll<HTMLElement>('button'))
+          : [];
+        const groupRect = presetGroup?.getBoundingClientRect();
+        const clippedPresets = presetButtons
+          .filter((btn) => {
+            if (!groupRect) return true;
+            const r = btn.getBoundingClientRect();
+            return r.right > groupRect.right + 2 || r.left < groupRect.left - 2;
+          })
+          .map((btn) => btn.textContent?.trim() ?? '');
+
+        return {
+          rowCount: rows.length,
+          clippedRowCount: clippedRows.length,
+          truncatedLabels,
+          presetCount: presetButtons.length,
+          clippedPresets,
+          presetOverflowX: presetGroup ? presetGroup.scrollWidth > presetGroup.clientWidth + 1 : true,
+          expandButtonVisible: Boolean(document.querySelector('[data-testid="leaderboard-expand-toggle"]')),
+        };
+      });
+
+      assert.ok(defaultState, 'default leaderboard state should be measurable');
+      assert.equal(defaultState.rowCount, 8, `Expected 8 default rows, got ${defaultState.rowCount}`);
+      assert.equal(defaultState.clippedRowCount, 0, 'Expected zero clipped rows in default collapsed view');
+      assert.deepEqual(
+        defaultState.truncatedLabels,
+        [],
+        `Expected zero truncated model/provider labels, got: ${defaultState.truncatedLabels.join(', ')}`
+      );
+      assert.equal(defaultState.presetCount, 7, 'Expected all 7 hero presets');
+      assert.equal(defaultState.presetOverflowX, false, 'Expected hero presets to wrap without horizontal overflow on desktop');
+      assert.deepEqual(defaultState.clippedPresets, [], 'Expected zero clipped hero preset buttons on desktop');
+      assert.equal(defaultState.expandButtonVisible, true, 'Expected expand toggle button in footer');
     } finally {
       await page.close();
     }
   });
 
-  it('pins thead vertically during scroll inside bounded .ledger-table-region', async () => {
+  it('pins thead vertically during scroll inside bounded .ledger-table-region when expanded and resets on filter change', async () => {
     assert.ok(browser, 'browser must be initialized');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.ledger-table-region table.ledger-table tbody tr');
 
+      const expandBtn = page.locator('[data-testid="leaderboard-expand-toggle"]');
+      await expandBtn.waitFor({ state: 'visible' });
+      await expandBtn.click();
+
       const result = await page.evaluate(() => {
         const region = document.querySelector<HTMLElement>('.ledger-table-region');
         const thead = region?.querySelector<HTMLElement>('thead');
         const firstHeadCell = region?.querySelector<HTMLElement>('thead th:first-child');
+        const fade = document.querySelector<HTMLElement>('.ledger-table-scroll-fade');
+        const rowCount = region?.querySelectorAll('tbody tr').length ?? 0;
         if (!region || !thead || !firstHeadCell) return null;
 
         const canScrollY = region.scrollHeight > region.clientHeight;
@@ -95,6 +162,8 @@ describe('leaderboard layout and sticky table headers', () => {
         const firstHeadStyle = getComputedStyle(firstHeadCell);
 
         return {
+          rowCount,
+          hasFade: Boolean(fade),
           canScrollY,
           scrollTop: region.scrollTop,
           regionTop: regionRect.top,
@@ -106,8 +175,10 @@ describe('leaderboard layout and sticky table headers', () => {
       });
 
       assert.ok(result, 'table header elements should exist');
-      assert.equal(result.canScrollY, true, 'leaderboard region should bound vertical height for tall tables');
-      assert.ok(result.scrollTop > 0, 'leaderboard region should scroll vertically');
+      assert.ok(result.rowCount > 8, `Expected more than 8 rows when expanded, got ${result.rowCount}`);
+      assert.equal(result.hasFade, true, 'Expected subtle bottom scroll fade when expanded');
+      assert.equal(result.canScrollY, true, 'expanded leaderboard region should bound vertical height for tall tables');
+      assert.ok(result.scrollTop > 0, 'expanded leaderboard region should scroll vertically');
       assert.ok(
         Math.abs(result.theadTop - result.regionTop) <= 1.5,
         `Expected sticky thead top (${result.theadTop}) to align with region top (${result.regionTop})`
@@ -118,6 +189,52 @@ describe('leaderboard layout and sticky table headers', () => {
       );
       assert.equal(result.firstHeadPosition, 'sticky');
       assert.equal(result.firstHeadZIndex, '3');
+
+      // Switching tier filter resets to collapsed 8-row state
+      const frontierBtn = page.locator('[role="group"][aria-label="성능 티어 필터"] button', { hasText: '프론티어' });
+      await frontierBtn.click();
+      const collapsedCount = await page.locator('.ledger-table-region tbody tr').count();
+      assert.ok(collapsedCount <= 8, `Expected <= 8 rows after tier switch, got ${collapsedCount}`);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('renders 8 complete unclipped rows on /calculator by default and expands via toggle', async () => {
+    assert.ok(browser, 'browser must be initialized');
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await page.goto(`${baseUrl}/calculator`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('section[aria-label="제약 충족 모델 순위"] .ledger-table-region tbody tr');
+
+      const defaultCalc = await page.evaluate(() => {
+        const region = document.querySelector<HTMLElement>(
+          'section[aria-label="제약 충족 모델 순위"] .ledger-table-region'
+        );
+        if (!region) return null;
+        const regionRect = region.getBoundingClientRect();
+        const rows = Array.from(region.querySelectorAll<HTMLElement>('tbody tr'));
+        const clippedRows = rows.filter((tr) => {
+          const r = tr.getBoundingClientRect();
+          return r.bottom > regionRect.bottom + 1 || r.top < regionRect.top - 1;
+        });
+        return {
+          rowCount: rows.length,
+          clippedRowCount: clippedRows.length,
+          hasExpandToggle: Boolean(document.querySelector('[data-testid="optimizer-expand-toggle"]')),
+        };
+      });
+
+      assert.ok(defaultCalc, 'calculator optimizer table should exist');
+      assert.ok(defaultCalc.rowCount <= 8 && defaultCalc.rowCount > 0, `Expected 1..8 default rows, got ${defaultCalc.rowCount}`);
+      assert.equal(defaultCalc.clippedRowCount, 0, 'Expected zero clipped rows on /calculator default view');
+      if (defaultCalc.hasExpandToggle) {
+        await page.locator('[data-testid="optimizer-expand-toggle"]').click();
+        const expandedCount = await page
+          .locator('section[aria-label="제약 충족 모델 순위"] .ledger-table-region tbody tr')
+          .count();
+        assert.ok(expandedCount > 8, `Expected > 8 rows after expanding /calculator table, got ${expandedCount}`);
+      }
     } finally {
       await page.close();
     }
@@ -176,25 +293,85 @@ describe('leaderboard layout and sticky table headers', () => {
       await tabletPage.close();
     }
 
-    // Mobile viewport (< 640px): stacked cards clear max-block-size and scroll shadows
+    // Mobile viewport (< 640px): stacked cards clear max-block-size, scroll shadows, and order metrics cleanly above 비교
     const mobilePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       await mobilePage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
       await mobilePage.waitForSelector('.ledger-table-region table.ledger-table-stacked tbody tr');
 
-      const mobileStyle = await mobilePage.evaluate(() => {
+      const mobileCheck = await mobilePage.evaluate(() => {
         const region = document.querySelector<HTMLElement>('.ledger-table-region');
-        if (!region) return null;
+        const firstRow = region?.querySelector<HTMLElement>('tbody tr');
+        if (!region || !firstRow) return null;
         const style = getComputedStyle(region);
+        const cells = Array.from(firstRow.querySelectorAll<HTMLElement>('td'));
+        const cellRects = cells.map((td) => {
+          const r = td.getBoundingClientRect();
+          return {
+            col: td.getAttribute('data-col'),
+            top: r.top,
+            bottom: r.bottom,
+            left: r.left,
+            right: r.right,
+            width: r.width,
+          };
+        });
+        const rowWidth = firstRow.getBoundingClientRect().width;
+        const nextCue = document.querySelector<HTMLElement>('[data-testid="preset-scroll-next"]');
         return {
           maxBlockSize: style.maxBlockSize,
           backgroundImage: style.backgroundImage,
+          cellRects,
+          rowWidth,
+          hasNextCue: Boolean(nextCue && getComputedStyle(nextCue).display !== 'none'),
         };
       });
 
-      assert.ok(mobileStyle, 'mobile region should exist');
-      assert.equal(mobileStyle.maxBlockSize, 'none');
-      assert.equal(mobileStyle.backgroundImage, 'none');
+      assert.ok(mobileCheck, 'mobile region and card row should exist');
+      assert.equal(mobileCheck.maxBlockSize, 'none');
+      assert.equal(mobileCheck.backgroundImage, 'none');
+      assert.equal(mobileCheck.hasNextCue, true, 'Expected visible next scroll cue on mobile hero preset strip');
+      assert.equal(mobileCheck.cellRects.length, 5, 'Expected 5 data cells in leaderboard mobile card');
+
+      const [c1, c2, c3, c4, c5] = mobileCheck.cellRects;
+      assert.ok(Math.abs(c1.top - c2.top) <= 4, 'Metrics 1 and 2 should pair on the same mobile row');
+      assert.ok(Math.abs(c3.top - c4.top) <= 4, 'Metrics 3 and 4 (작업당 비용 & 1M 단가) should pair on the same mobile row');
+      assert.ok(c4.bottom <= c5.top + 1, `Expected 1M 단가 (col 4, bottom=${c4.bottom}) above 비교 (col 5, top=${c5.top})`);
+      assert.ok(
+        c5.width >= mobileCheck.rowWidth * 0.85,
+        `Expected 비교 cell (td:last-child) to span full card width (${c5.width} vs row ${mobileCheck.rowWidth})`
+      );
+
+      // Also verify 6-column stacked table on /calculator has no empty odd slot
+      await mobilePage.goto(`${baseUrl}/calculator`, { waitUntil: 'networkidle' });
+      await mobilePage.waitForSelector('section[aria-label="제약 충족 모델 순위"] table.ledger-table-stacked tbody tr');
+
+      const calcMobile = await mobilePage.evaluate(() => {
+        const firstRow = document.querySelector<HTMLElement>(
+          'section[aria-label="제약 충족 모델 순위"] table.ledger-table-stacked tbody tr'
+        );
+        if (!firstRow) return null;
+        const rowWidth = firstRow.getBoundingClientRect().width;
+        const cells = Array.from(firstRow.querySelectorAll<HTMLElement>('td')).map((td) => {
+          const r = td.getBoundingClientRect();
+          return { col: td.getAttribute('data-col'), top: r.top, bottom: r.bottom, width: r.width };
+        });
+        return { rowWidth, cells };
+      });
+
+      assert.ok(calcMobile, '/calculator mobile card row should exist');
+      assert.equal(calcMobile.cells.length, 6, 'Expected 6 data cells in /calculator mobile card');
+      const [m1, m2, m3, m4, m5, m6] = calcMobile.cells;
+      assert.ok(Math.abs(m1.top - m2.top) <= 4, 'Calculator metrics 1 and 2 should pair');
+      assert.ok(Math.abs(m3.top - m4.top) <= 4, 'Calculator metrics 3 and 4 should pair');
+      assert.ok(
+        m5.width >= calcMobile.rowWidth * 0.85,
+        'Odd 5th metric should span full width without leaving an empty odd slot'
+      );
+      assert.ok(
+        m6.width >= calcMobile.rowWidth * 0.85 && m5.bottom <= m6.top + 1,
+        'Last action cell should span full width below metric 5'
+      );
     } finally {
       await mobilePage.close();
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, Minus, Scale, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, Minus, Scale, X } from 'lucide-react';
 import type { CompareModel, ComparePlan, ProjectedTaskPreset } from '../lib/island-props';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
@@ -9,6 +9,7 @@ import {
   type CompareType,
 } from '../lib/url-state';
 import {
+  formatBestForTask,
   formatContextTokens,
   formatMonthlyUsd,
   formatNativePricing,
@@ -17,6 +18,7 @@ import {
   formatUtcDate,
   MODEL_MODALITY_LABELS,
   OVERAGE_POLICY_LABELS,
+  PERFORMANCE_TIER_LABELS,
   PLAN_CATEGORY_LABELS,
   PRICE_TIER_LABELS,
   PROVENANCE_TIER_BADGE_CLASS,
@@ -68,6 +70,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   const [presetId, setPresetId] = useState<string | undefined>(presets[0]?.id);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [pickerExpanded, setPickerExpanded] = useState<boolean>(false);
   const [selectionNotice, setSelectionNotice] = useState<string>('');
   const [selectionNoticeKey, setSelectionNoticeKey] = useState<number>(0);
 
@@ -81,6 +84,8 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     setType(initial.type);
     setPlanIds(initial.planIds);
     setModelIds(initial.modelIds);
+    const initialActiveIds = initial.type === 'plans' ? initial.planIds : initial.modelIds;
+    setPickerExpanded(initialActiveIds.length === 0);
     if (initial.presetId) setPresetId(initial.presetId);
     setHydrated(true);
   }, [plans, models, presets]);
@@ -109,6 +114,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     if (planIds.includes(id)) {
       const next = planIds.filter((x) => x !== id);
       setPlanIds(next);
+      if (next.length === 0) {
+        setPickerExpanded(true);
+      }
       setSelectionNotice(`${name} 비교에서 제거됨. 현재 ${next.length} / 4개 선택됨.`);
       setSelectionNoticeKey((k) => k + 1);
       return;
@@ -131,6 +139,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     if (modelIds.includes(id)) {
       const next = modelIds.filter((x) => x !== id);
       setModelIds(next);
+      if (next.length === 0) {
+        setPickerExpanded(true);
+      }
       setSelectionNotice(`${name} 비교에서 제거됨. 현재 ${next.length} / 4개 선택됨.`);
       setSelectionNoticeKey((k) => k + 1);
       return;
@@ -228,7 +239,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       label: '포함 모델 수',
       render: (p) => `${p.includedModelIds.length}개`,
     },
-    { label: '적합 작업', render: (p) => p.bestForTasks.join(' · ') },
+    { label: '적합 작업', render: (p) => p.bestForTasks.map(formatBestForTask).join(' · ') },
     { label: '공식 출처 수', render: (p) => `${p.sourceCount}개` },
   ];
 
@@ -290,7 +301,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     {
       label: '단가 출처 / 제조사 참고',
       render: (m) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end sm:justify-start gap-1.5">
           {m.pricingProvenance.pricingSourceUrl && (
             <a
               href={m.pricingProvenance.pricingSourceUrl}
@@ -314,7 +325,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
         </div>
       ),
     },
-    { label: '성능 티어', render: (m) => m.performanceTier },
+    { label: '성능 티어', render: (m) => PERFORMANCE_TIER_LABELS[m.performanceTier] },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
     ...(allSelectedModelsText
       ? [
@@ -385,9 +396,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       : `전체 ${allItems.length}개 중 ${filteredPickerItems.length}개 표시 중.`;
 
   return (
-    <div className="space-y-6">
-      <section aria-label="비교 대상 선택" className="surface-frame p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-6">
+      <section aria-label="비교 대상 선택" className="surface-frame p-3.5 sm:p-5 space-y-2.5 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <ToggleGroup className="pill-scroller" aria-label="비교 유형 선택">
             <button
               type="button"
@@ -395,6 +406,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               onClick={() => {
                 setType('plans');
                 setPickerQuery('');
+                if (planIds.length === 0) {
+                  setPickerExpanded(true);
+                }
                 setSelectionNotice(`구독 플랜 비교로 전환됨. 현재 ${planIds.length} / 4개 선택됨.`);
                 setSelectionNoticeKey((k) => k + 1);
               }}
@@ -408,6 +422,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               onClick={() => {
                 setType('models');
                 setPickerQuery('');
+                if (modelIds.length === 0) {
+                  setPickerExpanded(true);
+                }
                 setSelectionNotice(`AI 모델 비교로 전환됨. 현재 ${modelIds.length} / 4개 선택됨.`);
                 setSelectionNoticeKey((k) => k + 1);
               }}
@@ -422,67 +439,106 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
         </div>
 
         {activeItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-hairline">
+          <div className="flex flex-wrap items-center gap-1.5 pt-2.5 sm:pt-3 border-t border-hairline">
             <span className="ledger-label mr-1">선택됨:</span>
             {activeItems.map((item) => (
-              <button
+              <span
                 key={item.id}
-                type="button"
-                onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                className="vr-pill vr-pill--sm vr-pill--selected"
+                className="inline-flex items-center rounded-full bg-accent pl-3 pr-1 py-0.5 text-xs font-semibold text-paper"
               >
-                <span>{item.name.split(' (')[0]}</span>
-                <SrOnlyContext>비교에서 제거</SrOnlyContext>
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
+                <span className="min-w-0 break-words">{item.name.split(' (')[0]}</span>
+                <button
+                  type="button"
+                  aria-label={`${item.name} 비교에서 제거`}
+                  onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
+                  className="ml-0.5 inline-flex h-7 w-7 min-h-7 min-w-7 shrink-0 items-center justify-center rounded-full text-paper hover:bg-accent-hover cursor-pointer transition-colors"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </span>
             ))}
           </div>
         )}
 
-        {allItems.length > 20 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
-            <SearchInput
-              value={pickerQuery}
-              onChange={setPickerQuery}
-              placeholder="비교할 플랜·모델명 검색..."
-              ariaLabel="비교할 항목 검색"
-              className="w-full sm:w-72"
-            />
-            <span className="tnum text-xs text-ink-variant">
-              표시 중 <strong className="text-carbon">{filteredPickerItems.length}</strong> / 전체 {allItems.length}
+        <div className="pt-2.5 border-t border-hairline sm:hidden">
+          <button
+            type="button"
+            aria-expanded={pickerExpanded}
+            aria-controls="compare-picker-panel"
+            onClick={() => {
+              const next = !pickerExpanded;
+              setPickerExpanded(next);
+              setSelectionNotice(
+                next
+                  ? `비교 항목 선택 목록이 열렸습니다. 전체 ${allItems.length}개.`
+                  : '비교 항목 선택 목록이 접혔습니다.'
+              );
+              setSelectionNoticeKey((k) => k + 1);
+            }}
+            className="flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn border border-hairline bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer"
+          >
+            <span>
+              {pickerExpanded
+                ? `비교 항목 접기 (${allItems.length}개)`
+                : `비교 항목 추가·변경 (${allItems.length}개)`}
             </span>
-          </div>
-        )}
+            {pickerExpanded ? (
+              <ChevronUp className="h-4 w-4 shrink-0 text-ink-variant" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0 text-ink-variant" aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
         <div
-          className={`flex flex-wrap gap-1.5 ${
-            allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-2' : 'pt-3 border-t border-hairline'
-          }`}
+          id="compare-picker-panel"
+          className={pickerExpanded ? 'block space-y-3' : 'hidden sm:block sm:space-y-3'}
         >
-          {filteredPickerItems.map((item) => {
-            const selected = activeIds.includes(item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                className={`vr-pill vr-pill--sm ${
-                  selected ? 'vr-pill--active' : 'vr-pill--outline'
-                }`}
-              >
-                {selected ? (
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <Scale className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>{item.name.split(' (')[0]}</span>
-              </button>
-            );
-          })}
-          {filteredPickerItems.length === 0 && (
-            <p className="py-4 text-xs text-ink-variant">검색어와 일치하는 항목이 없습니다.</p>
+          {allItems.length > 20 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
+              <SearchInput
+                value={pickerQuery}
+                onChange={setPickerQuery}
+                placeholder="비교할 플랜·모델명 검색..."
+                ariaLabel="비교할 항목 검색"
+                className="w-full sm:w-72"
+              />
+              <span className="tnum text-xs text-ink-variant">
+                표시 중 <strong className="text-carbon">{filteredPickerItems.length}</strong> / 전체 {allItems.length}
+              </span>
+            </div>
           )}
+
+          <div
+            className={`flex flex-wrap gap-1.5 ${
+              allItems.length > 20 ? 'max-h-52 overflow-y-auto pr-1 pt-2' : 'pt-3 border-t border-hairline'
+            }`}
+          >
+            {filteredPickerItems.map((item) => {
+              const selected = activeIds.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
+                  className={`vr-pill vr-pill--sm ${
+                    selected ? 'vr-pill--active' : 'vr-pill--outline'
+                  }`}
+                >
+                  {selected ? (
+                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Scale className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{item.name.split(' (')[0]}</span>
+                </button>
+              );
+            })}
+            {filteredPickerItems.length === 0 && (
+              <p className="py-4 text-xs text-ink-variant">검색어와 일치하는 항목이 없습니다.</p>
+            )}
+          </div>
         </div>
       </section>
 
@@ -515,84 +571,180 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
           }}
         />
       ) : (
-        <div tabIndex={0} role="region" aria-labelledby="compare-table-caption" className="ledger-table-region">
-          <table className="ledger-table">
-            <caption id="compare-table-caption" className="sr-only">
-              {type === 'plans' ? '구독 플랜 나란히 비교표' : 'AI 모델 나란히 비교표'}
-            </caption>
-            <thead>
-              <tr className="border-b border-hairline text-left">
-                <th scope="col" className="px-4 py-3 ledger-label min-w-[150px]">비교 항목</th>
-                {activeItems.map((item) => (
-                  <th scope="col" key={item.id} className="px-4 py-3 min-w-[180px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold normal-case tracking-normal text-carbon">
-                        {item.name}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`${item.name} 비교에서 제거`}
-                        onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                        className="vr-icon-btn h-6 w-6 rounded-tag text-ink-variant hover:text-carbon hover:bg-stone-low"
-                      >
-                        <X className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {(type === 'plans' ? planRows : modelRows).map((row) => (
-                <tr key={row.label} className="vr-row">
-                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
-                    {row.label}
-                  </th>
+        <>
+          <section
+            aria-label={type === 'plans' ? '구독 플랜 항목별 비교 카드' : 'AI 모델 항목별 비교 카드'}
+            className="space-y-3 sm:hidden"
+          >
+            {(type === 'plans' ? planRows : modelRows).map((row) => (
+              <article key={row.label} className="surface-frame overflow-hidden">
+                <header className="bg-stone-low px-3.5 py-2 border-b border-hairline">
+                  <h2 className="text-xs font-bold tracking-tight text-carbon">{row.label}</h2>
+                </header>
+                <dl className="divide-y divide-hairline px-3.5">
                   {(type === 'plans' ? selectedPlans : selectedModels).map((item) => (
-                    <td key={item.id} className="px-4 py-3 tnum text-xs text-carbon">
-                      {row.render(item as never)}
-                    </td>
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 py-2.5 text-xs"
+                    >
+                      <dt className="min-w-0 break-words font-medium text-ink-variant">
+                        {item.name.split(' (')[0]}
+                      </dt>
+                      <dd className="min-w-0 max-w-[62%] break-words text-right tnum font-semibold text-carbon">
+                        {row.render(item as never)}
+                      </dd>
+                    </div>
                   ))}
-                </tr>
-              ))}
-              {type === 'plans' && (
-                <tr className="vr-row">
-                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
-                    요금 원장 열기
-                  </th>
+                </dl>
+              </article>
+            ))}
+
+            {type === 'plans' && (
+              <article className="surface-frame overflow-hidden">
+                <header className="bg-stone-low px-3.5 py-2 border-b border-hairline">
+                  <h2 className="text-xs font-bold tracking-tight text-carbon">요금 원장 열기</h2>
+                </header>
+                <dl className="divide-y divide-hairline px-3.5">
                   {selectedPlans.map((p) => (
-                    <td key={p.id} className="px-4 py-3">
-                      <PlanChip planId={p.id} variant="action">
-                        원장 · 출처
-                        <SrOnlyContext>{p.name}</SrOnlyContext>
-                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                      </PlanChip>
-                    </td>
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                    >
+                      <dt className="min-w-0 break-words font-medium text-ink-variant">
+                        {p.name.split(' (')[0]}
+                      </dt>
+                      <dd className="shrink-0">
+                        <PlanChip planId={p.id} variant="action">
+                          원장 · 출처
+                          <SrOnlyContext>{p.name}</SrOnlyContext>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </PlanChip>
+                      </dd>
+                    </div>
                   ))}
-                </tr>
-              )}
-              {type === 'models' && (
-                <tr className="vr-row">
-                  <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
-                    제공 구독 플랜
-                  </th>
+                </dl>
+              </article>
+            )}
+
+            {type === 'models' && (
+              <article className="surface-frame overflow-hidden">
+                <header className="bg-stone-low px-3.5 py-2 border-b border-hairline">
+                  <h2 className="text-xs font-bold tracking-tight text-carbon">제공 구독 플랜</h2>
+                </header>
+                <dl className="divide-y divide-hairline px-3.5">
                   {selectedModels.map((m) => {
                     const holder = plans.filter((p) => p.includedModelIds.includes(m.id));
                     return (
-                      <td key={m.id} className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {holder.slice(0, 4).map((p) => (
-                            <PlanChip key={p.id} planId={p.id} label={p.name} />
-                          ))}
-                        </div>
-                      </td>
+                      <div
+                        key={m.id}
+                        className="flex items-start justify-between gap-3 py-2.5 text-xs"
+                      >
+                        <dt className="min-w-0 break-words font-medium text-ink-variant">
+                          {m.name.split(' (')[0]}
+                        </dt>
+                        <dd className="min-w-0 max-w-[65%]">
+                          <div className="flex flex-wrap justify-end gap-1">
+                            {holder.length > 0 ? (
+                              holder.slice(0, 4).map((p) => (
+                                <PlanChip key={p.id} planId={p.id} label={p.name} />
+                              ))
+                            ) : (
+                              <span className="text-ink-variant">미포함</span>
+                            )}
+                          </div>
+                        </dd>
+                      </div>
                     );
                   })}
+                </dl>
+              </article>
+            )}
+          </section>
+
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="compare-table-caption"
+            className="ledger-table-region hidden sm:block"
+          >
+            <table className="ledger-table">
+              <caption id="compare-table-caption" className="sr-only">
+                {type === 'plans' ? '구독 플랜 나란히 비교표' : 'AI 모델 나란히 비교표'}
+              </caption>
+              <thead>
+                <tr className="border-b border-hairline text-left">
+                  <th scope="col" className="px-4 py-3 ledger-label min-w-[150px]">비교 항목</th>
+                  {activeItems.map((item) => (
+                    <th scope="col" key={item.id} className="px-4 py-3 min-w-[180px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-words text-sm font-semibold normal-case tracking-normal text-carbon">
+                          {item.name}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`${item.name} 비교에서 제거`}
+                          onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
+                          className="vr-icon-btn shrink-0 h-7 w-7 min-h-7 min-w-7 rounded-tag text-ink-variant hover:text-carbon hover:bg-stone-low"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </th>
+                  ))}
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {(type === 'plans' ? planRows : modelRows).map((row) => (
+                  <tr key={row.label} className="vr-row">
+                    <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                      {row.label}
+                    </th>
+                    {(type === 'plans' ? selectedPlans : selectedModels).map((item) => (
+                      <td key={item.id} className="px-4 py-3 tnum text-xs text-carbon">
+                        {row.render(item as never)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {type === 'plans' && (
+                  <tr className="vr-row">
+                    <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                      요금 원장 열기
+                    </th>
+                    {selectedPlans.map((p) => (
+                      <td key={p.id} className="px-4 py-3">
+                        <PlanChip planId={p.id} variant="action">
+                          원장 · 출처
+                          <SrOnlyContext>{p.name}</SrOnlyContext>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </PlanChip>
+                      </td>
+                    ))}
+                  </tr>
+                )}
+                {type === 'models' && (
+                  <tr className="vr-row">
+                    <th scope="row" className="px-4 py-3 text-left text-xs font-medium text-ink-variant">
+                      제공 구독 플랜
+                    </th>
+                    {selectedModels.map((m) => {
+                      const holder = plans.filter((p) => p.includedModelIds.includes(m.id));
+                      return (
+                        <td key={m.id} className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {holder.slice(0, 4).map((p) => (
+                              <PlanChip key={p.id} planId={p.id} label={p.name} />
+                            ))}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <p className="tnum text-xs text-ink-variant px-0.5">
