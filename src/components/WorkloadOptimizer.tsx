@@ -24,6 +24,7 @@ import {
   createDefaultOptimizerQuery,
   evaluateTwoTierRouting,
   parseOptimizerStateFromQuery,
+  selectReferencePlanComparison,
   serializeOptimizerStateToQuery,
   solveWorkload,
   type ExclusionReason,
@@ -423,10 +424,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   const primarySplitPct = Math.round(primaryTrafficRatio * 100);
   const fallbackSplitPct = 100 - primarySplitPct;
 
-  const standardPlanRef =
-    result.planComparisons.find((p) => Math.abs(p.planMonthlyUsd - 20) < 0.01) ??
-    result.planComparisons[0] ??
-    null;
+  const standardPlanRef = selectReferencePlanComparison(result.planComparisons);
 
   return (
     <div className="space-y-6">
@@ -1285,10 +1283,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 <div className="rounded-card border border-hairline bg-paper p-4 space-y-1">
                   <span className="ledger-label block">활성 구독 플랜 비교</span>
                   {(() => {
-                    const refPlan =
-                      routingResult.planComparisons.find(
-                        (c) => Math.abs(c.planMonthlyUsd - 20) < 0.01
-                      ) ?? routingResult.planComparisons[0];
+                    const refPlan = selectReferencePlanComparison(routingResult.planComparisons);
                     if (!refPlan) {
                       return <div className="text-xs text-ink-variant">비교 가능한 유료 플랜 없음</div>;
                     }
@@ -1302,6 +1297,12 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                         <div className="tnum text-xs text-ink-variant">
                           {refPlan.plan.vendor} {refPlan.plan.name} ({formatMonthlyUsd(refPlan.planMonthlyUsd)}/월) 기준
                         </div>
+                        {refPlan.capExhausted && (
+                          <div className="tnum text-xs text-caution-ink">
+                            크레딧 한도 초과: 기본 {formatMonthlyUsd(refPlan.baseMonthlyPriceUsd)} + 초과분{' '}
+                            {formatMonthlyUsd(refPlan.overageCostUsd)} 포함
+                          </div>
+                        )}
                       </>
                     );
                   })()}

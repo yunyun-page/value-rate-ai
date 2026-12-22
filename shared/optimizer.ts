@@ -22,6 +22,14 @@ import {
   type PresetCostInput,
   type TaskCostInput,
 } from './pricing';
+import {
+  breakevenForPlan,
+  resolvePlanBaseMonthlyPrice,
+  type BillingCycle,
+  type CalculatorPlan,
+  type CalculatorPreset,
+  type PlanQuotaWarningType,
+} from './calculator';
 
 export type { OptimizationObjective, RoutingPolicy, RoutingPolicyEndpoint };
 
@@ -52,10 +60,7 @@ export type OptimizerModelInput = Pick<
     Partial<Pick<OfficialPricing, 'nativePricing'>>;
 };
 
-export type OptimizerPlanInput = Pick<
-  Plan,
-  'id' | 'vendor' | 'name' | 'monthlyPriceUsd' | 'includedModelIds' | 'status'
->;
+export type OptimizerPlanInput = CalculatorPlan & Pick<Plan, 'status'>;
 
 export type OptimizerPresetInput = Pick<
   TaskPreset,
@@ -149,7 +154,14 @@ export interface InfeasibilityDiagnostic<M extends OptimizerModelInput = Optimiz
 export interface PlanComparison<P extends OptimizerPlanInput = OptimizerPlanInput> {
   plan: P;
   apiMonthlyUsd: number;
+  /** 크레딧 한도 초과 시 추가 충전 비용까지 합산한 실질 월 구독 비용 */
   planMonthlyUsd: number;
+  /** 선택된 결제 주기 기준 기본 월 구독료 (월간 또는 연간 월 환산) */
+  baseMonthlyPriceUsd: number;
+  overageCostUsd: number;
+  capExhausted: boolean;
+  quotaWarningType: PlanQuotaWarningType;
+  usedAnnualRate: boolean;
   /** planMonthlyUsd - apiMonthlyUsd (양수면 API가 저렴, 음수면 구독이 저렴) */
   apiSavingsVsPlanUsd: number;
   subscriptionCheaper: boolean;
@@ -329,26 +341,107 @@ export function effectiveCostPerTaskUsd(
   };
 }
 
+const PLAN_COMPARISON_PRESET: CalculatorPreset = {
+  id: 'plan-comparison',
+  modality: 'text',
+  inputTokens: 0,
+  cachedInputTokens: 0,
+  outputTokens: 0,
+  audioMinutes: null,
+  imageCount: null,
+  videoSeconds: null,
+};
+
+const EMPTY_PRICED_MODEL_PRICING = {
+  inputPer1M: null,
+  cachedInputPer1M: null,
+  outputPer1M: null,
+} as const;
+
 export function compareAgainstPlans<P extends OptimizerPlanInput>(
   apiMonthlyUsd: number,
   plans: P[],
-  primaryModelId?: string
+  primaryModelId?: string,
+  billingCycle: BillingCycle = 'monthly'
 ): PlanComparison<P>[] {
-  const paidPlans = plans
-    .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
-    .sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd || a.id.localeCompare(b.id));
+  const modelRef = {
+    id: primaryModelId ?? '',
+    modality: 'text' as const,
+    officialPricing: EMPTY_PRICED_MODEL_PRICING,
+  };
 
-  return paidPlans.map((plan) => {
-    const apiSavingsVsPlanUsd = plan.monthlyPriceUsd - apiMonthlyUsd;
-    return {
-      plan,
-      apiMonthlyUsd,
-      planMonthlyUsd: plan.monthlyPriceUsd,
-      apiSavingsVsPlanUsd,
-      subscriptionCheaper: apiMonthlyUsd > plan.monthlyPriceUsd,
-      includesPrimaryModel: primaryModelId ? plan.includedModelIds.includes(primaryModelId) : false,
-    };
-  });
+  return plans
+    .filter(
+      (p) =>
+        p.status === 'active' &&
+        resolvePlanBaseMonthlyPrice(p, billingCycle).baseMonthlyPriceUsd > 0
+    )
+    .map((plan) => {
+      const breakeven = breakevenForPlan(
+        modelRef,
+        plan,
+        {
+          preset: PLAN_COMPARISON_PRESET,
+          monthlyRuns: 1,
+          billingCycle,
+        },
+        apiMonthlyUsd
+      );
+      const planMonthlyUsd = breakeven.effectiveMonthlyPlanUsd;
+      const apiSavingsVsPlanUsd = planMonthlyUsd - apiMonthlyUsd;
+      const subscriptionCheaper =
+        primaryModelId !== undefined
+          ? breakeven.subscriptionCheaper
+          : apiMonthlyUsd > planMonthlyUsd;
+
+      return {
+        plan,
+        apiMonthlyUsd,
+        planMonthlyUsd,
+        baseMonthlyPriceUsd: breakeven.baseMonthlyPriceUsd,
+        overageCostUsd: breakeven.overageCostUsd,
+        capExhausted: breakeven.capExhausted,
+        quotaWarningType: breakeven.quotaWarningType,
+        usedAnnualRate: breakeven.usedAnnualRate,
+        apiSavingsVsPlanUsd,
+        subscriptionCheaper,
+        includesPrimaryModel: primaryModelId ? breakeven.isIncluded : false,
+      };
+    })
+    .sort((a, b) => a.planMonthlyUsd - b.planMonthlyUsd || a.plan.id.localeCompare(b.plan.id));
+}
+
+export function selectReferencePlanComparison(
+  planComparisons: PlanComparison[]
+): PlanComparison | null {
+  const eligible = planComparisons.filter((p) => p.includesPrimaryModel);
+  if (eligible.length === 0) return null;
+  return (
+    eligible.find((p) => Math.abs(p.planMonthlyUsd - 20) < 0.01) ??
+    eligible[0] ??
+    null
+  );
+}
+
+export function selectCheapestIncludedModelForPreset(
+  models: Model[],
+  plan: Plan | null,
+  preset: TaskPreset | undefined
+): { model: Model; cost: number } | null {
+  if (!plan || !preset) return null;
+  const allowedModalities = allowedModalitiesForPreset(preset);
+  return (
+    models
+      .filter(
+        (m) =>
+          m.status === 'active' &&
+          plan.includedModelIds.includes(m.id) &&
+          allowedModalities.includes(m.modality)
+      )
+      .map((m) => ({ model: m, cost: costPerTaskFromPreset(m, preset) }))
+      .filter((r): r is { model: Model; cost: number } => r.cost !== null)
+      .sort((a, b) => a.cost - b.cost || a.model.name.localeCompare(b.model.name))[0] ?? null
+  );
 }
 
 function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(

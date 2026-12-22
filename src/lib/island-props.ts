@@ -286,7 +286,13 @@ export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
       vendor: p.vendor,
       name: p.name,
       monthlyPriceUsd: p.monthlyPriceUsd,
+      annualMonthlyPriceUsd: p.annualMonthlyPriceUsd,
       includedModelIds: p.includedModelIds,
+      monthlyCreditAllowanceUsd: p.monthlyCreditAllowanceUsd,
+      overageCreditMultiplier: p.overageCreditMultiplier,
+      quotaType: p.quotaType,
+      quotaSummary: p.quotaSummary,
+      overagePolicy: p.overagePolicy,
       status: p.status,
     }));
 }

@@ -12,8 +12,11 @@ import {
 import { computeValueRateScore } from '../shared/pricing.ts';
 import {
   buildRoutingPolicy,
+  compareAgainstPlans,
   evaluateTwoTierRouting,
   parseOptimizerStateFromQuery,
+  selectCheapestIncludedModelForPreset,
+  selectReferencePlanComparison,
   serializeOptimizerStateToQuery,
   solveWorkload,
   type OptimizerModelInput,
@@ -775,8 +778,11 @@ describe('non-text presets, token limits, long-context disclosures, and island p
     }
     for (const p of projectedPlans) {
       assert.equal('sourceUrls' in p, false);
-      assert.equal('quotaSummary' in p, false);
-      assert.equal('overagePolicy' in p, false);
+      // #107 브레키이븐 위임은 크레딧/쿼터 필드를 읽으므로 프로젝션에 포함된다
+      assert.equal('quotaSummary' in p, true);
+      assert.equal('overagePolicy' in p, true);
+      assert.equal('monthlyCreditAllowanceUsd' in p, true);
+      assert.equal('overageCreditMultiplier' in p, true);
     }
 
     for (const preset of presets) {
@@ -881,5 +887,160 @@ describe('optimizer bundle & import hygiene', () => {
         );
       }
     }
+  });
+});
+describe('scoped plan comparisons and breakeven pricing reuse', () => {
+  it('applies top-up credit overages on claude-max and claude-ultra so subscriptionCheaper flips to false', () => {
+    const claudeMax = plans.find((p) => p.id === 'claude-max');
+    const claudeUltra = plans.find((p) => p.id === 'claude-ultra');
+    assert.ok(claudeMax && claudeUltra, 'expected claude-max and claude-ultra in plans.json');
+
+    const maxApiSpend = (claudeMax.monthlyCreditAllowanceUsd ?? 100) + 150.02;
+    const maxComparisons = compareAgainstPlans(
+      maxApiSpend,
+      plans,
+      'anthropic-claude-fable-5-2'
+    );
+    const maxEntry = maxComparisons.find((c) => c.plan.id === 'claude-max');
+    assert.ok(maxEntry);
+    assert.equal(maxEntry.includesPrimaryModel, true);
+    assert.equal(maxEntry.capExhausted, true);
+    assert.equal(maxEntry.quotaWarningType, 'credit-cap-exhausted');
+    assert.ok(maxEntry.overageCostUsd > 0);
+    assert.equal(
+      Number(maxEntry.planMonthlyUsd.toFixed(2)),
+      Number((maxEntry.baseMonthlyPriceUsd + maxEntry.overageCostUsd).toFixed(2))
+    );
+    assert.equal(maxEntry.subscriptionCheaper, false);
+    assert.equal(Number(maxEntry.apiSavingsVsPlanUsd.toFixed(2)), 0);
+
+    const ultraApiSpend = (claudeUltra.monthlyCreditAllowanceUsd ?? 200) + 300.01;
+    const ultraComparisons = compareAgainstPlans(
+      ultraApiSpend,
+      plans,
+      'anthropic-claude-fable-5-2'
+    );
+    const ultraEntry = ultraComparisons.find((c) => c.plan.id === 'claude-ultra');
+    assert.ok(ultraEntry);
+    assert.equal(ultraEntry.includesPrimaryModel, true);
+    assert.equal(ultraEntry.capExhausted, true);
+    assert.equal(ultraEntry.quotaWarningType, 'credit-cap-exhausted');
+    assert.ok(ultraEntry.overageCostUsd > 0);
+    assert.equal(ultraEntry.subscriptionCheaper, false);
+
+    // Copilot credit-cap plans also include overage cost instead of flat monthlyPriceUsd
+    const copilotPro = plans.find((p) => p.id === 'copilot-pro');
+    if (copilotPro && copilotPro.monthlyCreditAllowanceUsd !== null) {
+      const spend = copilotPro.monthlyCreditAllowanceUsd + 35;
+      const copilotCmp = compareAgainstPlans(spend, [copilotPro], copilotPro.includedModelIds[0])[0];
+      assert.ok(copilotCmp);
+      assert.equal(copilotCmp.capExhausted, true);
+      assert.equal(
+        Number(copilotCmp.overageCostUsd.toFixed(2)),
+        Number((35 * (copilotPro.overageCreditMultiplier ?? 1)).toFixed(2))
+      );
+      assert.equal(
+        Number(copilotCmp.planMonthlyUsd.toFixed(2)),
+        Number((copilotCmp.baseMonthlyPriceUsd + copilotCmp.overageCostUsd).toFixed(2))
+      );
+    }
+  });
+
+  it('applies annual billing rates when billingCycle is annual (e.g. claude-pro)', () => {
+    const claudePro = plans.find((p) => p.id === 'claude-pro');
+    assert.ok(claudePro && claudePro.annualMonthlyPriceUsd !== null);
+
+    const monthlyCmp = compareAgainstPlans(
+      18,
+      plans,
+      'anthropic-claude-fable-5-2',
+      'monthly'
+    ).find((c) => c.plan.id === 'claude-pro');
+    const annualCmp = compareAgainstPlans(
+      18,
+      plans,
+      'anthropic-claude-fable-5-2',
+      'annual'
+    ).find((c) => c.plan.id === 'claude-pro');
+
+    assert.ok(monthlyCmp && annualCmp);
+    assert.equal(monthlyCmp.usedAnnualRate, false);
+    assert.equal(monthlyCmp.baseMonthlyPriceUsd, claudePro.monthlyPriceUsd);
+    assert.equal(monthlyCmp.planMonthlyUsd, claudePro.monthlyPriceUsd);
+    assert.equal(monthlyCmp.subscriptionCheaper, false);
+
+    assert.equal(annualCmp.usedAnnualRate, true);
+    assert.equal(annualCmp.baseMonthlyPriceUsd, claudePro.annualMonthlyPriceUsd);
+    assert.equal(annualCmp.planMonthlyUsd, claudePro.annualMonthlyPriceUsd);
+    assert.equal(annualCmp.subscriptionCheaper, true);
+    assert.ok(annualCmp.apiSavingsVsPlanUsd < 0);
+  });
+
+  it('selects only eligible plans that include the target model and returns null when none match', () => {
+    // Default coding min-cost recommends deepseek-v4.1-flash (not included in any active paid plan)
+    const deepseekSolved = solveWorkload(models, plans, presets, {
+      presetId: 'coding',
+      inputTokens: codingPreset.inputTokens,
+      cachedInputTokens: codingPreset.cachedInputTokens,
+      outputTokens: codingPreset.outputTokens,
+      monthlyRuns: 1500,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: 75,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+    });
+    assert.equal(deepseekSolved.recommended?.model.id, 'deepseek-v4.1-flash');
+    assert.equal(selectReferencePlanComparison(deepseekSolved.planComparisons), null);
+
+    // mistralai-mistral-5-flash also has no active paid subscription plan
+    const mistralComparisons = compareAgainstPlans(5, plans, 'mistralai-mistral-5-flash');
+    assert.equal(selectReferencePlanComparison(mistralComparisons), null);
+
+    // Default Anthropic two-tier coding route selects claude-pro instead of chatgpt-plus
+    const anthropicRouting = evaluateTwoTierRouting(models, plans, presets, {
+      workload: {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1500,
+        useBatchDiscount: false,
+      },
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-fable-5-2',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(anthropicRouting);
+    const refPlan = selectReferencePlanComparison(anthropicRouting.planComparisons);
+    assert.ok(refPlan);
+    assert.equal(refPlan.plan.id, 'claude-pro');
+    assert.equal(refPlan.includesPrimaryModel, true);
+  });
+
+  it('filters homepage coding quick-verdict models by referencePlan.includedModelIds and falls back to null when none are priced', () => {
+    const claudePro = plans.find((p) => p.id === 'claude-pro' && p.status === 'active');
+    assert.ok(claudePro);
+
+    const cheapestIncluded = selectCheapestIncludedModelForPreset(
+      models,
+      claudePro,
+      codingPreset
+    );
+    assert.ok(cheapestIncluded);
+    assert.ok(
+      claudePro.includedModelIds.includes(cheapestIncluded.model.id),
+      `expected ${cheapestIncluded.model.id} to be included in claude-pro`
+    );
+    assert.notEqual(cheapestIncluded.model.id, 'qwen-qwen4-35b-a3b');
+
+    // Synthetic plan with no priced included coding model must resolve to null
+    const emptyPlan = {
+      ...claudePro,
+      id: 'synthetic-unpriced-plan',
+      includedModelIds: ['non-existent-model-id'],
+    };
+    assert.equal(selectCheapestIncludedModelForPreset(models, emptyPlan, codingPreset), null);
+    assert.equal(selectCheapestIncludedModelForPreset(models, null, codingPreset), null);
   });
 });
