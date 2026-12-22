@@ -67,12 +67,19 @@ function isActive(href: string) {
     <link rel="preload" href={plusJakartaSans600Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={jetbrainsMono500Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={jetbrainsMono600Woff2} as="font" type="font/woff2" crossorigin />
-    <link
-      rel="preload"
-      href={pretendardDynamicSubsetCss}
-      as="style"
-      onload="this.onload=null;this.rel='stylesheet'"
-    />
+    <link rel="preload" href={pretendardDynamicSubsetCss} as="style" data-pretendard-preload />
+    <script>
+      // 인라인 이벤트 핸들러 없이 Pretendard CSS를 비차단으로 적용한다 (해시 CSP 호환).
+      // preload 링크의 href를 재사용해 스타일시트를 동적으로 추가한다.
+      (() => {
+        const preload = document.querySelector('link[data-pretendard-preload]');
+        if (!preload) return;
+        const sheet = document.createElement('link');
+        sheet.rel = 'stylesheet';
+        sheet.href = preload.href;
+        document.head.appendChild(sheet);
+      })();
+    </script>
     <noscript>
       <link rel="stylesheet" href={pretendardDynamicSubsetCss} />
     </noscript>

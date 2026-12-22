@@ -101,7 +101,7 @@ describe('font bundle and critical CSS regression checks', () => {
     }
   });
 
-  it('wires async Pretendard preload, noscript fallback, and 4 Latin woff2 preloads on all 6 routes', () => {
+  it('wires async Pretendard preload without inline handlers, noscript fallback, and 4 Latin woff2 preloads on all 6 routes', () => {
     const pretendardCssFile = astroFiles.find((file) => /pretendard.*\.css$/i.test(file));
     assert.ok(pretendardCssFile, 'Expected separate Pretendard CSS asset');
     const pretendardHref = `/_astro/${pretendardCssFile}`;
@@ -112,10 +112,13 @@ describe('font bundle and critical CSS regression checks', () => {
       assert.match(
         html,
         new RegExp(
-          `<link\\s+rel="preload"\\s+href="${pretendardHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s+as="style"\\s+onload="this\\.onload=null;this\\.rel='stylesheet'">`
+          `<link\\s+rel="preload"\\s+href="${pretendardHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s+as="style"\\s+data-pretendard-preload>`
         ),
-        `${route}: missing async Pretendard preload link with onload stylesheet swap`
+        `${route}: missing async Pretendard preload link`
       );
+
+      // CSP 해시 모드와 충돌하는 인라인 이벤트 핸들러가 없어야 한다
+      assert.doesNotMatch(html, /\sonload=/, `${route}: inline onload handler must not remain`);
 
       assert.match(
         html,
@@ -134,6 +137,13 @@ describe('font bundle and critical CSS regression checks', () => {
         assert.equal(existsSync(diskPath), true, `${route}: missing preloaded Latin font ${href}`);
       }
     }
+
+    const homeHtml = readFileSync(join(outDir, 'index.html'), 'utf8');
+    assert.match(
+      homeHtml,
+      /data-pretendard-preload[\s\S]{0,200}?createElement\([`']link[`']\)/,
+      'Expected Astro-hashed inline script that promotes the Pretendard preload to a stylesheet'
+    );
   });
 
   it('configures immutable cache headers for /_astro/* in public/_headers', () => {
