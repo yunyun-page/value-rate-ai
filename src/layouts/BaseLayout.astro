@@ -1,12 +1,12 @@
 ---
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/500.css';
-import '@fontsource/jetbrains-mono/600.css';
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-500.css';
+import '@fontsource/plus-jakarta-sans/latin-600.css';
+import '@fontsource/plus-jakarta-sans/latin-700.css';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/jetbrains-mono/latin-600.css';
+import pretendardDynamicSubsetCss from 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css?url';
 import plusJakartaSans400Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
 import plusJakartaSans600Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
 import jetbrainsMono500Woff2 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2?url';
@@ -67,6 +67,15 @@ function isActive(href: string) {
     <link rel="preload" href={plusJakartaSans600Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={jetbrainsMono500Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={jetbrainsMono600Woff2} as="font" type="font/woff2" crossorigin />
+    <link
+      rel="preload"
+      href={pretendardDynamicSubsetCss}
+      as="style"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link rel="stylesheet" href={pretendardDynamicSubsetCss} />
+    </noscript>
   </head>
   <body class="min-h-screen flex flex-col">
     <a href="#main-content" class="skip-link">본문으로 건너뛰기</a>
