@@ -254,6 +254,7 @@ export function InfoTooltip({
         aria-label={ariaLabel}
         aria-expanded={isOpen}
         aria-describedby={isOpen ? tooltipId : undefined}
+        data-info-tooltip-trigger=""
         data-testid={dataTestId}
         onPointerDown={handlePointerDown}
         onClick={handleClick}
@@ -261,7 +262,7 @@ export function InfoTooltip({
         onBlur={handleBlur}
         onPointerEnter={handleTriggerPointerEnter}
         onPointerLeave={handleTriggerPointerLeave}
-        className={className}
+        className={`min-h-6 min-w-6 inline-flex items-center justify-center${className ? ` ${className}` : ''}`}
       >
         {children}
       </button>

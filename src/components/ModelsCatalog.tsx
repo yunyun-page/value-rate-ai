@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, Search, Table2 } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, LayoutGrid, Search, Table2 } from 'lucide-react';
 import type {
   ActivePlanRef,
   CatalogModel,
@@ -30,7 +30,9 @@ import { ModelLogo } from './ModelLogo';
 import { SearchInput } from './SearchInput';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
+import { PaginationControls } from './PaginationControls';
 import { SrOnlyContext, ToggleGroup } from './a11y';
+import { useProgressivePagination } from '../lib/useProgressivePagination';
 
 interface ModelsCatalogProps {
   models: CatalogModel[];
@@ -43,17 +45,16 @@ type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
 type ProvenanceFilter = 'all' | PricingProvenanceTier;
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 
-const PAGE_SIZE = 50;
-
 export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsCatalogProps) {
+  const defaultPresetId = presets[0]?.id ?? 'coding';
   const [modality, setModality] = useState<ModalityTab>('all');
   const [provenanceFilter, setProvenanceFilter] = useState<ProvenanceFilter>('all');
   const [minContext, setMinContext] = useState<number>(0);
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
+  const [presetId, setPresetId] = useState<string>(defaultPresetId);
   const [sortBy, setSortBy] = useState<SortKey>('value-desc');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
-  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [filterDebounceMs, setFilterDebounceMs] = useState<number>(0);
   const [paginationNotice, setPaginationNotice] = useState<string>('');
   const [paginationNoticeKey, setPaginationNoticeKey] = useState<number>(0);
@@ -153,11 +154,39 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
     [filteredModels]
   );
 
+  const paginationResetKey = `${modality}|${provenanceFilter}|${minContext}|${presetId}|${sortBy}|${searchQuery}`;
+  const {
+    pageSize,
+    visibleCount,
+    displayedCount,
+    remainingCount,
+    showMore,
+    showAll,
+  } = useProgressivePagination(filteredModels.length, paginationResetKey);
+
   const visibleModels = useMemo(
     () => filteredModels.slice(0, visibleCount),
     [filteredModels, visibleCount]
   );
-  const remainingCount = Math.max(0, filteredModels.length - visibleModels.length);
+
+  const activeSecondaryFilterCount =
+    (provenanceFilter !== 'all' ? 1 : 0) +
+    (minContext !== 0 ? 1 : 0) +
+    (presetId !== defaultPresetId ? 1 : 0) +
+    (sortBy !== 'value-desc' ? 1 : 0);
+
+  const handleShowMore = () => {
+    const nextCount = Math.min(filteredModels.length, visibleCount + pageSize);
+    showMore();
+    setPaginationNotice(`전체 ${filteredModels.length}종 중 ${nextCount}종 모델을 표시합니다.`);
+    setPaginationNoticeKey((k) => k + 1);
+  };
+
+  const handleShowAll = () => {
+    showAll();
+    setPaginationNotice(`전체 ${filteredModels.length}종 모델을 모두 표시합니다.`);
+    setPaginationNoticeKey((k) => k + 1);
+  };
 
   const filterStatusMessage =
     filteredModels.length === 0
@@ -167,17 +196,17 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
   const resetFilters = () => {
     setFilterDebounceMs(0);
     setModality('all');
+    setProvenanceFilter('all');
     setMinContext(0);
     setSearchQuery('');
-    setVisibleCount(PAGE_SIZE);
     setPaginationNotice('');
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-6">
       {/* Unified Filter & Sort Toolbar */}
-      <section aria-label="모델 필터 및 정렬" className="surface-frame p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section aria-label="모델 필터 및 정렬" className="surface-frame p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
           <div
             className="pill-scroller min-w-0 focus-safe-scroller"
             role="group"
@@ -222,41 +251,77 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               ariaLabel="모델 카탈로그 검색"
               className="w-full sm:w-60"
             />
-            <ToggleGroup aria-label="목록 표시 방식" className="inline-flex self-start sm:self-auto rounded-btn border border-control-border bg-stone-low p-0.5 shrink-0">
+            <div className="flex items-center justify-between gap-2 sm:contents">
+              <ToggleGroup aria-label="목록 표시 방식" className="inline-flex self-start sm:self-auto rounded-btn border border-control-border bg-stone-low p-0.5 shrink-0">
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'cards'}
+                  onClick={() => setViewMode('cards')}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
+                    viewMode === 'cards' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>카드</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'table'}
+                  onClick={() => setViewMode('table')}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
+                    viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>원장 표</span>
+                </button>
+              </ToggleGroup>
+
               <button
                 type="button"
-                aria-pressed={viewMode === 'cards'}
-                onClick={() => setViewMode('cards')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
-                  viewMode === 'cards' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
-                }`}
+                aria-expanded={mobileFiltersOpen}
+                aria-controls="models-secondary-filters"
+                onClick={() => setMobileFiltersOpen((open) => !open)}
+                className="sm:hidden inline-flex cursor-pointer items-center gap-1.5 rounded-btn border border-control-border bg-stone-low px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
+                data-mobile-filter-toggle
               >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>카드</span>
+                <span>상세 필터 · 정렬</span>
+                {activeSecondaryFilterCount > 0 && (
+                  <span
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 tnum text-2xs font-semibold text-paper"
+                    data-active-filter-count={activeSecondaryFilterCount}
+                  >
+                    {activeSecondaryFilterCount}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-ink-variant transition-transform ${
+                    mobileFiltersOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'table'}
-                onClick={() => setViewMode('table')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
-                  viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>원장 표</span>
-              </button>
-            </ToggleGroup>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-hairline">
+        <div
+          id="models-secondary-filters"
+          className={`${
+            mobileFiltersOpen ? 'grid' : 'hidden sm:grid'
+          } grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-hairline`}
+        >
           <div className="space-y-1">
             <label htmlFor="provenance-filter-select" className="ledger-label block">단가 출처 티어</label>
             <select
               id="provenance-filter-select"
               value={provenanceFilter}
-              onChange={(e) => setProvenanceFilter(e.target.value as ProvenanceFilter)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              onChange={(e) => {
+                setFilterDebounceMs(0);
+                setPaginationNotice('');
+                setProvenanceFilter(e.target.value as ProvenanceFilter);
+              }}
+              className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
               <option value="all">전체 출처 티어</option>
               <option value="first-party-doc">{PROVENANCE_TIER_LABELS['first-party-doc']}</option>
@@ -378,7 +443,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
             const cost = b.costPerTask;
             const plansForModel = planByModel.get(model.id) ?? [];
             const priced = hasAnyOfficialRate(model);
-            const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+            const stale = isRecordStale(model.pricingProvenance.verifiedAt, effectiveReferenceTime);
             const isNonText = model.modality !== 'text';
             const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
             const nativeTierNote = isNonText
@@ -518,11 +583,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       {model.isReasoning ? ' · 추론' : ''}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
-                      검증 {formatUtcDate(model.lastVerifiedAt)}
+                    <span
+                      title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                    >
+                      단가 확인 {formatUtcDate(model.pricingProvenance.verifiedAt)}
                     </span>
                     {stale && (
-                      <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                      <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
                         7일+ 경과
                       </span>
                     )}
@@ -610,7 +677,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 const b = breakdownOf(model);
                 const cost = b.costPerTask;
                 const plansForModel = planByModel.get(model.id) ?? [];
-                const stale = isRecordStale(model.lastVerifiedAt, effectiveReferenceTime);
+                const stale = isRecordStale(model.pricingProvenance.verifiedAt, effectiveReferenceTime);
                 const nativeRateLabel = isNonText ? formatNativePricing(model.officialPricing) : null;
                 return (
                   <tr key={model.id} className="vr-row">
@@ -715,11 +782,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     </td>
                     <td data-col="7" className="px-4 py-3.5 tnum text-xs text-ink-variant whitespace-nowrap">
                       <div className="flex flex-col items-end sm:items-start gap-1">
-                        <span title={`마지막 검증: ${formatUtcTimestamp(model.lastVerifiedAt)}`}>
-                          {formatUtcDate(model.lastVerifiedAt)}
+                        <span
+                          title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                        >
+                          {formatUtcDate(model.pricingProvenance.verifiedAt)}
                         </span>
                         {stale && (
-                          <span className="vr-badge vr-badge--caution" title="마지막 검증 후 7일 초과">
+                          <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
                             7일+ 경과
                           </span>
                         )}
@@ -733,33 +802,14 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
         </div>
       )}
 
-      {remainingCount > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => {
-              const nextCount = Math.min(filteredModels.length, visibleCount + PAGE_SIZE);
-              setVisibleCount(nextCount);
-              setPaginationNotice(`전체 ${filteredModels.length}종 중 ${nextCount}종 모델을 표시합니다.`);
-              setPaginationNoticeKey((k) => k + 1);
-            }}
-            className="vr-btn-primary text-xs px-4 py-2"
-          >
-            50개 더 보기 (남은 {remainingCount}종)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setVisibleCount(filteredModels.length);
-              setPaginationNotice(`전체 ${filteredModels.length}종 모델을 모두 표시합니다.`);
-              setPaginationNoticeKey((k) => k + 1);
-            }}
-            className="vr-btn-secondary text-xs px-4 py-2"
-          >
-            전체 {filteredModels.length}종 모두 보기
-          </button>
-        </div>
-      )}
+      <PaginationControls
+        displayedCount={displayedCount}
+        totalCount={filteredModels.length}
+        remainingCount={remainingCount}
+        pageSize={pageSize}
+        onShowMore={handleShowMore}
+        onShowAll={handleShowAll}
+      />
     </div>
   );
 }

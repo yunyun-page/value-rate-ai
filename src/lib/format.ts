@@ -2,6 +2,7 @@ import type {
   BriefingType,
   Model,
   ModelModality,
+  ModelPerformanceTier,
   NativePricingUnit,
   OfficialPricing,
   OveragePolicy,
@@ -212,6 +213,24 @@ export const MODEL_MODALITY_LABELS: Record<ModelModality, string> = {
   image: '이미지',
   video: '비디오',
 };
+
+export const PERFORMANCE_TIER_LABELS: Record<ModelPerformanceTier, string> = {
+  frontier: '프론티어',
+  balanced: '균형형',
+  economy: '경제형',
+};
+
+export const BEST_FOR_TASK_LABELS: Record<string, string> = {
+  coding: '코딩',
+  chat: '대화',
+  summarize: '요약',
+  reasoning: '추론',
+  multimodal: '멀티모달',
+};
+
+export function formatBestForTask(task: string): string {
+  return BEST_FOR_TASK_LABELS[task] ?? task;
+}
 
 export const NATIVE_UNIT_LABELS: Record<NativePricingUnit, string> = {
   per_1m_tokens: '1M 토큰',

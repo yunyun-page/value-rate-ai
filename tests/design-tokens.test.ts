@@ -32,8 +32,18 @@ describe('design token static audit', () => {
         [
           'export function Sample() {',
           '  return (',
-          '    <div className="rounded-[6px] text-[11px] [scrollbar-width:none]" style={{ boxShadow: \'var(--shadow-overlay)\' }}>',
+          '    <div className="rounded-[6px] text-[11px] [scrollbar-width:none] border border-hairline" style={{ boxShadow: \'var(--shadow-overlay)\' }}>',
           '      <svg><path stroke="#944B00" /></svg>',
+          '      <input',
+          '        type="number"',
+          '        onChange={(e) => console.log(e.target.value)}',
+          '        className="w-full rounded-btn border border-hairline bg-paper"',
+          '      />',
+          '      <select',
+          '        onChange={(e) => console.log(e.target.value)}',
+          '        className="w-full rounded-btn border border-hairline bg-paper"',
+          '      />',
+          '      <input type="text" className="vr-input w-full rounded-btn" />',
           '    </div>',
           '  );',
           '}',
@@ -59,8 +69,119 @@ describe('design token static audit', () => {
       assert.ok(rules.has('inline-overlay-shadow'), 'should flag inline --shadow-overlay');
       assert.ok(rules.has('raw-css-color'), 'should flag #123456 outside @theme/:root');
       assert.ok(rules.has('dead-css-primitive'), 'should flag unused .vr-unused-widget');
+
+      const hairlineControlHits = result.violations.filter((v) => v.rule === 'hairline-form-control');
+      assert.equal(
+        hairlineControlHits.length,
+        2,
+        `should flag both multi-line <input> and <select> with border-hairline (and ignore <div> and .vr-input), got ${hairlineControlHits.length}`
+      );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+function parseThemeHexTokens(cssText: string): Map<string, string> {
+  const themeMatch = /@theme\s*\{([\s\S]*?)\}/.exec(cssText);
+  assert.ok(themeMatch, 'expected @theme { ... } block in src/styles/global.css');
+  const tokens = new Map<string, string>();
+  const tokenRe = /(--color-[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
+  for (const m of themeMatch[1].matchAll(tokenRe)) {
+    tokens.set(m[1], m[2].toUpperCase());
+  }
+  return tokens;
+}
+
+function relativeLuminance(hex: string): number {
+  const normalized = hex.replace(/^#/, '');
+  assert.equal(normalized.length, 6, `expected 6-digit hex color, got ${hex}`);
+  const channels = [0, 2, 4].map((offset) => {
+    const srgb = parseInt(normalized.slice(offset, offset + 2), 16) / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe('WCAG 2.2 SC 1.4.11 non-text contrast tokens', () => {
+  const cssPath = path.join(REPO_ROOT, 'src', 'styles', 'global.css');
+  const cssText = fs.readFileSync(cssPath, 'utf8');
+  const tokens = parseThemeHexTokens(cssText);
+
+  function requireToken(name: string): string {
+    const val = tokens.get(name);
+    assert.ok(val, `missing @theme token ${name} in src/styles/global.css`);
+    return val;
+  }
+
+  it('meets >= 3.0:1 contrast for interactive border and accent tokens on light surfaces', () => {
+    const foregrounds = [
+      '--color-control-border',
+      '--color-caution-border',
+      '--color-accent',
+    ] as const;
+    const lightSurfaces = [
+      '--color-paper',
+      '--color-stone',
+      '--color-stone-low',
+      '--color-highlight-row',
+    ] as const;
+
+    for (const fg of foregrounds) {
+      const fgHex = requireToken(fg);
+      for (const bg of lightSurfaces) {
+        const bgHex = requireToken(bg);
+        const ratio = contrastRatio(fgHex, bgHex);
+        assert.ok(
+          ratio >= 3.0,
+          `${fg} (${fgHex}) on ${bg} (${bgHex}) measured ${ratio.toFixed(2)}:1, expected >= 3.00:1`
+        );
+      }
+    }
+
+    // Caution border on caution tint background and control border on dark carbon
+    const cautionOnBg = contrastRatio(
+      requireToken('--color-caution-border'),
+      requireToken('--color-caution-bg')
+    );
+    assert.ok(
+      cautionOnBg >= 3.0,
+      `--color-caution-border on --color-caution-bg measured ${cautionOnBg.toFixed(2)}:1, expected >= 3.00:1`
+    );
+
+    const controlOnCarbon = contrastRatio(
+      requireToken('--color-control-border'),
+      requireToken('--color-carbon')
+    );
+    assert.ok(
+      controlOnCarbon >= 3.0,
+      `--color-control-border on --color-carbon measured ${controlOnCarbon.toFixed(2)}:1, expected >= 3.00:1`
+    );
+  });
+
+  it('meets >= 3.0:1 contrast for --color-signal focus ring on dark surfaces', () => {
+    const signalHex = requireToken('--color-signal');
+    const darkSurfaces = [
+      '--color-carbon',
+      '--color-carbon-hover',
+      '--color-carbon-soft',
+    ] as const;
+
+    for (const bg of darkSurfaces) {
+      const bgHex = requireToken(bg);
+      const ratio = contrastRatio(signalHex, bgHex);
+      assert.ok(
+        ratio >= 3.0,
+        `--color-signal (${signalHex}) on ${bg} (${bgHex}) measured ${ratio.toFixed(2)}:1, expected >= 3.00:1`
+      );
     }
   });
 });
