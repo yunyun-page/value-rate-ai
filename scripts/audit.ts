@@ -9,16 +9,11 @@
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { z } from 'zod';
 import {
   ModelsDatasetSchema,
-  NativePricingUnitSchema,
-  OveragePolicySchema,
-  PlanDocExtractionSchema,
   PlansDatasetSchema,
   isFirstPartyUrl,
   type Model,
-  type NativePricingUnit,
   type OveragePolicy,
   type Plan,
 } from '../shared/schema';
@@ -27,11 +22,32 @@ import {
   PLAN_AUDIT_REGISTRY,
   normalizeProviderKey,
 } from '../shared/audit-registry';
-import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
+import {
+  ModelDocExtractionBatchSchema,
+  PRICING_CONFLICT_FIELDS,
+  PlanDocExtractionBatchSchema,
+  buildModelExtractionPrompt,
+  buildPlanExtractionPrompt,
+  collectModelExpectedValues,
+  collectPlanExpectedValues,
+  isBoolEqual,
+  isIntEqual,
+  isNativePricingEqual,
+  isPriceEqual,
+  isTextEqual,
+  normalizePositiveInt,
+  parseOveragePolicy,
+  resolveFieldAcrossUrls,
+  resolveUpdatedUnitNote,
+  verifyExtractedQuote,
+  type VerifiedNativePricing,
+} from '../shared/doc-extraction';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
-import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
+import { isModelOwnedByUrl } from '../shared/ownership';
 import { expectedNativeUnitForModality } from '../shared/pricing';
 import { buildFirstPartyDocProvenance } from '../shared/provenance';
+import { firstPartyHostPolicy, safeFetch } from '../shared/safe-fetch';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
 import { GeminiClient } from './gemini-client';
 
@@ -58,6 +74,7 @@ export interface PlanAuditResult {
   foundIn: string[];
   mismatches: { field: string; ours: unknown; doc: unknown }[];
   conflicts: AuditFieldConflict[];
+  notes?: string[];
   verdict: 'ok' | 'mismatch' | 'conflict' | 'not-found';
 }
 
@@ -129,39 +146,6 @@ export function normalizeModelName(raw: string, providerHint?: string): string {
     .trim();
 }
 
-const DocExtractionSchema = z.preprocess(
-  (val) => (Array.isArray(val) ? { results: val } : val),
-  z.object({
-    results: z.array(
-      z
-        .object({
-          modelId: z.string(),
-          inputPer1M: z.number().min(0).nullable(),
-          outputPer1M: z.number().min(0).nullable(),
-          cachedInputPer1M: z.number().min(0).nullable(),
-          contextWindow: z.number().int().positive().nullable().optional().default(null),
-          maxOutputTokens: z.number().int().positive().nullable().optional().default(null),
-          nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
-          nativePricingRateUsd: z.number().min(0).nullable().optional(),
-          nativePricingTierQualifier: z.string().nullable().optional(),
-          evidenceQuote: z.string().nullable(),
-        })
-        .passthrough()
-    ),
-  })
-);
-
-const PlanAuditExtractionSchema = z.preprocess(
-  (val) => (Array.isArray(val) ? { results: val } : val),
-  z.object({
-    results: z.array(
-      PlanDocExtractionSchema.extend({
-        planId: z.string(),
-      }).passthrough()
-    ),
-  })
-);
-
 export interface VerifiedDocPricing {
   url: string;
   inputPer1M: number | null;
@@ -169,11 +153,7 @@ export interface VerifiedDocPricing {
   cachedInputPer1M: number | null;
   contextWindow: number | null;
   maxOutputTokens: number | null;
-  nativePricing?: {
-    unit: NativePricingUnit;
-    rateUsd: number;
-    tierQualifier: string | null;
-  } | null;
+  nativePricing?: VerifiedNativePricing | null;
 }
 
 export interface VerifiedPlanDoc {
@@ -182,10 +162,12 @@ export interface VerifiedPlanDoc {
   annualMonthlyPriceUsd: number | null;
   quotaSummary: string | null;
   overagePolicy: OveragePolicy | null;
+  monthlyCreditAllowanceUsd: number | null;
+  overageCreditMultiplier: number | null;
   isDeprecatedOrRetired: boolean;
 }
 
-async function fetchDocumentText(
+async function fetchDocumentTextUncached(
   url: string,
   fetchFn: FetchFn,
   timeoutMs: number
@@ -194,9 +176,11 @@ async function fetchDocumentText(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let html: string;
   try {
-    const res = await fetchFn(url, {
+    const res = await safeFetch(url, {
+      fetchFn,
       signal: controller.signal,
       headers: { 'User-Agent': 'ValueRateAI-Audit/1.0' },
+      hostPolicy: firstPartyHostPolicy,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     html = await readBoundedResponseText(res, undefined, controller.signal);
@@ -206,33 +190,23 @@ async function fetchDocumentText(
   return normalizeHtmlToText(html, 60000);
 }
 
-function resolveFieldAcrossUrls<T>(
-  entries: { url: string; value: T | null }[],
-  isEqual: (a: T, b: T) => boolean
-):
-  | { status: 'absent' }
-  | { status: 'agreed'; value: T }
-  | { status: 'conflict'; values: { url: string; value: T }[] } {
-  const present = entries.filter((e): e is { url: string; value: T } => e.value !== null);
-  if (present.length === 0) return { status: 'absent' };
-  const first = present[0].value;
-  for (let i = 1; i < present.length; i++) {
-    if (!isEqual(first, present[i].value)) {
-      return { status: 'conflict', values: present };
-    }
+async function fetchDocumentText(
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  docTextCache?: Map<string, Promise<string>>
+): Promise<string> {
+  if (!docTextCache) {
+    return fetchDocumentTextUncached(url, fetchFn, timeoutMs);
   }
-  return { status: 'agreed', value: first };
-}
-
-const isPriceEqual = (a: number, b: number): boolean => Math.abs(a - b) <= 0.001;
-const isIntEqual = (a: number, b: number): boolean => a === b;
-const isTextEqual = (a: string, b: string): boolean => a.trim() === b.trim();
-const isBoolEqual = (a: boolean, b: boolean): boolean => a === b;
-
-function parseOveragePolicy(raw: string | null): OveragePolicy | null {
-  if (!raw) return null;
-  const parsed = OveragePolicySchema.safeParse(raw.trim());
-  return parsed.success ? parsed.data : null;
+  const cached = docTextCache.get(url);
+  if (cached) {
+    return cached;
+  }
+  const inFlight = fetchDocumentTextUncached(url, fetchFn, timeoutMs);
+  inFlight.catch(() => {});
+  docTextCache.set(url, inFlight);
+  return inFlight;
 }
 
 /**
@@ -245,7 +219,8 @@ export async function runDocAudit(
   timeoutMs: number,
   offline: boolean,
   geminiClient?: GeminiClient,
-  concurrency = DEFAULT_HTTP_CONCURRENCY
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  docTextCache?: Map<string, Promise<string>>
 ): Promise<{
   docCoverage: DocCoverageEntry[];
   verifiedByModel: Map<string, VerifiedDocPricing[]>;
@@ -281,7 +256,7 @@ export async function runDocAudit(
   const taskResults = await mapWithConcurrency<
     { providerKey: string; url: string; scopedModels: Model[] },
     DocAuditTaskResult
-  >(tasks, DEFAULT_HTTP_CONCURRENCY, async ({ providerKey, url, scopedModels }) => {
+  >(tasks, concurrency, async ({ providerKey, url, scopedModels }) => {
     const empty: DocCoverageEntry['checked'] = [];
     if (offline) {
       return {
@@ -304,7 +279,7 @@ export async function runDocAudit(
 
     let text = '';
     try {
-      text = await fetchDocumentText(url, fetchFn, timeoutMs);
+      text = await fetchDocumentText(url, fetchFn, timeoutMs, docTextCache);
     } catch (err) {
       return {
         entry: {
@@ -319,28 +294,13 @@ export async function runDocAudit(
     }
 
     try {
-      const list = scopedModels
-        .map((m) => {
-          if (m.modality !== 'text') {
-            const np = m.officialPricing.nativePricing;
-            const oursNative = np && np.rateUsd !== null ? `${np.rateUsd} ${np.unit}` : 'null';
-            return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} modality=${m.modality} expectedUnit=${expectedNativeUnitForModality(m.modality)} oursNative=${oursNative}`;
-          }
-          return `- modelId=${m.id} apiModelId=${m.apiModelId} name=${m.name} ours=${m.officialPricing.inputPer1M}/${m.officialPricing.cachedInputPer1M}/${m.officialPricing.outputPer1M} per 1M tokens contextWindow=${m.contextWindow} maxOutputTokens=${m.maxOutputTokens}`;
-        })
-        .join('\n');
-      const prompt = [
-        'You extract per-1M-token USD pricing and token limits (for text models) or native unit pricing (for audio/image/video models) from an official provider pricing/specification document.',
-        'Return ONLY JSON: {"results":[{"modelId":"...","inputPer1M":number|null,"outputPer1M":number|null,"cachedInputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"nativePricingUnit":"per_audio_minute"|"per_image"|"per_video_second"|null,"nativePricingRateUsd":number|null,"nativePricingTierQualifier":string|null,"evidenceQuote":string|null}]}',
-        'Use null for any price or token limit not explicitly stated for that model. Never guess or convert units into token prices.',
-        'contextWindow and maxOutputTokens must be positive integers (exact token count, e.g. 128000 for 128K) or null.',
-        'evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
-        `Document URL: ${url}`,
-        'Models to check:',
-        list,
-        text,
-      ].join('\n');
-      const parsed = await client.generateJson('mid', prompt, DocExtractionSchema);
+      const prompt = buildModelExtractionPrompt({
+        url,
+        models: scopedModels,
+        documentText: text,
+        includeCurrentValues: true,
+      });
+      const parsed = await client.generateJson('mid', prompt, ModelDocExtractionBatchSchema);
       if (!parsed.ok) {
         return {
           entry: { url, provider: providerKey, ok: false, error: parsed.error, checked: empty },
@@ -373,6 +333,9 @@ export async function runDocAudit(
         const doc = byModel.get(m.id);
         if (!doc) return { modelId: m.id, verdict: 'not-in-doc' as const, ours, doc: null };
 
+        const docContextWindow = normalizePositiveInt(doc.contextWindow);
+        const docMaxOutputTokens = normalizePositiveInt(doc.maxOutputTokens);
+
         if (isNonText) {
           const expectedUnit = expectedNativeUnitForModality(m.modality);
           const hasNative =
@@ -385,7 +348,8 @@ export async function runDocAudit(
             (!m.officialPricing.nativePricing ||
               m.officialPricing.nativePricing.rateUsd === null ||
               !isPriceEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
-          if (!hasNative || !verifyQuote(doc.evidenceQuote, changedNative ? [doc.nativePricingRateUsd!] : [])) {
+          const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
+          if (!hasNative || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
             return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           verified.push({
@@ -395,8 +359,8 @@ export async function runDocAudit(
               inputPer1M: null,
               outputPer1M: null,
               cachedInputPer1M: null,
-              contextWindow: doc.contextWindow,
-              maxOutputTokens: doc.maxOutputTokens,
+              contextWindow: docContextWindow,
+              maxOutputTokens: docMaxOutputTokens,
               nativePricing: {
                 unit: expectedUnit!,
                 rateUsd: doc.nativePricingRateUsd!,
@@ -416,35 +380,13 @@ export async function runDocAudit(
           doc.inputPer1M !== null ||
           doc.outputPer1M !== null ||
           doc.cachedInputPer1M !== null ||
-          doc.contextWindow !== null ||
-          doc.maxOutputTokens !== null;
+          docContextWindow !== null ||
+          docMaxOutputTokens !== null;
         const docStr = hasAnyValue
-          ? `${doc.inputPer1M}/${doc.cachedInputPer1M}/${doc.outputPer1M} ctx=${doc.contextWindow} out=${doc.maxOutputTokens}`
+          ? `${doc.inputPer1M}/${doc.cachedInputPer1M}/${doc.outputPer1M} ctx=${docContextWindow} out=${docMaxOutputTokens}`
           : null;
-        const expectedValues = [
-          doc.inputPer1M !== null &&
-          (m.officialPricing.inputPer1M === null ||
-            !isPriceEqual(m.officialPricing.inputPer1M, doc.inputPer1M))
-            ? doc.inputPer1M
-            : null,
-          doc.outputPer1M !== null &&
-          (m.officialPricing.outputPer1M === null ||
-            !isPriceEqual(m.officialPricing.outputPer1M, doc.outputPer1M))
-            ? doc.outputPer1M
-            : null,
-          doc.cachedInputPer1M !== null &&
-          (m.officialPricing.cachedInputPer1M === null ||
-            !isPriceEqual(m.officialPricing.cachedInputPer1M, doc.cachedInputPer1M))
-            ? doc.cachedInputPer1M
-            : null,
-          doc.contextWindow !== null && m.contextWindow !== doc.contextWindow
-            ? doc.contextWindow
-            : null,
-          doc.maxOutputTokens !== null && m.maxOutputTokens !== doc.maxOutputTokens
-            ? doc.maxOutputTokens
-            : null,
-        ];
-        if (!hasAnyValue || !verifyQuote(doc.evidenceQuote, expectedValues)) {
+        const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
+        if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }
         verified.push({
@@ -454,8 +396,8 @@ export async function runDocAudit(
             inputPer1M: doc.inputPer1M,
             outputPer1M: doc.outputPer1M,
             cachedInputPer1M: doc.cachedInputPer1M,
-            contextWindow: doc.contextWindow,
-            maxOutputTokens: doc.maxOutputTokens,
+            contextWindow: docContextWindow,
+            maxOutputTokens: docMaxOutputTokens,
           },
         });
         const mismatch =
@@ -468,8 +410,8 @@ export async function runDocAudit(
           (doc.cachedInputPer1M !== null &&
             (m.officialPricing.cachedInputPer1M === null ||
               !isPriceEqual(m.officialPricing.cachedInputPer1M, doc.cachedInputPer1M))) ||
-          (doc.contextWindow !== null && m.contextWindow !== doc.contextWindow) ||
-          (doc.maxOutputTokens !== null && m.maxOutputTokens !== doc.maxOutputTokens);
+          (docContextWindow !== null && m.contextWindow !== docContextWindow) ||
+          (docMaxOutputTokens !== null && m.maxOutputTokens !== docMaxOutputTokens);
         return {
           modelId: m.id,
           verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
@@ -521,7 +463,9 @@ export async function runPlanDocAudit(
   fetchFn: FetchFn,
   timeoutMs: number,
   offline: boolean,
-  geminiClient?: GeminiClient
+  geminiClient?: GeminiClient,
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  docTextCache?: Map<string, Promise<string>>
 ): Promise<{
   planDocCoverage: PlanDocCoverageEntry[];
   verifiedByPlan: Map<string, VerifiedPlanDoc[]>;
@@ -540,64 +484,78 @@ export async function runPlanDocAudit(
   const out: PlanDocCoverageEntry[] = [];
   const verifiedByPlan = new Map<string, VerifiedPlanDoc[]>();
 
+  const tasks: Array<{ vendorKey: string; url: string; scopedPlans: Plan[] }> = [];
   for (const [vendorKey, urls] of Object.entries(PLAN_AUDIT_REGISTRY)) {
     const scopedPlans = plansByVendor.get(vendorKey) ?? [];
     if (scopedPlans.length === 0) continue;
-
     for (const url of urls) {
-      const empty: PlanDocCoverageEntry['checked'] = [];
-      if (offline) {
-        out.push({ url, vendor: vendorKey, ok: false, error: 'offline mode', checked: empty });
-        continue;
-      }
-      if (!client) {
-        out.push({
+      tasks.push({ vendorKey, url, scopedPlans });
+    }
+  }
+
+  type PlanAuditTaskResult = {
+    entry: PlanDocCoverageEntry;
+    verified: Array<{ planId: string; doc: VerifiedPlanDoc }>;
+  };
+
+  const taskResults = await mapWithConcurrency<
+    { vendorKey: string; url: string; scopedPlans: Plan[] },
+    PlanAuditTaskResult
+  >(tasks, concurrency, async ({ vendorKey, url, scopedPlans }) => {
+    const empty: PlanDocCoverageEntry['checked'] = [];
+    if (offline) {
+      return {
+        entry: { url, vendor: vendorKey, ok: false, error: 'offline mode', checked: empty },
+        verified: [],
+      };
+    }
+    if (!client) {
+      return {
+        entry: {
           url,
           vendor: vendorKey,
           ok: false,
           error: 'LLM 미설정 — 플랜 문서 감사 생략 (GEMINI_API_KEY 필요)',
           checked: empty,
-        });
-        continue;
-      }
+        },
+        verified: [],
+      };
+    }
 
-      let text = '';
-      try {
-        text = await fetchDocumentText(url, fetchFn, timeoutMs);
-      } catch (err) {
-        out.push({
+    let text = '';
+    try {
+      text = await fetchDocumentText(url, fetchFn, timeoutMs, docTextCache);
+    } catch (err) {
+      return {
+        entry: {
           url,
           vendor: vendorKey,
           ok: false,
           error: err instanceof Error ? err.message : String(err),
           checked: empty,
-        });
-        continue;
-      }
+        },
+        verified: [],
+      };
+    }
 
       try {
-        const list = scopedPlans
-          .map((p) => {
-            return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
-          })
-          .join('\n');
-        const prompt = [
-          'You extract subscription plan pricing, quota summary, overage policy, and retirement status from an official vendor pricing page.',
-          'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-          'Return entries using ONLY the exact planId values listed below. Never assign paid prices to priceTier=free plans.',
-          'Use null for any field not explicitly stated for that plan. evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
-          `Vendor: ${vendorKey}`,
-          `Document URL: ${url}`,
-          'Plans to check:',
-          list,
-          text,
-        ].join('\n');
-        const parsed = await client.generateJson('mid', prompt, PlanAuditExtractionSchema);
+        const prompt = buildPlanExtractionPrompt({
+          url,
+          plans: scopedPlans,
+          documentText: text,
+          vendor: vendorKey,
+          includeUrlField: false,
+        });
+        const parsed = await client.generateJson('mid', prompt, PlanDocExtractionBatchSchema);
         if (!parsed.ok) {
-          out.push({ url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty });
-          continue;
+          return {
+            entry: { url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty },
+            verified: [],
+          };
         }
+        const verifyQuote = createEvidenceQuoteVerifier(text);
         const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
+        const verified: Array<{ planId: string; doc: VerifiedPlanDoc }> = [];
         const checked = scopedPlans.map((p) => {
           const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
           const doc = byPlan.get(p.id);
@@ -612,11 +570,14 @@ export async function runPlanDocAudit(
             doc.annualMonthlyPriceUsd !== null ||
             trimmedQuota !== null ||
             validOverage !== null ||
+            doc.monthlyCreditAllowanceUsd !== null ||
+            doc.overageCreditMultiplier !== null ||
             doc.isDeprecatedOrRetired;
           const docStr = hasAnyValue
             ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
             : null;
-          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+          const expectedValues = collectPlanExpectedValues(doc);
+          if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
             return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           const entry: VerifiedPlanDoc = {
@@ -625,20 +586,31 @@ export async function runPlanDocAudit(
             annualMonthlyPriceUsd: doc.annualMonthlyPriceUsd,
             quotaSummary: trimmedQuota,
             overagePolicy: validOverage,
+            monthlyCreditAllowanceUsd: doc.monthlyCreditAllowanceUsd,
+            overageCreditMultiplier: doc.overageCreditMultiplier,
             isDeprecatedOrRetired: doc.isDeprecatedOrRetired,
           };
-          const listForPlan = verifiedByPlan.get(p.id) ?? [];
-          listForPlan.push(entry);
-          verifiedByPlan.set(p.id, listForPlan);
-          const mismatch =
-            (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
-            (entry.annualMonthlyPriceUsd !== null &&
-              (p.annualMonthlyPriceUsd === null ||
-                !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
-            (entry.quotaSummary !== null &&
-              (p.quotaSummary === null || !isTextEqual(p.quotaSummary, entry.quotaSummary))) ||
-            (entry.overagePolicy !== null && p.overagePolicy !== entry.overagePolicy) ||
-            (entry.isDeprecatedOrRetired && p.status !== 'retired');
+          verified.push({ planId: p.id, doc: entry });
+          const structuredQuotaMismatch =
+             (entry.overagePolicy !== null &&
+               entry.overagePolicy !== 'unknown' &&
+               p.overagePolicy !== entry.overagePolicy) ||
+             (entry.monthlyCreditAllowanceUsd !== null &&
+               (p.monthlyCreditAllowanceUsd === null ||
+                 !isPriceEqual(p.monthlyCreditAllowanceUsd, entry.monthlyCreditAllowanceUsd))) ||
+             (entry.overageCreditMultiplier !== null &&
+               (p.overageCreditMultiplier === null ||
+                 !isPriceEqual(p.overageCreditMultiplier, entry.overageCreditMultiplier)));
+           const mismatch =
+             (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
+             (entry.annualMonthlyPriceUsd !== null &&
+               (p.annualMonthlyPriceUsd === null ||
+                 !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
+             structuredQuotaMismatch ||
+             (entry.quotaSummary !== null &&
+               (p.quotaSummary === null ||
+                 (structuredQuotaMismatch && !isTextEqual(p.quotaSummary, entry.quotaSummary)))) ||
+             (entry.isDeprecatedOrRetired && p.status !== 'retired');
           return {
             planId: p.id,
             verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
@@ -646,16 +618,27 @@ export async function runPlanDocAudit(
             doc: docStr,
           };
         });
-        out.push({ url, vendor: vendorKey, ok: true, checked });
+        return { entry: { url, vendor: vendorKey, ok: true, checked }, verified };
       } catch (err) {
-        out.push({
-          url,
-          vendor: vendorKey,
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-          checked: empty,
-        });
+        return {
+          entry: {
+            url,
+            vendor: vendorKey,
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+            checked: empty,
+          },
+          verified: [],
+        };
       }
+  });
+
+  for (const r of taskResults) {
+    out.push(r.entry);
+    for (const v of r.verified) {
+      const listForPlan = verifiedByPlan.get(v.planId) ?? [];
+      listForPlan.push(v.doc);
+      verifiedByPlan.set(v.planId, listForPlan);
     }
   }
 
@@ -682,7 +665,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
 }> {
   const fix = options.fix ?? false;
   const offline = options.offline ?? false;
-  const fetchFn: FetchFn = options.fetchFn ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 30000;
   const now = options.now ?? new Date();
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -704,25 +687,16 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   const results: ModelAuditResult[] = [];
   const planResults: PlanAuditResult[] = [];
 
-  const { docCoverage, verifiedByModel } = await runDocAudit(
-    models,
-    fetchFn,
-    timeoutMs,
-    offline,
-    options.geminiClient,
-    options.concurrency ?? DEFAULT_HTTP_CONCURRENCY
-  );
+  const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
+  const docTextCache = new Map<string, Promise<string>>();
+
+  const [{ docCoverage, verifiedByModel }, { planDocCoverage, verifiedByPlan }] = await Promise.all([
+    runDocAudit(models, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
+    runPlanDocAudit(plans, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
+  ]);
   for (const d of docCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
-
-  const { planDocCoverage, verifiedByPlan } = await runPlanDocAudit(
-    plans,
-    fetchFn,
-    timeoutMs,
-    offline,
-    options.geminiClient
-  );
   for (const d of planDocCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
@@ -753,12 +727,19 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     let verifiedPricingUrl: string | null = null;
 
     if (model.modality !== 'text') {
-      const nativeDoc = verifiedList.find((v) => v.nativePricing);
-      if (nativeDoc?.nativePricing) {
+      const nativeResolved = resolveFieldAcrossUrls(
+        verifiedList.map((v) => ({ url: v.url, value: v.nativePricing ?? null })),
+        isNativePricingEqual
+      );
+      if (nativeResolved.status === 'conflict') {
         hasVerifiedDocPrice = true;
-        verifiedPricingUrl = nativeDoc.url;
+        conflicts.push({ field: 'nativePricing', values: nativeResolved.values });
+      } else if (nativeResolved.status === 'agreed') {
+        hasVerifiedDocPrice = true;
+        const firstNativeEntry = verifiedList.find((v) => v.nativePricing);
+        verifiedPricingUrl = firstNativeEntry?.url ?? null;
         const curNp = p.nativePricing ?? null;
-        const docNp = nativeDoc.nativePricing;
+        const docNp = nativeResolved.value;
         if (
           !curNp ||
           curNp.unit !== docNp.unit ||
@@ -775,7 +756,10 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
               unit: docNp.unit,
               rateUsd: docNp.rateUsd,
               tierQualifier: docNp.tierQualifier ?? curNp?.tierQualifier ?? null,
-              sourceUrl: isFirstPartyUrl(nativeDoc.url) ? nativeDoc.url : (curNp?.sourceUrl ?? null),
+              sourceUrl:
+                verifiedPricingUrl && isFirstPartyUrl(verifiedPricingUrl)
+                  ? verifiedPricingUrl
+                  : (curNp?.sourceUrl ?? null),
             };
             modelChanged = true;
             pricingChanged = true;
@@ -837,14 +821,18 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       !offline &&
       hasVerifiedDocPrice &&
       verifiedPricingUrl &&
-      conflicts.filter((c) => c.field === 'inputPer1M' || c.field === 'outputPer1M' || c.field === 'cachedInputPer1M').length === 0 &&
+      conflicts.filter((c) => PRICING_CONFLICT_FIELDS.has(c.field)).length === 0 &&
       (modelChanged ||
         model.pricingProvenance.tier !== 'first-party-doc' ||
         model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl)
     ) {
       model.pricingProvenance = buildFirstPartyDocProvenance(verifiedPricingUrl, nowIso);
       model.lastVerifiedAt = nowIso;
-      p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+      p.unitNote = resolveUpdatedUnitNote(
+        model.modality,
+        p.unitNote,
+        '주간 공식 문서 감사 인용 검증 단가'
+      );
       modelChanged = true;
     }
 
@@ -853,7 +841,11 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
 
     if (fix && !offline) {
       if (pricingChanged) {
-        p.unitNote = '주간 공식 문서 감사 인용 검증 단가';
+        p.unitNote = resolveUpdatedUnitNote(
+          model.modality,
+          p.unitNote,
+          '주간 공식 문서 감사 인용 검증 단가'
+        );
       }
       if (modelChanged || verdict === 'ok') {
         model.lastVerifiedAt = nowIso;
@@ -922,8 +914,85 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           ours: plan.annualMonthlyPriceUsd,
           doc: docVal,
         });
-        if (fix && !offline) {
+        if (fix && !offline && !(plan.priceTier === 'free' && docVal !== 0)) {
           plan.annualMonthlyPriceUsd = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const planNotes: string[] = [];
+    let structuredQuotaChanged = false;
+
+    const overageResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({
+        url: v.url,
+        value: v.overagePolicy !== null && v.overagePolicy !== 'unknown' ? v.overagePolicy : null,
+      })),
+      isTextEqual
+    );
+    if (overageResolved.status === 'conflict') {
+      conflicts.push({ field: 'overagePolicy', values: overageResolved.values });
+    } else if (overageResolved.status === 'agreed') {
+      const docVal = overageResolved.value;
+      if (plan.overagePolicy !== docVal) {
+        mismatches.push({ field: 'overagePolicy', ours: plan.overagePolicy, doc: docVal });
+        structuredQuotaChanged = true;
+        if (fix && !offline) {
+          plan.overagePolicy = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const creditAllowanceResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.monthlyCreditAllowanceUsd })),
+      isPriceEqual
+    );
+    if (creditAllowanceResolved.status === 'conflict') {
+      conflicts.push({ field: 'monthlyCreditAllowanceUsd', values: creditAllowanceResolved.values });
+    } else if (creditAllowanceResolved.status === 'agreed') {
+      const docVal = creditAllowanceResolved.value;
+      if (
+        plan.monthlyCreditAllowanceUsd === null ||
+        !isPriceEqual(plan.monthlyCreditAllowanceUsd, docVal)
+      ) {
+        mismatches.push({
+          field: 'monthlyCreditAllowanceUsd',
+          ours: plan.monthlyCreditAllowanceUsd,
+          doc: docVal,
+        });
+        structuredQuotaChanged = true;
+        if (fix && !offline) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = 'credits';
+          }
+          plan.monthlyCreditAllowanceUsd = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const overageMultResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.overageCreditMultiplier })),
+      isPriceEqual
+    );
+    if (overageMultResolved.status === 'conflict') {
+      conflicts.push({ field: 'overageCreditMultiplier', values: overageMultResolved.values });
+    } else if (overageMultResolved.status === 'agreed') {
+      const docVal = overageMultResolved.value;
+      if (
+        plan.overageCreditMultiplier === null ||
+        !isPriceEqual(plan.overageCreditMultiplier, docVal)
+      ) {
+        mismatches.push({
+          field: 'overageCreditMultiplier',
+          ours: plan.overageCreditMultiplier,
+          doc: docVal,
+        });
+        structuredQuotaChanged = true;
+        if (fix && !offline) {
+          plan.overageCreditMultiplier = docVal;
           planChanged = true;
         }
       }
@@ -934,34 +1003,29 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       isTextEqual
     );
     if (quotaResolved.status === 'conflict') {
-      conflicts.push({ field: 'quotaSummary', values: quotaResolved.values });
+      if (plan.quotaSummary === null || structuredQuotaChanged) {
+        conflicts.push({ field: 'quotaSummary', values: quotaResolved.values });
+      } else {
+        planNotes.push(
+          `quotaSummary 문구 차이 보존 (구조화 한도 변경 없음): ${plan.id} — 다중 URL 문구 차이 무시`
+        );
+      }
     } else if (quotaResolved.status === 'agreed') {
       const docVal = quotaResolved.value;
       if (plan.quotaSummary === null || !isTextEqual(plan.quotaSummary, docVal)) {
-        mismatches.push({ field: 'quotaSummary', ours: plan.quotaSummary, doc: docVal });
-        if (fix && !offline) {
-          if (plan.quotaType === 'undisclosed') {
-            plan.quotaType = /credit/i.test(docVal) ? 'credits' : 'rolling-window';
+        if (plan.quotaSummary === null || structuredQuotaChanged) {
+          mismatches.push({ field: 'quotaSummary', ours: plan.quotaSummary, doc: docVal });
+          if (fix && !offline) {
+            if (plan.quotaType === 'undisclosed') {
+              plan.quotaType = /credit/i.test(docVal) ? 'credits' : 'rolling-window';
+            }
+            plan.quotaSummary = docVal;
+            planChanged = true;
           }
-          plan.quotaSummary = docVal;
-          planChanged = true;
-        }
-      }
-    }
-
-    const overageResolved = resolveFieldAcrossUrls(
-      verifiedList.map((v) => ({ url: v.url, value: v.overagePolicy })),
-      isTextEqual
-    );
-    if (overageResolved.status === 'conflict') {
-      conflicts.push({ field: 'overagePolicy', values: overageResolved.values });
-    } else if (overageResolved.status === 'agreed') {
-      const docVal = overageResolved.value;
-      if (plan.overagePolicy !== docVal) {
-        mismatches.push({ field: 'overagePolicy', ours: plan.overagePolicy, doc: docVal });
-        if (fix && !offline) {
-          plan.overagePolicy = docVal;
-          planChanged = true;
+        } else {
+          planNotes.push(
+            `quotaSummary 문구 차이 보존 (구조화 한도 변경 없음): ${plan.id} — 기존 유지, 문서="${docVal}"`
+          );
         }
       }
     }
@@ -1004,6 +1068,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       foundIn: verifiedList.map((v) => v.url),
       mismatches,
       conflicts,
+      ...(planNotes.length > 0 ? { notes: planNotes } : {}),
       verdict,
     });
   }

@@ -495,26 +495,11 @@ describe('island prop projections — field stripping & status filtering regress
       'highlights',
       'sourceUrls',
       'lastVerifiedAt',
-      'maxOutputTokens',
-      'contextWindow',
       'cautionReason',
       'isReasoning',
     ];
-    const forbiddenOptimizerPricingKeys = [
-      'unitNote',
-      'nativePricing',
-      'longContextThreshold',
-      'longContextInputPer1M',
-      'longContextCachedInputPer1M',
-      'longContextOutputPer1M',
-    ];
+    const forbiddenOptimizerPricingKeys = ['unitNote'];
     const forbiddenOptimizerPlanKeys = [
-      'annualMonthlyPriceUsd',
-      'monthlyCreditAllowanceUsd',
-      'overageCreditMultiplier',
-      'quotaType',
-      'quotaSummary',
-      'overagePolicy',
       'sourceUrls',
       'lastVerifiedAt',
       'cautionReason',

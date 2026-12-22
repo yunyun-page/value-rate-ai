@@ -34,3 +34,50 @@ export async function mapWithConcurrency<T, R>(
   await Promise.all(workers);
   return results;
 }
+
+export interface ConcurrencyLimiter {
+  run<T>(fn: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Creates a FIFO bounded-concurrency limiter (semaphore) allowing at most `limit`
+ * concurrent async operations across callers sharing the limiter instance.
+ */
+export function createConcurrencyLimiter(limit: number): ConcurrencyLimiter {
+  if (!Number.isFinite(limit) || limit < 1) {
+    throw new RangeError(`Concurrency limit must be a positive number, received: ${limit}`);
+  }
+  const cap = Math.floor(limit);
+  let active = 0;
+  const queue: Array<() => void> = [];
+
+  const acquire = (): Promise<void> => {
+    if (active < cap) {
+      active++;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      queue.push(() => {
+        active++;
+        resolve();
+      });
+    });
+  };
+
+  const release = (): void => {
+    active--;
+    const next = queue.shift();
+    if (next) next();
+  };
+
+  return {
+    async run<T>(fn: () => Promise<T>): Promise<T> {
+      await acquire();
+      try {
+        return await fn();
+      } finally {
+        release();
+      }
+    },
+  };
+}

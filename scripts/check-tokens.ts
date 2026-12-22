@@ -10,7 +10,8 @@ export interface TokenViolation {
     | 'raw-css-color'
     | 'dead-css-primitive'
     | 'inline-scrollbar-hack'
-    | 'inline-overlay-shadow';
+    | 'inline-overlay-shadow'
+    | 'hairline-form-control';
   file: string;
   line: number;
   match: string;
@@ -41,6 +42,94 @@ function lineNumberAt(text: string, index: number): number {
     if (text.charCodeAt(i) === 10) line += 1;
   }
   return line;
+}
+
+/**
+ * Scans JSX / Astro markup for `<input ...>` and `<select ...>` opening tags,
+ * tracking `{...}` expression depth and quoted strings so multi-line attributes
+ * and arrow functions (`=>`) inside handlers do not prematurely terminate a tag.
+ */
+function findHairlineFormControls(
+  content: string
+): Array<{ tag: 'input' | 'select'; index: number; match: string }> {
+  const results: Array<{ tag: 'input' | 'select'; index: number; match: string }> = [];
+  const tagStartRe = /<(input|select)(?=[\s/>])/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagStartRe.exec(content)) !== null) {
+    const tag = match[1] as 'input' | 'select';
+    const startIdx = match.index;
+    let i = startIdx + match[0].length;
+    let braceDepth = 0;
+    let quote: '"' | "'" | '`' | null = null;
+
+    while (i < content.length) {
+      const ch = content[i];
+      const next = content[i + 1];
+
+      if (quote) {
+        if (ch === '\\') {
+          i += 2;
+          continue;
+        }
+        if (ch === quote) {
+          quote = null;
+        }
+        i += 1;
+        continue;
+      }
+
+      // Skip line / block comments inside JSX expression blocks
+      if (braceDepth > 0 && ch === '/' && next === '/') {
+        i += 2;
+        while (i < content.length && content[i] !== '\n') i += 1;
+        continue;
+      }
+      if (braceDepth > 0 && ch === '/' && next === '*') {
+        i += 2;
+        while (i + 1 < content.length && !(content[i] === '*' && content[i + 1] === '/')) {
+          i += 1;
+        }
+        i += 2;
+        continue;
+      }
+
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        i += 1;
+        continue;
+      }
+
+      if (ch === '{') {
+        braceDepth += 1;
+        i += 1;
+        continue;
+      }
+
+      if (ch === '}' && braceDepth > 0) {
+        braceDepth -= 1;
+        i += 1;
+        continue;
+      }
+
+      if (braceDepth === 0 && ch === '>') {
+        const tagSlice = content.slice(startIdx, i + 1);
+        const hairlineMatch = /\bborder-hairline\b/.exec(tagSlice);
+        if (hairlineMatch) {
+          results.push({
+            tag,
+            index: startIdx + hairlineMatch.index,
+            match: `<${tag} ... border-hairline>`,
+          });
+        }
+        break;
+      }
+
+      i += 1;
+    }
+  }
+
+  return results;
 }
 
 function stripCssComments(css: string): string {
@@ -142,6 +231,17 @@ export function auditDesignTokens(rootDir: string): TokenAuditResult {
           line: lineNumberAt(content, m.index ?? 0),
           match: m[0],
           message: 'Use the Tailwind shadow-overlay utility instead of inline box-shadow styles.',
+        });
+      }
+
+      // 8. Form controls (<input>, <select>) using low-contrast border-hairline instead of .vr-input / .vr-select
+      for (const hit of findHairlineFormControls(content)) {
+        violations.push({
+          rule: 'hairline-form-control',
+          file: relPath,
+          line: lineNumberAt(content, hit.index),
+          match: hit.match,
+          message: `Use the shared .vr-${hit.tag} primitive (border-control-border) instead of border-hairline on <${hit.tag}> controls.`,
         });
       }
     }

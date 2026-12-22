@@ -6,9 +6,7 @@ import type {
   PricingProvenance,
   TaskPreset,
 } from '../../shared/schema';
-import type { OptimizerModel, OptimizerPlan } from '../../shared/optimizer';
-
-export type { OptimizerModel, OptimizerPlan };
+import type { OptimizerModelInput, OptimizerPlanInput } from '../../shared/optimizer';
 
 export type ProjectedTaskPreset = Pick<
   TaskPreset,
@@ -78,6 +76,9 @@ export type BreakevenPlan = Pick<
   | 'overagePolicy'
   | 'status'
 >;
+
+export type OptimizerModel = OptimizerModelInput;
+export type OptimizerPlan = OptimizerPlanInput;
 
 export type CompareModel = Pick<
   Model,
@@ -256,6 +257,8 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
       modality: m.modality,
       status: m.status,
       performanceTier: m.performanceTier,
+      contextWindow: m.contextWindow,
+      maxOutputTokens: m.maxOutputTokens,
       benchmarks: {
         general: m.benchmarks.general,
         coding: m.benchmarks.coding,
@@ -265,7 +268,12 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
         inputPer1M: m.officialPricing.inputPer1M,
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
         outputPer1M: m.officialPricing.outputPer1M,
+        longContextThreshold: m.officialPricing.longContextThreshold,
+        longContextInputPer1M: m.officialPricing.longContextInputPer1M,
+        longContextCachedInputPer1M: m.officialPricing.longContextCachedInputPer1M,
+        longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
         batchDiscountPercent: m.officialPricing.batchDiscountPercent,
+        ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       },
     }));
 }
@@ -278,8 +286,14 @@ export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
       vendor: p.vendor,
       name: p.name,
       monthlyPriceUsd: p.monthlyPriceUsd,
-      status: p.status,
+      annualMonthlyPriceUsd: p.annualMonthlyPriceUsd,
       includedModelIds: p.includedModelIds,
+      monthlyCreditAllowanceUsd: p.monthlyCreditAllowanceUsd,
+      overageCreditMultiplier: p.overageCreditMultiplier,
+      quotaType: p.quotaType,
+      quotaSummary: p.quotaSummary,
+      overagePolicy: p.overagePolicy,
+      status: p.status,
     }));
 }
 
