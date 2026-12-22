@@ -39,6 +39,7 @@ import {
   breakevenForPlan,
   estimateModelApi,
   resolvePlanBaseMonthlyPrice,
+  summarizePlanBreakeven,
 } from '../shared/calculator.ts';
 import {
   formatNativePricing,
@@ -539,12 +540,16 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(isRecordStale('2026-12-13T12:00:00Z', '2026-12-20T12:00:00Z'), false);
   });
 
-  it('computes a unified freshness summary across plans and models', () => {
-    const refNow = '2026-12-20T12:00:00Z';
+  it('computes a unified freshness summary across plans and models using pricingProvenance.verifiedAt for models', () => {
+    const refNow = '2026-12-21T12:00:00Z';
     const summary = getFreshnessSummary(plans, models, refNow);
     const maxTimestamp = [...plans, ...models].map((r) => r.lastVerifiedAt).sort().at(-1);
-    const expectedStaleModels = models.filter((m) => isRecordStale(m.lastVerifiedAt, refNow)).length;
-    const expectedStalePlans = plans.filter((p) => isRecordStale(p.lastVerifiedAt, refNow)).length;
+    const expectedStaleModels = models.filter(
+      (m) => m.status !== 'retired' && isRecordStale(m.pricingProvenance.verifiedAt, refNow)
+    ).length;
+    const expectedStalePlans = plans.filter(
+      (p) => p.status !== 'retired' && isRecordStale(p.lastVerifiedAt, refNow)
+    ).length;
     assert.equal(summary.latestVerifiedAt, maxTimestamp);
     assert.equal(summary.cautionModelCount, models.filter((m) => m.status === 'caution').length);
     assert.equal(summary.cautionPlanCount, plans.filter((p) => p.status === 'caution').length);
@@ -552,6 +557,15 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(summary.staleModelCount, expectedStaleModels);
     assert.equal(summary.stalePlanCount, expectedStalePlans);
     assert.equal(summary.staleCount, expectedStaleModels + expectedStalePlans);
+
+    // Cohere seed models with 11-day-old pricingProvenance.verifiedAt must be counted as stale
+    const cohereModels = models.filter((m) =>
+      ['cohere-transcribe-2.0', 'cohere-transcribe-nano'].includes(m.id)
+    );
+    assert.equal(cohereModels.length, 2);
+    const cohereSummary = getFreshnessSummary([], cohereModels, refNow);
+    assert.equal(cohereSummary.staleModelCount, 2);
+    assert.equal(cohereSummary.staleCount, 2);
 
     const futureSummary = getFreshnessSummary(plans, models, '2027-01-15T00:00:00Z');
     assert.equal(futureSummary.staleModelCount, models.length);
@@ -561,7 +575,7 @@ describe('formatUsdRate precision & UI formatting', () => {
 
 describe('pricing provenance schema & classification', () => {
   it('requires explicit pricingProvenance on every model and enforces tier invariants', () => {
-    assert.equal(models.length, 51);
+    assert.equal(models.length, 54);
     const counts = summarizePricingProvenance(models);
     assert.equal(counts.total, models.length);
     assert.equal(
@@ -664,11 +678,11 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
   const summarize = presets.find((p: { id: string }) => p.id === 'summarize')!;
   const chat = presets.find((p: { id: string }) => p.id === 'chat')!;
 
-  it('applies batch discounts for all 23 batch-discounted models and updates openai-gpt-6-astra by $290.00/mo on heavy summarize', () => {
+  it('applies batch discounts for all 29 batch-discounted models and updates openai-gpt-6-astra by $290.00/mo on heavy summarize', () => {
     const batchModels = models.filter(
       (m) => m.officialPricing.batchDiscountPercent !== null && m.officialPricing.batchDiscountPercent > 0
     );
-    assert.equal(batchModels.length, 23);
+    assert.equal(batchModels.length, 29);
 
     for (const m of batchModels) {
       const std = costPerTaskFromPreset(m, summarize, { executionMode: 'standard' });
@@ -769,6 +783,29 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
     assert.ok(Math.abs(cmpClaudeMax.overageCostUsd - 243.2) < 0.01);
     assert.ok(Math.abs(cmpClaudeMax.effectiveMonthlyPlanUsd - 343.2) < 0.01);
     assert.equal(cmpClaudeMax.subscriptionCheaper, false);
+
+    // summarizePlanBreakeven must match breakevenForPlan across all active credit-capped plans
+    const creditCappedPlans = plans.filter(
+      (p) => p.status === 'active' && p.monthlyCreditAllowanceUsd !== null
+    );
+    assert.ok(creditCappedPlans.length >= 5);
+    const modelMap = new Map(models.map((m) => [m.id, m]));
+    for (const monthlyRuns of [3000, 10000]) {
+      for (const plan of creditCappedPlans) {
+        const input = { preset: coding, monthlyRuns };
+        const summary = summarizePlanBreakeven(models, plan, input);
+        const includedPriced = summary.includedRows.filter((r) => r.monthlyApiUsd !== null);
+        const expectedSub = includedPriced.filter(
+          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).subscriptionCheaper
+        ).length;
+        const expectedCap = includedPriced.filter(
+          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).capExhausted
+        ).length;
+        assert.equal(summary.subCheaperCount, expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.apiCheaperCount, includedPriced.length - expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.capExhaustedCount, expectedCap, `${plan.id}@${monthlyRuns}`);
+      }
+    }
   });
 
   it('switches to long-context rates when disclosed and flags undisclosed surcharges without guessing', () => {

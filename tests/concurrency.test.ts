@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
   BriefingsDatasetSchema,
@@ -10,8 +11,13 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema.ts';
-import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from '../scripts/concurrency.ts';
-import { runDocAudit } from '../scripts/audit.ts';
+import { MODEL_AUDIT_REGISTRY, PLAN_AUDIT_REGISTRY } from '../shared/audit-registry.ts';
+import {
+  DEFAULT_HTTP_CONCURRENCY,
+  createConcurrencyLimiter,
+  mapWithConcurrency,
+} from '../scripts/concurrency.ts';
+import { runAudit, runDocAudit, runPlanDocAudit } from '../scripts/audit.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 import { runSync, type FetchFn } from '../scripts/sync.ts';
 
@@ -55,6 +61,35 @@ describe('mapWithConcurrency', () => {
     await assert.rejects(() => mapWithConcurrency([1, 2], -2, async (x) => x), RangeError);
     await assert.rejects(() => mapWithConcurrency([1, 2], Number.NaN, async (x) => x), RangeError);
     assert.deepEqual(await mapWithConcurrency([], 4, async (x) => x), []);
+  });
+});
+
+describe('createConcurrencyLimiter', () => {
+  it('caps concurrent tasks across callers and releases slots on rejection', async () => {
+    assert.throws(() => createConcurrencyLimiter(0), RangeError);
+    assert.throws(() => createConcurrencyLimiter(Number.NaN), RangeError);
+
+    const limiter = createConcurrencyLimiter(2);
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const tasks = [0, 1, 2, 3, 4].map((id) =>
+      limiter
+        .run(async () => {
+          inFlight++;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await delay(25);
+          inFlight--;
+          if (id === 1) throw new Error('boom');
+          return id;
+        })
+        .catch(() => -1)
+    );
+
+    const results = await Promise.all(tasks);
+    assert.deepEqual(results, [0, -1, 2, 3, 4]);
+    assert.equal(inFlight, 0);
+    assert.equal(maxInFlight, 2);
   });
 });
 
@@ -118,9 +153,10 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
 
   it('preserves deterministic docCoverage and verifiedByModel order even when earlier URLs resolve slower', async () => {
     const target = clone(baseModels.find((m) => m.id === 'qwen3.8-flash')!) as Model;
+    const qwenUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
     const delaysByUrl: Record<string, number> = {
       'https://ai.google.dev/gemini-api/docs/pricing': 60,
-      'https://qwen.ai': 10,
+      [qwenUrl]: 10,
       'https://platform.openai.com/docs/pricing': 5,
     };
 
@@ -139,7 +175,7 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
       invokeFn: async (_model, prompt) => {
         if (
           prompt.includes('Document URL: https://ai.google.dev/gemini-api/docs/pricing') ||
-          prompt.includes('Document URL: https://qwen.ai')
+          prompt.includes(`Document URL: ${qwenUrl}`)
         ) {
           return JSON.stringify({
             results: [
@@ -159,12 +195,290 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
 
     const { docCoverage, verifiedByModel } = await runDocAudit([target], mockFetch, 5000, false, mockGemini, 6);
     assert.ok(docCoverage.length >= 1);
-    assert.equal(docCoverage[0].url, 'https://qwen.ai');
+    assert.equal(docCoverage[0].url, qwenUrl);
     const verified = verifiedByModel.get('qwen3.8-flash') ?? [];
     assert.deepEqual(
       verified.map((v) => v.url),
-      ['https://qwen.ai']
+      [qwenUrl]
     );
+  });
+
+  it('enforces caller-provided concurrency limits in runDocAudit (concurrency=2)', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const mockFetch: FetchFn = async (url) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await delay(30);
+      inFlight--;
+      return new Response(`<html><body>pricing for ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => {
+        await delay(10);
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { docCoverage } = await runDocAudit(
+      baseModels.map((m) => clone(m) as Model),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      2
+    );
+
+    assert.equal(docCoverage.length, Object.values(MODEL_AUDIT_REGISTRY).flat().length);
+    assert.ok(maxInFlight > 1, `Expected concurrent execution, got maxInFlight=${maxInFlight}`);
+    assert.ok(maxInFlight <= 2, `Expected maxInFlight <= 2 when concurrency=2, got ${maxInFlight}`);
+  });
+});
+
+describe('runPlanDocAudit bounded concurrency and determinism', () => {
+  it('executes plan URLs concurrently with speedup and enforces custom concurrency limits', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const mockFetch: FetchFn = async (url) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await delay(80);
+      inFlight--;
+      return new Response(`<html><body>plan pricing for ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => {
+        await delay(80);
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const t0 = performance.now();
+    const { planDocCoverage } = await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      DEFAULT_HTTP_CONCURRENCY
+    );
+    const elapsedMs = performance.now() - t0;
+
+    const expectedPlanUrls = Object.values(PLAN_AUDIT_REGISTRY).flat();
+    const serialBaselineMs = expectedPlanUrls.length * 160;
+    assert.equal(planDocCoverage.length, expectedPlanUrls.length);
+    assert.ok(maxInFlight > 1, `Expected concurrent plan fetches, got maxInFlight=${maxInFlight}`);
+    assert.ok(
+      maxInFlight <= DEFAULT_HTTP_CONCURRENCY,
+      `Expected maxInFlight <= ${DEFAULT_HTTP_CONCURRENCY}, got ${maxInFlight}`
+    );
+    assert.ok(
+      serialBaselineMs / elapsedMs >= 2.5,
+      `Expected >=2.5x speedup over serial baseline (${serialBaselineMs}ms), got ${(serialBaselineMs / elapsedMs).toFixed(2)}x (elapsed=${elapsedMs.toFixed(1)}ms)`
+    );
+
+    // Verify custom concurrency=2 cap
+    let cappedInFlight = 0;
+    let maxCappedInFlight = 0;
+    const cappedFetch: FetchFn = async (url) => {
+      cappedInFlight++;
+      maxCappedInFlight = Math.max(maxCappedInFlight, cappedInFlight);
+      await delay(30);
+      cappedInFlight--;
+      return new Response(`<html><body>plan pricing for ${url}</body></html>`, { status: 200 });
+    };
+    const fastGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => JSON.stringify({ results: [] }),
+    });
+
+    await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      cappedFetch,
+      5000,
+      false,
+      fastGemini,
+      2
+    );
+    assert.ok(maxCappedInFlight > 1, `Expected concurrent execution at cap 2, got ${maxCappedInFlight}`);
+    assert.ok(maxCappedInFlight <= 2, `Expected maxInFlight <= 2, got ${maxCappedInFlight}`);
+  });
+
+  it('preserves deterministic planDocCoverage and verifiedByPlan order when earlier URLs resolve slower', async () => {
+    const delaysByUrl: Record<string, number> = {
+      'https://chatgpt.com/pricing': 80,
+      'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers': 5,
+      'https://www.anthropic.com/pricing': 30,
+      'https://github.com/features/copilot/plans': 15,
+      'https://grok.com/pricing': 10,
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      await delay(delaysByUrl[url] ?? 10);
+      if (url === 'https://chatgpt.com/pricing') {
+        return new Response('<html><body>ChatGPT Pro 100 costs $100 per month</body></html>', { status: 200 });
+      }
+      if (url === 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers') {
+        return new Response('<html><body>ChatGPT Pro 100 tier is $100 monthly</body></html>', { status: 200 });
+      }
+      return new Response(`<html><body>plan doc ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('Document URL: https://chatgpt.com/pricing')) {
+          return JSON.stringify({
+            results: [
+              {
+                planId: 'chatgpt-pro-100',
+                monthlyPriceUsd: 100,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Pro 100 costs $100 per month',
+              },
+            ],
+          });
+        }
+        if (
+          prompt.includes(
+            'Document URL: https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers'
+          )
+        ) {
+          return JSON.stringify({
+            results: [
+              {
+                planId: 'chatgpt-pro-100',
+                monthlyPriceUsd: 100,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Pro 100 tier is $100 monthly',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { planDocCoverage, verifiedByPlan } = await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      DEFAULT_HTTP_CONCURRENCY
+    );
+
+    assert.deepEqual(
+      planDocCoverage.map((d) => d.url),
+      Object.values(PLAN_AUDIT_REGISTRY).flat()
+    );
+    const verified = verifiedByPlan.get('chatgpt-pro-100') ?? [];
+    assert.deepEqual(
+      verified.map((v) => v.url),
+      [
+        'https://chatgpt.com/pricing',
+        'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers',
+      ]
+    );
+  });
+});
+
+describe('runAudit stage overlap and shared URL fetch caching', () => {
+  it('overlaps model and plan audits, fetches 19 unique URLs once, speeds up wall time, and preserves report.sources order', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-overlap-'));
+    try {
+      const modelUrls = Object.values(MODEL_AUDIT_REGISTRY).flat();
+      const planUrls = Object.values(PLAN_AUDIT_REGISTRY).flat();
+      const modelUrlSet = new Set(modelUrls);
+      const planUrlSet = new Set(planUrls);
+      const modelOnlyCount = modelUrls.filter((u) => !planUrlSet.has(u)).length;
+
+      const fetchCounts = new Map<string, number>();
+      let totalFetches = 0;
+      let modelOnlyCompleted = 0;
+      let planStartedBeforeModelStageFinished = false;
+
+      const mockFetch: FetchFn = async (url) => {
+        totalFetches++;
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+        if (planUrlSet.has(url) && !modelUrlSet.has(url) && modelOnlyCompleted < modelOnlyCount) {
+          planStartedBeforeModelStageFinished = true;
+        }
+        await delay(60);
+        if (modelUrlSet.has(url) && !planUrlSet.has(url)) {
+          modelOnlyCompleted++;
+        }
+        return new Response(`<html><body>official pricing for ${url}</body></html>`, { status: 200 });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 60, rpd: 200, tpm: 500_000 }],
+        sleepFn: async () => {},
+        invokeFn: async () => {
+          await delay(60);
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const t0 = performance.now();
+      const { report } = await runAudit({
+        fix: false,
+        rootDir: tempDir,
+        models: baseModels.map((m) => clone(m) as Model),
+        plans: basePlans.map((p) => clone(p) as Plan),
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        concurrency: DEFAULT_HTTP_CONCURRENCY,
+      });
+      const elapsedMs = performance.now() - t0;
+
+      // Sequential baseline: 3 model waves (360ms) + 5 serial plan URLs (600ms) = 960ms.
+      // With overlap + parallel plans, 15 model URLs at concurrency 6 take ~3 waves (~360ms) while 5 plan URLs overlap.
+      assert.equal(
+        planStartedBeforeModelStageFinished,
+        true,
+        'Expected runPlanDocAudit to overlap with runDocAudit'
+      );
+      assert.equal(totalFetches, 19, `Expected 19 unique HTTP fetches, got ${totalFetches}`);
+      assert.equal(
+        fetchCounts.get('https://www.anthropic.com/pricing'),
+        1,
+        'Expected https://www.anthropic.com/pricing to be fetched exactly once'
+      );
+      assert.equal(report.docCoverage.length, modelUrls.length);
+      assert.equal(report.planDocCoverage.length, planUrls.length);
+      assert.deepEqual(
+        report.sources.map((s) => s.url),
+        [...modelUrls, ...planUrls]
+      );
+      assert.ok(
+        elapsedMs < 650,
+        `Expected overlapped runAudit < 650ms (vs ~960ms sequential baseline), took ${elapsedMs.toFixed(1)}ms`
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -275,7 +589,9 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
       );
 
       // Verify deterministic note ordering: Tier 1 notes in URL order, followed by Tier 2 notes in URL order
-      const t1Notes = report.tier2Notes.filter((n) => n.startsWith('Tier1 문서 수집 OK'));
+      const t1Notes = report.tier2Notes.filter(
+        (n) => n.startsWith('Tier1 문서 수집 OK') && n.includes('/model-')
+      );
       const t2Notes = report.tier2Notes.filter((n) => n.startsWith('Tier2 문서 수집 OK'));
       assert.equal(t1Notes.length, 20);
       assert.equal(t2Notes.length, 6);
@@ -381,6 +697,513 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
         }
       }
     } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('runs Tier 2 FL LLM extractions concurrently with bounded concurrency, preserves multi-URL last-writer-wins order, and speeds up over serial baseline', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-tier2-fl-ok-'));
+
+    try {
+      const concurrency = 4;
+      const urls = Array.from({ length: 6 }, (_, i) => `https://chatgpt.com/pricing/fl-ok-${i}`);
+      const syntheticPlans: Plan[] = Array.from({ length: 6 }, (_, i) => {
+        const p = clone(basePlans[0]) as Plan;
+        p.id = `t2-fl-plan-${i}`;
+        p.name = `T2 FL Plan ${i}`;
+        p.priceTier = 'standard';
+        p.monthlyPriceUsd = 20;
+        p.annualMonthlyPriceUsd = null;
+        p.sourceUrls = [urls[i]];
+        return p;
+      });
+      // Multi-URL plan referencing urls[0] (slower) then urls[1] (faster) to verify last-writer-wins in URL order
+      const sharedPlan = clone(basePlans[0]) as Plan;
+      sharedPlan.id = 't2-fl-shared';
+      sharedPlan.name = 'T2 FL Shared';
+      sharedPlan.priceTier = 'standard';
+      sharedPlan.monthlyPriceUsd = 20;
+      sharedPlan.annualMonthlyPriceUsd = null;
+      sharedPlan.sourceUrls = [urls[0], urls[1]];
+      syntheticPlans.push(sharedPlan);
+
+      const singleModel = clone(baseModels[0]) as Model;
+      singleModel.id = 't2-fl-dummy-model';
+      singleModel.apiModelId = 'openai/t2-fl-dummy-model';
+      singleModel.summary = '공식 모델 스펙이 이미 채워진 더미 모델 요약입니다.';
+      singleModel.highlights = ['기존 특징'];
+
+      const llmDelayByUrl: Record<string, number> = {
+        [urls[0]]: 140,
+        [urls[1]]: 80,
+        [urls[2]]: 90,
+        [urls[3]]: 90,
+        [urls[4]]: 90,
+        [urls[5]]: 90,
+      };
+      const serialBaselineMs = Object.values(llmDelayByUrl).reduce((acc, ms) => acc + ms, 0);
+
+      let tier2LlmInFlight = 0;
+      let maxTier2LlmInFlight = 0;
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh')
+        ) {
+          return new Response('{}', { status: 200 });
+        }
+        const idx = urls.indexOf(url);
+        if (idx >= 0) {
+          const sharedQuote =
+            idx === 0
+              ? 'T2 FL Shared costs $25/mo on page 0.'
+              : idx === 1
+                ? 'T2 FL Shared costs $29/mo on page 1.'
+                : '';
+          return new Response(
+            `<html><body>T2 FL Plan ${idx} costs $${21 + idx}/mo. ${sharedQuote}</body></html>`,
+            { status: 200 }
+          );
+        }
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            const matchedUrl = urls.find((u) => prompt.includes(`--- URL: ${u} ---`));
+            assert.ok(matchedUrl, 'Expected prompt to include a known Tier 2 URL');
+            const idx = urls.indexOf(matchedUrl);
+            tier2LlmInFlight++;
+            maxTier2LlmInFlight = Math.max(maxTier2LlmInFlight, tier2LlmInFlight);
+            try {
+              await delay(llmDelayByUrl[matchedUrl]);
+            } finally {
+              tier2LlmInFlight--;
+            }
+            const results: Array<Record<string, unknown>> = [
+              {
+                url: matchedUrl,
+                planId: `t2-fl-plan-${idx}`,
+                monthlyPriceUsd: 21 + idx,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: `T2 FL Plan ${idx} costs $${21 + idx}/mo.`,
+              },
+            ];
+            if (idx === 0 || idx === 1) {
+              const price = idx === 0 ? 25 : 29;
+              results.push({
+                url: matchedUrl,
+                planId: 't2-fl-shared',
+                monthlyPriceUsd: price,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: `T2 FL Shared costs $${price}/mo on page ${idx}.`,
+              });
+            }
+            return JSON.stringify({ results });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const t0 = performance.now();
+      const { report, plans: outPlans } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        plans: syntheticPlans,
+        models: [singleModel],
+        briefings: clone(baseBriefings),
+        fingerprints: {},
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+        concurrency,
+      });
+      const elapsedMs = performance.now() - t0;
+
+      assert.ok(maxTier2LlmInFlight > 1, `Expected concurrent Tier 2 LLM calls, got max=${maxTier2LlmInFlight}`);
+      assert.ok(
+        maxTier2LlmInFlight <= concurrency,
+        `Expected Tier 2 LLM maxInFlight <= ${concurrency}, got ${maxTier2LlmInFlight}`
+      );
+      assert.ok(
+        serialBaselineMs / elapsedMs >= 2,
+        `Expected >=2x speedup over serial baseline (${serialBaselineMs}ms), got ${(serialBaselineMs / elapsedMs).toFixed(2)}x (elapsed=${elapsedMs.toFixed(1)}ms)`
+      );
+
+      for (let i = 0; i < 6; i++) {
+        const p = outPlans.find((x) => x.id === `t2-fl-plan-${i}`)!;
+        assert.equal(p.monthlyPriceUsd, 21 + i);
+      }
+      // Even though urls[0] resolved slower than urls[1], urls[1] is applied after urls[0]
+      assert.equal(outPlans.find((x) => x.id === 't2-fl-shared')!.monthlyPriceUsd, 29);
+
+      // All 6 Tier 2 URLs should have fingerprints persisted
+      const writtenFingerprints = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as Record<string, unknown>;
+      for (const u of urls) {
+        assert.ok(writtenFingerprints[u], `Expected fingerprint saved for ${u}`);
+      }
+      assert.equal(report.failures.filter((f) => f.source === 'tier2-llm').length, 0);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('runs Tier 2 fl-then-mid fallbacks concurrently while preserving deterministic extractions, fingerprints, notes, and failures order', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-tier2-fl-mid-'));
+
+    try {
+      const concurrency = 4;
+      const urls = Array.from({ length: 6 }, (_, i) => `https://chatgpt.com/pricing/fallback-${i}`);
+      const makePlan = (id: string, name: string, sourceUrls: string[], monthlyPriceUsd = 20): Plan => {
+        const p = clone(basePlans[0]) as Plan;
+        p.id = id;
+        p.name = name;
+        p.priceTier = 'standard';
+        p.monthlyPriceUsd = monthlyPriceUsd;
+        p.annualMonthlyPriceUsd = null;
+        p.sourceUrls = sourceUrls;
+        return p;
+      };
+
+      const syntheticPlans: Plan[] = [
+        makePlan('fb-plan-0', 'FB Plan 0', [urls[0]]),
+        makePlan('fb-plan-1a', 'FB Plan 1A', [urls[1]]),
+        makePlan('fb-plan-1b', 'FB Plan 1B', [urls[1]]),
+        makePlan('fb-plan-2', 'FB Plan 2', [urls[2]]),
+        makePlan('fb-plan-3', 'FB Plan 3', [urls[3]]),
+        makePlan('fb-plan-4', 'FB Plan 4', [urls[4]]),
+        makePlan('fb-plan-5', 'FB Plan 5', [urls[5]]),
+        // Multi-URL plan across urls[0] (slower) and urls[2] (faster)
+        makePlan('fb-shared', 'FB Shared', [urls[0], urls[2]]),
+      ];
+
+      const singleModel = clone(baseModels[0]) as Model;
+      singleModel.id = 't2-fb-dummy-model';
+      singleModel.apiModelId = 'openai/t2-fb-dummy-model';
+      singleModel.summary = '공식 모델 스펙이 이미 채워진 더미 모델 요약입니다.';
+      singleModel.highlights = ['기존 특징'];
+
+      // urls[0] is intentionally slower than urls[1..5] so completion order differs from changedPages order
+      const perCallDelayMs = (idx: number) => (idx === 0 ? 120 : 80);
+      // Every URL runs both FL and mid -> serial baseline = 2 * sum(delays)
+      const serialBaselineMs = urls.reduce((acc, _u, idx) => acc + perCallDelayMs(idx) * 2, 0);
+
+      let tier2LlmInFlight = 0;
+      let maxTier2LlmInFlight = 0;
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh')
+        ) {
+          return new Response('{}', { status: 200 });
+        }
+        const idx = urls.indexOf(url);
+        if (idx >= 0) {
+          if (idx === 0) {
+            return new Response(
+              '<html><body>FB Plan 0 is $21/mo. FB Shared is $26/mo on page 0.</body></html>',
+              { status: 200 }
+            );
+          }
+          if (idx === 1) {
+            return new Response('<html><body>FB Plan 1A is $31/mo. FB Plan 1B details omitted.</body></html>', {
+              status: 200,
+            });
+          }
+          if (idx === 2) {
+            return new Response(
+              '<html><body>FB Plan 2 is $42/mo. FB Shared is $33/mo on page 2.</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response(`<html><body>FB Plan ${idx} is $${50 + idx}/mo.</body></html>`, { status: 200 });
+        }
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        maxRetries: 0,
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            const matchedUrl = urls.find((u) => prompt.includes(`--- URL: ${u} ---`));
+            assert.ok(matchedUrl, 'Expected prompt to include a known Tier 2 URL');
+            const idx = urls.indexOf(matchedUrl);
+            const isFl = model === 'gemini-3.5-flash-lite';
+            tier2LlmInFlight++;
+            maxTier2LlmInFlight = Math.max(maxTier2LlmInFlight, tier2LlmInFlight);
+            try {
+              await delay(perCallDelayMs(idx));
+            } finally {
+              tier2LlmInFlight--;
+            }
+
+            if (idx === 0) {
+              if (isFl) throw new Error('fl-error-0');
+              return JSON.stringify({
+                results: [
+                  {
+                    url: matchedUrl,
+                    planId: 'fb-plan-0',
+                    monthlyPriceUsd: 21,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'FB Plan 0 is $21/mo.',
+                  },
+                  {
+                    url: matchedUrl,
+                    planId: 'fb-shared',
+                    monthlyPriceUsd: 26,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'FB Shared is $26/mo on page 0.',
+                  },
+                ],
+              });
+            }
+            if (idx === 1) {
+              // FL returns 1 valid entry (fb-plan-1a) + 1 unverified entry (fb-plan-1b), then mid fails
+              if (isFl) {
+                return JSON.stringify({
+                  results: [
+                    {
+                      url: matchedUrl,
+                      planId: 'fb-plan-1a',
+                      monthlyPriceUsd: 31,
+                      annualMonthlyPriceUsd: null,
+                      quotaSummary: null,
+                      overagePolicy: null,
+                      monthlyCreditAllowanceUsd: null,
+                      overageCreditMultiplier: null,
+                      isDeprecatedOrRetired: false,
+                      evidenceQuote: 'FB Plan 1A is $31/mo.',
+                    },
+                    {
+                      url: matchedUrl,
+                      planId: 'fb-plan-1b',
+                      monthlyPriceUsd: 99,
+                      annualMonthlyPriceUsd: null,
+                      quotaSummary: null,
+                      overagePolicy: null,
+                      monthlyCreditAllowanceUsd: null,
+                      overageCreditMultiplier: null,
+                      isDeprecatedOrRetired: false,
+                      evidenceQuote: 'Hallucinated quote $99/mo not on page',
+                    },
+                  ],
+                });
+              }
+              throw new Error('mid-error-1');
+            }
+            if (idx === 2) {
+              // FL returns unverified quote -> mid succeeds with verified quotes
+              if (isFl) {
+                return JSON.stringify({
+                  results: [
+                    {
+                      url: matchedUrl,
+                      planId: 'fb-plan-2',
+                      monthlyPriceUsd: 99,
+                      annualMonthlyPriceUsd: null,
+                      quotaSummary: null,
+                      overagePolicy: null,
+                      monthlyCreditAllowanceUsd: null,
+                      overageCreditMultiplier: null,
+                      isDeprecatedOrRetired: false,
+                      evidenceQuote: 'Unverified quote $99/mo',
+                    },
+                  ],
+                });
+              }
+              return JSON.stringify({
+                results: [
+                  {
+                    url: matchedUrl,
+                    planId: 'fb-plan-2',
+                    monthlyPriceUsd: 42,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'FB Plan 2 is $42/mo.',
+                  },
+                  {
+                    url: matchedUrl,
+                    planId: 'fb-shared',
+                    monthlyPriceUsd: 33,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'FB Shared is $33/mo on page 2.',
+                  },
+                ],
+              });
+            }
+            if (idx === 3) {
+              if (isFl) throw new Error('fl-error-3');
+              throw new Error('mid-error-3');
+            }
+            if (idx === 4) {
+              if (isFl) throw new Error('fl-error-4');
+              return JSON.stringify({
+                results: [
+                  {
+                    url: matchedUrl,
+                    planId: 'fb-plan-4',
+                    monthlyPriceUsd: 88,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'Unverified mid quote $88/mo',
+                  },
+                ],
+              });
+            }
+            // idx === 5: FL fails -> mid succeeds
+            if (isFl) throw new Error('fl-error-5');
+            return JSON.stringify({
+              results: [
+                {
+                  url: matchedUrl,
+                  planId: 'fb-plan-5',
+                  monthlyPriceUsd: 55,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'FB Plan 5 is $55/mo.',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const t0 = performance.now();
+      const { report, plans: outPlans } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        plans: syntheticPlans,
+        models: [singleModel],
+        briefings: clone(baseBriefings),
+        fingerprints: {},
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+        concurrency,
+      });
+      const elapsedMs = performance.now() - t0;
+
+      assert.ok(maxTier2LlmInFlight > 1, `Expected concurrent Tier 2 LLM calls, got max=${maxTier2LlmInFlight}`);
+      assert.ok(
+        maxTier2LlmInFlight <= concurrency,
+        `Expected Tier 2 LLM maxInFlight <= ${concurrency}, got ${maxTier2LlmInFlight}`
+      );
+      assert.ok(
+        serialBaselineMs / elapsedMs >= 2,
+        `Expected >=2x speedup over serial baseline (${serialBaselineMs}ms), got ${(serialBaselineMs / elapsedMs).toFixed(2)}x (elapsed=${elapsedMs.toFixed(1)}ms)`
+      );
+
+      // Verify extractions applied deterministically (including partial valid FL entry on urls[1] and multi-URL last-writer-wins)
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-0')!.monthlyPriceUsd, 21);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-1a')!.monthlyPriceUsd, 31);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-1b')!.monthlyPriceUsd, 20);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-2')!.monthlyPriceUsd, 42);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-3')!.monthlyPriceUsd, 20);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-4')!.monthlyPriceUsd, 20);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-5')!.monthlyPriceUsd, 55);
+      assert.equal(outPlans.find((x) => x.id === 'fb-shared')!.monthlyPriceUsd, 33);
+
+      // Verify fingerprints: written only for valid verified pages (0, 2, 5); unwritten for mid failures/unverified (1, 3, 4)
+      const writtenFingerprints = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as Record<string, unknown>;
+      assert.ok(writtenFingerprints[urls[0]], 'Expected fingerprint saved for urls[0]');
+      assert.equal(writtenFingerprints[urls[1]], undefined, 'Expected no fingerprint for urls[1] (mid failed)');
+      assert.ok(writtenFingerprints[urls[2]], 'Expected fingerprint saved for urls[2]');
+      assert.equal(writtenFingerprints[urls[3]], undefined, 'Expected no fingerprint for urls[3] (mid failed)');
+      assert.equal(writtenFingerprints[urls[4]], undefined, 'Expected no fingerprint for urls[4] (mid unverified)');
+      assert.ok(writtenFingerprints[urls[5]], 'Expected fingerprint saved for urls[5]');
+
+      // Verify deterministic ordering of Tier 2 notes in original changedPages order
+      const t2LlmNotes = report.tier2Notes.filter(
+        (n) => n.startsWith('Tier2 FL 추출 실패') || n.startsWith('Tier2 근거 인용 미검증으로 폐기')
+      );
+      assert.equal(t2LlmNotes.length, 5);
+      assert.ok(t2LlmNotes[0].includes(urls[0]) && t2LlmNotes[0].includes('Tier2 FL 추출 실패'));
+      assert.ok(t2LlmNotes[1].includes(urls[3]) && t2LlmNotes[1].includes('Tier2 FL 추출 실패'));
+      assert.ok(t2LlmNotes[2].includes(urls[4]) && t2LlmNotes[2].includes('Tier2 FL 추출 실패'));
+      assert.ok(t2LlmNotes[3].includes(urls[4]) && t2LlmNotes[3].includes('Tier2 근거 인용 미검증으로 폐기'));
+      assert.ok(t2LlmNotes[4].includes(urls[5]) && t2LlmNotes[4].includes('Tier2 FL 추출 실패'));
+
+      // Verify deterministic ordering of tier2-llm failures in original changedPages order
+      const t2LlmFailures = report.failures.filter((f) => f.source === 'tier2-llm');
+      assert.deepEqual(
+        t2LlmFailures.map((f) => f.url),
+        [urls[1], urls[3]]
+      );
+      assert.match(t2LlmFailures[0].error, /mid-error-1/);
+      assert.match(t2LlmFailures[1].error, /mid-error-3/);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
       if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
     }
   });
