@@ -3142,10 +3142,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       }
       if (extraction.quotaSummary !== null) {
         if (extraction.quotaSummary !== beforeQuota) {
-          // 정보 손실 가드: 기존 quotaSummary가 더 구체적인데(세그먼트 수 기준) 추출값이
-          // 그것보다 정보량이 적고 다른 필드 변경도 없으면 덮어쓰지 않는다 (큐레이션 유지).
-          const segmentCount = (s: string | null) =>
-            s === null ? 0 : s.split('·').map((seg) => seg.trim()).filter(Boolean).length;
+          // 정보 손실 가드: 기존 quotaSummary보다 추출값이明显히 짧으면(정보 손실) 덮어쓰지 않는다.
+          // (세그먼트 구분자 '·' 대신 전체 길이를 사용한다 — ';' 등 다른 구분자로 더详细해진 경우는 허용)
+          const infoLength = (s: string | null) => (s === null ? 0 : s.trim().length);
           const otherFieldChanged =
             (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) ||
             (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) ||
@@ -3154,11 +3153,11 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
             (extraction.overageCreditMultiplier !== null && extraction.overageCreditMultiplier !== beforeOverageMult);
           if (
             !otherFieldChanged &&
-            segmentCount(extraction.quotaSummary) < segmentCount(beforeQuota) &&
-            beforeQuota !== null
+            beforeQuota !== null &&
+            infoLength(extraction.quotaSummary) < infoLength(beforeQuota) * 0.9
           ) {
             tier2Notes.push(
-              `Tier2 quotaSummary 정보 손실 무시: ${plan.id} (기존 ${segmentCount(beforeQuota)}세그먼트 > 추출 ${segmentCount(extraction.quotaSummary)}세그먼트)`
+              `Tier2 quotaSummary 정보 손실 무시: ${plan.id} (기존 ${infoLength(beforeQuota)}자 > 추출 ${infoLength(extraction.quotaSummary)}자)`
             );
           } else {
             if (plan.quotaType === 'undisclosed') {
