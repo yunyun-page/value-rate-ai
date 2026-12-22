@@ -80,7 +80,7 @@
     "metricsDelta": {
       "label": "공식 한도 요약",
       "before": "5x Pro usage every 5 hours and every week · Fable up to half weekly limit · $100/mo API credits",
-      "after": "5x Pro usage every 5 hours and every week; Fable included up to half of weekly limit (50% of weekly limits)"
+      "after": "5x Pro usage every 5 hours and every week; Fable included up to half of weekly limit (50% of weekly limits); $100/mo API credits"
     },
     "verifiedBy": "tier2-llm-doc",
     "sourceUrls": [
@@ -102,7 +102,7 @@
     "metricsDelta": {
       "label": "공식 한도 요약",
       "before": "No 5-hour limit (verified accounts) · 10x Pro usage every week · Fable up to half weekly limit · $200/mo API credits",
-      "after": "No 5-hour limit for verified accounts; 10x Pro usage every week; Fable included up to 50% of weekly limits"
+      "after": "No 5-hour limit for verified accounts; 10x Pro usage every week; Fable included up to 50% of weekly limits; $200/mo API credits"
     },
     "verifiedBy": "tier2-llm-doc",
     "sourceUrls": [
