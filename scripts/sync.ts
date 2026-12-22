@@ -856,7 +856,7 @@ async function runEpochBenchmarks(
 }
 
 export function isDerivativeModelSlug(slug: string): boolean {
-  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-decision-|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$))/i.test(slug);
+  return /(:free|:batch|:tee|:exacto|:extended|-healthcare|-legal|-preview-|-exp-|-thinking|-instruct|-highspeed|-decision-|-fast$|-live-|-duplex-|-audio|-tts|-realtime|-transcribe|-image|-search|-deep-research|-vision|-chat-latest|-latest|-202\d{5}|-\d{4}-\d{2}-\d{2}|-\d{4}(?:-|$)|-batch$|-tee$|-exacto$)/i.test(slug);
 }
 
 export function meetsDynamicAutoAddCriteria(params: {
@@ -3142,11 +3142,31 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       }
       if (extraction.quotaSummary !== null) {
         if (extraction.quotaSummary !== beforeQuota) {
-          if (plan.quotaType === 'undisclosed') {
-            plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+          // 정보 손실 가드: 기존 quotaSummary가 더 구체적인데(세그먼트 수 기준) 추출값이
+          // 그것보다 정보량이 적고 다른 필드 변경도 없으면 덮어쓰지 않는다 (큐레이션 유지).
+          const segmentCount = (s: string | null) =>
+            s === null ? 0 : s.split('·').map((seg) => seg.trim()).filter(Boolean).length;
+          const otherFieldChanged =
+            (extraction.monthlyPriceUsd !== null && extraction.monthlyPriceUsd !== before) ||
+            (extraction.annualMonthlyPriceUsd !== null && extraction.annualMonthlyPriceUsd !== beforeAnnual) ||
+            (extraction.overagePolicy !== null && extraction.overagePolicy !== 'unknown' && extraction.overagePolicy !== beforeOveragePolicy) ||
+            (extraction.monthlyCreditAllowanceUsd !== null && extraction.monthlyCreditAllowanceUsd !== beforeCredit) ||
+            (extraction.overageCreditMultiplier !== null && extraction.overageCreditMultiplier !== beforeOverageMult);
+          if (
+            !otherFieldChanged &&
+            segmentCount(extraction.quotaSummary) < segmentCount(beforeQuota) &&
+            beforeQuota !== null
+          ) {
+            tier2Notes.push(
+              `Tier2 quotaSummary 정보 손실 무시: ${plan.id} (기존 ${segmentCount(beforeQuota)}세그먼트 > 추출 ${segmentCount(extraction.quotaSummary)}세그먼트)`
+            );
+          } else {
+            if (plan.quotaType === 'undisclosed') {
+              plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
+            }
+            plan.quotaSummary = extraction.quotaSummary;
+            planChanged = true;
           }
-          plan.quotaSummary = extraction.quotaSummary;
-          planChanged = true;
         } else {
           confirmedCurrentValue = true;
         }
