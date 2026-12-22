@@ -24,6 +24,8 @@ describe('models mobile secondary filter disclosure and vr-select styling', () =
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       await page.goto(`${baseUrl}/models`, { waitUntil: 'domcontentloaded' });
+      // Astro는 하이드레이션 완료 시 astro-island의 ssr 속성을 제거한다 — 클릭 전에 React 핸들러가 붙었는지 확인
+      await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'), null, { timeout: 30_000 });
 
       const toggle = page.locator('button[data-mobile-filter-toggle]');
       await toggle.waitFor({ state: 'visible' });
@@ -38,14 +40,15 @@ describe('models mobile secondary filter disclosure and vr-select styling', () =
 
       // 회귀 가드: provenance select가 border-hairline을 덮어쓰면 형제 vr-select와 테두리가 달라진다
       const borders = await page.evaluate(() => {
-        const read = (selector: string) => {
-          const el = document.querySelector<HTMLSelectElement>(selector);
-          if (!el) return null;
-          return { border: getComputedStyle(el).borderTopColor, className: el.className };
-        };
+        const provEl = document.querySelector<HTMLSelectElement>('#provenance-filter-select');
+        const minEl = document.querySelector<HTMLSelectElement>('#min-context-select');
         return {
-          provenance: read('#provenance-filter-select'),
-          minContext: read('#min-context-select'),
+          provenance: provEl
+            ? { border: getComputedStyle(provEl).borderTopColor, className: provEl.className }
+            : null,
+          minContext: minEl
+            ? { border: getComputedStyle(minEl).borderTopColor, className: minEl.className }
+            : null,
         };
       });
       assert.ok(borders.provenance && borders.minContext, 'both filter selects must be rendered');
