@@ -39,6 +39,7 @@ import {
   breakevenForPlan,
   estimateModelApi,
   resolvePlanBaseMonthlyPrice,
+  summarizePlanBreakeven,
 } from '../shared/calculator.ts';
 import {
   formatNativePricing,
@@ -769,6 +770,29 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
     assert.ok(Math.abs(cmpClaudeMax.overageCostUsd - 243.2) < 0.01);
     assert.ok(Math.abs(cmpClaudeMax.effectiveMonthlyPlanUsd - 343.2) < 0.01);
     assert.equal(cmpClaudeMax.subscriptionCheaper, false);
+
+    // summarizePlanBreakeven must match breakevenForPlan across all active credit-capped plans
+    const creditCappedPlans = plans.filter(
+      (p) => p.status === 'active' && p.monthlyCreditAllowanceUsd !== null
+    );
+    assert.ok(creditCappedPlans.length >= 5);
+    const modelMap = new Map(models.map((m) => [m.id, m]));
+    for (const monthlyRuns of [3000, 10000]) {
+      for (const plan of creditCappedPlans) {
+        const input = { preset: coding, monthlyRuns };
+        const summary = summarizePlanBreakeven(models, plan, input);
+        const includedPriced = summary.includedRows.filter((r) => r.monthlyApiUsd !== null);
+        const expectedSub = includedPriced.filter(
+          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).subscriptionCheaper
+        ).length;
+        const expectedCap = includedPriced.filter(
+          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).capExhausted
+        ).length;
+        assert.equal(summary.subCheaperCount, expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.apiCheaperCount, includedPriced.length - expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.capExhaustedCount, expectedCap, `${plan.id}@${monthlyRuns}`);
+      }
+    }
   });
 
   it('switches to long-context rates when disclosed and flags undisclosed surcharges without guessing', () => {
