@@ -64,6 +64,7 @@ export interface ModelApiEstimate {
 export type PlanQuotaWarningType =
   | 'credit-cap-exhausted'
   | 'credit-cap'
+  | 'credit-allowance-unknown'
   | 'rolling-window'
   | 'hard-cap'
   | 'undisclosed'
@@ -439,14 +440,23 @@ export function breakevenForPlan(
     isIncluded && monthlyApiUsd !== null && monthlyApiUsd > effectiveMonthlyPlanUsd;
 
   let quotaWarningType: PlanQuotaWarningType = null;
-  if (capExhausted) {
+  if (capExhausted && plan.overagePolicy === 'unknown') {
+    quotaWarningType = 'credit-allowance-unknown';
+  } else if (capExhausted) {
     quotaWarningType = 'credit-cap-exhausted';
+  } else if (
+    plan.quotaType === 'credits' &&
+    (allowance === null || plan.overagePolicy === 'unknown')
+  ) {
+    quotaWarningType = 'credit-allowance-unknown';
   } else if (allowance !== null) {
     quotaWarningType = 'credit-cap';
   } else if (plan.quotaType === 'rolling-window') {
     quotaWarningType = 'rolling-window';
   } else if (plan.overagePolicy === 'hard-cap') {
     quotaWarningType = 'hard-cap';
+  } else if (plan.overagePolicy === 'unknown') {
+    quotaWarningType = 'credit-allowance-unknown';
   } else if (plan.quotaType === 'undisclosed') {
     quotaWarningType = 'undisclosed';
   }
