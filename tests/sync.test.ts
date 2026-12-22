@@ -710,7 +710,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 monthlyCreditAllowanceUsd: 12,
                 overageCreditMultiplier: 1,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go includes $12 monthly AI credits with 1x top-up',
+                evidenceQuote: 'ChatGPT Go ($8/mo) includes $12 monthly AI credits with 1x top-up',
               },
               {
                 url: 'https://github.com/features/copilot/plans',
@@ -738,7 +738,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
       return new Response(
-        '<html><body>ChatGPT Go includes $12 monthly AI credits with 1x top-up</body></html>',
+        '<html><body>ChatGPT Go ($8/mo) includes $12 monthly AI credits with 1x top-up</body></html>',
         { status: 200 }
       );
     };
@@ -932,7 +932,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: null,
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go includes expanded message credits',
+                evidenceQuote: 'ChatGPT Go ($8/mo) includes expanded message credits',
               },
               {
                 url: 'https://chatgpt.com/pricing',
@@ -942,7 +942,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: 'Expanded message credits',
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go includes expanded message credits',
+                evidenceQuote: 'ChatGPT Go ($8/mo) includes expanded message credits',
               },
             ],
           });
@@ -957,7 +957,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
       if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
-      return new Response('<html><body>ChatGPT Go includes expanded message credits</body></html>', { status: 200 });
+      return new Response('<html><body>ChatGPT Go ($8/mo) includes expanded message credits</body></html>', { status: 200 });
     };
 
     const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
@@ -2895,6 +2895,7 @@ describe('native unit pricing sync', () => {
       mkdirSync(join(tempDir, 'data'), { recursive: true });
       const singlePlan = [clone(plans).find((p: { id: string }) => p.id === 'chatgpt-free')!];
       const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+      const originalUnitNote = audioModel.officialPricing.unitNote;
       audioModel.officialPricing.nativePricing = {
         unit: 'per_audio_minute',
         rateUsd: 0.006,
@@ -2905,11 +2906,13 @@ describe('native unit pricing sync', () => {
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([audioModel], null, 2));
       writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
 
+      let capturedTier1Prompt = '';
       const mockGemini = new GeminiClient({
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
           if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            capturedTier1Prompt = prompt;
             return JSON.stringify({
               results: [
                 {
@@ -2958,12 +2961,147 @@ describe('native unit pricing sync', () => {
         now: new Date('2026-12-20T00:00:00Z'),
       });
 
+      // Tier 1 prompt must request all three native pricing fields
+      assert.ok(capturedTier1Prompt.includes('nativePricingUnit'));
+      assert.ok(capturedTier1Prompt.includes('nativePricingRateUsd'));
+      assert.ok(capturedTier1Prompt.includes('nativePricingTierQualifier'));
+
       assert.ok(report.updatedModelIds.includes('cohere-transcribe-2.0'));
       const updated = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
       assert.equal(updated.officialPricing.inputPer1M, null);
       assert.equal(updated.officialPricing.nativePricing?.unit, 'per_audio_minute');
       assert.equal(updated.officialPricing.nativePricing?.rateUsd, 0.005);
       assert.equal(updated.officialPricing.nativePricing?.sourceUrl, 'https://cohere.com/pricing');
+      assert.equal(updated.officialPricing.unitNote, originalUnitNote);
+      assert.equal(updated.pricingProvenance.tier, 'first-party-doc');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects numberless quotes in Tier 1 (unchanged text & native models) and Tier 2 (unchanged plans)', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-numberless-sync-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const textModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+      textModel.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-01T00:00:00Z',
+      };
+      const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+      audioModel.pricingProvenance = {
+        tier: 'static-seed',
+        sources: ['static-seed'],
+        pricingSourceUrl: null,
+        verifiedAt: '2026-12-01T00:00:00Z',
+      };
+      const targetPlan = clone(plans).find((p: { id: string }) => p.id === 'chatgpt-plus')!;
+      targetPlan.lastVerifiedAt = '2026-12-01T00:00:00Z';
+
+      const textDocUrl = textModel.sourceUrls[0];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([targetPlan], null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([textModel, audioModel], null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`Document URL: ${textDocUrl}`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: textModel.id,
+                  inputPer1M: textModel.officialPricing.inputPer1M,
+                  cachedInputPer1M: null,
+                  outputPer1M: textModel.officialPricing.outputPer1M,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Gemini API official pricing documentation header banner',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: audioModel.id,
+                  inputPer1M: null,
+                  cachedInputPer1M: null,
+                  outputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.005,
+                  nativePricingTierQualifier: 'Standard STT per minute',
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Cohere Transcribe official audio pricing overview banner',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('per-plan subscription pricing facts') && prompt.includes('https://chatgpt.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: 'https://chatgpt.com/pricing',
+                  planId: targetPlan.id,
+                  monthlyPriceUsd: targetPlan.monthlyPriceUsd,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus official subscription overview banner',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === textDocUrl) {
+          return new Response('<html><body>Gemini API official pricing documentation header banner</body></html>', { status: 200 });
+        }
+        if (url === 'https://cohere.com/pricing') {
+          return new Response('<html><body>Cohere Transcribe official audio pricing overview banner</body></html>', { status: 200 });
+        }
+        if (url === 'https://chatgpt.com/pricing') {
+          return new Response('<html><body>ChatGPT Plus official subscription overview banner</body></html>', { status: 200 });
+        }
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>empty</body></html>', { status: 200 });
+      };
+
+      const { report, models: outModels, plans: outPlans } = await runSync({
+        dryRun: true,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      // None of the ungrounded extractions should promote provenance or mutate pricing/verification dates
+      const outText = outModels.find((m) => m.id === textModel.id)!;
+      const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+      const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+      assert.equal(outText.pricingProvenance.tier, 'single-catalog');
+      assert.equal(outAudio.pricingProvenance.tier, 'static-seed');
+      assert.equal(outAudio.officialPricing.nativePricing?.rateUsd, audioModel.officialPricing.nativePricing?.rateUsd);
+      assert.equal(outPlan.lastVerifiedAt, '2026-12-01T00:00:00Z');
+      assert.deepEqual(report.updatedModelIds, []);
+      assert.deepEqual(report.updatedPlanIds, []);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -3635,7 +3773,7 @@ describe('quotaSummary overwrite guard & credit field quote verification', () =>
                   monthlyCreditAllowanceUsd: 20,
                   overageCreditMultiplier: 1,
                   isDeprecatedOrRetired: false,
-                  evidenceQuote: 'GitHub Copilot Pro includes $20 monthly GitHub AI Credits with 1x top-up',
+                  evidenceQuote: 'GitHub Copilot Pro $10 per month includes $20 monthly GitHub AI Credits with 1x top-up',
                 },
               ],
             });
@@ -3654,7 +3792,7 @@ describe('quotaSummary overwrite guard & credit field quote verification', () =>
       }
       if (url === 'https://github.com/features/copilot/plans') {
         return new Response(
-          '<html><body>GitHub Copilot Pro includes $20 monthly GitHub AI Credits with 1x top-up</body></html>',
+          '<html><body>GitHub Copilot Pro $10 per month includes $20 monthly GitHub AI Credits with 1x top-up</body></html>',
           { status: 200 }
         );
       }
@@ -4577,7 +4715,7 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
           return JSON.stringify({ approved: true, issues: [] });
         }
         const match = prompt.match(/Document URL: (\S+)/);
-        if (match) {
+        if (match && prompt.includes('Target models for this document')) {
           extractedUrls.push(match[1]);
           if (match[1] === deepseekUrl) {
             return JSON.stringify({

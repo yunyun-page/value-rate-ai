@@ -445,6 +445,21 @@ describe('curated provider audit registry & scoping', () => {
       const subset = [metaAiModel, metaSlugModel, xaiModel, moonshotModel];
       const promptsByUrl = new Map<string, string>();
 
+      const formatPriceQuote = (m: Model, label: string) =>
+        [
+          `${m.name} ${label}`,
+          m.officialPricing.inputPer1M !== null ? `input $${m.officialPricing.inputPer1M}` : null,
+          m.officialPricing.outputPer1M !== null ? `output $${m.officialPricing.outputPer1M}` : null,
+          m.officialPricing.cachedInputPer1M !== null ? `cached $${m.officialPricing.cachedInputPer1M}` : null,
+          'per 1M tokens',
+        ]
+          .filter(Boolean)
+          .join(' ');
+      const metaAiQuote = formatPriceQuote(metaAiModel, 'official pricing');
+      const metaSlugQuote = formatPriceQuote(metaSlugModel, 'official pricing');
+      const xaiQuote = formatPriceQuote(xaiModel, 'official grok docs');
+      const moonshotQuote = formatPriceQuote(moonshotModel, 'official moonshot docs');
+
       const mockGemini = new GeminiClient({
         apiKey: 'test',
         sleepFn: async () => {},
@@ -463,7 +478,7 @@ describe('curated provider audit registry & scoping', () => {
                   cachedInputPer1M: metaAiModel.officialPricing.cachedInputPer1M,
                   contextWindow: metaAiModel.contextWindow,
                   maxOutputTokens: metaAiModel.maxOutputTokens,
-                  evidenceQuote: `${metaAiModel.name} official pricing verified`,
+                  evidenceQuote: metaAiQuote,
                 },
                 {
                   modelId: metaSlugModel.id,
@@ -472,7 +487,7 @@ describe('curated provider audit registry & scoping', () => {
                   cachedInputPer1M: metaSlugModel.officialPricing.cachedInputPer1M,
                   contextWindow: metaSlugModel.contextWindow,
                   maxOutputTokens: metaSlugModel.maxOutputTokens,
-                  evidenceQuote: `${metaSlugModel.name} official pricing verified`,
+                  evidenceQuote: metaSlugQuote,
                 },
               ],
             });
@@ -487,7 +502,7 @@ describe('curated provider audit registry & scoping', () => {
                   cachedInputPer1M: xaiModel.officialPricing.cachedInputPer1M,
                   contextWindow: xaiModel.contextWindow,
                   maxOutputTokens: xaiModel.maxOutputTokens,
-                  evidenceQuote: `${xaiModel.name} official grok docs`,
+                  evidenceQuote: xaiQuote,
                 },
               ],
             });
@@ -502,7 +517,7 @@ describe('curated provider audit registry & scoping', () => {
                   cachedInputPer1M: moonshotModel.officialPricing.cachedInputPer1M,
                   contextWindow: moonshotModel.contextWindow,
                   maxOutputTokens: moonshotModel.maxOutputTokens,
-                  evidenceQuote: `${moonshotModel.name} official moonshot docs`,
+                  evidenceQuote: moonshotQuote,
                 },
               ],
             });
@@ -520,18 +535,18 @@ describe('curated provider audit registry & scoping', () => {
         fetchFn: async (url) => {
           if (url === 'https://www.llama.com/models/') {
             return new Response(
-              `<html><body>${metaAiModel.name} official pricing verified. ${metaSlugModel.name} official pricing verified.</body></html>`,
+              `<html><body>${metaAiQuote}. ${metaSlugQuote}.</body></html>`,
               { status: 200 }
             );
           }
           if (url === 'https://docs.x.ai/docs/models') {
-            return new Response(`<html><body>${xaiModel.name} official grok docs</body></html>`, {
+            return new Response(`<html><body>${xaiQuote}</body></html>`, {
               status: 200,
             });
           }
           if (url === 'https://platform.moonshot.ai/docs/pricing/chat') {
             return new Response(
-              `<html><body>${moonshotModel.name} official moonshot docs</body></html>`,
+              `<html><body>${moonshotQuote}</body></html>`,
               { status: 200 }
             );
           }
@@ -590,6 +605,27 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
       const preservedCtx = matchingModel.contextWindow;
       const preservedMaxOut = matchingModel.maxOutputTokens;
 
+      const deepseekQuote = [
+        'Context window 128K tokens max output 8K tokens',
+        `input $${target.officialPricing.inputPer1M}`,
+        `output $${target.officialPricing.outputPer1M}`,
+        target.officialPricing.cachedInputPer1M !== null
+          ? `cached $${target.officialPricing.cachedInputPer1M}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const qwenQuote = [
+        'Qwen3.8 Flash official pricing',
+        `input $${matchingModel.officialPricing.inputPer1M}`,
+        `output $${matchingModel.officialPricing.outputPer1M}`,
+        matchingModel.officialPricing.cachedInputPer1M !== null
+          ? `cached $${matchingModel.officialPricing.cachedInputPer1M}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
       const fixedNow = new Date('2026-12-20T00:00:00Z');
       const mockGemini = new GeminiClient({
         apiKey: 'test',
@@ -605,7 +641,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
                   cachedInputPer1M: target.officialPricing.cachedInputPer1M,
                   contextWindow: 128000,
                   maxOutputTokens: 8192,
-                  evidenceQuote: 'Context window 128K tokens max output 8K tokens',
+                  evidenceQuote: deepseekQuote,
                 },
               ],
             });
@@ -621,7 +657,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
                   cachedInputPer1M: matchingModel.officialPricing.cachedInputPer1M,
                   contextWindow: null,
                   maxOutputTokens: null,
-                  evidenceQuote: 'Qwen3.8 Flash official pricing confirmed',
+                  evidenceQuote: qwenQuote,
                 },
               ],
             });
@@ -639,12 +675,12 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
         geminiClient: mockGemini,
         fetchFn: async (url) => {
           if (url === 'https://api-docs.deepseek.com/quick_start/pricing') {
-            return new Response('<html><body>Context window 128K tokens max output 8K tokens</body></html>', {
+            return new Response(`<html><body>${deepseekQuote}</body></html>`, {
               status: 200,
             });
           }
           if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
-            return new Response('<html><body>Qwen3.8 Flash official pricing confirmed</body></html>', {
+            return new Response(`<html><body>${qwenQuote}</body></html>`, {
               status: 200,
             });
           }
@@ -683,6 +719,8 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
       const originalLastVerified = '2026-01-01T00:00:00Z';
       openaiModel.lastVerifiedAt = originalLastVerified;
 
+      const pricingQuote = `Pricing page states $2.50 per 1M input tokens, $${openaiModel.officialPricing.outputPer1M} output and 128K context`;
+      const modelsQuote = `Models page states $3.00 per 1M input tokens, $${openaiModel.officialPricing.outputPer1M} output and 256K context`;
       const fixedNow = new Date('2026-12-20T00:00:00Z');
       const mockGemini = new GeminiClient({
         apiKey: 'test',
@@ -698,7 +736,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
                   cachedInputPer1M: null,
                   contextWindow: 128000,
                   maxOutputTokens: null,
-                  evidenceQuote: 'Pricing page states $2.50 per 1M input tokens and 128K context',
+                  evidenceQuote: pricingQuote,
                 },
               ],
             });
@@ -713,7 +751,7 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
                   cachedInputPer1M: null,
                   contextWindow: 256000,
                   maxOutputTokens: null,
-                  evidenceQuote: 'Models page states $3.00 per 1M input tokens and 256K context',
+                  evidenceQuote: modelsQuote,
                 },
               ],
             });
@@ -731,16 +769,10 @@ describe('contextWindow, maxOutputTokens, conflict detection, and lastVerifiedAt
         geminiClient: mockGemini,
         fetchFn: async (url) => {
           if (url === 'https://platform.openai.com/docs/pricing') {
-            return new Response(
-              '<html><body>Pricing page states $2.50 per 1M input tokens and 128K context</body></html>',
-              { status: 200 }
-            );
+            return new Response(`<html><body>${pricingQuote}</body></html>`, { status: 200 });
           }
           if (url === 'https://platform.openai.com/docs/models') {
-            return new Response(
-              '<html><body>Models page states $3.00 per 1M input tokens and 256K context</body></html>',
-              { status: 200 }
-            );
+            return new Response(`<html><body>${modelsQuote}</body></html>`, { status: 200 });
           }
           return new Response('<html><body>empty</body></html>', { status: 200 });
         },
@@ -873,7 +905,7 @@ describe('subscription plan auditing', () => {
                   quotaSummary: null,
                   overagePolicy: null,
                   isDeprecatedOrRetired: true,
-                  evidenceQuote: 'Grok Plus has been retired and replaced',
+                  evidenceQuote: `Grok Plus ($${grokPlus.monthlyPriceUsd}/mo) has been retired and replaced`,
                 },
               ],
             });
@@ -900,7 +932,7 @@ describe('subscription plan auditing', () => {
             'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers':
               '<html><body>ChatGPT Pro 100 tier is $120 monthly</body></html>',
             'https://grok.com/pricing':
-              '<html><body>Grok Plus has been retired and replaced</body></html>',
+              `<html><body>Grok Plus ($${grokPlus.monthlyPriceUsd}/mo) has been retired and replaced</body></html>`,
           };
           return new Response(pages[url] ?? '<html><body>empty</body></html>', { status: 200 });
         },
@@ -1082,7 +1114,7 @@ describe('subscription plan auditing', () => {
       writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([grokPlus], null, 2));
 
       const grokPageHtml =
-        '<html><body><p>Grok Plus official subscription overview confirmed active for subscribers.</p></body></html>';
+        '<html><body><p>Grok Plus official subscription overview confirmed active for subscribers. $30 per month or $25 billed annually.</p></body></html>';
 
       const mockGemini = new GeminiClient({
         apiKey: 'test',
@@ -1098,7 +1130,8 @@ describe('subscription plan auditing', () => {
                   quotaSummary: null,
                   overagePolicy: null,
                   isDeprecatedOrRetired: false,
-                  evidenceQuote: 'Grok Plus official subscription overview confirmed active',
+                  evidenceQuote:
+                    'Grok Plus official subscription overview confirmed active for subscribers. $30 per month or $25 billed annually.',
                 },
               ],
             });
@@ -1211,6 +1244,17 @@ describe('subscription plan auditing', () => {
       target.lastVerifiedAt = '2026-12-01T00:00:00Z';
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([target], null, 2));
 
+      const okQuote = [
+        'Qwen3.8 Flash',
+        `input $${target.officialPricing.inputPer1M}`,
+        target.officialPricing.cachedInputPer1M !== null
+          ? `cached $${target.officialPricing.cachedInputPer1M}`
+          : null,
+        `output $${target.officialPricing.outputPer1M} per 1M tokens`,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
       const mockGemini = new GeminiClient({
         apiKey: 'test',
         sleepFn: async () => {},
@@ -1223,7 +1267,7 @@ describe('subscription plan auditing', () => {
                   inputPer1M: target.officialPricing.inputPer1M,
                   outputPer1M: target.officialPricing.outputPer1M,
                   cachedInputPer1M: target.officialPricing.cachedInputPer1M,
-                  evidenceQuote: `Qwen3.8 Flash input $${target.officialPricing.inputPer1M} output $${target.officialPricing.outputPer1M} per 1M tokens`,
+                  evidenceQuote: okQuote,
                 },
               ],
             });
@@ -1242,7 +1286,7 @@ describe('subscription plan auditing', () => {
         fetchFn: async (url) => {
           if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response(
-              `<html><body>Qwen3.8 Flash input $${target.officialPricing.inputPer1M} output $${target.officialPricing.outputPer1M} per 1M tokens</body></html>`,
+              `<html><body>Qwen3.8 Flash input $${target.officialPricing.inputPer1M} ${target.officialPricing.cachedInputPer1M !== null ? `cached $${target.officialPricing.cachedInputPer1M} ` : ''}output $${target.officialPricing.outputPer1M} per 1M tokens</body></html>`,
               { status: 200 }
             );
           }
@@ -1304,6 +1348,17 @@ describe('subscription plan auditing', () => {
         tierQualifier: '표준 STT 전사 (분당)',
         sourceUrl: 'https://cohere.com/pricing',
       };
+      const originalAudioUnitNote = audioTarget.officialPricing.unitNote;
+      const textQuote = [
+        'Qwen3.8 Flash standard token pricing',
+        `input $${textTarget.officialPricing.inputPer1M}`,
+        textTarget.officialPricing.cachedInputPer1M !== null
+          ? `cached $${textTarget.officialPricing.cachedInputPer1M}`
+          : null,
+        `output $${textTarget.officialPricing.outputPer1M} per 1M tokens`,
+      ]
+        .filter(Boolean)
+        .join(' ');
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([textTarget, audioTarget], null, 2));
 
       const mockGemini = new GeminiClient({
@@ -1337,7 +1392,7 @@ describe('subscription plan auditing', () => {
                   nativePricingUnit: null,
                   nativePricingRateUsd: null,
                   nativePricingTierQualifier: null,
-                  evidenceQuote: 'Qwen3.8 Flash standard token pricing verified',
+                  evidenceQuote: textQuote,
                 },
               ],
             });
@@ -1360,7 +1415,7 @@ describe('subscription plan auditing', () => {
           }
           if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
             return new Response(
-              '<html><body>Qwen3.8 Flash standard token pricing verified</body></html>',
+              `<html><body>${textQuote}</body></html>`,
               { status: 200 }
             );
           }
@@ -1379,6 +1434,297 @@ describe('subscription plan auditing', () => {
       assert.equal(updatedAudio.officialPricing.nativePricing?.unit, 'per_audio_minute');
       assert.equal(updatedAudio.officialPricing.nativePricing?.rateUsd, 0.006);
       assert.equal(updatedAudio.officialPricing.nativePricing?.sourceUrl, 'https://cohere.com/pricing');
+      assert.equal(updatedAudio.officialPricing.unitNote, originalAudioUnitNote);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects numberless quotes on unchanged text models, unchanged non-text models, and subscription plans', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-numberless-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const textTarget = JSON.parse(JSON.stringify(models.find((m) => m.id === 'qwen3.8-flash')!)) as Model;
+      textTarget.pricingProvenance = {
+        tier: 'static-seed',
+        sources: ['static-seed'],
+        pricingSourceUrl: null,
+        verifiedAt: '2026-12-01T00:00:00Z',
+      };
+      const audioTarget = JSON.parse(JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)) as Model;
+      audioTarget.pricingProvenance = {
+        tier: 'static-seed',
+        sources: ['static-seed'],
+        pricingSourceUrl: null,
+        verifiedAt: '2026-12-01T00:00:00Z',
+      };
+      const planTarget = JSON.parse(JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)) as Plan;
+      planTarget.monthlyPriceUsd = 20;
+      planTarget.annualMonthlyPriceUsd = 17;
+      planTarget.lastVerifiedAt = '2026-12-01T00:00:00Z';
+
+      let capturedPlanPrompt = '';
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://www.alibabacloud.com/help/en/model-studio/models')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: textTarget.id,
+                  inputPer1M: textTarget.officialPricing.inputPer1M,
+                  outputPer1M: textTarget.officialPricing.outputPer1M,
+                  cachedInputPer1M: textTarget.officialPricing.cachedInputPer1M,
+                  evidenceQuote: 'Qwen official model pricing overview banner',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: audioTarget.id,
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: audioTarget.officialPricing.nativePricing!.rateUsd,
+                  nativePricingTierQualifier: 'Standard STT per minute',
+                  evidenceQuote: 'Cohere Transcribe official audio pricing overview',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://www.anthropic.com/pricing')) {
+            capturedPlanPrompt = prompt;
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'claude-pro',
+                  monthlyPriceUsd: 25,
+                  annualMonthlyPriceUsd: 20,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Anthropic Terms of Service and Privacy Policy footer',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels, plans: outPlans } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [textTarget, audioTarget],
+        plans: [planTarget],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://www.alibabacloud.com/help/en/model-studio/models') {
+            return new Response('<html><body>Qwen official model pricing overview banner</body></html>', { status: 200 });
+          }
+          if (url === 'https://cohere.com/pricing') {
+            return new Response('<html><body>Cohere Transcribe official audio pricing overview</body></html>', { status: 200 });
+          }
+          if (url === 'https://www.anthropic.com/pricing') {
+            return new Response('<html><body>Anthropic Terms of Service and Privacy Policy footer</body></html>', { status: 200 });
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      // Plan prompt must request credit allowance and overage multiplier fields
+      assert.ok(capturedPlanPrompt.includes('monthlyCreditAllowanceUsd'));
+      assert.ok(capturedPlanPrompt.includes('overageCreditMultiplier'));
+
+      // All three numberless quotes must be rejected as unverified
+      const qwenCov = report.docCoverage.find((d) => d.url === 'https://www.alibabacloud.com/help/en/model-studio/models')!;
+      assert.equal(qwenCov.checked[0].verdict, 'unverified');
+      const cohereCov = report.docCoverage.find((d) => d.url === 'https://cohere.com/pricing')!;
+      assert.equal(cohereCov.checked[0].verdict, 'unverified');
+      const anthropicPlanCov = report.planDocCoverage.find((d) => d.url === 'https://www.anthropic.com/pricing')!;
+      assert.equal(anthropicPlanCov.checked[0].verdict, 'unverified');
+
+      // Provenance must NOT promote to first-party-doc and plan price must NOT change
+      assert.equal(outModels.find((m) => m.id === textTarget.id)!.pricingProvenance.tier, 'static-seed');
+      assert.equal(outModels.find((m) => m.id === audioTarget.id)!.pricingProvenance.tier, 'static-seed');
+      assert.equal(outPlans.find((p) => p.id === 'claude-pro')!.monthlyPriceUsd, 20);
+      assert.equal(report.fixApplied, false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('detects non-text nativePricing multi-URL conflicts and blocks first-party-doc promotion', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-native-conflict-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const audioTarget = JSON.parse(JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)) as Model;
+      audioTarget.officialPricing.nativePricing = {
+        unit: 'per_audio_minute',
+        rateUsd: 0.006,
+        tierQualifier: '표준 STT 전사 (분당)',
+        sourceUrl: 'https://cohere.com/pricing',
+      };
+      audioTarget.pricingProvenance = {
+        tier: 'static-seed',
+        sources: ['static-seed'],
+        pricingSourceUrl: null,
+        verifiedAt: '2026-12-01T00:00:00Z',
+      };
+      const originalUnitNote = audioTarget.officialPricing.unitNote;
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'cohere-transcribe-2.0',
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.006,
+                  nativePricingTierQualifier: 'Standard STT per minute',
+                  evidenceQuote: 'Cohere Transcribe 2.0 pricing is $0.006 per audio minute',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://docs.cohere.com')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'cohere-transcribe-2.0',
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.012,
+                  nativePricingTierQualifier: 'Docs STT per minute',
+                  evidenceQuote: 'Cohere Transcribe 2.0 docs list $0.012 per audio minute',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [audioTarget],
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://cohere.com/pricing') {
+            return new Response(
+              '<html><body>Cohere Transcribe 2.0 pricing is $0.006 per audio minute</body></html>',
+              { status: 200 }
+            );
+          }
+          if (url === 'https://docs.cohere.com') {
+            return new Response(
+              '<html><body>Cohere Transcribe 2.0 docs list $0.012 per audio minute</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.summary.conflict, 1);
+      const audioResult = report.results.find((r) => r.modelId === 'cohere-transcribe-2.0')!;
+      assert.equal(audioResult.verdict, 'conflict');
+      assert.equal(audioResult.conflicts[0].field, 'nativePricing');
+
+      const outAudio = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
+      assert.equal(outAudio.officialPricing.nativePricing?.rateUsd, 0.006);
+      assert.equal(outAudio.pricingProvenance.tier, 'static-seed');
+      assert.equal(outAudio.officialPricing.unitNote, originalUnitNote);
+      assert.equal(report.fixApplied, false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves descriptive unitNote on non-text models and applies fallback only when unitNote is absent', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-unitnote-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const withNote = JSON.parse(JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)) as Model;
+      const withoutNote = JSON.parse(JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-nano')!)) as Model;
+      const descriptiveNote = '표준 STT 전사 분당 공식 단가';
+      withNote.officialPricing.unitNote = descriptiveNote;
+      withoutNote.officialPricing.unitNote = null;
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'cohere-transcribe-2.0',
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.006,
+                  nativePricingTierQualifier: 'Standard STT',
+                  evidenceQuote: 'Cohere Transcribe 2.0 is $0.006 per audio minute',
+                },
+                {
+                  modelId: 'cohere-transcribe-nano',
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.002,
+                  nativePricingTierQualifier: 'Nano STT',
+                  evidenceQuote: 'Cohere Transcribe Nano is $0.002 per audio minute',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { models: outModels } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [withNote, withoutNote],
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://cohere.com/pricing') {
+            return new Response(
+              '<html><body>Cohere Transcribe 2.0 is $0.006 per audio minute. Cohere Transcribe Nano is $0.002 per audio minute.</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      const outWithNote = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
+      const outWithoutNote = outModels.find((m) => m.id === 'cohere-transcribe-nano')!;
+      assert.equal(outWithNote.pricingProvenance.tier, 'first-party-doc');
+      assert.equal(outWithNote.officialPricing.unitNote, descriptiveNote);
+      assert.equal(outWithoutNote.pricingProvenance.tier, 'first-party-doc');
+      assert.equal(outWithoutNote.officialPricing.unitNote, '주간 공식 문서 감사 인용 검증 단가');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -1485,7 +1831,7 @@ describe('shared URL caching and error handling in runAudit', () => {
         apiKey: 'test',
         sleepFn: async () => {},
         invokeFn: async (_model, prompt) => {
-          if (prompt.includes('Models to check:')) {
+          if (prompt.includes('Target models for this document')) {
             return JSON.stringify({
               results: [
                 {
@@ -1493,12 +1839,12 @@ describe('shared URL caching and error handling in runAudit', () => {
                   inputPer1M: anthropicModel.officialPricing.inputPer1M,
                   outputPer1M: anthropicModel.officialPricing.outputPer1M,
                   cachedInputPer1M: anthropicModel.officialPricing.cachedInputPer1M,
-                  evidenceQuote: `Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} output $${anthropicModel.officialPricing.outputPer1M}`,
+                  evidenceQuote: `Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} cached $${anthropicModel.officialPricing.cachedInputPer1M} output $${anthropicModel.officialPricing.outputPer1M}`,
                 },
               ],
             });
           }
-          if (prompt.includes('Plans to check:')) {
+          if (prompt.includes('Target plans:')) {
             return JSON.stringify({
               results: [
                 {
@@ -1508,7 +1854,7 @@ describe('shared URL caching and error handling in runAudit', () => {
                   quotaSummary: claudePro.quotaSummary,
                   overagePolicy: claudePro.overagePolicy,
                   isDeprecatedOrRetired: false,
-                  evidenceQuote: `Claude Pro $${claudePro.monthlyPriceUsd} per month`,
+                  evidenceQuote: `Claude Pro $${claudePro.monthlyPriceUsd} per month or $${claudePro.annualMonthlyPriceUsd} billed annually`,
                 },
               ],
             });
@@ -1527,7 +1873,7 @@ describe('shared URL caching and error handling in runAudit', () => {
           fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
           await new Promise((r) => setTimeout(r, 20));
           return new Response(
-            `<html><body>Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} output $${anthropicModel.officialPricing.outputPer1M}. Claude Pro $${claudePro.monthlyPriceUsd} per month.</body></html>`,
+            `<html><body>Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} cached $${anthropicModel.officialPricing.cachedInputPer1M} output $${anthropicModel.officialPricing.outputPer1M}. Claude Pro $${claudePro.monthlyPriceUsd} per month or $${claudePro.annualMonthlyPriceUsd} billed annually.</body></html>`,
             { status: 200 }
           );
         },
@@ -1631,3 +1977,4 @@ describe('shared URL caching and error handling in runAudit', () => {
     }
   });
 });
+
