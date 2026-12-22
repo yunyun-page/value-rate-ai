@@ -787,7 +787,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 }`}
               >
                 <table
-                  className="ledger-table ledger-table-stacked"
+                  className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
                   style={
                     {
                       '--label-1': '"성능 점수"',

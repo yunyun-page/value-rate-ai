@@ -446,7 +446,10 @@ export function TaskCostLeaderboard({
               isExpanded ? 'ledger-table-region--compact' : 'ledger-table-region--unbounded'
             }`}
           >
-            <table className="ledger-table ledger-table-stacked" style={tableLabels as React.CSSProperties}>
+            <table
+              className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
+              style={tableLabels as React.CSSProperties}
+            >
               <caption id="task-cost-caption" className="sr-only">
                 작업 프리셋 기준 비용·성능 종합 가성비 점수 리더보드
               </caption>

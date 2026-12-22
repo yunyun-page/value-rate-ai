@@ -1119,11 +1119,11 @@ input[type="range"].ramp-slider::-moz-range-thumb {
     font-size: 0.75rem;
   }
 
-  .ledger-table-stacked td:last-child {
+  .ledger-table-stacked--span-pairs td:last-child {
     grid-column: 1 / -1;
   }
 
-  .ledger-table-stacked td:nth-of-type(odd):nth-last-of-type(2) {
+  .ledger-table-stacked--span-pairs td:nth-of-type(odd):nth-last-of-type(2) {
     grid-column: 1 / -1;
   }
 
