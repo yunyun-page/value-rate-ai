@@ -469,20 +469,20 @@ export function TaskCostLeaderboard({
                                 content="동일 이하 비용 대비 최고 성능(파레토 최적)"
                                 ariaLabel={`${m.name} PARETO 최적 배지 설명`}
                                 dataTestId="pareto-tooltip-trigger"
-                                className="vr-badge vr-badge--accent-solid shrink-0 text-xs py-0 px-1.5 cursor-pointer hover:bg-accent-hover transition-colors"
+                                className="vr-badge vr-badge--accent-solid vr-badge--interactive shrink-0 text-xs px-1.5 hover:bg-accent-hover transition-colors"
                               >
                                 PARETO
                               </InfoTooltip>
                             )}
                           </div>
-                          <div className="tnum text-xs font-normal text-ink-variant flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
+                          <div className="tnum text-xs font-normal text-ink-variant flex items-center gap-1.5 mt-1.5 whitespace-nowrap">
                             <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                             <span className="truncate">{m.provider}</span>
                             <span aria-hidden="true">·</span>
                             <InfoTooltip
                               content={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
                               ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 설명`}
-                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} shrink-0 text-xs py-0 px-1.5 cursor-pointer`}
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} vr-badge--interactive shrink-0 text-xs px-1.5`}
                             >
                               {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
                             </InfoTooltip>
