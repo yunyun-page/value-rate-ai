@@ -41,7 +41,11 @@ import {
   type CatalogSourceId,
   type ProvenanceCounts,
 } from '../shared/provenance';
-import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
+import {
+  DEFAULT_HTTP_CONCURRENCY,
+  createConcurrencyLimiter,
+  mapWithConcurrency,
+} from './concurrency';
 import { GeminiClient, type GeminiJsonResult, type GeminiUsageSummary } from './gemini-client';
 
 export {
@@ -783,6 +787,80 @@ export function parseEpochBenchmarkData(
   return index;
 }
 
+type PrefetchedTextResult =
+  | { ok: true; text: string }
+  | { ok: false; failure: SourceFailure };
+
+type PrefetchedEpochZipResult =
+  | { ok: true; buffer: Buffer }
+  | { ok: false; failure: SourceFailure };
+
+type PrefetchedCatalogsResult = [
+  PrefetchedTextResult,
+  PrefetchedTextResult,
+  PrefetchedTextResult,
+  PrefetchedTextResult,
+  PrefetchedTextResult,
+];
+
+async function prefetchTextIsolated(
+  source: string,
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  headers?: Record<string, string>
+): Promise<PrefetchedTextResult> {
+  const res = await fetchIsolated(source, url, fetchFn, timeoutMs, headers);
+  if (!res.ok) return res;
+  try {
+    const text = await res.response.text();
+    return { ok: true, text };
+  } catch (err) {
+    return {
+      ok: false,
+      failure: {
+        source,
+        url,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    };
+  }
+}
+
+async function prefetchEpochZip(
+  fetchFn: FetchFn,
+  timeoutMs: number
+): Promise<PrefetchedEpochZipResult> {
+  const res = await fetchIsolated('tier1-epoch-benchmarks', EPOCH_ZIP_URL, fetchFn, timeoutMs);
+  if (!res.ok) return res;
+  try {
+    const buffer = await readResponseBufferWithLimit(res.response, MAX_ZIP_DOWNLOAD_BYTES);
+    return { ok: true, buffer };
+  } catch (err) {
+    return {
+      ok: false,
+      failure: {
+        source: 'tier1-epoch-benchmarks',
+        url: EPOCH_ZIP_URL,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    };
+  }
+}
+
+function prefetchStructuredCatalogs(
+  fetchFn: FetchFn,
+  timeoutMs: number
+): Promise<PrefetchedCatalogsResult> {
+  return Promise.all([
+    prefetchTextIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    prefetchTextIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    prefetchTextIsolated('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    prefetchTextIsolated('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+    prefetchTextIsolated('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
+  ]);
+}
+
 async function runEpochBenchmarks(
   models: Model[],
   fetchFn: FetchFn,
@@ -790,18 +868,18 @@ async function runEpochBenchmarks(
   failures: SourceFailure[],
   notes: string[],
   nowIso: string,
-  updatedModelIds: string[]
+  updatedModelIds: string[],
+  prefetchedZip?: Promise<PrefetchedEpochZipResult>
 ): Promise<Map<string, EpochBenchmarkEntry>> {
   const empty = new Map<string, EpochBenchmarkEntry>();
-  const res = await fetchIsolated('tier1-epoch-benchmarks', EPOCH_ZIP_URL, fetchFn, timeoutMs);
-  if (!res.ok) {
-    failures.push(res.failure);
+  const zipRes = await (prefetchedZip ?? prefetchEpochZip(fetchFn, timeoutMs));
+  if (!zipRes.ok) {
+    failures.push(zipRes.failure);
     return empty;
   }
   let index: Map<string, EpochBenchmarkEntry>;
   try {
-    const buf = await readResponseBufferWithLimit(res.response, MAX_ZIP_DOWNLOAD_BYTES);
-    const extracted = extractZipFiles(buf, [
+    const extracted = extractZipFiles(zipRes.buffer, [
       'epoch_capabilities_index/eci_scores.csv',
       'epoch_capabilities_index/processed_data_for_eci.csv',
     ]);
@@ -931,15 +1009,12 @@ async function runStructuredPricingCatalogs(
   nowIso: string,
   addedModelIds: string[],
   updatedModelIds: string[],
-  verifiedModelIds: string[]
+  verifiedModelIds: string[],
+  prefetchedCatalogs?: Promise<PrefetchedCatalogsResult>
 ): Promise<StructuredCatalogResult> {
-  const [mdRes, orRes, lmRes, vgRes, gpRes] = await Promise.all([
-    fetchIsolated('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-    fetchIsolated('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }),
-  ]);
+  const [mdRes, orRes, lmRes, vgRes, gpRes] = await (
+    prefetchedCatalogs ?? prefetchStructuredCatalogs(fetchFn, timeoutMs)
+  );
 
   const mdEntries = new Map<string, CatalogPricingEntry>();
   const mdByKey = new Map<string, CatalogPricingEntry>();
@@ -947,7 +1022,7 @@ async function runStructuredPricingCatalogs(
     failures.push(mdRes.failure);
   } else {
     try {
-      const payload = (await mdRes.response.json()) as Record<string, { models?: Record<string, Record<string, unknown>> }>;
+      const payload = JSON.parse(mdRes.text) as Record<string, { models?: Record<string, Record<string, unknown>> }>;
       for (const provId of FIRST_PARTY_MODEL_DEV_PROVIDERS) {
         const prov = payload?.[provId];
         if (!prov?.models) continue;
@@ -1007,7 +1082,7 @@ async function runStructuredPricingCatalogs(
     failures.push(orRes.failure);
   } else {
     try {
-      const payload = (await orRes.response.json()) as { data?: Record<string, unknown>[] };
+      const payload = JSON.parse(orRes.text) as { data?: Record<string, unknown>[] };
       const list = Array.isArray(payload?.data) ? payload.data : [];
       for (const raw of list) {
         const id = String(raw.id ?? '').toLowerCase();
@@ -1074,7 +1149,7 @@ async function runStructuredPricingCatalogs(
     failures.push(lmRes.failure);
   } else {
     try {
-      const payload = (await lmRes.response.json()) as Record<string, Record<string, unknown>>;
+      const payload = JSON.parse(lmRes.text) as Record<string, Record<string, unknown>>;
       for (const [rawKey, raw] of Object.entries(payload ?? {})) {
         if (!raw || typeof raw !== 'object') continue;
         const prov = normalizeLiteLlmProvider(String(raw.litellm_provider ?? ''));
@@ -1149,7 +1224,7 @@ async function runStructuredPricingCatalogs(
     failures.push(vgRes.failure);
   } else {
     try {
-      const payload = (await vgRes.response.json()) as { data?: Record<string, unknown>[] };
+      const payload = JSON.parse(vgRes.text) as { data?: Record<string, unknown>[] };
       const list = Array.isArray(payload?.data) ? payload.data : [];
       for (const raw of list) {
         const rawId = String(raw.id ?? '').toLowerCase();
@@ -1212,7 +1287,7 @@ async function runStructuredPricingCatalogs(
     failures.push(gpRes.failure);
   } else {
     try {
-      const payload = (await gpRes.response.json()) as Array<{ id?: string; models?: Array<Record<string, unknown>> }>;
+      const payload = JSON.parse(gpRes.text) as Array<{ id?: string; models?: Array<Record<string, unknown>> }>;
       if (Array.isArray(payload)) {
         for (const provObj of payload) {
           const canonicalProv = normalizeVercelProvider(String(provObj?.id ?? ''));
@@ -1806,24 +1881,28 @@ async function runArtificialAnalysis(
   notes: string[],
   nowIso: string,
   addedModelIds: string[],
-  updatedModelIds: string[]
+  updatedModelIds: string[],
+  prefetchedAa?: Promise<PrefetchedTextResult> | null
 ): Promise<void> {
   const aaKey = (process.env.ARTIFICIAL_ANALYSIS_API_KEY ?? '').trim();
   if (!aaKey) {
     notes.push('Artificial Analysis API 키 미설정 — 생략 (ARTIFICIAL_ANALYSIS_API_KEY)');
     return;
   }
-  const res = await fetchIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
-    Accept: 'application/json',
-    'x-api-key': aaKey,
-  });
+  const res = await (
+    prefetchedAa ??
+    prefetchTextIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
+      Accept: 'application/json',
+      'x-api-key': aaKey,
+    })
+  );
   if (!res.ok) {
     failures.push(res.failure);
     return;
   }
   let payload: unknown;
   try {
-    payload = await res.response.json();
+    payload = JSON.parse(res.text);
   } catch (err) {
     failures.push({
       source: 'tier1-artificialanalysis',
@@ -1968,18 +2047,45 @@ function loadFingerprints(rootDir: string): SourceFingerprintMap {
   }
 }
 
-async function fetchWithFingerprint(
-  source: string,
+type CachedDocFetchResult =
+  | {
+      ok: true;
+      changed: boolean;
+      text: string | null;
+      pendingFingerprint?: SourceFingerprint;
+      unchangedFingerprint?: SourceFingerprint;
+    }
+  | { ok: false; error: string };
+
+type DocFetchResult =
+  | {
+      ok: true;
+      changed: boolean;
+      text: string | null;
+      pendingFingerprint?: SourceFingerprint;
+      unchangedFingerprint?: SourceFingerprint;
+    }
+  | { ok: false; failure: SourceFailure };
+
+interface DocFetchCache {
+  fetch(url: string): Promise<CachedDocFetchResult>;
+  fetchForSource(source: string, url: string): Promise<DocFetchResult>;
+  prefetch(urls: readonly string[], concurrency: number): Promise<void>;
+}
+
+function collectTier1ModelUrls(models: readonly Model[]): string[] {
+  return [...new Set(models.flatMap((m) => m.sourceUrls))].filter(
+    (u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u)
+  );
+}
+
+async function fetchDocumentWithFingerprintSnapshot(
   url: string,
-  fingerprints: SourceFingerprintMap,
+  prev: SourceFingerprint | undefined,
   fetchFn: FetchFn,
   timeoutMs: number,
   nowIso: string
-): Promise<
-  | { ok: true; changed: boolean; text: string | null; pendingFingerprint?: SourceFingerprint; fingerprintUpdated?: boolean }
-  | { ok: false; failure: SourceFailure }
-> {
-  const prev = fingerprints[url];
+): Promise<CachedDocFetchResult> {
   const headers: Record<string, string> = { 'User-Agent': 'ValueRateAI-Sync/1.0' };
   if (prev?.etag) headers['If-None-Match'] = prev.etag;
   if (prev?.lastModified) headers['If-Modified-Since'] = prev.lastModified;
@@ -1997,7 +2103,7 @@ async function fetchWithFingerprint(
       if (!response.ok) {
         return {
           ok: false,
-          failure: { source, url, error: `HTTP ${response.status} ${response.statusText}` },
+          error: `HTTP ${response.status} ${response.statusText}`,
         };
       }
       html = await readBoundedResponseText(response, undefined, controller.signal);
@@ -2010,12 +2116,12 @@ async function fetchWithFingerprint(
     const etag = response.headers.get('etag');
     const lastModified = response.headers.get('last-modified');
     if (prev?.contentHash === contentHash) {
-      let fingerprintUpdated = false;
-      if (prev.lastCheckedAt !== nowIso) {
-        fingerprints[url] = { ...prev, lastCheckedAt: nowIso };
-        fingerprintUpdated = true;
-      }
-      return { ok: true, changed: false, text: null, fingerprintUpdated };
+      return {
+        ok: true,
+        changed: false,
+        text: null,
+        unchangedFingerprint: prev.lastCheckedAt !== nowIso ? { ...prev, lastCheckedAt: nowIso } : undefined,
+      };
     }
     return {
       ok: true,
@@ -2031,19 +2137,54 @@ async function fetchWithFingerprint(
   } catch (err) {
     return {
       ok: false,
-      failure: {
-        source,
-        url,
-        error: err instanceof Error ? err.message : String(err),
-      },
+      error: err instanceof Error ? err.message : String(err),
     };
   }
 }
 
-async function runTier1Models(
-  models: Model[],
+function createDocFetchCache(
+  initialFingerprints: SourceFingerprintMap,
   fetchFn: FetchFn,
   timeoutMs: number,
+  nowIso: string,
+  concurrency: number
+): DocFetchCache {
+  const snapshot: SourceFingerprintMap = JSON.parse(JSON.stringify(initialFingerprints));
+  const limiter = createConcurrencyLimiter(concurrency);
+  const entries = new Map<string, Promise<CachedDocFetchResult>>();
+
+  const fetch = (url: string): Promise<CachedDocFetchResult> => {
+    let promise = entries.get(url);
+    if (!promise) {
+      promise = limiter.run(() =>
+        fetchDocumentWithFingerprintSnapshot(url, snapshot[url], fetchFn, timeoutMs, nowIso)
+      );
+      entries.set(url, promise);
+    }
+    return promise;
+  };
+
+  return {
+    fetch,
+    async fetchForSource(source: string, url: string): Promise<DocFetchResult> {
+      const res = await fetch(url);
+      if (!res.ok) {
+        return {
+          ok: false,
+          failure: { source, url, error: res.error },
+        };
+      }
+      return res;
+    },
+    async prefetch(urls: readonly string[], prefetchConcurrency: number): Promise<void> {
+      await mapWithConcurrency(urls, prefetchConcurrency, (url) => fetch(url));
+    },
+  };
+}
+
+async function runTier1Models(
+  models: Model[],
+  docCache: DocFetchCache,
   failures: SourceFailure[],
   notes: string[],
   nowIso: string,
@@ -2053,14 +2194,13 @@ async function runTier1Models(
   geminiClient: GeminiClient | null,
   concurrency = DEFAULT_HTTP_CONCURRENCY
 ): Promise<boolean> {
-  const modelUrls = [...new Set(models.flatMap((m) => m.sourceUrls))]
-    .filter((u) => isFirstPartyUrl(u) && !/epoch\.ai|artificialanalysis\.ai/i.test(u));
+  const modelUrls = collectTier1ModelUrls(models);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
 
   type Tier1TaskResult = {
     url: string;
-    fetchRes: Awaited<ReturnType<typeof fetchWithFingerprint>>;
+    fetchRes: DocFetchResult;
     urlModels: Model[];
     flFallbackError?: string;
     parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionSchema>>;
@@ -2070,7 +2210,7 @@ async function runTier1Models(
     modelUrls,
     concurrency,
     async (url) => {
-      const fetchRes = await fetchWithFingerprint('tier1-doc', url, fingerprints, fetchFn, timeoutMs, nowIso);
+      const fetchRes = await docCache.fetchForSource('tier1-doc', url);
       const urlModels = filterOwnedModelsForUrl(models, url, 'exact');
       if (!fetchRes.ok || !fetchRes.changed || !fetchRes.text || !fetchRes.pendingFingerprint || !geminiClient) {
         return { url, fetchRes, urlModels };
@@ -2103,7 +2243,10 @@ async function runTier1Models(
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
-      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (res.unchangedFingerprint) {
+        fingerprints[url] = res.unchangedFingerprint;
+        fingerprintChanged = true;
+      }
       if (!res.changed) {
         for (const m of models) {
           if (m.status !== 'retired' && m.sourceUrls.includes(url)) {
@@ -2261,8 +2404,7 @@ type PlanExtractionWithId = z.infer<typeof PlanDocExtractionSchema> & {
 
 async function runTier2Plans(
   plans: Plan[],
-  fetchFn: FetchFn,
-  timeoutMs: number,
+  docCache: DocFetchCache,
   failures: SourceFailure[],
   notes: string[],
   nowIso: string,
@@ -2283,7 +2425,7 @@ async function runTier2Plans(
 
   const fetchResults = await mapWithConcurrency(docUrls, concurrency, async (url) => ({
     url,
-    res: await fetchWithFingerprint('tier2-doc', url, fingerprints, fetchFn, timeoutMs, nowIso),
+    res: await docCache.fetchForSource('tier2-doc', url),
   }));
 
   const changedPages: Array<{ url: string; text: string; pendingFingerprint: SourceFingerprint }> = [];
@@ -2293,7 +2435,10 @@ async function runTier2Plans(
       continue;
     }
     if (!res.changed || !res.text || !res.pendingFingerprint) {
-      if (res.fingerprintUpdated) fingerprintChanged = true;
+      if (res.unchangedFingerprint) {
+        fingerprints[url] = res.unchangedFingerprint;
+        fingerprintChanged = true;
+      }
       if (!res.changed) {
         for (const plan of plans) {
           if (plan.status !== 'retired' && plan.sourceUrls.includes(url)) {
@@ -2977,6 +3122,21 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   if (offline) {
     tier2Notes.push('오프라인 모드: 네트워크 소스를 모두 건너뜁니다.');
   } else {
+    // ---------- 독립 원격 소스 동시 프리페치 + 실행 단위 공유 URL 캐시 ----------
+    const docCache = createDocFetchCache(fingerprints, fetchFn, timeoutMs, nowIso, concurrency);
+    const initialModelUrls = collectTier1ModelUrls(models);
+    const aaKey = (process.env.ARTIFICIAL_ANALYSIS_API_KEY ?? '').trim();
+
+    const aaPrefetchPromise = aaKey
+      ? prefetchTextIsolated('tier1-artificialanalysis', AA_URL, fetchFn, timeoutMs, {
+          Accept: 'application/json',
+          'x-api-key': aaKey,
+        })
+      : null;
+    const epochPrefetchPromise = prefetchEpochZip(fetchFn, timeoutMs);
+    const catalogsPrefetchPromise = prefetchStructuredCatalogs(fetchFn, timeoutMs);
+    const tier1DocPrefetchPromise = docCache.prefetch(initialModelUrls, concurrency);
+
     // ---------- Tier 2 (독립 스테이지)와 모델 스테이지 병렬 실행 ----------
     const t2Failures: SourceFailure[] = [];
     const t2Notes: string[] = [];
@@ -2984,8 +3144,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 
     const tier2Promise = runTier2Plans(
       plans,
-      fetchFn,
-      timeoutMs,
+      docCache,
       t2Failures,
       t2Notes,
       nowIso,
@@ -3005,7 +3164,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         tier2Notes,
         nowIso,
         addedModelIds,
-        updatedModelIds
+        updatedModelIds,
+        aaPrefetchPromise
       );
 
       // ---------- Tier 1-B: Epoch AI Benchmarking Hub (무인증 공개 데이터) ----------
@@ -3016,7 +3176,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         failures,
         tier2Notes,
         nowIso,
-        updatedModelIds
+        updatedModelIds,
+        epochPrefetchPromise
       );
 
       // ---------- Tier 1-C: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
@@ -3031,14 +3192,14 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         nowIso,
         addedModelIds,
         updatedModelIds,
-        verifiedModelIds
+        verifiedModelIds,
+        catalogsPrefetchPromise
       );
 
       // ---------- Tier 1: 제조사 공식 모델 문서 (해시 변경분만 FL 추출, 실패 시 미들급 폴백) ----------
       const t1Changed = await runTier1Models(
         models,
-        fetchFn,
-        timeoutMs,
+        docCache,
         failures,
         tier2Notes,
         nowIso,
@@ -3048,6 +3209,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         geminiClient,
         concurrency
       );
+      await tier1DocPrefetchPromise;
 
       return { catalogRes, t1Changed };
     })();

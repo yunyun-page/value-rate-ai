@@ -10,7 +10,11 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema.ts';
-import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from '../scripts/concurrency.ts';
+import {
+  DEFAULT_HTTP_CONCURRENCY,
+  createConcurrencyLimiter,
+  mapWithConcurrency,
+} from '../scripts/concurrency.ts';
 import { runDocAudit } from '../scripts/audit.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 import { runSync, type FetchFn } from '../scripts/sync.ts';
@@ -55,6 +59,35 @@ describe('mapWithConcurrency', () => {
     await assert.rejects(() => mapWithConcurrency([1, 2], -2, async (x) => x), RangeError);
     await assert.rejects(() => mapWithConcurrency([1, 2], Number.NaN, async (x) => x), RangeError);
     assert.deepEqual(await mapWithConcurrency([], 4, async (x) => x), []);
+  });
+});
+
+describe('createConcurrencyLimiter', () => {
+  it('caps concurrent tasks across callers and releases slots on rejection', async () => {
+    assert.throws(() => createConcurrencyLimiter(0), RangeError);
+    assert.throws(() => createConcurrencyLimiter(Number.NaN), RangeError);
+
+    const limiter = createConcurrencyLimiter(2);
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const tasks = [0, 1, 2, 3, 4].map((id) =>
+      limiter
+        .run(async () => {
+          inFlight++;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await delay(25);
+          inFlight--;
+          if (id === 1) throw new Error('boom');
+          return id;
+        })
+        .catch(() => -1)
+    );
+
+    const results = await Promise.all(tasks);
+    assert.deepEqual(results, [0, -1, 2, 3, 4]);
+    assert.equal(inFlight, 0);
+    assert.equal(maxInFlight, 2);
   });
 });
 
