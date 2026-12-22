@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
@@ -819,6 +819,67 @@ describe('non-text presets, token limits, long-context disclosures, and island p
         projRes.planComparisons.map((c) => ({ id: c.plan.id, savings: c.apiSavingsVsPlanUsd })),
         fullRes.planComparisons.map((c) => ({ id: c.plan.id, savings: c.apiSavingsVsPlanUsd }))
       );
+    }
+  });
+});
+
+describe('optimizer bundle & import hygiene', () => {
+  it('keeps shared/optimizer.ts free of runtime imports from shared/schema.ts or zod', () => {
+    const source = readFileSync(resolve(process.cwd(), 'shared/optimizer.ts'), 'utf-8');
+
+    const schemaImports = [...source.matchAll(/import\s+([\s\S]*?)\s+from\s+['"]\.\/schema(?:\.ts)?['"]/g)];
+    assert.ok(schemaImports.length > 0, 'expected type-only import from ./schema');
+    for (const match of schemaImports) {
+      assert.match(
+        match[0],
+        /^import\s+type\s+\{/,
+        `shared/optimizer.ts must use type-only imports from ./schema, found: ${match[0]}`
+      );
+    }
+
+    assert.doesNotMatch(source, /from\s+['"]zod['"]/, 'shared/optimizer.ts must not import zod');
+    assert.doesNotMatch(
+      source,
+      /\bRoutingPolicySchema\b/,
+      'shared/optimizer.ts must not reference or re-export RoutingPolicySchema'
+    );
+  });
+
+  it('excludes Zod runtime and shared/schema.ts definitions from built WorkloadOptimizer and client bundles (when dist/ is present)', (t) => {
+    const astroAssetsDir = resolve(process.cwd(), 'dist/_astro');
+    if (!existsSync(astroAssetsDir)) {
+      t.skip('dist/_astro has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const jsFiles = readdirSync(astroAssetsDir).filter((file) => file.endsWith('.js'));
+    const optimizerChunk = jsFiles.find((file) => /^WorkloadOptimizer\..+\.js$/.test(file));
+    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js chunk');
+
+    const optimizerPath = resolve(astroAssetsDir, optimizerChunk);
+    const optimizerSize = statSync(optimizerPath).size;
+    assert.ok(
+      optimizerSize < 90_000,
+      `expected ${optimizerChunk} to stay under 90 KB without Zod, got ${optimizerSize} bytes`
+    );
+
+    const forbiddenMarkers = [
+      'ZodError',
+      'invalid_type',
+      'too_small',
+      'performanceWeight + costWeight must equal 1',
+      'fallback must be null when mode is single',
+    ];
+
+    for (const file of jsFiles) {
+      const content = readFileSync(resolve(astroAssetsDir, file), 'utf-8');
+      for (const marker of forbiddenMarkers) {
+        assert.equal(
+          content.includes(marker),
+          false,
+          `client bundle dist/_astro/${file} unexpectedly contains Zod/schema marker "${marker}"`
+        );
+      }
     }
   });
 });

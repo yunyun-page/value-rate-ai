@@ -274,21 +274,38 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     setPolicyTimestamp(new Date().toISOString());
   }, [query, exportMode, primaryModelId, fallbackModelId, primaryTrafficRatio]);
 
-  const policyObject = useMemo(() => {
-    if (!policyTimestamp) return null;
-    return buildRoutingPolicy({
+  const canExportPolicy =
+    exportMode === 'two-tier'
+      ? Boolean(
+          routingResult &&
+            routingResult.primaryCostPerTaskUsd !== null &&
+            routingResult.fallbackCostPerTaskUsd !== null &&
+            routingResult.primaryMonthlyUsd !== null &&
+            routingResult.fallbackMonthlyUsd !== null &&
+            routingResult.blendedCostPerTaskUsd !== null &&
+            routingResult.blendedMonthlyUsd !== null
+        )
+      : Boolean(result.recommended);
+
+  const policyJsonText = useMemo(() => {
+    if (!showPolicyJson || !canExportPolicy || !policyTimestamp) return null;
+    const policy = buildRoutingPolicy({
       query,
       mode: exportMode,
       singleCandidate: result.recommended,
       twoTierResult: routingResult,
       generatedAt: policyTimestamp,
     });
-  }, [query, exportMode, result.recommended, routingResult, policyTimestamp]);
-
-  const policyJsonText = useMemo(
-    () => (policyObject ? JSON.stringify(policyObject, null, 2) : null),
-    [policyObject]
-  );
+    return policy ? JSON.stringify(policy, null, 2) : null;
+  }, [
+    showPolicyJson,
+    canExportPolicy,
+    query,
+    exportMode,
+    result.recommended,
+    routingResult,
+    policyTimestamp,
+  ]);
 
   function handleSelectPreset(preset: OptimizerPresetInput) {
     const nextPair = defaultRoutingPair(models, preset);
@@ -340,14 +357,15 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   }
 
   async function handleCopyJson() {
-    if (!policyObject) return;
+    if (!canExportPolicy) return;
     const freshPolicy = buildRoutingPolicy({
       query,
       mode: exportMode,
       singleCandidate: result.recommended,
       twoTierResult: routingResult,
     });
-    const text = JSON.stringify(freshPolicy ?? policyObject, null, 2);
+    if (!freshPolicy) return;
+    const text = JSON.stringify(freshPolicy, null, 2);
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey('json');
@@ -358,14 +376,15 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   }
 
   function handleDownloadJson() {
-    if (!policyObject) return;
+    if (!canExportPolicy) return;
     const freshPolicy = buildRoutingPolicy({
       query,
       mode: exportMode,
       singleCandidate: result.recommended,
       twoTierResult: routingResult,
     });
-    const text = JSON.stringify(freshPolicy ?? policyObject, null, 2);
+    if (!freshPolicy) return;
+    const text = JSON.stringify(freshPolicy, null, 2);
     const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1304,7 +1323,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
             </span>
             <button
               type="button"
-              disabled={!policyJsonText}
+              disabled={!canExportPolicy}
               onClick={() => setShowPolicyJson((v) => !v)}
               className="vr-pill vr-pill--sm vr-pill--outline"
             >
@@ -1316,7 +1335,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!policyObject}
+              disabled={!canExportPolicy}
               onClick={handleCopyJson}
               className="vr-btn-secondary text-xs px-3 py-2"
             >
@@ -1330,7 +1349,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
             <button
               type="button"
-              disabled={!policyObject}
+              disabled={!canExportPolicy}
               onClick={handleDownloadJson}
               className="vr-btn-secondary text-xs px-3 py-2"
             >

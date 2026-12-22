@@ -834,7 +834,7 @@ export function evaluateTwoTierRouting<
 }
 
 /**
- * 선택된 단일 모델 또는 2-티어 라우팅 결과를 버전 관리되는 Zod 검증 정책 JSON으로 생성한다.
+ * 선택된 단일 모델 또는 2-티어 라우팅 결과를 버전 관리되는 정책 JSON으로 생성한다.
  */
 export function buildRoutingPolicy(params: {
   query: OptimizerQuery;
