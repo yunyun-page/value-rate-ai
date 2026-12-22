@@ -76,6 +76,38 @@ export type BreakevenPlan = Pick<
   | 'status'
 >;
 
+export type OptimizerModel = Pick<
+  Model,
+  | 'id'
+  | 'apiModelId'
+  | 'name'
+  | 'provider'
+  | 'modality'
+  | 'status'
+  | 'performanceTier'
+  | 'contextWindow'
+  | 'maxOutputTokens'
+> & {
+  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+  officialPricing: Pick<
+    OfficialPricing,
+    | 'inputPer1M'
+    | 'cachedInputPer1M'
+    | 'outputPer1M'
+    | 'longContextThreshold'
+    | 'longContextInputPer1M'
+    | 'longContextCachedInputPer1M'
+    | 'longContextOutputPer1M'
+    | 'batchDiscountPercent'
+    | 'nativePricing'
+  >;
+};
+
+export type OptimizerPlan = Pick<
+  Plan,
+  'id' | 'vendor' | 'name' | 'monthlyPriceUsd' | 'includedModelIds' | 'status'
+>;
+
 export type CompareModel = Pick<
   Model,
   | 'id'
@@ -238,6 +270,51 @@ export function projectBreakevenPlans(plans: Plan[]): BreakevenPlan[] {
       quotaType: p.quotaType,
       quotaSummary: p.quotaSummary,
       overagePolicy: p.overagePolicy,
+      status: p.status,
+    }));
+}
+
+export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
+  return models
+    .filter((m) => m.status === 'active')
+    .map((m) => ({
+      id: m.id,
+      apiModelId: m.apiModelId,
+      name: m.name,
+      provider: m.provider,
+      modality: m.modality,
+      status: m.status,
+      performanceTier: m.performanceTier,
+      contextWindow: m.contextWindow,
+      maxOutputTokens: m.maxOutputTokens,
+      benchmarks: {
+        general: m.benchmarks.general,
+        coding: m.benchmarks.coding,
+        reasoning: m.benchmarks.reasoning,
+      },
+      officialPricing: {
+        inputPer1M: m.officialPricing.inputPer1M,
+        cachedInputPer1M: m.officialPricing.cachedInputPer1M,
+        outputPer1M: m.officialPricing.outputPer1M,
+        longContextThreshold: m.officialPricing.longContextThreshold,
+        longContextInputPer1M: m.officialPricing.longContextInputPer1M,
+        longContextCachedInputPer1M: m.officialPricing.longContextCachedInputPer1M,
+        longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
+        batchDiscountPercent: m.officialPricing.batchDiscountPercent,
+        ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+      },
+    }));
+}
+
+export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
+  return plans
+    .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
+    .map((p) => ({
+      id: p.id,
+      vendor: p.vendor,
+      name: p.name,
+      monthlyPriceUsd: p.monthlyPriceUsd,
+      includedModelIds: p.includedModelIds,
       status: p.status,
     }));
 }
