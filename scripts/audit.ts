@@ -27,7 +27,7 @@ import {
   PLAN_AUDIT_REGISTRY,
   normalizeProviderKey,
 } from '../shared/audit-registry';
-import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
+import { createEvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl, isModelOwnedByUrl } from '../shared/ownership';
 import { expectedNativeUnitForModality } from '../shared/pricing';
@@ -1010,7 +1010,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           ours: plan.annualMonthlyPriceUsd,
           doc: docVal,
         });
-        if (fix && !offline) {
+        if (fix && !offline && !(plan.priceTier === 'free' && docVal !== 0)) {
           plan.annualMonthlyPriceUsd = docVal;
           planChanged = true;
         }
