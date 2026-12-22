@@ -383,7 +383,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                               className={`inline-flex cursor-pointer items-center gap-1 rounded-btn border px-2.5 py-1 text-xs font-semibold transition-colors ${
                                 inCompare
                                   ? 'bg-signal text-carbon border-carbon'
-                                  : 'bg-stone-low text-carbon border-hairline hover:border-outline-strong'
+                                  : 'bg-stone-low text-carbon border-control-border hover:border-outline-strong'
                               }`}
                             >
                               {inCompare && <Check className="h-3 w-3" aria-hidden="true" />}

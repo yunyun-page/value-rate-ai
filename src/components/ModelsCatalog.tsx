@@ -256,7 +256,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="provenance-filter-select"
               value={provenanceFilter}
               onChange={(e) => setProvenanceFilter(e.target.value as ProvenanceFilter)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-1.5 text-xs text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
               <option value="all">전체 출처 티어</option>
               <option value="first-party-doc">{PROVENANCE_TIER_LABELS['first-party-doc']}</option>

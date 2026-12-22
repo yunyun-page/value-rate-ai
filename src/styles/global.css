@@ -29,10 +29,10 @@
   --color-accent-ink: #003548;
   --color-hairline: #DDD0BA;
   --color-highlight-row: #FFF6D6;
-  --color-control-border: #8E8473;
+  --color-control-border: #7A705F;
   --color-caution-bg: #FFEFCC;
   --color-caution-ink: #574500;
-  --color-caution-border: #EDC22E;
+  --color-caution-border: #8F6F00;
 
   --radius-tag: 4px;
   --radius-btn: 8px;
@@ -502,6 +502,21 @@ body {
     color: var(--color-ink-variant);
   }
 
+  /* Interactive Badge Trigger (WCAG 2.2 SC 1.4.11 >= 3:1 border contrast) */
+  .vr-badge-btn {
+    cursor: pointer;
+    border-color: var(--color-control-border);
+    transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
+  }
+
+  .vr-badge-btn.vr-badge--caution {
+    border-color: var(--color-caution-border);
+  }
+
+  .vr-badge-btn:hover:not(:disabled) {
+    border-color: var(--color-outline-strong);
+  }
+
   /* Inline Code Span */
   .vr-inline-code {
     border-radius: var(--radius-tag);
@@ -577,6 +592,11 @@ body {
     border-color: var(--color-outline-strong);
   }
 
+  /* High-contrast focus ring helper for dark surfaces (WCAG 2.2 Technique G195) */
+  .vr-focus-on-dark {
+    --vr-focus-ring: var(--color-signal);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .vr-pill,
     .vr-preset-tab,
@@ -584,6 +604,7 @@ body {
     .vr-sort-seg,
     .vr-btn-primary,
     .vr-btn-secondary,
+    .vr-badge-btn,
     .vr-plan-chip,
     .vr-input,
     .vr-select,
@@ -624,7 +645,13 @@ body[data-compare-dock-active="true"] .back-to-top-btn {
 
 /* Accessible Focus Ring */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--vr-focus-ring, var(--color-accent));
+  outline-offset: 2px;
+}
+
+.vr-focus-on-dark:focus-visible,
+.vr-focus-on-dark :focus-visible {
+  outline: 2px solid var(--color-signal);
   outline-offset: 2px;
 }
 

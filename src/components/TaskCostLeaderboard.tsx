@@ -482,7 +482,7 @@ export function TaskCostLeaderboard({
                             <InfoTooltip
                               content={`${PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]} · ${formatProvenanceSources(m.pricingProvenance)} (${formatUtcDate(m.pricingProvenance.verifiedAt)})`}
                               ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 설명`}
-                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} shrink-0 text-xs py-0 px-1.5 cursor-pointer`}
+                              className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} vr-badge-btn shrink-0 text-xs py-0 px-1.5`}
                             >
                               {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
                             </InfoTooltip>

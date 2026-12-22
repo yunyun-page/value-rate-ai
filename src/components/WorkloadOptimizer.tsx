@@ -427,7 +427,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   inputTokens: Math.max(0, Number(e.target.value) || 0),
                 }))
               }
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
 
@@ -447,7 +447,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
                 }))
               }
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
 
@@ -467,7 +467,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   outputTokens: Math.max(0, Number(e.target.value) || 0),
                 }))
               }
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
 
@@ -487,7 +487,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   monthlyRuns: Math.max(1, Number(e.target.value) || 1),
                 }))
               }
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
         </div>
@@ -534,7 +534,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   minScore: raw === '' ? null : Math.max(0, Math.min(100, Number(raw))),
                 }));
               }}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
 
@@ -556,7 +556,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   maxMonthlyBudgetUsd: raw === '' ? null : Math.max(0, Number(raw)),
                 }));
               }}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 tnum text-sm text-carbon focus:border-primary"
+              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
             />
           </div>
 
@@ -899,7 +899,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             className={`rounded-btn border px-2 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                               isPrimary
                                 ? 'bg-accent border-accent text-paper'
-                                : 'border-hairline bg-stone-low text-carbon hover:border-primary'
+                                : 'border-control-border bg-stone-low text-carbon hover:border-primary'
                             }`}
                           >
                             1차
@@ -913,7 +913,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             className={`rounded-btn border px-2 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                               isFallback
                                 ? 'bg-primary border-primary text-paper'
-                                : 'border-hairline bg-stone-low text-carbon hover:border-primary'
+                                : 'border-control-border bg-stone-low text-carbon hover:border-primary'
                             }`}
                           >
                             폴백
@@ -1009,7 +1009,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               id="rt-primary-model"
               value={primaryModelId}
               onChange={(e) => setPrimaryModelId(e.target.value)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 text-sm text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-2 text-sm focus:border-primary"
             >
               {pricedModalityModels.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -1027,7 +1027,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               id="rt-fallback-model"
               value={fallbackModelId}
               onChange={(e) => setFallbackModelId(e.target.value)}
-              className="w-full rounded-btn border border-hairline bg-paper px-3 py-2 text-sm text-carbon focus:border-primary"
+              className="vr-select w-full rounded-btn px-3 py-2 text-sm focus:border-primary"
             >
               {pricedModalityModels.map((m) => (
                 <option key={m.id} value={m.id}>
