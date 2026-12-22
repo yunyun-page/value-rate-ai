@@ -11,12 +11,13 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema.ts';
+import { MODEL_AUDIT_REGISTRY, PLAN_AUDIT_REGISTRY } from '../shared/audit-registry.ts';
 import {
   DEFAULT_HTTP_CONCURRENCY,
   createConcurrencyLimiter,
   mapWithConcurrency,
 } from '../scripts/concurrency.ts';
-import { runDocAudit } from '../scripts/audit.ts';
+import { runAudit, runDocAudit, runPlanDocAudit } from '../scripts/audit.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 import { runSync, type FetchFn } from '../scripts/sync.ts';
 
@@ -199,6 +200,284 @@ describe('runDocAudit bounded concurrency benchmark and determinism', () => {
       verified.map((v) => v.url),
       ['https://qwen.ai']
     );
+  });
+
+  it('enforces caller-provided concurrency limits in runDocAudit (concurrency=2)', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const mockFetch: FetchFn = async (url) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await delay(30);
+      inFlight--;
+      return new Response(`<html><body>pricing for ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => {
+        await delay(10);
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { docCoverage } = await runDocAudit(
+      baseModels.map((m) => clone(m) as Model),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      2
+    );
+
+    assert.equal(docCoverage.length, Object.values(MODEL_AUDIT_REGISTRY).flat().length);
+    assert.ok(maxInFlight > 1, `Expected concurrent execution, got maxInFlight=${maxInFlight}`);
+    assert.ok(maxInFlight <= 2, `Expected maxInFlight <= 2 when concurrency=2, got ${maxInFlight}`);
+  });
+});
+
+describe('runPlanDocAudit bounded concurrency and determinism', () => {
+  it('executes plan URLs concurrently with speedup and enforces custom concurrency limits', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const mockFetch: FetchFn = async (url) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await delay(80);
+      inFlight--;
+      return new Response(`<html><body>plan pricing for ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => {
+        await delay(80);
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const t0 = performance.now();
+    const { planDocCoverage } = await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      DEFAULT_HTTP_CONCURRENCY
+    );
+    const elapsedMs = performance.now() - t0;
+
+    const expectedPlanUrls = Object.values(PLAN_AUDIT_REGISTRY).flat();
+    const serialBaselineMs = expectedPlanUrls.length * 160;
+    assert.equal(planDocCoverage.length, expectedPlanUrls.length);
+    assert.ok(maxInFlight > 1, `Expected concurrent plan fetches, got maxInFlight=${maxInFlight}`);
+    assert.ok(
+      maxInFlight <= DEFAULT_HTTP_CONCURRENCY,
+      `Expected maxInFlight <= ${DEFAULT_HTTP_CONCURRENCY}, got ${maxInFlight}`
+    );
+    assert.ok(
+      serialBaselineMs / elapsedMs >= 2.5,
+      `Expected >=2.5x speedup over serial baseline (${serialBaselineMs}ms), got ${(serialBaselineMs / elapsedMs).toFixed(2)}x (elapsed=${elapsedMs.toFixed(1)}ms)`
+    );
+
+    // Verify custom concurrency=2 cap
+    let cappedInFlight = 0;
+    let maxCappedInFlight = 0;
+    const cappedFetch: FetchFn = async (url) => {
+      cappedInFlight++;
+      maxCappedInFlight = Math.max(maxCappedInFlight, cappedInFlight);
+      await delay(30);
+      cappedInFlight--;
+      return new Response(`<html><body>plan pricing for ${url}</body></html>`, { status: 200 });
+    };
+    const fastGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async () => JSON.stringify({ results: [] }),
+    });
+
+    await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      cappedFetch,
+      5000,
+      false,
+      fastGemini,
+      2
+    );
+    assert.ok(maxCappedInFlight > 1, `Expected concurrent execution at cap 2, got ${maxCappedInFlight}`);
+    assert.ok(maxCappedInFlight <= 2, `Expected maxInFlight <= 2, got ${maxCappedInFlight}`);
+  });
+
+  it('preserves deterministic planDocCoverage and verifiedByPlan order when earlier URLs resolve slower', async () => {
+    const delaysByUrl: Record<string, number> = {
+      'https://chatgpt.com/pricing': 80,
+      'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers': 5,
+      'https://www.anthropic.com/pricing': 30,
+      'https://github.com/features/copilot/plans': 15,
+      'https://grok.com/pricing': 10,
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      await delay(delaysByUrl[url] ?? 10);
+      if (url === 'https://chatgpt.com/pricing') {
+        return new Response('<html><body>ChatGPT Pro 100 costs $100 per month</body></html>', { status: 200 });
+      }
+      if (url === 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers') {
+        return new Response('<html><body>ChatGPT Pro 100 tier is $100 monthly</body></html>', { status: 200 });
+      }
+      return new Response(`<html><body>plan doc ${url}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'gemini-4-hydrogen', rpm: 40, rpd: 100, tpm: 250_000 }],
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('Document URL: https://chatgpt.com/pricing')) {
+          return JSON.stringify({
+            results: [
+              {
+                planId: 'chatgpt-pro-100',
+                monthlyPriceUsd: 100,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Pro 100 costs $100 per month',
+              },
+            ],
+          });
+        }
+        if (
+          prompt.includes(
+            'Document URL: https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers'
+          )
+        ) {
+          return JSON.stringify({
+            results: [
+              {
+                planId: 'chatgpt-pro-100',
+                monthlyPriceUsd: 100,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'ChatGPT Pro 100 tier is $100 monthly',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { planDocCoverage, verifiedByPlan } = await runPlanDocAudit(
+      basePlans.map((p) => clone(p) as Plan),
+      mockFetch,
+      5000,
+      false,
+      mockGemini,
+      DEFAULT_HTTP_CONCURRENCY
+    );
+
+    assert.deepEqual(
+      planDocCoverage.map((d) => d.url),
+      Object.values(PLAN_AUDIT_REGISTRY).flat()
+    );
+    const verified = verifiedByPlan.get('chatgpt-pro-100') ?? [];
+    assert.deepEqual(
+      verified.map((v) => v.url),
+      [
+        'https://chatgpt.com/pricing',
+        'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers',
+      ]
+    );
+  });
+});
+
+describe('runAudit stage overlap and shared URL fetch caching', () => {
+  it('overlaps model and plan audits, fetches 19 unique URLs once, speeds up wall time, and preserves report.sources order', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-overlap-'));
+    try {
+      const modelUrls = Object.values(MODEL_AUDIT_REGISTRY).flat();
+      const planUrls = Object.values(PLAN_AUDIT_REGISTRY).flat();
+      const modelUrlSet = new Set(modelUrls);
+      const planUrlSet = new Set(planUrls);
+      const modelOnlyCount = modelUrls.filter((u) => !planUrlSet.has(u)).length;
+
+      const fetchCounts = new Map<string, number>();
+      let totalFetches = 0;
+      let modelOnlyCompleted = 0;
+      let planStartedBeforeModelStageFinished = false;
+
+      const mockFetch: FetchFn = async (url) => {
+        totalFetches++;
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+        if (planUrlSet.has(url) && !modelUrlSet.has(url) && modelOnlyCompleted < modelOnlyCount) {
+          planStartedBeforeModelStageFinished = true;
+        }
+        await delay(60);
+        if (modelUrlSet.has(url) && !planUrlSet.has(url)) {
+          modelOnlyCompleted++;
+        }
+        return new Response(`<html><body>official pricing for ${url}</body></html>`, { status: 200 });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 60, rpd: 200, tpm: 500_000 }],
+        sleepFn: async () => {},
+        invokeFn: async () => {
+          await delay(60);
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const t0 = performance.now();
+      const { report } = await runAudit({
+        fix: false,
+        rootDir: tempDir,
+        models: baseModels.map((m) => clone(m) as Model),
+        plans: basePlans.map((p) => clone(p) as Plan),
+        fetchFn: mockFetch,
+        geminiClient: mockGemini,
+        concurrency: DEFAULT_HTTP_CONCURRENCY,
+      });
+      const elapsedMs = performance.now() - t0;
+
+      // Sequential baseline: 3 model waves (360ms) + 5 serial plan URLs (600ms) = 960ms.
+      // With overlap + parallel plans, 15 model URLs at concurrency 6 take ~3 waves (~360ms) while 5 plan URLs overlap.
+      assert.equal(
+        planStartedBeforeModelStageFinished,
+        true,
+        'Expected runPlanDocAudit to overlap with runDocAudit'
+      );
+      assert.equal(totalFetches, 19, `Expected 19 unique HTTP fetches, got ${totalFetches}`);
+      assert.equal(
+        fetchCounts.get('https://www.anthropic.com/pricing'),
+        1,
+        'Expected https://www.anthropic.com/pricing to be fetched exactly once'
+      );
+      assert.equal(report.docCoverage.length, modelUrls.length);
+      assert.equal(report.planDocCoverage.length, planUrls.length);
+      assert.deepEqual(
+        report.sources.map((s) => s.url),
+        [...modelUrls, ...planUrls]
+      );
+      assert.ok(
+        elapsedMs < 650,
+        `Expected overlapped runAudit < 650ms (vs ~960ms sequential baseline), took ${elapsedMs.toFixed(1)}ms`
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
 

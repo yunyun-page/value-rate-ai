@@ -185,7 +185,7 @@ export interface VerifiedPlanDoc {
   isDeprecatedOrRetired: boolean;
 }
 
-async function fetchDocumentText(
+async function fetchDocumentTextUncached(
   url: string,
   fetchFn: FetchFn,
   timeoutMs: number
@@ -204,6 +204,25 @@ async function fetchDocumentText(
     clearTimeout(timer);
   }
   return normalizeHtmlToText(html, 60000);
+}
+
+async function fetchDocumentText(
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  docTextCache?: Map<string, Promise<string>>
+): Promise<string> {
+  if (!docTextCache) {
+    return fetchDocumentTextUncached(url, fetchFn, timeoutMs);
+  }
+  const cached = docTextCache.get(url);
+  if (cached) {
+    return cached;
+  }
+  const inFlight = fetchDocumentTextUncached(url, fetchFn, timeoutMs);
+  inFlight.catch(() => {});
+  docTextCache.set(url, inFlight);
+  return inFlight;
 }
 
 function resolveFieldAcrossUrls<T>(
@@ -245,7 +264,8 @@ export async function runDocAudit(
   timeoutMs: number,
   offline: boolean,
   geminiClient?: GeminiClient,
-  concurrency = DEFAULT_HTTP_CONCURRENCY
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  docTextCache?: Map<string, Promise<string>>
 ): Promise<{
   docCoverage: DocCoverageEntry[];
   verifiedByModel: Map<string, VerifiedDocPricing[]>;
@@ -281,7 +301,7 @@ export async function runDocAudit(
   const taskResults = await mapWithConcurrency<
     { providerKey: string; url: string; scopedModels: Model[] },
     DocAuditTaskResult
-  >(tasks, DEFAULT_HTTP_CONCURRENCY, async ({ providerKey, url, scopedModels }) => {
+  >(tasks, concurrency, async ({ providerKey, url, scopedModels }) => {
     const empty: DocCoverageEntry['checked'] = [];
     if (offline) {
       return {
@@ -304,7 +324,7 @@ export async function runDocAudit(
 
     let text = '';
     try {
-      text = await fetchDocumentText(url, fetchFn, timeoutMs);
+      text = await fetchDocumentText(url, fetchFn, timeoutMs, docTextCache);
     } catch (err) {
       return {
         entry: {
@@ -521,7 +541,9 @@ export async function runPlanDocAudit(
   fetchFn: FetchFn,
   timeoutMs: number,
   offline: boolean,
-  geminiClient?: GeminiClient
+  geminiClient?: GeminiClient,
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  docTextCache?: Map<string, Promise<string>>
 ): Promise<{
   planDocCoverage: PlanDocCoverageEntry[];
   verifiedByPlan: Map<string, VerifiedPlanDoc[]>;
@@ -540,122 +562,156 @@ export async function runPlanDocAudit(
   const out: PlanDocCoverageEntry[] = [];
   const verifiedByPlan = new Map<string, VerifiedPlanDoc[]>();
 
+  const tasks: Array<{ vendorKey: string; url: string; scopedPlans: Plan[] }> = [];
   for (const [vendorKey, urls] of Object.entries(PLAN_AUDIT_REGISTRY)) {
     const scopedPlans = plansByVendor.get(vendorKey) ?? [];
     if (scopedPlans.length === 0) continue;
-
     for (const url of urls) {
-      const empty: PlanDocCoverageEntry['checked'] = [];
-      if (offline) {
-        out.push({ url, vendor: vendorKey, ok: false, error: 'offline mode', checked: empty });
-        continue;
-      }
-      if (!client) {
-        out.push({
+      tasks.push({ vendorKey, url, scopedPlans });
+    }
+  }
+
+  type PlanAuditTaskResult = {
+    entry: PlanDocCoverageEntry;
+    verified: Array<{ planId: string; doc: VerifiedPlanDoc }>;
+  };
+
+  const taskResults = await mapWithConcurrency<
+    { vendorKey: string; url: string; scopedPlans: Plan[] },
+    PlanAuditTaskResult
+  >(tasks, concurrency, async ({ vendorKey, url, scopedPlans }) => {
+    const empty: PlanDocCoverageEntry['checked'] = [];
+    if (offline) {
+      return {
+        entry: { url, vendor: vendorKey, ok: false, error: 'offline mode', checked: empty },
+        verified: [],
+      };
+    }
+    if (!client) {
+      return {
+        entry: {
           url,
           vendor: vendorKey,
           ok: false,
           error: 'LLM 미설정 — 플랜 문서 감사 생략 (GEMINI_API_KEY 필요)',
           checked: empty,
-        });
-        continue;
-      }
+        },
+        verified: [],
+      };
+    }
 
-      let text = '';
-      try {
-        text = await fetchDocumentText(url, fetchFn, timeoutMs);
-      } catch (err) {
-        out.push({
+    let text = '';
+    try {
+      text = await fetchDocumentText(url, fetchFn, timeoutMs, docTextCache);
+    } catch (err) {
+      return {
+        entry: {
           url,
           vendor: vendorKey,
           ok: false,
           error: err instanceof Error ? err.message : String(err),
           checked: empty,
-        });
-        continue;
-      }
+        },
+        verified: [],
+      };
+    }
 
-      try {
-        const list = scopedPlans
-          .map((p) => {
-            return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
-          })
-          .join('\n');
-        const prompt = [
-          'You extract subscription plan pricing, quota summary, overage policy, and retirement status from an official vendor pricing page.',
-          'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-          'Return entries using ONLY the exact planId values listed below. Never assign paid prices to priceTier=free plans.',
-          'Use null for any field not explicitly stated for that plan. evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
-          `Vendor: ${vendorKey}`,
-          `Document URL: ${url}`,
-          'Plans to check:',
-          list,
-          text,
-        ].join('\n');
-        const parsed = await client.generateJson('mid', prompt, PlanAuditExtractionSchema);
-        if (!parsed.ok) {
-          out.push({ url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty });
-          continue;
-        }
-        const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
-        const checked = scopedPlans.map((p) => {
-          const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
-          const doc = byPlan.get(p.id);
-          if (!doc) return { planId: p.id, verdict: 'not-in-doc' as const, ours, doc: null };
-          const validOverage = parseOveragePolicy(doc.overagePolicy);
-          const trimmedQuota =
-            doc.quotaSummary !== null && doc.quotaSummary.trim().length > 0
-              ? doc.quotaSummary.trim()
-              : null;
-          const hasAnyValue =
-            doc.monthlyPriceUsd !== null ||
-            doc.annualMonthlyPriceUsd !== null ||
-            trimmedQuota !== null ||
-            validOverage !== null ||
-            doc.isDeprecatedOrRetired;
-          const docStr = hasAnyValue
-            ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
+    try {
+      const list = scopedPlans
+        .map((p) => {
+          return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
+        })
+        .join('\n');
+      const prompt = [
+        'You extract subscription plan pricing, quota summary, overage policy, and retirement status from an official vendor pricing page.',
+        'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+        'Return entries using ONLY the exact planId values listed below. Never assign paid prices to priceTier=free plans.',
+        'Use null for any field not explicitly stated for that plan. evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
+        `Vendor: ${vendorKey}`,
+        `Document URL: ${url}`,
+        'Plans to check:',
+        list,
+        text,
+      ].join('\n');
+      const parsed = await client.generateJson('mid', prompt, PlanAuditExtractionSchema);
+      if (!parsed.ok) {
+        return {
+          entry: { url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty },
+          verified: [],
+        };
+      }
+      const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
+      const verified: Array<{ planId: string; doc: VerifiedPlanDoc }> = [];
+      const checked = scopedPlans.map((p) => {
+        const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
+        const doc = byPlan.get(p.id);
+        if (!doc) return { planId: p.id, verdict: 'not-in-doc' as const, ours, doc: null };
+        const validOverage = parseOveragePolicy(doc.overagePolicy);
+        const trimmedQuota =
+          doc.quotaSummary !== null && doc.quotaSummary.trim().length > 0
+            ? doc.quotaSummary.trim()
             : null;
-          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
-            return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
-          }
-          const entry: VerifiedPlanDoc = {
-            url,
-            monthlyPriceUsd: doc.monthlyPriceUsd,
-            annualMonthlyPriceUsd: doc.annualMonthlyPriceUsd,
-            quotaSummary: trimmedQuota,
-            overagePolicy: validOverage,
-            isDeprecatedOrRetired: doc.isDeprecatedOrRetired,
-          };
-          const listForPlan = verifiedByPlan.get(p.id) ?? [];
-          listForPlan.push(entry);
-          verifiedByPlan.set(p.id, listForPlan);
-          const mismatch =
-            (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
-            (entry.annualMonthlyPriceUsd !== null &&
-              (p.annualMonthlyPriceUsd === null ||
-                !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
-            (entry.quotaSummary !== null &&
-              (p.quotaSummary === null || !isTextEqual(p.quotaSummary, entry.quotaSummary))) ||
-            (entry.overagePolicy !== null && p.overagePolicy !== entry.overagePolicy) ||
-            (entry.isDeprecatedOrRetired && p.status !== 'retired');
-          return {
-            planId: p.id,
-            verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
-            ours,
-            doc: docStr,
-          };
-        });
-        out.push({ url, vendor: vendorKey, ok: true, checked });
-      } catch (err) {
-        out.push({
+        const hasAnyValue =
+          doc.monthlyPriceUsd !== null ||
+          doc.annualMonthlyPriceUsd !== null ||
+          trimmedQuota !== null ||
+          validOverage !== null ||
+          doc.isDeprecatedOrRetired;
+        const docStr = hasAnyValue
+          ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
+          : null;
+        if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+          return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
+        }
+        const entry: VerifiedPlanDoc = {
+          url,
+          monthlyPriceUsd: doc.monthlyPriceUsd,
+          annualMonthlyPriceUsd: doc.annualMonthlyPriceUsd,
+          quotaSummary: trimmedQuota,
+          overagePolicy: validOverage,
+          isDeprecatedOrRetired: doc.isDeprecatedOrRetired,
+        };
+        verified.push({ planId: p.id, doc: entry });
+        const mismatch =
+          (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
+          (entry.annualMonthlyPriceUsd !== null &&
+            (p.annualMonthlyPriceUsd === null ||
+              !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
+          (entry.quotaSummary !== null &&
+            (p.quotaSummary === null || !isTextEqual(p.quotaSummary, entry.quotaSummary))) ||
+          (entry.overagePolicy !== null && p.overagePolicy !== entry.overagePolicy) ||
+          (entry.isDeprecatedOrRetired && p.status !== 'retired');
+        return {
+          planId: p.id,
+          verdict: mismatch ? ('mismatch' as const) : ('ok' as const),
+          ours,
+          doc: docStr,
+        };
+      });
+      return {
+        entry: { url, vendor: vendorKey, ok: true, checked },
+        verified,
+      };
+    } catch (err) {
+      return {
+        entry: {
           url,
           vendor: vendorKey,
           ok: false,
           error: err instanceof Error ? err.message : String(err),
           checked: empty,
-        });
-      }
+        },
+        verified: [],
+      };
+    }
+  });
+
+  for (const r of taskResults) {
+    out.push(r.entry);
+    for (const v of r.verified) {
+      const listForPlan = verifiedByPlan.get(v.planId) ?? [];
+      listForPlan.push(v.doc);
+      verifiedByPlan.set(v.planId, listForPlan);
     }
   }
 
@@ -704,25 +760,16 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   const results: ModelAuditResult[] = [];
   const planResults: PlanAuditResult[] = [];
 
-  const { docCoverage, verifiedByModel } = await runDocAudit(
-    models,
-    fetchFn,
-    timeoutMs,
-    offline,
-    options.geminiClient,
-    options.concurrency ?? DEFAULT_HTTP_CONCURRENCY
-  );
+  const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
+  const docTextCache = new Map<string, Promise<string>>();
+
+  const [{ docCoverage, verifiedByModel }, { planDocCoverage, verifiedByPlan }] = await Promise.all([
+    runDocAudit(models, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
+    runPlanDocAudit(plans, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
+  ]);
   for (const d of docCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
-
-  const { planDocCoverage, verifiedByPlan } = await runPlanDocAudit(
-    plans,
-    fetchFn,
-    timeoutMs,
-    offline,
-    options.geminiClient
-  );
   for (const d of planDocCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
   }
