@@ -30,14 +30,14 @@ const presets = projectTaskPresets(getTaskPresets());
   description="모델별 API 단가(입력·캐시·출력), 단가 출처 티어(1차 문서·복수/단일 카탈로그·정적 시드)와 작업당 비용을 비교하는 AI 모델 카탈로그"
   currentPath="/models"
 >
-  <div class="space-y-4 sm:space-y-8">
+  <div class="space-y-3 sm:space-y-8">
     <SubpageHeader
       eyebrow="MODEL CATALOG · PRICING PROVENANCE LEDGER"
       title="AI 모델 카탈로그"
       titleId="models-title"
       description="모델별 API 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 단가 출처 티어와 함께 비교합니다."
     >
-      <div class="flex flex-wrap items-center gap-2 pt-2 tnum text-xs" aria-label="단가 출처 티어별 모델 수">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 sm:pt-2 tnum text-xs" aria-label="단가 출처 티어별 모델 수">
         <span class="vr-badge vr-badge--accent">1차 문서 검증 {provenance['first-party-doc']}</span>
         <span class="vr-badge vr-badge--soft">복수 카탈로그 교차 {provenance['multi-catalog']}</span>
         <span class="vr-badge vr-badge--caution">단일 카탈로그 {provenance['single-catalog']}</span>
