@@ -96,7 +96,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly shared ChatGPT·Codex allowance, no 5-hour limit · Ultrafast not included",
+    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; lowest of the three Pro tiers); Ultrafast not included; Instant text chats unlimited",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -116,7 +116,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -127,7 +127,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Weekly allowance higher than Pro 100 · Ultrafast GPT-6.2 Sol Work",
+    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; more than Pro 100); Ultrafast for GPT-6.2 Sol Work only; Instant text chats unlimited",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -145,7 +145,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -156,7 +156,7 @@
     "monthlyPriceUsd": 500,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Highest weekly allowance · Ultrafast on up to 4 models · Skydive Fastest included",
+    "quotaSummary": "Weekly shared ChatGPT and Codex usage allowance (no 5-hour limit; highest of the three Pro tiers); Ultrafast for GPT-6.2 Sol Work and up to 3 additional models; Instant text chats unlimited",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -175,7 +175,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "claude-free",
@@ -214,7 +214,7 @@
     "monthlyPriceUsd": 20,
     "annualMonthlyPriceUsd": 17,
     "quotaType": "rolling-window",
-    "quotaSummary": "More usage than Free every 5 hours and every week · Claude Code · Fable paid with usage credits",
+    "quotaSummary": "More usage than Free every 5 hours and every week (at least 5x Free per 5-hour session) · Claude Code · Fable paid with usage credits",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -234,7 +234,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "claude-max",
@@ -276,7 +276,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "No 5-hour limit (verified accounts) · 10x Pro usage every week · $200/mo API credits",
+    "quotaSummary": "No 5-hour limit (verified accounts) · 10x Pro usage every week · Fable up to half weekly limit · $200/mo API credits",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
@@ -297,7 +297,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "copilot-free",
@@ -366,7 +366,7 @@
     "monthlyPriceUsd": 39,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · premium models incl. Opus",
+    "quotaSummary": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · unlimited completions · premium models incl. Opus · Copilot Fusion Standard, High, and Max",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 70,
     "overageCreditMultiplier": 1,
@@ -385,7 +385,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "copilot-max",
@@ -396,7 +396,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · Fusion High/Max",
+    "quotaSummary": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · unlimited completions · Copilot Fusion Standard, High, and Max",
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
@@ -417,7 +417,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "grok-free",
@@ -428,7 +428,7 @@
     "monthlyPriceUsd": 0,
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
-    "quotaSummary": "Limited chat requests · limited Grok Build agent requests",
+    "quotaSummary": "Limited AI usage · Limited Chat requests · Limited Grok Build agent requests",
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -443,7 +443,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "grok-plus",
@@ -481,7 +481,7 @@
     "monthlyPriceUsd": 30,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "4x usage vs Plus · Grok Bot · latest Grok models · image/video generation · code & app hosting",
+    "quotaSummary": "4x more usage compared to Plus · Grok Bot · Latest Grok models · AI images & videos · Code & app hosting",
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -498,7 +498,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "grok-super",
@@ -509,7 +509,7 @@
     "monthlyPriceUsd": 100,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "15x usage vs Plus · higher usage limits · early access · faster responses at peak",
+    "quotaSummary": "15x more usage compared to Plus · Higher usage limits · Early access to new features · Faster responses at peak times",
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -525,7 +525,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   },
   {
     "id": "grok-ultra",
@@ -536,7 +536,7 @@
     "monthlyPriceUsd": 200,
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
-    "quotaSummary": "50x usage vs Plus · highest usage limits · ad-free X · team of experts",
+    "quotaSummary": "50x more usage compared to Plus · Highest usage limits · Earliest access to new features · Priority access at peak times · Team of experts",
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -552,6 +552,6 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T08:23:45Z"
   }
 ]

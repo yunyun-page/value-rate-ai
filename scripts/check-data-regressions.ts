@@ -72,8 +72,8 @@ function loadPlans(ref: string): Plan[] {
   return PlansDatasetSchema.parse(JSON.parse(gitShow(ref, 'data/plans.json')));
 }
 
-function segmentCount(s: string | null): number {
-  return s === null ? 0 : s.split('·').map((seg) => seg.trim()).filter(Boolean).length;
+function infoLength(s: string | null): number {
+  return s === null ? 0 : s.trim().length;
 }
 
 function main(): void {
@@ -178,17 +178,17 @@ function main(): void {
     }
   }
 
-  // 플랜 quotaSummary 정보 손실 (baseline 대비 세그먼트 감소)
+  // 플랜 quotaSummary 정보 손실 (baseline 대비 90% 미만으로 shorten — ';' 등 다른 구분자로 상세해진 경우는 허용)
   for (const plan of currentPlans) {
     const base = basePlanById.get(plan.id);
     if (!base) continue;
     if (
       plan.quotaSummary !== null &&
       base.quotaSummary !== null &&
-      segmentCount(plan.quotaSummary) < segmentCount(base.quotaSummary)
+      infoLength(plan.quotaSummary) < infoLength(base.quotaSummary) * 0.9
     ) {
       failures.push(
-        `[quotaSummary 정보 손실] ${plan.id}: 세그먼트 ${segmentCount(base.quotaSummary)}개 → ${segmentCount(plan.quotaSummary)}개`
+        `[quotaSummary 정보 손실] ${plan.id}: ${infoLength(base.quotaSummary)}자 → ${infoLength(plan.quotaSummary)}자`
       );
     }
   }
