@@ -2893,3 +2893,294 @@ describe('native unit pricing sync', () => {
     }
   });
 });
+
+describe('binding all mutated numeric fields to verified quotes', () => {
+  const emptyCatalogResponse = (url: string): Response | null => {
+    if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+    return null;
+  };
+
+  it('verifyEvidenceQuote parses trailing x multipliers and K/M decimal and binary shorthands', () => {
+    const multiplierSource =
+      'Claude Max includes $100 monthly credit allowance with 1.5x overage credit multiplier and 2X burst.';
+    assert.equal(
+      verifyEvidenceQuote(
+        multiplierSource,
+        'includes $100 monthly credit allowance with 1.5x overage credit multiplier',
+        [100, 1.5]
+      ),
+      true
+    );
+    assert.equal(
+      verifyEvidenceQuote(
+        multiplierSource,
+        'with 1.5x overage credit multiplier and 2X burst',
+        [1.5, 2]
+      ),
+      true
+    );
+    assert.equal(
+      verifyEvidenceQuote(
+        multiplierSource,
+        'includes $100 monthly credit allowance with 1.5x overage credit multiplier',
+        [100, 7.5]
+      ),
+      false
+    );
+
+    const tokenSource = 'Model supports 1M context window and 128K max output tokens.';
+    assert.equal(
+      verifyEvidenceQuote(tokenSource, 'Model supports 1M context window and 128K max output tokens', [1_000_000, 128_000]),
+      true
+    );
+    assert.equal(
+      verifyEvidenceQuote(tokenSource, 'Model supports 1M context window and 128K max output tokens', [1_048_576, 131_072]),
+      true
+    );
+  });
+
+  it('rejects fabricated nativePricingRateUsd, contextWindow, maxOutputTokens, monthlyCreditAllowanceUsd, and overageCreditMultiplier paired with number-free quotes', async () => {
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    const origNativeRate = audioModel.officialPricing.nativePricing?.rateUsd ?? null;
+    const origContextWindow = audioModel.contextWindow;
+    const origMaxOutputTokens = audioModel.maxOutputTokens;
+
+    const claudeMax = clone(plans).find((p: Plan) => p.id === 'claude-max')!;
+    const origCreditAllowance = claudeMax.monthlyCreditAllowanceUsd;
+    const origOverageMult = claudeMax.overageCreditMultiplier;
+
+    const TIER1_QUOTE = 'Official Cohere audio transcription documentation overview without numeric pricing details';
+    const TIER2_QUOTE = 'Official Anthropic Claude subscription overview without credit allowance figures';
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 42.5,
+                nativePricingTierQualifier: 'Fabricated rate',
+                contextWindow: 999999,
+                maxOutputTokens: 12345,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: TIER1_QUOTE,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: claudeMax.sourceUrls[0],
+                planId: claudeMax.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                monthlyCreditAllowanceUsd: 9999,
+                overageCreditMultiplier: 7.5,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: TIER2_QUOTE,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === audioModel.sourceUrls[0]) {
+        return new Response(`<html><body>${TIER1_QUOTE}</body></html>`, { status: 200 });
+      }
+      if (url === claudeMax.sourceUrls[0]) {
+        return new Response(`<html><body>${TIER2_QUOTE}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(claudeMax)],
+      models: [clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outMax = outPlans.find((p) => p.id === claudeMax.id)!;
+
+    assert.equal(outAudio.officialPricing.nativePricing?.rateUsd ?? null, origNativeRate);
+    assert.equal(outAudio.contextWindow, origContextWindow);
+    assert.equal(outAudio.maxOutputTokens, origMaxOutputTokens);
+    assert.equal(outMax.monthlyCreditAllowanceUsd, origCreditAllowance);
+    assert.equal(outMax.overageCreditMultiplier, origOverageMult);
+    assert.deepEqual(report.updatedModelIds, []);
+    assert.deepEqual(report.updatedPlanIds, []);
+  });
+
+  it('accepts valid quotes with K/M token limits, native rate, credit allowance, and x multiplier, and exposes them to final QA review', async () => {
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    audioModel.officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Standard STT',
+      sourceUrl: audioModel.sourceUrls[0],
+    };
+    audioModel.contextWindow = 64000;
+    audioModel.maxOutputTokens = 8192;
+
+    const claudeMax = clone(plans).find((p: Plan) => p.id === 'claude-max')!;
+    claudeMax.monthlyCreditAllowanceUsd = 100;
+    claudeMax.overageCreditMultiplier = 1.2;
+
+    const validTier1Quote =
+      'Cohere Transcribe 2.0 costs $0.005 per audio minute with 1M context window and 128K max output tokens';
+    const validTier2Quote =
+      'Claude Max includes $120 monthly credit allowance with 1.5x overage credit multiplier';
+
+    let finalQaPrompt = '';
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.005,
+                nativePricingTierQualifier: 'Standard STT',
+                contextWindow: 1_000_000,
+                maxOutputTokens: 131_072,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: validTier1Quote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: claudeMax.sourceUrls[0],
+                planId: claudeMax.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                monthlyCreditAllowanceUsd: 120,
+                overageCreditMultiplier: 1.5,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: validTier2Quote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          finalQaPrompt = prompt;
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === audioModel.sourceUrls[0]) {
+        return new Response(`<html><body>${validTier1Quote}</body></html>`, { status: 200 });
+      }
+      if (url === claudeMax.sourceUrls[0]) {
+        return new Response(`<html><body>${validTier2Quote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(claudeMax)],
+      models: [clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outMax = outPlans.find((p) => p.id === claudeMax.id)!;
+
+    assert.equal(outAudio.officialPricing.nativePricing?.rateUsd, 0.005);
+    assert.equal(outAudio.contextWindow, 1_000_000);
+    assert.equal(outAudio.maxOutputTokens, 131_072);
+    assert.equal(outMax.monthlyCreditAllowanceUsd, 120);
+    assert.equal(outMax.overageCreditMultiplier, 1.5);
+    assert.ok(report.updatedModelIds.includes(audioModel.id));
+    assert.ok(report.updatedPlanIds.includes(claudeMax.id));
+
+    assert.ok(finalQaPrompt.includes('"beforeContextWindow":64000'));
+    assert.ok(finalQaPrompt.includes('"afterContextWindow":1000000'));
+    assert.ok(finalQaPrompt.includes('"beforeMaxOutputTokens":8192'));
+    assert.ok(finalQaPrompt.includes('"afterMaxOutputTokens":131072'));
+    assert.ok(finalQaPrompt.includes('"monthlyCreditAllowanceUsd":100'));
+    assert.ok(finalQaPrompt.includes('"monthlyCreditAllowanceUsd":120'));
+    assert.ok(finalQaPrompt.includes('"overageCreditMultiplier":1.2'));
+    assert.ok(finalQaPrompt.includes('"overageCreditMultiplier":1.5'));
+  });
+
+  it('detectPriceJumps flags nativePricing.rateUsd jumps and detectPlanPriceJumps flags credit allowance and overage multiplier jumps', () => {
+    const beforeModels = clone([models.find((m) => m.id === 'cohere-transcribe-2.0')!]) as Model[];
+    beforeModels[0].officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Standard STT',
+      sourceUrl: 'https://cohere.com/pricing',
+    };
+    const afterModels = clone(beforeModels) as Model[];
+    afterModels[0].officialPricing.nativePricing!.rateUsd = 42.5;
+
+    const modelJumps = detectPriceJumps(beforeModels, afterModels);
+    assert.equal(modelJumps.length, 1);
+    assert.equal(modelJumps[0].modelId, 'cohere-transcribe-2.0');
+    assert.equal(modelJumps[0].field, 'nativePricing.rateUsd');
+    assert.equal(modelJumps[0].before, 0.006);
+    assert.equal(modelJumps[0].after, 42.5);
+
+    const beforePlans = clone([plans.find((p) => p.id === 'claude-max')!]) as Plan[];
+    beforePlans[0].monthlyCreditAllowanceUsd = 100;
+    beforePlans[0].overageCreditMultiplier = 1.0;
+    const afterPlans = clone(beforePlans) as Plan[];
+    afterPlans[0].monthlyCreditAllowanceUsd = 9999;
+    afterPlans[0].overageCreditMultiplier = 7.5;
+
+    const planJumps = detectPlanPriceJumps(beforePlans, afterPlans);
+    assert.equal(planJumps.length, 2);
+    assert.deepEqual(
+      planJumps.map((j) => j.field).sort(),
+      ['monthlyCreditAllowanceUsd', 'overageCreditMultiplier']
+    );
+  });
+});

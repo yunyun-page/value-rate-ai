@@ -45,7 +45,7 @@ function extractNormalizedNumericValues(normalizedText: string): number[] {
   const values: number[] = [];
   for (const token of normalizedText.split(' ')) {
     if (!token) continue;
-    const match = token.match(/^\$?(\d+(?:\.\d+)?|\.\d+)(k|m|usd)?\.?$/);
+    const match = token.match(/^\$?(\d+(?:\.\d+)?|\.\d+)(k|m|usd|x)?\.?$/);
     if (!match) continue;
     const base = Number(match[1]);
     if (!Number.isFinite(base)) continue;

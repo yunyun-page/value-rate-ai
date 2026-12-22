@@ -60,7 +60,7 @@ export interface SourceFailure {
 
 export interface PriceJump {
   modelId: string;
-  field: 'inputPer1M' | 'outputPer1M' | 'cachedInputPer1M';
+  field: 'inputPer1M' | 'outputPer1M' | 'cachedInputPer1M' | 'nativePricing.rateUsd';
   before: number | null;
   after: number | null;
   changePercent: number | null;
@@ -68,7 +68,11 @@ export interface PriceJump {
 
 export interface PlanPriceJump {
   planId: string;
-  field?: 'monthlyPriceUsd' | 'annualMonthlyPriceUsd';
+  field?:
+    | 'monthlyPriceUsd'
+    | 'annualMonthlyPriceUsd'
+    | 'monthlyCreditAllowanceUsd'
+    | 'overageCreditMultiplier';
   before: number | null;
   after: number | null;
   changePercent: number | null;
@@ -2153,6 +2157,29 @@ async function runTier1Models(
       if (entry.outputPer1M !== null && entry.outputPer1M !== target.officialPricing.outputPer1M) {
         expectedPrices.push(entry.outputPer1M);
       }
+      if (target.modality !== 'text') {
+        const expectedUnit = expectedNativeUnitForModality(target.modality);
+        const curNp = target.officialPricing.nativePricing ?? null;
+        if (
+          entry.nativePricingUnit === expectedUnit &&
+          entry.nativePricingRateUsd !== null &&
+          entry.nativePricingRateUsd !== undefined &&
+          (!curNp || curNp.unit !== expectedUnit || curNp.rateUsd !== entry.nativePricingRateUsd)
+        ) {
+          expectedPrices.push(entry.nativePricingRateUsd);
+        }
+      }
+      if (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) {
+        expectedPrices.push(entry.contextWindow);
+      }
+      if (
+        entry.maxOutputTokens !== null &&
+        Number.isInteger(entry.maxOutputTokens) &&
+        entry.maxOutputTokens > 0 &&
+        entry.maxOutputTokens !== target.maxOutputTokens
+      ) {
+        expectedPrices.push(entry.maxOutputTokens);
+      }
       if (!entry.evidenceQuote || !verifyQuote(entry.evidenceQuote, expectedPrices)) continue;
       anyVerified = true;
       const p = target.officialPricing;
@@ -2374,6 +2401,14 @@ async function runTier2Plans(
           : null,
         item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
           ? item.annualMonthlyPriceUsd
+          : null,
+        item.monthlyCreditAllowanceUsd !== null &&
+        item.monthlyCreditAllowanceUsd !== targetPlan.monthlyCreditAllowanceUsd
+          ? item.monthlyCreditAllowanceUsd
+          : null,
+        item.overageCreditMultiplier !== null &&
+        item.overageCreditMultiplier !== targetPlan.overageCreditMultiplier
+          ? item.overageCreditMultiplier
           : null,
       ];
       const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
@@ -2679,6 +2714,7 @@ async function runMidTierFinalReview(
             apiModelId: m.apiModelId,
             pricing: m.officialPricing,
             contextWindow: m.contextWindow,
+            maxOutputTokens: m.maxOutputTokens,
             summary: m.summary,
             highlights: m.highlights,
           }
@@ -2691,6 +2727,10 @@ async function runMidTierFinalReview(
         id,
         beforePricing: prev?.officialPricing ?? null,
         afterPricing: cur?.officialPricing ?? null,
+        beforeContextWindow: prev?.contextWindow ?? null,
+        afterContextWindow: cur?.contextWindow ?? null,
+        beforeMaxOutputTokens: prev?.maxOutputTokens ?? null,
+        afterMaxOutputTokens: cur?.maxOutputTokens ?? null,
         beforeSummary: prev?.summary ?? null,
         afterSummary: cur?.summary ?? null,
       };
@@ -2711,6 +2751,8 @@ async function runMidTierFinalReview(
               annualMonthlyPriceUsd: prev.annualMonthlyPriceUsd,
               quotaType: prev.quotaType,
               quotaSummary: prev.quotaSummary,
+              monthlyCreditAllowanceUsd: prev.monthlyCreditAllowanceUsd ?? null,
+              overageCreditMultiplier: prev.overageCreditMultiplier ?? null,
               status: prev.status,
             }
           : null,
@@ -2720,6 +2762,8 @@ async function runMidTierFinalReview(
               annualMonthlyPriceUsd: cur.annualMonthlyPriceUsd,
               quotaType: cur.quotaType,
               quotaSummary: cur.quotaSummary,
+              monthlyCreditAllowanceUsd: cur.monthlyCreditAllowanceUsd ?? null,
+              overageCreditMultiplier: cur.overageCreditMultiplier ?? null,
               status: cur.status,
             }
           : null,
@@ -2839,6 +2883,18 @@ export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
         });
       }
     }
+    const prevNativeRate = prev.officialPricing.nativePricing?.rateUsd ?? null;
+    const nextNativeRate = model.officialPricing.nativePricing?.rateUsd ?? null;
+    const nativeTransition = evaluatePriceTransition(prevNativeRate, nextNativeRate);
+    if (nativeTransition.isJump) {
+      jumps.push({
+        modelId: model.id,
+        field: 'nativePricing.rateUsd',
+        before: prevNativeRate,
+        after: nextNativeRate,
+        changePercent: nativeTransition.changePercent,
+      });
+    }
   }
   return jumps;
 }
@@ -2849,10 +2905,15 @@ export function detectPlanPriceJumps(before: Plan[], after: Plan[]): PlanPriceJu
   for (const plan of after) {
     const prev = beforeMap.get(plan.id);
     if (!prev) continue;
-    const fields = ['monthlyPriceUsd', 'annualMonthlyPriceUsd'] as const;
+    const fields = [
+      'monthlyPriceUsd',
+      'annualMonthlyPriceUsd',
+      'monthlyCreditAllowanceUsd',
+      'overageCreditMultiplier',
+    ] as const;
     for (const field of fields) {
-      const b = prev[field];
-      const a = plan[field];
+      const b = prev[field] ?? null;
+      const a = plan[field] ?? null;
       const transition = evaluatePriceTransition(b, a);
       if (transition.isJump) {
         jumps.push({
