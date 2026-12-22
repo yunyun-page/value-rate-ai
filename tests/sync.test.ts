@@ -2893,3 +2893,267 @@ describe('native unit pricing sync', () => {
     }
   });
 });
+
+describe('Tier 1 concurrent prefetch and shared per-run URL cache', () => {
+  const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  it('overlaps Tier 1-A, Tier 1-B, Tier 1-C, and Tier 1-D HTTP requests in flight, deduplicates overlapping Tier 1/Tier 2 URLs, bounds doc concurrency, and preserves per-stage failure attribution', async () => {
+    const prevKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+    try {
+      const claudeModel = clone(models).find((m: Model) =>
+        m.sourceUrls.includes('https://www.anthropic.com/pricing')
+      )!;
+      const extraModels: Model[] = [0, 1, 2, 3].map((i) => {
+        const m = clone(models[0]) as Model;
+        m.id = `overlap-model-${i}`;
+        m.apiModelId = `openai/overlap-model-${i}`;
+        m.name = `Overlap Model ${i}`;
+        m.sourceUrls = [`https://platform.openai.com/docs/pricing/overlap-${i}`];
+        return m;
+      });
+      const targetModels = [claudeModel, ...extraModels];
+
+      const claudePlan = clone(plans).find((p: Plan) =>
+        p.sourceUrls.includes('https://www.anthropic.com/pricing')
+      )!;
+      const chatgptPlan = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      const targetPlans = [claudePlan, chatgptPlan];
+
+      const concurrencyLimit = 3;
+      const inFlightStages = new Set<string>();
+      let allFourTier1StagesOverlapped = false;
+      let docInFlight = 0;
+      let maxDocInFlight = 0;
+      const fetchCounts = new Map<string, number>();
+
+      const makeMockFetch = (failSharedUrl: boolean): FetchFn => async (url) => {
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+
+        let stage = 'other';
+        if (url.includes('artificialanalysis.ai')) stage = 'tier1-a';
+        else if (url.includes('epoch.ai')) stage = 'tier1-b';
+        else if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh') ||
+          url.includes('genai-prices')
+        ) {
+          stage = 'tier1-c';
+        } else {
+          stage = 'tier1-d-or-t2';
+        }
+
+        const isTier1Doc = targetModels.some((m) => m.sourceUrls.includes(url));
+        const isFirstPartyDoc = stage === 'tier1-d-or-t2';
+
+        if (isFirstPartyDoc) {
+          docInFlight++;
+          maxDocInFlight = Math.max(maxDocInFlight, docInFlight);
+        }
+        inFlightStages.add(isTier1Doc ? 'tier1-d' : stage);
+        if (
+          inFlightStages.has('tier1-a') &&
+          inFlightStages.has('tier1-b') &&
+          inFlightStages.has('tier1-c') &&
+          inFlightStages.has('tier1-d')
+        ) {
+          allFourTier1StagesOverlapped = true;
+        }
+
+        try {
+          await delay(60);
+          if (stage === 'tier1-a') return new Response(JSON.stringify([]), { status: 200 });
+          if (stage === 'tier1-b') return new Response('not found', { status: 404, statusText: 'Not Found' });
+          if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+          if (stage === 'tier1-c') return new Response(JSON.stringify({}), { status: 200 });
+          if (failSharedUrl && url === 'https://www.anthropic.com/pricing') {
+            return new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+          }
+          return new Response(`<html><body>Official pricing page for ${url}</body></html>`, { status: 200 });
+        } finally {
+          inFlightStages.delete(isTier1Doc ? 'tier1-d' : stage);
+          if (isFirstPartyDoc) docInFlight--;
+        }
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: makeMockFetch(false),
+        plans: clone(targetPlans),
+        models: clone(targetModels),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+        concurrency: concurrencyLimit,
+      });
+
+      assert.equal(
+        allFourTier1StagesOverlapped,
+        true,
+        'Expected Tier 1-A, Tier 1-B, Tier 1-C, and Tier 1-D HTTP requests to overlap in flight'
+      );
+      assert.equal(
+        fetchCounts.get('https://www.anthropic.com/pricing'),
+        1,
+        'Expected overlapping Tier 1 and Tier 2 URL to be fetched exactly once per runSync'
+      );
+      assert.ok(
+        maxDocInFlight <= concurrencyLimit,
+        `Expected first-party doc fetches to stay bounded by concurrency=${concurrencyLimit}, got ${maxDocInFlight}`
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Tier1 문서 수집 OK') && n.includes('https://www.anthropic.com/pricing'))
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Tier2 문서 수집 OK') && n.includes('https://www.anthropic.com/pricing'))
+      );
+
+      // Verify per-run cache is NOT persisted across separate runSync calls and failure attribution is preserved for both stages
+      fetchCounts.clear();
+      const failRun = await runSync({
+        dryRun: true,
+        fetchFn: makeMockFetch(true),
+        plans: clone(targetPlans),
+        models: clone(targetModels),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T01:00:00Z'),
+        concurrency: concurrencyLimit,
+      });
+
+      assert.equal(
+        fetchCounts.get('https://www.anthropic.com/pricing'),
+        1,
+        'Expected second runSync to fetch fresh (no cross-run cache) and still deduplicate within the run'
+      );
+      assert.ok(
+        failRun.report.failures.some(
+          (f) => f.source === 'tier1-doc' && f.url === 'https://www.anthropic.com/pricing'
+        ),
+        'Expected tier1-doc failure attribution on failed shared URL'
+      );
+      assert.ok(
+        failRun.report.failures.some(
+          (f) => f.source === 'tier2-doc' && f.url === 'https://www.anthropic.com/pricing'
+        ),
+        'Expected tier2-doc failure attribution on failed shared URL'
+      );
+    } finally {
+      if (prevKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
+      else delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    }
+  });
+
+  it('fetches newly introduced first-party URLs on demand and includes dynamically added catalog models in Tier 1 LLM prompts', async () => {
+    const prevKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      assert.equal(
+        seedModels.some((m) => m.sourceUrls.includes('https://cohere.com/pricing')),
+        false,
+        'Seed models must not initially reference https://cohere.com/pricing'
+      );
+
+      const modelsDevPayload = {
+        cohere: {
+          models: {
+            'command-z-9': {
+              name: 'Command Z 9',
+              release_date: '2026-12-19',
+              reasoning: false,
+              modalities: { input: ['text'], output: ['text'] },
+              cost: { input: 0.5, output: 1.5 },
+              limit: { context: 128000, output: 16384 },
+            },
+          },
+        },
+      };
+
+      const fetchCounts = new Map<string, number>();
+      const capturedTier1Prompts: string[] = [];
+
+      const mockFetch: FetchFn = async (url) => {
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+        if (url === 'https://models.dev/api.json') {
+          return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url.includes('epoch.ai')) return new Response('not found', { status: 404, statusText: 'Not Found' });
+        if (url === 'https://cohere.com/pricing') {
+          return new Response(
+            '<html><body>Command Z 9 official API pricing is $0.50 input and $1.50 output per 1M tokens with 256000 context window.</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>Official pricing document</body></html>', { status: 200 });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-1M-token USD pricing facts')) {
+            capturedTier1Prompts.push(prompt);
+            if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+              return JSON.stringify({
+                results: [
+                  {
+                    modelId: 'cohere-command-z-9',
+                    inputPer1M: 0.5,
+                    cachedInputPer1M: null,
+                    outputPer1M: 1.5,
+                    contextWindow: 256000,
+                    maxOutputTokens: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote:
+                      'Command Z 9 official API pricing is $0.50 input and $1.50 output per 1M tokens with 256000 context window.',
+                  },
+                ],
+              });
+            }
+            return JSON.stringify({ results: [] });
+          }
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.ok(report.addedModelIds.includes('cohere-command-z-9'));
+      assert.equal(
+        fetchCounts.get('https://cohere.com/pricing'),
+        1,
+        'Expected newly introduced first-party URL to be fetched on demand once'
+      );
+      const coherePrompt = capturedTier1Prompts.find((p) =>
+        p.includes('Document URL: https://cohere.com/pricing')
+      );
+      assert.ok(coherePrompt, 'Expected Tier 1 LLM prompt for newly introduced https://cohere.com/pricing');
+      assert.ok(
+        coherePrompt.includes('modelId=cohere-command-z-9'),
+        'Expected dynamically added model to appear in Tier 1 LLM prompt'
+      );
+      const addedModel = outModels.find((m) => m.id === 'cohere-command-z-9')!;
+      assert.equal(addedModel.contextWindow, 256000);
+      assert.equal(addedModel.pricingProvenance.tier, 'first-party-doc');
+    } finally {
+      if (prevKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
+    }
+  });
+});
