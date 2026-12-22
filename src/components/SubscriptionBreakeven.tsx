@@ -811,7 +811,7 @@ export function SubscriptionBreakeven({
               <div className="flex items-center justify-end px-0.5">
                 <a
                   href="/#leaderboard"
-                  className="text-xs font-semibold text-accent-ink hover:text-accent hover:underline transition-colors"
+                  className="inline-flex min-h-6 items-center text-xs font-semibold text-accent-ink hover:text-accent hover:underline transition-colors"
                 >
                   타사 API 최저가 모델 전체 보기 →
                 </a>
