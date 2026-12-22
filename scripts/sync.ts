@@ -19,7 +19,6 @@ import { z } from 'zod';
 import {
   BriefingsDatasetSchema,
   ModelsDatasetSchema,
-  NativePricingUnitSchema,
   PlansDatasetSchema,
   PlanDocExtractionSchema,
   isFirstPartyUrl,
@@ -29,6 +28,16 @@ import {
   type Model,
   type Plan,
 } from '../shared/schema';
+import {
+  ModelDocExtractionBatchSchema,
+  PlanDocExtractionBatchSchema,
+  buildModelExtractionPrompt,
+  buildPlanExtractionPrompt,
+  collectModelExpectedValues,
+  collectPlanExpectedValues,
+  resolveUpdatedUnitNote,
+  verifyExtractedQuote,
+} from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
 import { filterOwnedModelsForUrl } from '../shared/ownership';
@@ -129,35 +138,6 @@ export interface RunSyncOptions {
 }
 
 /**
- * Tier 2: 화이트리스트 공식 요금제·한도 문서 본문을 가져와 LLM Structured Output으로
- * 구독료·한도 변경분만 추출한다. 키가 없으면 문서 수집 가능 여부만 기록하고,
- * 어떤 경우에도 확인되지 않은 값을 채우지 않는다(null 유지).
- */
-/**
- * Tier 1: 제조사 공식 모델 단가·컨텍스트·단종 여부 (공식 가격 문서 + LLM 구조화 추출)
- */
-const ModelDocExtractionSchema = z.preprocess(
-  (val) => (Array.isArray(val) ? { results: val } : val),
-  z.object({
-    results: z.array(
-      z.object({
-        modelId: z.string(),
-        inputPer1M: z.number().min(0).nullable(),
-        cachedInputPer1M: z.number().min(0).nullable(),
-        outputPer1M: z.number().min(0).nullable(),
-        nativePricingUnit: NativePricingUnitSchema.nullable().optional(),
-        nativePricingRateUsd: z.number().min(0).nullable().optional(),
-        nativePricingTierQualifier: z.string().nullable().optional(),
-        contextWindow: z.number().int().nullable(),
-        maxOutputTokens: z.number().int().nullable(),
-        isDeprecatedOrRetired: z.boolean(),
-        evidenceQuote: z.string().nullable(),
-      }).passthrough()
-    ),
-  })
-);
-
-/**
  * Artificial Analysis 공식 Data API 수집 (벤치마크 + 주요 모델 공식 단가)
  * API 키(ARTIFICIAL_ANALYSIS_API_KEY)가 설정된 경우에만 호출해 401 실패 로그를 방지한다.
  */
@@ -169,18 +149,6 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
 const LITELLM_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/models';
 const GENAI_PRICES_URL = 'https://raw.githubusercontent.com/pydantic/genai-prices/main/prices/data.json';
-
-const BatchPlanDocExtractionSchema = z.preprocess(
-  (val) => (Array.isArray(val) ? { results: val } : val),
-  z.object({
-    results: z.array(
-      PlanDocExtractionSchema.extend({
-        url: z.string(),
-        planId: z.string(),
-      })
-    ),
-  })
-);
 
 const SummaryEnrichmentSchema = z.object({
   summary: z.string().min(10).max(320),
@@ -2063,7 +2031,7 @@ async function runTier1Models(
     fetchRes: Awaited<ReturnType<typeof fetchWithFingerprint>>;
     urlModels: Model[];
     flFallbackError?: string;
-    parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionSchema>>;
+    parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionBatchSchema>>;
   };
 
   const taskResults = await mapWithConcurrency<string, Tier1TaskResult>(
@@ -2076,21 +2044,19 @@ async function runTier1Models(
         return { url, fetchRes, urlModels };
       }
 
-      const prompt = [
-        'You extract per-1M-token USD pricing facts from an official model pricing document.',
-        'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-        'Use null for anything not explicitly stated. Never guess. Include a short verbatim evidenceQuote for any non-null value.',
-        'Target models for this document (use ONLY these exact modelId values):',
-        ...urlModels.map((m) => `- modelId=${m.id} apiModelId=${m.apiModelId} name="${m.name}"`),
-        `Document URL: ${url}`,
-        fetchRes.text.slice(0, 40000),
-      ].join('\n');
+      const prompt = buildModelExtractionPrompt({
+        url,
+        models: urlModels,
+        documentText: fetchRes.text,
+        maxTextChars: 40000,
+        includeCurrentValues: false,
+      });
 
       let flFallbackError: string | undefined;
-      let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionSchema);
+      let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionBatchSchema);
       if (!parsed.ok) {
         flFallbackError = parsed.error;
-        parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionSchema);
+        parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionBatchSchema);
       }
       return { url, fetchRes, urlModels, flFallbackError, parsed };
     }
@@ -2143,17 +2109,8 @@ async function runTier1Models(
         notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
         continue;
       }
-      const expectedPrices: number[] = [];
-      if (entry.inputPer1M !== null && entry.inputPer1M !== target.officialPricing.inputPer1M) {
-        expectedPrices.push(entry.inputPer1M);
-      }
-      if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== target.officialPricing.cachedInputPer1M) {
-        expectedPrices.push(entry.cachedInputPer1M);
-      }
-      if (entry.outputPer1M !== null && entry.outputPer1M !== target.officialPricing.outputPer1M) {
-        expectedPrices.push(entry.outputPer1M);
-      }
-      if (!entry.evidenceQuote || !verifyQuote(entry.evidenceQuote, expectedPrices)) continue;
+      const expectedPrices = collectModelExpectedValues(entry, target);
+      if (!verifyExtractedQuote(verifyQuote, entry.evidenceQuote, expectedPrices)) continue;
       anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
@@ -2167,20 +2124,29 @@ async function runTier1Models(
         ) {
           const curNp = p.nativePricing ?? null;
           const nextQualifier = entry.nativePricingTierQualifier?.trim() || curNp?.tierQualifier || null;
-          if (
+          const nativeChanged =
             !curNp ||
             curNp.unit !== expectedUnit ||
             curNp.rateUsd !== entry.nativePricingRateUsd ||
-            curNp.tierQualifier !== nextQualifier
-          ) {
+            curNp.tierQualifier !== nextQualifier;
+          const provenanceUpgrade =
+            target.pricingProvenance.tier !== 'first-party-doc' ||
+            target.pricingProvenance.pricingSourceUrl !== url;
+          if (nativeChanged) {
             p.nativePricing = {
               unit: expectedUnit,
               rateUsd: entry.nativePricingRateUsd,
               tierQualifier: nextQualifier,
               sourceUrl: isFirstPartyUrl(url) ? url : (curNp?.sourceUrl ?? null),
             };
+          }
+          if (nativeChanged || provenanceUpgrade) {
             target.pricingProvenance = buildFirstPartyDocProvenance(url, nowIso);
-            p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+            p.unitNote = resolveUpdatedUnitNote(
+              target.modality,
+              p.unitNote,
+              '1차 공식 문서 LLM 추출 단가 (인용 검증)'
+            );
             changed = true;
           } else {
             confirmedExisting = true;
@@ -2198,7 +2164,6 @@ async function runTier1Models(
         if (entry.cachedInputPer1M !== null && entry.cachedInputPer1M !== p.cachedInputPer1M) {
           p.cachedInputPer1M = entry.cachedInputPer1M;
           changed = true;
-
         }
         if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
           p.outputPer1M = entry.outputPer1M;
@@ -2207,7 +2172,11 @@ async function runTier1Models(
         // 1차 공식 문서 인용이 검증되면 기존 카탈로그 단가와 숫자가 같더라도 출처 티어를 first-party-doc로 승격한다
         if (hasVerifiedDocPrice) {
           target.pricingProvenance = buildFirstPartyDocProvenance(url, nowIso);
-          p.unitNote = '1차 공식 문서 LLM 추출 단가 (인용 검증)';
+          p.unitNote = resolveUpdatedUnitNote(
+            target.modality,
+            p.unitNote,
+            '1차 공식 문서 LLM 추출 단가 (인용 검증)'
+          );
           changed = true;
         }
       }
@@ -2335,27 +2304,8 @@ async function runTier2Plans(
       plans.filter((pl) => pl.sourceUrls.includes(p.url))
     );
   }
-  const buildPlanPagePrompt = (
-    page: { url: string; text: string },
-    targetPlans: Plan[]
-  ) => {
-    const planList = targetPlans
-      .map(
-        (pl) =>
-          `- planId=${pl.id} name="${pl.name}" priceTier=${pl.priceTier} currentMonthlyUsd=${pl.monthlyPriceUsd}`
-      )
-      .join('\n');
-    return [
-      'You extract per-plan subscription pricing facts from an official provider pricing page.',
-      'Return ONLY JSON matching this shape:',
-      '{"results":[{"url":"...","planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"monthlyCreditAllowanceUsd":number|null,"overageCreditMultiplier":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-      'Return one entry per listed planId using ONLY the exact planId and url provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated (never guess credit caps or multipliers). Include a short verbatim evidenceQuote from THAT page for any non-null value.',
-      `--- URL: ${page.url} ---\nTarget plans:\n${planList}\n\nDocument text:\n${page.text.slice(0, 14000)}`,
-    ].join('\n\n');
-  };
-
   const processPageResults = (
-    results: z.infer<typeof BatchPlanDocExtractionSchema>['results'],
+    results: z.infer<typeof PlanDocExtractionBatchSchema>['results'],
     page: { url: string; text: string; pendingFingerprint: SourceFingerprint },
     targetPlans: Plan[]
   ): boolean => {
@@ -2368,15 +2318,12 @@ async function runTier2Plans(
       const targetPlan = targetPlans.find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seen = true;
-      const expectedValues = [
-        item.monthlyPriceUsd !== null && item.monthlyPriceUsd !== targetPlan.monthlyPriceUsd
-          ? item.monthlyPriceUsd
-          : null,
-        item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
-          ? item.annualMonthlyPriceUsd
-          : null,
-      ];
-      const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
+      const expectedValues = collectPlanExpectedValues(item);
+      const quoteVerified = verifyExtractedQuote(
+        getPageVerifier(page.url, page.text),
+        item.evidenceQuote,
+        expectedValues
+      );
       if (quoteVerified) verifiedCount++;
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
@@ -2416,8 +2363,14 @@ async function runTier2Plans(
 
   for (const page of changedPages) {
     const targetPlans = plansByUrl.get(page.url) ?? [];
-    const prompt = buildPlanPagePrompt(page, targetPlans);
-    const flRes = await geminiClient.generateJson('fl', prompt, BatchPlanDocExtractionSchema);
+    const prompt = buildPlanExtractionPrompt({
+      url: page.url,
+      plans: targetPlans,
+      documentText: page.text,
+      includeUrlField: true,
+      maxTextChars: 14000,
+    });
+    const flRes = await geminiClient.generateJson('fl', prompt, PlanDocExtractionBatchSchema);
     let needsMidRetry = false;
     if (!flRes.ok) {
       notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flRes.error})`);
@@ -2427,7 +2380,7 @@ async function runTier2Plans(
     }
 
     if (needsMidRetry) {
-      const midRes = await geminiClient.generateJson('mid', prompt, BatchPlanDocExtractionSchema);
+      const midRes = await geminiClient.generateJson('mid', prompt, PlanDocExtractionBatchSchema);
       if (!midRes.ok) {
         // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
         failures.push({
