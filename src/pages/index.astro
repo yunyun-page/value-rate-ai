@@ -11,10 +11,7 @@ import {
   formatMonthlyUsd,
   splitInlineCode,
 } from '../lib/format';
-import {
-  allowedModalitiesForPreset,
-  costPerTaskFromPreset,
-} from '../../shared/pricing';
+import { selectCheapestIncludedModelForPreset } from '../../shared/optimizer';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import {
   projectActivePlanRefs,
@@ -35,20 +32,18 @@ const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
 const codingPreset = presets.find((p) => p.id === 'coding') ?? presets[0];
 
-const cheapestCoding = codingPreset
-  ? activeModels
-      .filter((m) => allowedModalitiesForPreset(codingPreset).includes(m.modality))
-      .map((m) => ({ model: m, cost: costPerTaskFromPreset(m, codingPreset) }))
-      .filter((r): r is { model: (typeof activeModels)[number]; cost: number } => r.cost !== null)
-      .sort((a, b) => a.cost - b.cost || a.model.name.localeCompare(b.model.name))[0] ?? null
-  : null;
-
 const referenceMonthlyRuns = 300;
 const referencePlan =
   activePlans.find((p) => p.monthlyPriceUsd === 20 && p.id.includes('claude')) ??
   activePlans.find((p) => p.monthlyPriceUsd === 20) ??
   activePlans.find((p) => p.monthlyPriceUsd > 0) ??
   null;
+
+const cheapestCoding = selectCheapestIncludedModelForPreset(
+  activeModels,
+  referencePlan,
+  codingPreset
+);
 
 const apiMonthlyUsd = cheapestCoding ? cheapestCoding.cost * referenceMonthlyRuns : null;
 const apiSavingsUsd =
