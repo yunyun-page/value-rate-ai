@@ -296,7 +296,7 @@ export function SubscriptionBreakeven({
                     }
                   }}
                   aria-label="월간 작업 횟수 직접 입력"
-                  className="w-24 rounded-btn border border-hairline bg-paper px-2.5 py-1 text-right tnum text-sm font-semibold text-carbon focus:border-primary"
+                  className="vr-input w-24 rounded-btn px-2.5 py-1 text-right tnum text-sm font-semibold focus:border-primary"
                 />
                 <span className="tnum text-xs font-medium text-primary whitespace-nowrap">
                   회/월 (약 {formatDailyEquivalent(monthlyRuns)}회/일)
@@ -490,7 +490,7 @@ export function SubscriptionBreakeven({
                   value={customContextInput}
                   onChange={(e) => handleCustomContextChange(e.target.value)}
                   aria-label="프롬프트 토큰 수 직접 입력"
-                  className="w-24 rounded-btn border border-hairline bg-paper px-2 py-1 text-right tnum text-xs text-carbon focus:border-primary"
+                  className="vr-input w-24 rounded-btn px-2 py-1 text-right tnum text-xs focus:border-primary"
                 />
               )}
             </div>
@@ -787,7 +787,7 @@ export function SubscriptionBreakeven({
                 className={`cursor-pointer rounded-card p-4 flex items-center justify-between gap-2 text-left transition-colors ${
                   selected
                     ? 'bg-paper border-2 border-primary'
-                    : 'bg-paper border border-hairline hover:border-outline-strong'
+                    : 'bg-paper border border-control-border hover:border-outline-strong'
                 }`}
               >
                 <div className="min-w-0">
