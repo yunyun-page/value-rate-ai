@@ -13,9 +13,11 @@ import {
 } from '../shared/schema.ts';
 import {
   allowedModalitiesForPreset,
+  batchCostPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceForPreset,
   markParetoOptimal,
+  resolveTaskCost,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
 import {
@@ -37,6 +39,7 @@ import {
   buildRssXml,
   escapeXml,
   type RankingEntry,
+  type RouterPolicyCandidate,
 } from '../src/lib/machine-readable.ts';
 import { getModelProvenanceSummary } from '../src/lib/data.ts';
 import { GET as getModels } from '../src/pages/api/v1/models.json.ts';
@@ -64,6 +67,223 @@ const rawPresets = TaskPresetsDatasetSchema.parse(
 const rawBriefings = BriefingsDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(rootDir, 'data/briefings.json'), 'utf-8'))
 );
+
+const modelsById = new Map(rawModels.map((m) => [m.id, m]));
+
+const FOUR_PROVENANCE_TIERS = [
+  'first-party-doc',
+  'multi-catalog',
+  'single-catalog',
+  'static-seed',
+] as const;
+
+type JsonSchema = Record<string, unknown>;
+
+function matchesJsonType(value: unknown, expectedType: string): boolean {
+  switch (expectedType) {
+    case 'null':
+      return value === null;
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'string':
+      return typeof value === 'string';
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'integer':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'array':
+      return Array.isArray(value);
+    case 'object':
+      return typeof value === 'object' && value !== null && !Array.isArray(value);
+    default:
+      return false;
+  }
+}
+
+function validateAgainstOpenApiSchema(
+  value: unknown,
+  schema: JsonSchema,
+  componentSchemas: Record<string, JsonSchema>,
+  path = '$'
+): string[] {
+  const errors: string[] = [];
+
+  if (typeof schema.$ref === 'string') {
+    const prefix = '#/components/schemas/';
+    if (!schema.$ref.startsWith(prefix)) {
+      return [`${path}: unsupported $ref ${schema.$ref}`];
+    }
+    const targetName = schema.$ref.slice(prefix.length);
+    const targetSchema = componentSchemas[targetName];
+    if (!targetSchema) {
+      return [`${path}: unresolved $ref ${schema.$ref}`];
+    }
+    return validateAgainstOpenApiSchema(value, targetSchema, componentSchemas, path);
+  }
+
+  if (Array.isArray(schema.anyOf)) {
+    const branches = schema.anyOf as JsonSchema[];
+    const anyValid = branches.some(
+      (branch) => validateAgainstOpenApiSchema(value, branch, componentSchemas, path).length === 0
+    );
+    if (!anyValid) {
+      errors.push(`${path}: value does not satisfy anyOf schema`);
+    }
+  }
+
+  if (Array.isArray(schema.oneOf)) {
+    const branches = schema.oneOf as JsonSchema[];
+    const matchCount = branches.filter(
+      (branch) => validateAgainstOpenApiSchema(value, branch, componentSchemas, path).length === 0
+    ).length;
+    if (matchCount !== 1) {
+      errors.push(`${path}: value matched ${matchCount} branches of oneOf (expected 1)`);
+    }
+  }
+
+  if (Array.isArray(schema.allOf)) {
+    for (const branch of schema.allOf as JsonSchema[]) {
+      errors.push(...validateAgainstOpenApiSchema(value, branch, componentSchemas, path));
+    }
+  }
+
+  if (schema.const !== undefined && value !== schema.const) {
+    errors.push(`${path}: expected const ${JSON.stringify(schema.const)}`);
+  }
+
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    errors.push(`${path}: value ${JSON.stringify(value)} not in enum ${JSON.stringify(schema.enum)}`);
+  }
+
+  if (schema.type !== undefined) {
+    const allowedTypes = Array.isArray(schema.type)
+      ? (schema.type as string[])
+      : [schema.type as string];
+    if (!allowedTypes.some((t) => matchesJsonType(value, t))) {
+      errors.push(`${path}: expected type ${allowedTypes.join('|')}, got ${value === null ? 'null' : typeof value}`);
+      return errors;
+    }
+  }
+
+  if (typeof value === 'string') {
+    if (typeof schema.minLength === 'number' && value.length < schema.minLength) {
+      errors.push(`${path}: string length ${value.length} < minLength ${schema.minLength}`);
+    }
+    if (typeof schema.maxLength === 'number' && value.length > schema.maxLength) {
+      errors.push(`${path}: string length ${value.length} > maxLength ${schema.maxLength}`);
+    }
+    if (typeof schema.pattern === 'string' && !new RegExp(schema.pattern).test(value)) {
+      errors.push(`${path}: string "${value}" does not match pattern ${schema.pattern}`);
+    }
+    if (schema.format === 'uri') {
+      try {
+        new URL(value);
+      } catch {
+        errors.push(`${path}: invalid uri "${value}"`);
+      }
+    }
+    if (schema.format === 'date-time' && Number.isNaN(Date.parse(value))) {
+      errors.push(`${path}: invalid date-time "${value}"`);
+    }
+  }
+
+  if (typeof value === 'number') {
+    if (typeof schema.minimum === 'number' && value < schema.minimum) {
+      errors.push(`${path}: ${value} < minimum ${schema.minimum}`);
+    }
+    if (typeof schema.maximum === 'number' && value > schema.maximum) {
+      errors.push(`${path}: ${value} > maximum ${schema.maximum}`);
+    }
+    if (typeof schema.exclusiveMinimum === 'number' && value <= schema.exclusiveMinimum) {
+      errors.push(`${path}: ${value} <= exclusiveMinimum ${schema.exclusiveMinimum}`);
+    }
+    if (typeof schema.exclusiveMaximum === 'number' && value >= schema.exclusiveMaximum) {
+      errors.push(`${path}: ${value} >= exclusiveMaximum ${schema.exclusiveMaximum}`);
+    }
+  }
+
+  if (Array.isArray(value)) {
+    if (typeof schema.minItems === 'number' && value.length < schema.minItems) {
+      errors.push(`${path}: array length ${value.length} < minItems ${schema.minItems}`);
+    }
+    if (typeof schema.maxItems === 'number' && value.length > schema.maxItems) {
+      errors.push(`${path}: array length ${value.length} > maxItems ${schema.maxItems}`);
+    }
+    if (schema.items && typeof schema.items === 'object' && !Array.isArray(schema.items)) {
+      const itemSchema = schema.items as JsonSchema;
+      for (let i = 0; i < value.length; i++) {
+        errors.push(
+          ...validateAgainstOpenApiSchema(value[i], itemSchema, componentSchemas, `${path}[${i}]`)
+        );
+      }
+    }
+  }
+
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const properties = (schema.properties ?? {}) as Record<string, JsonSchema>;
+
+    if (Array.isArray(schema.required)) {
+      for (const reqKey of schema.required as string[]) {
+        if (!(reqKey in record)) {
+          errors.push(`${path}: missing required property "${reqKey}"`);
+        }
+      }
+    }
+
+    for (const [key, propValue] of Object.entries(record)) {
+      if (schema.propertyNames && typeof schema.propertyNames === 'object') {
+        errors.push(
+          ...validateAgainstOpenApiSchema(
+            key,
+            schema.propertyNames as JsonSchema,
+            componentSchemas,
+            `${path}.<key:${key}>`
+          )
+        );
+      }
+      if (key in properties) {
+        errors.push(
+          ...validateAgainstOpenApiSchema(
+            propValue,
+            properties[key],
+            componentSchemas,
+            `${path}.${key}`
+          )
+        );
+      } else if (schema.additionalProperties === false) {
+        errors.push(`${path}: unexpected additional property "${key}"`);
+      } else if (
+        schema.additionalProperties &&
+        typeof schema.additionalProperties === 'object'
+      ) {
+        errors.push(
+          ...validateAgainstOpenApiSchema(
+            propValue,
+            schema.additionalProperties as JsonSchema,
+            componentSchemas,
+            `${path}.${key}`
+          )
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
+function allowsNull(propSchema: JsonSchema): boolean {
+  if (Array.isArray(propSchema.type) && propSchema.type.includes('null')) {
+    return true;
+  }
+  if (Array.isArray(propSchema.anyOf)) {
+    return (propSchema.anyOf as JsonSchema[]).some((b) => b.type === 'null');
+  }
+  if (Array.isArray(propSchema.oneOf)) {
+    return (propSchema.oneOf as JsonSchema[]).some((b) => b.type === 'null');
+  }
+  return false;
+}
 
 describe('static JSON API endpoints (/api/v1/*.json)', () => {
   it('models.json returns valid envelope matching ModelsDatasetSchema and 1st-party URLs', async () => {
@@ -163,6 +383,22 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
           model.pricingProvenance,
           `${preset.id}:${model.id} pricingProvenance`
         );
+
+        const discount = model.officialPricing.batchDiscountPercent;
+        if (preset.modality !== 'text' || discount === null || discount <= 0 || expected.costPerTask === null) {
+          assert.equal(
+            entry.batchCostPerTaskUsd,
+            null,
+            `${preset.id}:${model.id} undiscounted or non-text model must have batchCostPerTaskUsd === null`
+          );
+        } else {
+          const expectedBatch = expected.costPerTask * (1 - discount / 100);
+          assert.ok(
+            entry.batchCostPerTaskUsd !== null &&
+              Math.abs(entry.batchCostPerTaskUsd - expectedBatch) < 1e-12,
+            `${preset.id}:${model.id} batchCostPerTaskUsd`
+          );
+        }
       }
 
       const expectedParetoIds = new Set(
@@ -183,6 +419,27 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
       rawPresets.map((p) => p.id).sort()
     );
 
+    const assertCandidateIntegrity = (candidate: RouterPolicyCandidate | null, context: string) => {
+      if (!candidate) return;
+      const sourceModel = modelsById.get(candidate.modelId);
+      assert.ok(sourceModel, `${context}: unknown modelId ${candidate.modelId}`);
+      assert.deepEqual(
+        candidate.pricingProvenance,
+        sourceModel.pricingProvenance,
+        `${context}: pricingProvenance mismatch`
+      );
+      if (
+        sourceModel.officialPricing.batchDiscountPercent === null ||
+        sourceModel.officialPricing.batchDiscountPercent <= 0
+      ) {
+        assert.equal(
+          candidate.batchCostPerTaskUsd,
+          null,
+          `${context}: undiscounted model must have null batchCostPerTaskUsd`
+        );
+      }
+    };
+
     const rankingsPayload = buildRankingsPayload(rawModels, rawPresets);
     for (const presetBlock of rankingsPayload.data.presets) {
       const policy = payload.data.presets[presetBlock.presetId];
@@ -192,10 +449,20 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
         presetBlock.paretoModelIds,
         `${presetBlock.presetId} paretoFrontier`
       );
+      assertCandidateIntegrity(policy.bestValue, `${presetBlock.presetId}.bestValue`);
+      assertCandidateIntegrity(policy.lowestCost, `${presetBlock.presetId}.lowestCost`);
+      assertCandidateIntegrity(policy.highestPerformance, `${presetBlock.presetId}.highestPerformance`);
+      assertCandidateIntegrity(policy.byTier.frontier, `${presetBlock.presetId}.byTier.frontier`);
+      assertCandidateIntegrity(policy.byTier.balanced, `${presetBlock.presetId}.byTier.balanced`);
+      assertCandidateIntegrity(policy.byTier.economy, `${presetBlock.presetId}.byTier.economy`);
       for (const candidate of policy.paretoFrontier) {
         assert.equal(candidate.isPareto, true);
         assert.notEqual(candidate.costPerTaskUsd, null);
         assert.notEqual(candidate.performanceScore, null);
+        assertCandidateIntegrity(candidate, `${presetBlock.presetId}.paretoFrontier:${candidate.modelId}`);
+      }
+      for (const candidate of policy.fallbackChain) {
+        assertCandidateIntegrity(candidate, `${presetBlock.presetId}.fallbackChain:${candidate.modelId}`);
       }
       // Fallback chain must have no duplicate model IDs
       const fallbackIds = policy.fallbackChain.map((c) => c.modelId);
@@ -281,21 +548,75 @@ describe('null-preserving pricing and benchmark rules', () => {
     assert.deepEqual(codingPolicy.paretoFrontier, []);
     assert.deepEqual(codingPolicy.fallbackChain, []);
   });
+
+  it('returns null from batchCostPerTaskUsd for undiscounted models while preserving resolveTaskCost standard fallback', () => {
+    const codingPreset = rawPresets.find((p) => p.id === 'coding')!;
+    const task = {
+      inputTokens: codingPreset.inputTokens,
+      cachedInputTokens: codingPreset.cachedInputTokens,
+      outputTokens: codingPreset.outputTokens,
+    };
+
+    const pricedActiveText = rawModels.filter(
+      (m) =>
+        m.status === 'active' &&
+        m.modality === 'text' &&
+        m.officialPricing.inputPer1M !== null &&
+        m.officialPricing.outputPer1M !== null
+    );
+    assert.ok(pricedActiveText.length > 0);
+
+    let discountedCount = 0;
+    let undiscountedCount = 0;
+    for (const model of pricedActiveText) {
+      const std = resolveTaskCost(model, task, { executionMode: 'standard' }).costPerTask;
+      const resolvedBatch = resolveTaskCost(model, task, { executionMode: 'batch' });
+      const batch = batchCostPerTaskUsd(model, task);
+
+      if (model.officialPricing.batchDiscountPercent === null || model.officialPricing.batchDiscountPercent <= 0) {
+        undiscountedCount++;
+        assert.equal(batch, null, `${model.id} should return null batchCostPerTaskUsd`);
+        assert.equal(
+          resolvedBatch.costPerTask,
+          std,
+          `${model.id} resolveTaskCost must keep standard-cost fallback`
+        );
+        assert.equal(resolvedBatch.appliedBatchDiscountPercent, null);
+      } else {
+        discountedCount++;
+        assert.ok(batch !== null, `${model.id} should return numeric batchCostPerTaskUsd`);
+        const expected = std! * (1 - model.officialPricing.batchDiscountPercent / 100);
+        assert.ok(Math.abs(batch - expected) < 1e-12, model.id);
+      }
+    }
+    assert.ok(discountedCount > 0, 'expected at least one batch-discounted model');
+    assert.ok(undiscountedCount > 0, 'expected at least one undiscounted model');
+  });
 });
 
 describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
-  it('openapi.json documents all /api/v1/*.json routes, envelopes, and nullable pricing fields', async () => {
+  it('openapi.json derives schemas from Zod, includes all fields, reflects dynamic preset count, and validates all live /api/v1/*.json payloads', async () => {
     const res = await getOpenApi(dummyContext);
     assert.equal(res.status, 200);
 
     const spec = (await res.json()) as {
       openapi: string;
-      paths: Record<string, unknown>;
+      info: { summary: string; description: string };
+      paths: Record<
+        string,
+        {
+          get: {
+            description: string;
+            responses: {
+              '200': {
+                content: { 'application/json': { schema: JsonSchema } };
+              };
+            };
+          };
+        }
+      >;
       components: {
-        schemas: {
-          OfficialPricing: { properties: Record<string, { type: string[] }> };
-          ModelsEnvelope: { required: string[] };
-        };
+        schemas: Record<string, JsonSchema>;
       };
     };
 
@@ -313,24 +634,120 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
       assert.ok(spec.paths[p], `OpenAPI missing path ${p}`);
     }
 
-    assert.deepEqual(spec.components.schemas.ModelsEnvelope.required, [
+    // Dynamic preset count in OpenAPI path descriptions (no hardcoded 5)
+    assert.ok(
+      spec.paths['/api/v1/presets.json'].get.description.includes(`${rawPresets.length}`),
+      'presets.json description should include dynamic preset count'
+    );
+    assert.ok(
+      spec.paths['/api/v1/rankings.json'].get.description.includes(`${rawPresets.length}`),
+      'rankings.json description should include dynamic preset count'
+    );
+    assert.ok(
+      !spec.paths['/api/v1/presets.json'].get.description.includes('5 canonical'),
+      'presets.json description must not hardcode 5 presets'
+    );
+
+    // Accurate four-tier provenance copy (no blanket 1st-party verified model claims)
+    for (const tier of FOUR_PROVENANCE_TIERS) {
+      assert.ok(spec.info.summary.includes(tier), `OpenAPI info.summary missing tier ${tier}`);
+      assert.ok(spec.info.description.includes(tier), `OpenAPI info.description missing tier ${tier}`);
+    }
+    assert.ok(
+      !/1st-party verified AI model/i.test(spec.info.summary),
+      'OpenAPI info.summary must not claim all models are 1st-party verified'
+    );
+
+    // Verify all newer fields & constraints are present in generated OpenAPI schemas
+    const schemas = spec.components.schemas;
+    assert.deepEqual(schemas.ModelsEnvelope.required, [
       'schemaVersion',
       'generatedAt',
       'latestVerifiedAt',
       'data',
     ]);
-    assert.deepEqual(spec.components.schemas.OfficialPricing.properties.inputPer1M.type, [
-      'number',
-      'null',
-    ]);
-    assert.deepEqual(spec.components.schemas.OfficialPricing.properties.outputPer1M.type, [
-      'number',
-      'null',
-    ]);
-    assert.deepEqual(spec.components.schemas.OfficialPricing.properties.cachedInputPer1M.type, [
-      'number',
-      'null',
-    ]);
+
+    const officialPricingProps = schemas.OfficialPricing.properties as Record<string, JsonSchema>;
+    for (const field of [
+      'inputPer1M',
+      'outputPer1M',
+      'cachedInputPer1M',
+      'longContextInputPer1M',
+      'longContextCachedInputPer1M',
+      'longContextOutputPer1M',
+      'nativePricing',
+    ]) {
+      assert.ok(field in officialPricingProps, `OfficialPricing missing ${field}`);
+      assert.equal(allowsNull(officialPricingProps[field]), true, `OfficialPricing.${field} should allow null`);
+    }
+
+    const modelProps = schemas.Model.properties as Record<string, JsonSchema>;
+    assert.equal(modelProps.pricingProvenance.$ref, '#/components/schemas/PricingProvenance');
+    const rankingProps = schemas.RankingEntry.properties as Record<string, JsonSchema>;
+    assert.equal(rankingProps.pricingProvenance.$ref, '#/components/schemas/PricingProvenance');
+    const routerCandidateProps = schemas.RouterPolicyCandidate.properties as Record<string, JsonSchema>;
+    assert.equal(routerCandidateProps.pricingProvenance.$ref, '#/components/schemas/PricingProvenance');
+
+    const planProps = schemas.Plan.properties as Record<string, JsonSchema>;
+    assert.ok('monthlyCreditAllowanceUsd' in planProps, 'Plan missing monthlyCreditAllowanceUsd');
+    assert.ok('overageCreditMultiplier' in planProps, 'Plan missing overageCreditMultiplier');
+
+    const presetProps = schemas.TaskPreset.properties as Record<string, JsonSchema>;
+    assert.ok('audioMinutes' in presetProps, 'TaskPreset missing audioMinutes');
+    assert.ok('imageCount' in presetProps, 'TaskPreset missing imageCount');
+    assert.ok('videoSeconds' in presetProps, 'TaskPreset missing videoSeconds');
+    assert.equal(presetProps.inputTokens.minimum, 0, 'TaskPreset.inputTokens must allow 0');
+    assert.equal(presetProps.outputTokens.minimum, 0, 'TaskPreset.outputTokens must allow 0');
+
+    const briefingTypeEnum = (
+      (schemas.Briefing.properties as Record<string, JsonSchema>).type.enum ?? []
+    ) as string[];
+    assert.ok(briefingTypeEnum.includes('price-increase'), 'Briefing.type must include price-increase');
+
+    // Negative sanity checks: confirm our OpenAPI schema validator actually rejects invalid payloads
+    assert.ok(
+      validateAgainstOpenApiSchema({ invalid: true }, { $ref: '#/components/schemas/ModelsEnvelope' }, schemas).length > 0,
+      'validator must reject missing required fields'
+    );
+    assert.ok(
+      validateAgainstOpenApiSchema(
+        { ...rawPresets[0], inputTokens: -1 },
+        { $ref: '#/components/schemas/TaskPreset' },
+        schemas
+      ).length > 0,
+      'validator must reject negative inputTokens'
+    );
+    assert.ok(
+      validateAgainstOpenApiSchema(
+        { ...rawPresets[0], unexpectedExtraField: true },
+        { $ref: '#/components/schemas/TaskPreset' },
+        schemas
+      ).length > 0,
+      'validator must reject unexpected additionalProperties'
+    );
+
+    // Validate every live /api/v1/*.json payload against its OpenAPI 3.1.0 response schema
+    const liveEndpoints: Array<[string, () => Response | Promise<Response>]> = [
+      ['/api/v1/models.json', () => getModels(dummyContext)],
+      ['/api/v1/plans.json', () => getPlans(dummyContext)],
+      ['/api/v1/presets.json', () => getPresets(dummyContext)],
+      ['/api/v1/briefings.json', () => getBriefings(dummyContext)],
+      ['/api/v1/rankings.json', () => getRankings(dummyContext)],
+      ['/api/v1/router-policy.json', () => getRouterPolicy(dummyContext)],
+    ];
+
+    for (const [route, handler] of liveEndpoints) {
+      const endpointRes = await handler();
+      assert.equal(endpointRes.status, 200, route);
+      const payload = await endpointRes.json();
+      const responseSchema = spec.paths[route].get.responses['200'].content['application/json'].schema;
+      const errors = validateAgainstOpenApiSchema(payload, responseSchema, schemas);
+      assert.deepEqual(errors, [], `OpenAPI schema validation failed for ${route}: ${errors.slice(0, 5).join('; ')}`);
+    }
+
+    // Verify dynamic preset count responds to custom preset list
+    const customSpec = buildOpenApiDocument(undefined, undefined, rawPresets.slice(0, 3));
+    assert.ok(customSpec.paths['/api/v1/presets.json'].get.description.includes('3 canonical'));
   });
 
   it('validates every live /api/v1/*.json payload against its OpenAPI 3.1.0 response schema with zero drift', () => {
@@ -603,6 +1020,10 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     assert.match(xml, /<rss version="2\.0" xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom">/);
     assert.match(xml, /<channel>/);
     assert.match(xml, /<\/channel>\s*<\/rss>/);
+    assert.ok(!/1st-party verified/i.test(xml), 'rss.xml must not claim blanket 1st-party verification');
+    for (const tier of FOUR_PROVENANCE_TIERS) {
+      assert.ok(xml.includes(tier), `rss.xml missing provenance tier ${tier}`);
+    }
 
     const itemMatches = xml.match(/<item>/g) ?? [];
     assert.equal(itemMatches.length, rawBriefings.length);
@@ -687,10 +1108,19 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     );
   });
 
-  it('Dataset JSON-LD includes valid Schema.org Dataset metadata and distributions', () => {
+  it('Dataset JSON-LD includes valid Schema.org Dataset metadata, four-tier provenance copy, and distributions', () => {
     const jsonLd = buildDatasetJsonLd();
     assert.equal(jsonLd['@context'], 'https://schema.org');
     assert.equal(jsonLd['@type'], 'Dataset');
+    assert.ok(!/1st-party verified/i.test(jsonLd.name), 'Dataset JSON-LD name must not claim 1st-party verified');
+    assert.ok(!/1st-party verified/i.test(jsonLd.description), 'Dataset JSON-LD description must not claim 1st-party verified');
+    for (const tier of FOUR_PROVENANCE_TIERS) {
+      assert.ok(jsonLd.description.includes(tier), `Dataset JSON-LD missing provenance tier ${tier}`);
+    }
+    assert.ok(
+      jsonLd.description.includes(`${rawPresets.length} task presets`),
+      'Dataset JSON-LD description should state dynamic preset count'
+    );
     assert.ok(jsonLd.distribution.length >= 8);
     assert.ok(jsonLd.distribution.some((d) => d.contentUrl.endsWith('/api/v1/models.json')));
     assert.ok(jsonLd.distribution.some((d) => d.contentUrl.endsWith('/rss.xml')));
@@ -746,6 +1176,44 @@ describe('built static artifacts in dist/ (when present)', () => {
           `dist/${rel} should be compact JSON`
         );
       }
+    }
+
+    const distOpenApi = JSON.parse(
+      readFileSync(resolve(distDir, 'api/v1/openapi.json'), 'utf-8')
+    ) as {
+      paths: Record<
+        string,
+        {
+          get: {
+            responses: {
+              '200': {
+                content: { 'application/json': { schema: JsonSchema } };
+              };
+            };
+          };
+        }
+      >;
+      components: { schemas: Record<string, JsonSchema> };
+    };
+
+    const distPayloadChecks: Array<[string, string]> = [
+      ['/api/v1/models.json', 'api/v1/models.json'],
+      ['/api/v1/plans.json', 'api/v1/plans.json'],
+      ['/api/v1/presets.json', 'api/v1/presets.json'],
+      ['/api/v1/briefings.json', 'api/v1/briefings.json'],
+      ['/api/v1/rankings.json', 'api/v1/rankings.json'],
+      ['/api/v1/router-policy.json', 'api/v1/router-policy.json'],
+    ];
+    for (const [route, rel] of distPayloadChecks) {
+      const distPayload = JSON.parse(readFileSync(resolve(distDir, rel), 'utf-8'));
+      const responseSchema =
+        distOpenApi.paths[route].get.responses['200'].content['application/json'].schema;
+      const errors = validateAgainstOpenApiSchema(
+        distPayload,
+        responseSchema,
+        distOpenApi.components.schemas
+      );
+      assert.deepEqual(errors, [], `dist/${rel} failed OpenAPI validation: ${errors.slice(0, 5).join('; ')}`);
     }
 
     ModelsApiResponseSchema.parse(
