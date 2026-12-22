@@ -6,6 +6,9 @@ import type {
   PricingProvenance,
   TaskPreset,
 } from '../../shared/schema';
+import type { OptimizerModel, OptimizerPlan } from '../../shared/optimizer';
+
+export type { OptimizerModel, OptimizerPlan };
 
 export type ProjectedTaskPreset = Pick<
   TaskPreset,
@@ -239,6 +242,44 @@ export function projectBreakevenPlans(plans: Plan[]): BreakevenPlan[] {
       quotaSummary: p.quotaSummary,
       overagePolicy: p.overagePolicy,
       status: p.status,
+    }));
+}
+
+export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
+  return models
+    .filter((m) => m.status === 'active')
+    .map((m) => ({
+      id: m.id,
+      apiModelId: m.apiModelId,
+      name: m.name,
+      provider: m.provider,
+      modality: m.modality,
+      status: m.status,
+      performanceTier: m.performanceTier,
+      benchmarks: {
+        general: m.benchmarks.general,
+        coding: m.benchmarks.coding,
+        reasoning: m.benchmarks.reasoning,
+      },
+      officialPricing: {
+        inputPer1M: m.officialPricing.inputPer1M,
+        cachedInputPer1M: m.officialPricing.cachedInputPer1M,
+        outputPer1M: m.officialPricing.outputPer1M,
+        batchDiscountPercent: m.officialPricing.batchDiscountPercent,
+      },
+    }));
+}
+
+export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
+  return plans
+    .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
+    .map((p) => ({
+      id: p.id,
+      vendor: p.vendor,
+      name: p.name,
+      monthlyPriceUsd: p.monthlyPriceUsd,
+      status: p.status,
+      includedModelIds: p.includedModelIds,
     }));
 }
 

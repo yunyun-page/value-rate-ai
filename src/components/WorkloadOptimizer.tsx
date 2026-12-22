@@ -12,7 +12,6 @@ import {
   Share2,
   Sliders,
 } from 'lucide-react';
-import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
   costPerTaskUsd,
@@ -27,15 +26,18 @@ import {
   solveWorkload,
   type ExclusionReason,
   type OptimizationObjective,
+  type OptimizerModel,
+  type OptimizerPlan,
+  type OptimizerPreset,
   type OptimizerQuery,
 } from '../../shared/optimizer';
 import { formatMonthlyUsd, formatUsdRate } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 
 interface WorkloadOptimizerProps {
-  models: Model[];
-  plans: Plan[];
-  presets: TaskPreset[];
+  models: OptimizerModel[];
+  plans: OptimizerPlan[];
+  presets: OptimizerPreset[];
 }
 
 const OBJECTIVE_OPTIONS: { id: OptimizationObjective; label: string; hint: string }[] = [
@@ -70,7 +72,7 @@ function fixedTaskCost(value: number | null): string {
   return `$${value.toFixed(4)}`;
 }
 
-function defaultRoutingPair(models: Model[], preset: TaskPreset): {
+function defaultRoutingPair(models: OptimizerModel[], preset: OptimizerPreset): {
   primaryId: string;
   fallbackId: string;
 } {
@@ -229,7 +231,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     [policyObject]
   );
 
-  function handleSelectPreset(preset: TaskPreset) {
+  function handleSelectPreset(preset: OptimizerPreset) {
     const nextPair = defaultRoutingPair(models, preset);
     setQuery((prev) => ({
       ...prev,

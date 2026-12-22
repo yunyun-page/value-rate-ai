@@ -2,6 +2,8 @@ import {
   RoutingPolicySchema,
   type BenchmarkMetric,
   type Model,
+  type ModelBenchmarks,
+  type OfficialPricing,
   type OptimizationObjective,
   type Plan,
   type RoutingPolicy,
@@ -23,6 +25,33 @@ import {
 
 export { RoutingPolicySchema };
 export type { OptimizationObjective, RoutingPolicy, RoutingPolicyEndpoint };
+
+export type OptimizerModel = Pick<
+  Model,
+  'id' | 'apiModelId' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier'
+> & {
+  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+  officialPricing: Pick<
+    OfficialPricing,
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'batchDiscountPercent'
+  >;
+};
+
+export type OptimizerPlan = Pick<
+  Plan,
+  'id' | 'vendor' | 'name' | 'monthlyPriceUsd' | 'status' | 'includedModelIds'
+>;
+
+export type OptimizerPreset = Pick<
+  TaskPreset,
+  | 'id'
+  | 'label'
+  | 'modality'
+  | 'inputTokens'
+  | 'cachedInputTokens'
+  | 'outputTokens'
+  | 'runsPerMonthHeavy'
+>;
 
 export interface WorkloadProfile extends TaskCostInput {
   presetId: string;
@@ -51,8 +80,8 @@ export type ExclusionReason =
   | 'below-quality-floor'
   | 'above-budget-cap';
 
-export interface EvaluatedModel {
-  model: Model;
+export interface EvaluatedModel<TModel extends OptimizerModel = OptimizerModel> {
+  model: TModel;
   costPerTaskUsd: number;
   monthlyApiUsd: number;
   baseCostPerTaskUsd: number;
@@ -69,8 +98,8 @@ export interface EvaluatedModel {
   marginAboveQualityFloor: number | null;
 }
 
-export interface ExcludedModelInfo {
-  model: Model;
+export interface ExcludedModelInfo<TModel extends OptimizerModel = OptimizerModel> {
+  model: TModel;
   reasons: ExclusionReason[];
   costPerTaskUsd: number | null;
   monthlyApiUsd: number | null;
@@ -83,9 +112,9 @@ export interface ExcludedModelInfo {
   budgetOverageUsd: number | null;
 }
 
-export interface InfeasibilityDiagnostic {
+export interface InfeasibilityDiagnostic<TModel extends OptimizerModel = OptimizerModel> {
   /** 가장 근접했으나 탈락한 후보 모델 (단가·점수가 검증된 후보 기준) */
-  closestCandidate: ExcludedModelInfo | null;
+  closestCandidate: ExcludedModelInfo<TModel> | null;
   /** 가장 근접한 후보를 탈락시킨 핵심 제약 */
   primaryEliminatingConstraint: ExclusionReason | null;
   /** 사용자에게 표시할 한국어 진단 설명 */
@@ -94,8 +123,8 @@ export interface InfeasibilityDiagnostic {
   countsByReason: Record<ExclusionReason, number>;
 }
 
-export interface PlanComparison {
-  plan: Plan;
+export interface PlanComparison<TPlan extends OptimizerPlan = OptimizerPlan> {
+  plan: TPlan;
   apiMonthlyUsd: number;
   planMonthlyUsd: number;
   /** planMonthlyUsd - apiMonthlyUsd (양수면 API가 저렴, 음수면 구독이 저렴) */
@@ -104,19 +133,23 @@ export interface PlanComparison {
   includesPrimaryModel: boolean;
 }
 
-export interface OptimizationResult {
-  preset: TaskPreset;
+export interface OptimizationResult<
+  TModel extends OptimizerModel = OptimizerModel,
+  TPlan extends OptimizerPlan = OptimizerPlan,
+  TPreset extends OptimizerPreset = OptimizerPreset,
+> {
+  preset: TPreset;
   normalizedWeights: { performanceWeight: number; costWeight: number };
   /** 제약 조건을 모두 통과하고 목적 함수 기준으로 정렬된 모델 목록 */
-  feasible: EvaluatedModel[];
+  feasible: EvaluatedModel<TModel>[];
   /** 최적 추천 모델 (feasible[0] ?? null) */
-  recommended: EvaluatedModel | null;
+  recommended: EvaluatedModel<TModel> | null;
   /** 제약 또는 데이터 미공개로 제외된 모델 목록 (투명 표기용) */
-  excluded: ExcludedModelInfo[];
+  excluded: ExcludedModelInfo<TModel>[];
   /** feasible가 비어 있을 때의 원인 진단 */
-  infeasibility: InfeasibilityDiagnostic | null;
+  infeasibility: InfeasibilityDiagnostic<TModel> | null;
   /** 추천 모델(있을 경우)과 활성 유료 구독 플랜 비교 */
-  planComparisons: PlanComparison[];
+  planComparisons: PlanComparison<TPlan>[];
   /** 전체 활성 대상 모달리티 모델 수 */
   totalEvaluatedCount: number;
 }
@@ -129,9 +162,12 @@ export interface TwoTierRoutingInput {
   primaryTrafficRatio: number;
 }
 
-export interface TwoTierRoutingResult {
-  primary: Model;
-  fallback: Model;
+export interface TwoTierRoutingResult<
+  TModel extends OptimizerModel = OptimizerModel,
+  TPlan extends OptimizerPlan = OptimizerPlan,
+> {
+  primary: TModel;
+  fallback: TModel;
   primaryTrafficRatio: number;
   fallbackTrafficRatio: number;
   primaryCostPerTaskUsd: number | null;
@@ -151,7 +187,7 @@ export interface TwoTierRoutingResult {
   fallbackMetric: BenchmarkMetric | null;
   fallbackUsedGeneralFallback: boolean;
   blendedScore: number | null;
-  planComparisons: PlanComparison[];
+  planComparisons: PlanComparison<TPlan>[];
 }
 
 function roundTo(value: number, decimals: number): number {
@@ -160,7 +196,7 @@ function roundTo(value: number, decimals: number): number {
 }
 
 export function effectiveCostPerTaskUsd(
-  model: Model,
+  model: OptimizerModel,
   task: TaskCostInput,
   useBatchDiscount: boolean
 ): { effective: number | null; base: number | null; discountAppliedPercent: number } {
@@ -183,11 +219,11 @@ export function effectiveCostPerTaskUsd(
   };
 }
 
-export function compareAgainstPlans(
+export function compareAgainstPlans<TPlan extends OptimizerPlan>(
   apiMonthlyUsd: number,
-  plans: Plan[],
+  plans: TPlan[],
   primaryModelId?: string
-): PlanComparison[] {
+): PlanComparison<TPlan>[] {
   const paidPlans = plans
     .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
     .sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd || a.id.localeCompare(b.id));
@@ -205,10 +241,10 @@ export function compareAgainstPlans(
   });
 }
 
-function buildInfeasibilityDiagnostic(
-  excluded: ExcludedModelInfo[],
+function buildInfeasibilityDiagnostic<TModel extends OptimizerModel>(
+  excluded: ExcludedModelInfo<TModel>[],
   query: OptimizerQuery
-): InfeasibilityDiagnostic {
+): InfeasibilityDiagnostic<TModel> {
   const countsByReason: Record<ExclusionReason, number> = {
     'missing-pricing': 0,
     'missing-benchmark': 0,
@@ -228,7 +264,7 @@ function buildInfeasibilityDiagnostic(
     (e) => e.monthlyApiUsd !== null && e.benchmarkScore !== null
   );
 
-  let closestCandidate: ExcludedModelInfo | null = null;
+  let closestCandidate: ExcludedModelInfo<TModel> | null = null;
   let primaryEliminatingConstraint: ExclusionReason | null = null;
 
   if (constraintCandidates.length > 0) {
@@ -309,12 +345,16 @@ function buildInfeasibilityDiagnostic(
  * - 활성 모델 중 선택 프리셋의 모달리티에 해당하는 모델만 평가한다.
  * - 공식 단가 또는 벤치마크가 null이면 추측하지 않고 excluded에 명시적으로 기록한다.
  */
-export function solveWorkload(
-  models: Model[],
-  plans: Plan[],
-  presets: TaskPreset[],
+export function solveWorkload<
+  TModel extends OptimizerModel,
+  TPlan extends OptimizerPlan,
+  TPreset extends OptimizerPreset,
+>(
+  models: TModel[],
+  plans: TPlan[],
+  presets: TPreset[],
   query: OptimizerQuery
-): OptimizationResult {
+): OptimizationResult<TModel, TPlan, TPreset> {
   const preset = presets.find((p) => p.id === query.presetId) ?? presets[0];
   const allowedModalities = allowedModalitiesForPreset(preset);
   const normalizedWeights = normalizeValueRateWeights({
@@ -379,8 +419,8 @@ export function solveWorkload(
     (m) => scoreMap.get(m.id) ?? null
   );
 
-  const feasible: EvaluatedModel[] = [];
-  const excluded: ExcludedModelInfo[] = [];
+  const feasible: EvaluatedModel<TModel>[] = [];
+  const excluded: ExcludedModelInfo<TModel>[] = [];
 
   for (const model of candidates) {
     const meta = evaluatedMeta.get(model.id)!;
@@ -495,12 +535,16 @@ export function solveWorkload(
 /**
  * 2-티어 라우팅(Primary 경량/저비용 + Fallback 프론티어)의 혼합 비용 및 절감액을 계산한다.
  */
-export function evaluateTwoTierRouting(
-  models: Model[],
-  plans: Plan[],
-  presets: TaskPreset[],
+export function evaluateTwoTierRouting<
+  TModel extends OptimizerModel,
+  TPlan extends OptimizerPlan,
+  TPreset extends OptimizerPreset,
+>(
+  models: TModel[],
+  plans: TPlan[],
+  presets: TPreset[],
   input: TwoTierRoutingInput
-): TwoTierRoutingResult | null {
+): TwoTierRoutingResult<TModel, TPlan> | null {
   const primary = models.find((m) => m.id === input.primaryModelId);
   const fallback = models.find((m) => m.id === input.fallbackModelId);
   if (!primary || !fallback) return null;
@@ -719,7 +763,7 @@ export interface OptimizerUrlState {
   primaryTrafficRatio: number;
 }
 
-export function createDefaultOptimizerQuery(preset: TaskPreset): OptimizerQuery {
+export function createDefaultOptimizerQuery(preset: OptimizerPreset): OptimizerQuery {
   return {
     presetId: preset.id,
     inputTokens: preset.inputTokens,
@@ -780,7 +824,7 @@ function parseOptionalNonNegNumber(raw: string | null, fallback: number | null):
 
 export function parseOptimizerStateFromQuery(
   search: string,
-  presets: TaskPreset[],
+  presets: OptimizerPreset[],
   defaultPrimaryModelId = '',
   defaultFallbackModelId = ''
 ): OptimizerUrlState {
