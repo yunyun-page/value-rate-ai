@@ -1134,3 +1134,166 @@ describe('subscription plan auditing', () => {
     }
   });
 });
+
+describe('shared URL caching and error handling in runAudit', () => {
+  it('fetches https://www.anthropic.com/pricing once when auditing both Anthropic models and plans', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-cache-'));
+    try {
+      const anthropicModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+      ) as Model;
+      const claudePro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)
+      ) as Plan;
+
+      const fetchCounts = new Map<string, number>();
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Models to check:')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: anthropicModel.id,
+                  inputPer1M: anthropicModel.officialPricing.inputPer1M,
+                  outputPer1M: anthropicModel.officialPricing.outputPer1M,
+                  cachedInputPer1M: anthropicModel.officialPricing.cachedInputPer1M,
+                  evidenceQuote: `Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} output $${anthropicModel.officialPricing.outputPer1M}`,
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Plans to check:')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: claudePro.id,
+                  monthlyPriceUsd: claudePro.monthlyPriceUsd,
+                  annualMonthlyPriceUsd: claudePro.annualMonthlyPriceUsd,
+                  quotaSummary: claudePro.quotaSummary,
+                  overagePolicy: claudePro.overagePolicy,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: `Claude Pro $${claudePro.monthlyPriceUsd} per month`,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report } = await runAudit({
+        fix: false,
+        rootDir: tempDir,
+        models: [anthropicModel],
+        plans: [claudePro],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+          await new Promise((r) => setTimeout(r, 20));
+          return new Response(
+            `<html><body>Claude Sonnet 5.5 input $${anthropicModel.officialPricing.inputPer1M} output $${anthropicModel.officialPricing.outputPer1M}. Claude Pro $${claudePro.monthlyPriceUsd} per month.</body></html>`,
+            { status: 200 }
+          );
+        },
+      });
+
+      assert.equal(fetchCounts.get('https://www.anthropic.com/pricing'), 1);
+      assert.equal(report.results[0].verdict, 'ok');
+      assert.equal(report.planResults[0].verdict, 'ok');
+      assert.deepEqual(
+        report.sources.map((s) => s.url),
+        ['https://www.anthropic.com/pricing', 'https://www.anthropic.com/pricing']
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('records independent errors in both stages without unhandled rejection when a cached shared fetch rejects', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-cache-err-'));
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      const anthropicModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+      ) as Model;
+      const claudePro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)
+      ) as Plan;
+
+      let fetchCount = 0;
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async () => JSON.stringify({ results: [] }),
+      });
+
+      const { report } = await runAudit({
+        fix: false,
+        rootDir: tempDir,
+        models: [anthropicModel],
+        plans: [claudePro],
+        geminiClient: mockGemini,
+        fetchFn: async () => {
+          fetchCount++;
+          await new Promise((r) => setTimeout(r, 15));
+          throw new Error('simulated shared network failure');
+        },
+      });
+
+      // Flush microtasks/timers to surface any stray unhandledRejection
+      await new Promise((r) => setTimeout(r, 20));
+
+      assert.equal(fetchCount, 1);
+      assert.equal(unhandled.length, 0, `Unexpected unhandledRejection: ${String(unhandled[0])}`);
+      assert.equal(report.docCoverage.length, 1);
+      assert.equal(report.docCoverage[0].ok, false);
+      assert.match(report.docCoverage[0].error ?? '', /simulated shared network failure/);
+      assert.equal(report.planDocCoverage.length, 1);
+      assert.equal(report.planDocCoverage[0].ok, false);
+      assert.match(report.planDocCoverage[0].error ?? '', /simulated shared network failure/);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('performs zero network fetches in offline mode for both models and plans', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-offline-zero-'));
+    try {
+      const anthropicModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+      ) as Model;
+      const claudePro = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'claude-pro')!)
+      ) as Plan;
+
+      let fetchCalls = 0;
+      const { report } = await runAudit({
+        fix: false,
+        offline: true,
+        rootDir: tempDir,
+        models: [anthropicModel],
+        plans: [claudePro],
+        fetchFn: async () => {
+          fetchCalls++;
+          return new Response('<html></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(fetchCalls, 0);
+      assert.equal(report.docCoverage[0].ok, false);
+      assert.equal(report.docCoverage[0].error, 'offline mode');
+      assert.equal(report.planDocCoverage[0].ok, false);
+      assert.equal(report.planDocCoverage[0].error, 'offline mode');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
