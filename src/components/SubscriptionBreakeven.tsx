@@ -205,6 +205,13 @@ export function SubscriptionBreakeven({
   };
 
   const quotaBannerMessage = useMemo(() => {
+    if (
+      comparePlan.quotaType === 'credits' &&
+      (comparePlan.monthlyCreditAllowanceUsd === null || comparePlan.overagePolicy === 'unknown')
+    ) {
+      const summarySuffix = comparePlan.quotaSummary ? ` (${comparePlan.quotaSummary})` : '';
+      return `크레딧 한도·초과 정책 미확인 주의: ${comparePlan.name}${summarySuffix}은 공식 문서에 월 포함 크레딧 금액과 초과 과금 정책이 명시되지 않아 초과 비용($0 처리)을 제외한 기본 월정액 기준으로만 비교합니다.`;
+    }
     if (comparePlan.monthlyCreditAllowanceUsd !== null) {
       const creditText = `포함 크레딧 ${formatMonthlyUsd(comparePlan.monthlyCreditAllowanceUsd)}/월`;
       if (verdict.capExhaustedCount > 0) {
@@ -217,6 +224,10 @@ export function SubscriptionBreakeven({
     }
     if (comparePlan.overagePolicy === 'hard-cap') {
       return `초과 차단 한도 주의: ${comparePlan.quotaSummary ?? '포함 한도 소진 시 호출이 제한됩니다'}.`;
+    }
+    if (comparePlan.overagePolicy === 'unknown') {
+      const summarySuffix = comparePlan.quotaSummary ? ` (${comparePlan.quotaSummary})` : '';
+      return `초과 과금 정책 미확인 주의: ${comparePlan.name}${summarySuffix}은 초과 사용 시 과금 정책이 공식 문서에 명시되지 않아 초과 비용을 제외한 기본 월정액 기준으로만 비교합니다.`;
     }
     if (comparePlan.quotaType === 'undisclosed') {
       return '사용량 한도 미공개: 공식 문서에 상세 한도가 공개되지 않아 기본 월정액 기준으로만 비교합니다.';

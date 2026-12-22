@@ -2893,3 +2893,253 @@ describe('native unit pricing sync', () => {
     }
   });
 });
+
+describe('quotaSummary overwrite guard & credit field quote verification', () => {
+  it('preserves curated non-null quotaSummary on phrasing-only differences with zero quota-change briefings and requiresReview=false', async () => {
+    const grokPlus = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    const originalSummary = grokPlus.quotaSummary;
+    assert.ok(originalSummary && originalSummary.length > 0);
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://grok.com/pricing',
+                planId: 'grok-plus',
+                monthlyPriceUsd: grokPlus.monthlyPriceUsd,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'Shared AI usage pool',
+                overagePolicy: 'unknown',
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Grok Plus $8 per month with Shared AI usage pool',
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://grok.com/pricing') {
+        return new Response(
+          '<html><body>Grok Plus $8 per month with Shared AI usage pool</body></html>',
+          { status: 200 }
+        );
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>no changes</body></html>', { status: 200 });
+    };
+
+    const { report, plans: outPlans, briefings: outBriefings } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [grokPlus],
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-21T10:00:00Z'),
+    });
+
+    const outGrok = outPlans.find((p) => p.id === 'grok-plus')!;
+    assert.equal(outGrok.quotaSummary, originalSummary);
+    assert.equal(outGrok.lastVerifiedAt, '2026-12-21T10:00:00Z');
+    assert.equal(report.updatedPlanIds.includes('grok-plus'), false);
+    assert.equal(report.requiresReview, false);
+    assert.equal(
+      outBriefings.some((b) => b.type === 'quota-change' && b.relatedPlanIds.includes('grok-plus') && b.date === '2026-12-21'),
+      false
+    );
+    assert.ok(
+      report.tier2Notes.some((n) => n.includes('quotaSummary 문구 차이 보존') && n.includes('grok-plus'))
+    );
+  });
+
+  it('populates quotaSummary when currently null (e.g. chatgpt-go) and updates quotaSummary when a structured quota field changes', async () => {
+    const chatgptGo = clone(plans).find((p: Plan) => p.id === 'chatgpt-go')!;
+    const copilotPro = clone(plans).find((p: Plan) => p.id === 'copilot-pro')!;
+    assert.equal(chatgptGo.quotaSummary, null);
+    const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          if (prompt.includes('--- URL: https://chatgpt.com/pricing ---')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: 'https://chatgpt.com/pricing',
+                  planId: 'chatgpt-go',
+                  monthlyPriceUsd: 8,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: 'Lightweight coding usage window with optional credits',
+                  overagePolicy: 'topup-credits',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Go $8 per month with Lightweight coding usage window with optional credits',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('--- URL: https://github.com/features/copilot/plans ---')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: 'https://github.com/features/copilot/plans',
+                  planId: 'copilot-pro',
+                  monthlyPriceUsd: 10,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: '$20 monthly GitHub AI Credits with 1x top-up',
+                  overagePolicy: 'topup-credits',
+                  monthlyCreditAllowanceUsd: 20,
+                  overageCreditMultiplier: 1,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'GitHub Copilot Pro includes $20 monthly GitHub AI Credits with 1x top-up',
+                },
+              ],
+            });
+          }
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url === 'https://chatgpt.com/pricing') {
+        return new Response(
+          '<html><body>ChatGPT Go $8 per month with Lightweight coding usage window with optional credits</body></html>',
+          { status: 200 }
+        );
+      }
+      if (url === 'https://github.com/features/copilot/plans') {
+        return new Response(
+          '<html><body>GitHub Copilot Pro includes $20 monthly GitHub AI Credits with 1x top-up</body></html>',
+          { status: 200 }
+        );
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>no changes</body></html>', { status: 200 });
+    };
+
+    const { report, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [chatgptGo, copilotPro],
+      models: seedModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-21T10:00:00Z'),
+    });
+
+    const outGo = outPlans.find((p) => p.id === 'chatgpt-go')!;
+    const outCopilot = outPlans.find((p) => p.id === 'copilot-pro')!;
+    assert.equal(outGo.quotaSummary, 'Lightweight coding usage window with optional credits');
+    assert.equal(outGo.quotaType, 'credits');
+    assert.equal(outCopilot.monthlyCreditAllowanceUsd, 20);
+    assert.equal(outCopilot.quotaSummary, '$20 monthly GitHub AI Credits with 1x top-up');
+    assert.ok(report.updatedPlanIds.includes('chatgpt-go'));
+    assert.ok(report.updatedPlanIds.includes('copilot-pro'));
+  });
+
+  it('rejects extracted monthlyCreditAllowanceUsd or overageCreditMultiplier absent from evidenceQuote', async () => {
+    const cases = [
+      {
+        label: 'unverified monthlyCreditAllowanceUsd',
+        monthlyCreditAllowanceUsd: 25,
+        overageCreditMultiplier: null,
+        evidenceQuote: 'Grok Plus $8 per month with Shared AI usage pool',
+      },
+      {
+        label: 'unverified overageCreditMultiplier',
+        monthlyCreditAllowanceUsd: null,
+        overageCreditMultiplier: 2,
+        evidenceQuote: 'Grok Plus $8 per month with Shared AI usage pool',
+      },
+    ];
+
+    for (const tc of cases) {
+      const grokPlus = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: 'https://grok.com/pricing',
+                  planId: 'grok-plus',
+                  monthlyPriceUsd: 8,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: 'Shared AI usage pool with credits',
+                  overagePolicy: 'topup-credits',
+                  monthlyCreditAllowanceUsd: tc.monthlyCreditAllowanceUsd,
+                  overageCreditMultiplier: tc.overageCreditMultiplier,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: tc.evidenceQuote,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ approved: true, issues: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://grok.com/pricing') {
+          return new Response(
+            '<html><body>Grok Plus $8 per month with Shared AI usage pool</body></html>',
+            { status: 200 }
+          );
+        }
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>no changes</body></html>', { status: 200 });
+      };
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [grokPlus],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-21T10:00:00Z'),
+      });
+
+      const outGrok = outPlans.find((p) => p.id === 'grok-plus')!;
+      assert.equal(outGrok.monthlyCreditAllowanceUsd, null, tc.label);
+      assert.equal(outGrok.overageCreditMultiplier, null, tc.label);
+      assert.equal(outGrok.overagePolicy, 'unknown', tc.label);
+      assert.equal(report.updatedPlanIds.includes('grok-plus'), false, tc.label);
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Tier2 근거 인용 미검증으로 폐기')),
+        tc.label
+      );
+    }
+  });
+});
+

@@ -157,6 +157,37 @@ describe('quota disclosures and caveats', () => {
     assert.equal(cmp.hasQuotaLimit, false);
     assert.equal(cmp.quotaCaveat, false);
   });
+
+  it('returns credit-allowance-unknown warning for grok-plus, grok-premium, grok-super, and grok-ultra when credit allowance is null and overagePolicy is unknown', () => {
+    const grokIds = ['grok-plus', 'grok-premium', 'grok-super', 'grok-ultra'];
+    const grokModel = models.find((m) => m.id === 'x-ai-grok-4-7')!;
+
+    for (const planId of grokIds) {
+      const plan = plans.find((p) => p.id === planId)!;
+      assert.equal(plan.quotaType, 'credits', planId);
+      assert.equal(plan.monthlyCreditAllowanceUsd, null, planId);
+      assert.equal(plan.overagePolicy, 'unknown', planId);
+
+      const cmp = breakevenForPlan(grokModel, plan, {
+        preset: codingPreset,
+        monthlyRuns: 300,
+      });
+      assert.equal(cmp.quotaWarningType, 'credit-allowance-unknown', planId);
+      assert.equal(cmp.hasQuotaWarning, true, planId);
+      assert.equal(cmp.overageCostUsd, 0, planId);
+    }
+
+    // Also warn when a credit plan has a known allowance but unknown overagePolicy
+    const creditUnknownOverage = structuredClone(plans.find((p) => p.id === 'copilot-pro')!);
+    creditUnknownOverage.overagePolicy = 'unknown';
+    const copilotModel = models.find((m) => m.id === creditUnknownOverage.includedModelIds[0])!;
+    const cmpUnknownOverage = breakevenForPlan(copilotModel, creditUnknownOverage, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+    });
+    assert.equal(cmpUnknownOverage.quotaWarningType, 'credit-allowance-unknown');
+    assert.equal(cmpUnknownOverage.hasQuotaWarning, true);
+  });
 });
 
 describe('undisclosed API pricing preservation', () => {

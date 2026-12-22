@@ -58,6 +58,7 @@ export interface PlanAuditResult {
   foundIn: string[];
   mismatches: { field: string; ours: unknown; doc: unknown }[];
   conflicts: AuditFieldConflict[];
+  notes?: string[];
   verdict: 'ok' | 'mismatch' | 'conflict' | 'not-found';
 }
 
@@ -182,6 +183,8 @@ export interface VerifiedPlanDoc {
   annualMonthlyPriceUsd: number | null;
   quotaSummary: string | null;
   overagePolicy: OveragePolicy | null;
+  monthlyCreditAllowanceUsd: number | null;
+  overageCreditMultiplier: number | null;
   isDeprecatedOrRetired: boolean;
 }
 
@@ -578,14 +581,14 @@ export async function runPlanDocAudit(
       try {
         const list = scopedPlans
           .map((p) => {
-            return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
+            return `- planId=${p.id} name="${p.name}" priceTier=${p.priceTier} monthlyPriceUsd=${p.monthlyPriceUsd} annualMonthlyPriceUsd=${p.annualMonthlyPriceUsd} overagePolicy=${p.overagePolicy} monthlyCreditAllowanceUsd=${p.monthlyCreditAllowanceUsd} overageCreditMultiplier=${p.overageCreditMultiplier} status=${p.status} quotaSummary=${JSON.stringify(p.quotaSummary)}`;
           })
           .join('\n');
         const prompt = [
-          'You extract subscription plan pricing, quota summary, overage policy, and retirement status from an official vendor pricing page.',
-          'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+          'You extract subscription plan pricing, quota summary, overage policy, credit allowance, and retirement status from an official vendor pricing page.',
+          'Return ONLY JSON: {"results":[{"planId":"...","monthlyPriceUsd":number|null,"annualMonthlyPriceUsd":number|null,"quotaSummary":string|null,"overagePolicy":"hard-cap"|"slow-queue"|"payg-api"|"topup-credits"|"unknown"|null,"monthlyCreditAllowanceUsd":number|null,"overageCreditMultiplier":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
           'Return entries using ONLY the exact planId values listed below. Never assign paid prices to priceTier=free plans.',
-          'Use null for any field not explicitly stated for that plan. evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
+          'Use null for any field not explicitly stated for that plan (never guess credit caps or multipliers). evidenceQuote must be a verbatim short quote from the document supporting the extracted values.',
           `Vendor: ${vendorKey}`,
           `Document URL: ${url}`,
           'Plans to check:',
@@ -597,9 +600,10 @@ export async function runPlanDocAudit(
           out.push({ url, vendor: vendorKey, ok: false, error: parsed.error, checked: empty });
           continue;
         }
+        const verifyQuote = createEvidenceQuoteVerifier(text);
         const byPlan = new Map(parsed.data.results.map((r) => [r.planId, r]));
         const checked = scopedPlans.map((p) => {
-          const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} status=${p.status}`;
+          const ours = `$${p.monthlyPriceUsd}/mo annual=$${p.annualMonthlyPriceUsd} overage=${p.overagePolicy} credit=$${p.monthlyCreditAllowanceUsd} mult=${p.overageCreditMultiplier} status=${p.status}`;
           const doc = byPlan.get(p.id);
           if (!doc) return { planId: p.id, verdict: 'not-in-doc' as const, ours, doc: null };
           const validOverage = parseOveragePolicy(doc.overagePolicy);
@@ -607,16 +611,40 @@ export async function runPlanDocAudit(
             doc.quotaSummary !== null && doc.quotaSummary.trim().length > 0
               ? doc.quotaSummary.trim()
               : null;
+          const monthlyCreditAllowanceUsd = doc.monthlyCreditAllowanceUsd ?? null;
+          const overageCreditMultiplier = doc.overageCreditMultiplier ?? null;
           const hasAnyValue =
             doc.monthlyPriceUsd !== null ||
             doc.annualMonthlyPriceUsd !== null ||
             trimmedQuota !== null ||
-            validOverage !== null ||
+            (validOverage !== null && validOverage !== 'unknown') ||
+            monthlyCreditAllowanceUsd !== null ||
+            overageCreditMultiplier !== null ||
             doc.isDeprecatedOrRetired;
           const docStr = hasAnyValue
-            ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
+            ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} credit=$${monthlyCreditAllowanceUsd} mult=${overageCreditMultiplier} retired=${doc.isDeprecatedOrRetired}`
             : null;
-          if (!hasAnyValue || !verifyEvidenceQuote(text, doc.evidenceQuote)) {
+          const expectedValues = [
+            doc.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, doc.monthlyPriceUsd)
+              ? doc.monthlyPriceUsd
+              : null,
+            doc.annualMonthlyPriceUsd !== null &&
+            (p.annualMonthlyPriceUsd === null ||
+              !isPriceEqual(p.annualMonthlyPriceUsd, doc.annualMonthlyPriceUsd))
+              ? doc.annualMonthlyPriceUsd
+              : null,
+            monthlyCreditAllowanceUsd !== null &&
+            (p.monthlyCreditAllowanceUsd === null ||
+              !isPriceEqual(p.monthlyCreditAllowanceUsd, monthlyCreditAllowanceUsd))
+              ? monthlyCreditAllowanceUsd
+              : null,
+            overageCreditMultiplier !== null &&
+            (p.overageCreditMultiplier === null ||
+              !isPriceEqual(p.overageCreditMultiplier, overageCreditMultiplier))
+              ? overageCreditMultiplier
+              : null,
+          ];
+          if (!hasAnyValue || !verifyQuote(doc.evidenceQuote, expectedValues)) {
             return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           const entry: VerifiedPlanDoc = {
@@ -625,19 +653,32 @@ export async function runPlanDocAudit(
             annualMonthlyPriceUsd: doc.annualMonthlyPriceUsd,
             quotaSummary: trimmedQuota,
             overagePolicy: validOverage,
+            monthlyCreditAllowanceUsd,
+            overageCreditMultiplier,
             isDeprecatedOrRetired: doc.isDeprecatedOrRetired,
           };
           const listForPlan = verifiedByPlan.get(p.id) ?? [];
           listForPlan.push(entry);
           verifiedByPlan.set(p.id, listForPlan);
+          const structuredQuotaMismatch =
+            (entry.overagePolicy !== null &&
+              entry.overagePolicy !== 'unknown' &&
+              p.overagePolicy !== entry.overagePolicy) ||
+            (entry.monthlyCreditAllowanceUsd !== null &&
+              (p.monthlyCreditAllowanceUsd === null ||
+                !isPriceEqual(p.monthlyCreditAllowanceUsd, entry.monthlyCreditAllowanceUsd))) ||
+            (entry.overageCreditMultiplier !== null &&
+              (p.overageCreditMultiplier === null ||
+                !isPriceEqual(p.overageCreditMultiplier, entry.overageCreditMultiplier)));
           const mismatch =
             (entry.monthlyPriceUsd !== null && !isPriceEqual(p.monthlyPriceUsd, entry.monthlyPriceUsd)) ||
             (entry.annualMonthlyPriceUsd !== null &&
               (p.annualMonthlyPriceUsd === null ||
                 !isPriceEqual(p.annualMonthlyPriceUsd, entry.annualMonthlyPriceUsd))) ||
+            structuredQuotaMismatch ||
             (entry.quotaSummary !== null &&
-              (p.quotaSummary === null || !isTextEqual(p.quotaSummary, entry.quotaSummary))) ||
-            (entry.overagePolicy !== null && p.overagePolicy !== entry.overagePolicy) ||
+              (p.quotaSummary === null ||
+                (structuredQuotaMismatch && !isTextEqual(p.quotaSummary, entry.quotaSummary)))) ||
             (entry.isDeprecatedOrRetired && p.status !== 'retired');
           return {
             planId: p.id,
@@ -929,28 +970,14 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       }
     }
 
-    const quotaResolved = resolveFieldAcrossUrls(
-      verifiedList.map((v) => ({ url: v.url, value: v.quotaSummary })),
-      isTextEqual
-    );
-    if (quotaResolved.status === 'conflict') {
-      conflicts.push({ field: 'quotaSummary', values: quotaResolved.values });
-    } else if (quotaResolved.status === 'agreed') {
-      const docVal = quotaResolved.value;
-      if (plan.quotaSummary === null || !isTextEqual(plan.quotaSummary, docVal)) {
-        mismatches.push({ field: 'quotaSummary', ours: plan.quotaSummary, doc: docVal });
-        if (fix && !offline) {
-          if (plan.quotaType === 'undisclosed') {
-            plan.quotaType = /credit/i.test(docVal) ? 'credits' : 'rolling-window';
-          }
-          plan.quotaSummary = docVal;
-          planChanged = true;
-        }
-      }
-    }
+    const planNotes: string[] = [];
+    let structuredQuotaChanged = false;
 
     const overageResolved = resolveFieldAcrossUrls(
-      verifiedList.map((v) => ({ url: v.url, value: v.overagePolicy })),
+      verifiedList.map((v) => ({
+        url: v.url,
+        value: v.overagePolicy !== null && v.overagePolicy !== 'unknown' ? v.overagePolicy : null,
+      })),
       isTextEqual
     );
     if (overageResolved.status === 'conflict') {
@@ -959,9 +986,95 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       const docVal = overageResolved.value;
       if (plan.overagePolicy !== docVal) {
         mismatches.push({ field: 'overagePolicy', ours: plan.overagePolicy, doc: docVal });
+        structuredQuotaChanged = true;
         if (fix && !offline) {
           plan.overagePolicy = docVal;
           planChanged = true;
+        }
+      }
+    }
+
+    const creditAllowanceResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.monthlyCreditAllowanceUsd })),
+      isPriceEqual
+    );
+    if (creditAllowanceResolved.status === 'conflict') {
+      conflicts.push({ field: 'monthlyCreditAllowanceUsd', values: creditAllowanceResolved.values });
+    } else if (creditAllowanceResolved.status === 'agreed') {
+      const docVal = creditAllowanceResolved.value;
+      if (
+        plan.monthlyCreditAllowanceUsd === null ||
+        !isPriceEqual(plan.monthlyCreditAllowanceUsd, docVal)
+      ) {
+        mismatches.push({
+          field: 'monthlyCreditAllowanceUsd',
+          ours: plan.monthlyCreditAllowanceUsd,
+          doc: docVal,
+        });
+        structuredQuotaChanged = true;
+        if (fix && !offline) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = 'credits';
+          }
+          plan.monthlyCreditAllowanceUsd = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const overageMultResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.overageCreditMultiplier })),
+      isPriceEqual
+    );
+    if (overageMultResolved.status === 'conflict') {
+      conflicts.push({ field: 'overageCreditMultiplier', values: overageMultResolved.values });
+    } else if (overageMultResolved.status === 'agreed') {
+      const docVal = overageMultResolved.value;
+      if (
+        plan.overageCreditMultiplier === null ||
+        !isPriceEqual(plan.overageCreditMultiplier, docVal)
+      ) {
+        mismatches.push({
+          field: 'overageCreditMultiplier',
+          ours: plan.overageCreditMultiplier,
+          doc: docVal,
+        });
+        structuredQuotaChanged = true;
+        if (fix && !offline) {
+          plan.overageCreditMultiplier = docVal;
+          planChanged = true;
+        }
+      }
+    }
+
+    const quotaResolved = resolveFieldAcrossUrls(
+      verifiedList.map((v) => ({ url: v.url, value: v.quotaSummary })),
+      isTextEqual
+    );
+    if (quotaResolved.status === 'conflict') {
+      if (plan.quotaSummary === null || structuredQuotaChanged) {
+        conflicts.push({ field: 'quotaSummary', values: quotaResolved.values });
+      } else {
+        planNotes.push(
+          `quotaSummary 문구 차이 보존 (구조화 한도 변경 없음): ${plan.id} — 다중 URL 문구 차이 무시`
+        );
+      }
+    } else if (quotaResolved.status === 'agreed') {
+      const docVal = quotaResolved.value;
+      if (plan.quotaSummary === null || !isTextEqual(plan.quotaSummary, docVal)) {
+        if (plan.quotaSummary === null || structuredQuotaChanged) {
+          mismatches.push({ field: 'quotaSummary', ours: plan.quotaSummary, doc: docVal });
+          if (fix && !offline) {
+            if (plan.quotaType === 'undisclosed') {
+              plan.quotaType = /credit/i.test(docVal) ? 'credits' : 'rolling-window';
+            }
+            plan.quotaSummary = docVal;
+            planChanged = true;
+          }
+        } else {
+          planNotes.push(
+            `quotaSummary 문구 차이 보존 (구조화 한도 변경 없음): ${plan.id} — 기존 유지, 문서="${docVal}"`
+          );
         }
       }
     }
@@ -1004,6 +1117,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       foundIn: verifiedList.map((v) => v.url),
       mismatches,
       conflicts,
+      ...(planNotes.length > 0 ? { notes: planNotes } : {}),
       verdict,
     });
   }

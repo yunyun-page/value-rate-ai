@@ -1133,4 +1133,89 @@ describe('subscription plan auditing', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('preserves curated quotaSummary on phrasing-only differences in audit --fix and rejects unverified credit numbers', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-quota-guard-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const grokPlus = JSON.parse(JSON.stringify(plans.find((p) => p.id === 'grok-plus')!)) as Plan;
+      const grokPremium = JSON.parse(JSON.stringify(plans.find((p) => p.id === 'grok-premium')!)) as Plan;
+      const originalPlusSummary = grokPlus.quotaSummary;
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([grokPlus, grokPremium], null, 2));
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://grok.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: 'grok-plus',
+                  monthlyPriceUsd: 8,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: 'Shared AI usage pool',
+                  overagePolicy: 'unknown',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Grok Plus $8 per month with Shared AI usage pool',
+                },
+                {
+                  planId: 'grok-premium',
+                  monthlyPriceUsd: 30,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: '4x usage with $45 credits',
+                  overagePolicy: 'topup-credits',
+                  monthlyCreditAllowanceUsd: 45,
+                  overageCreditMultiplier: 1.5,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Grok Premium $30 per month with 4x more usage compared to Plus',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-21T10:00:00Z'),
+        rootDir: tempDir,
+        models: [],
+        plans: [grokPlus, grokPremium],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://grok.com/pricing') {
+            return new Response(
+              '<html><body>Grok Plus $8 per month with Shared AI usage pool. Grok Premium $30 per month with 4x more usage compared to Plus.</body></html>',
+              { status: 200 }
+            );
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      // grok-plus: phrasing-only difference preserves curated quotaSummary, verdict stays ok, note recorded
+      const outPlus = outPlans.find((p) => p.id === 'grok-plus')!;
+      assert.equal(outPlus.quotaSummary, originalPlusSummary);
+      const plusResult = report.planResults.find((r) => r.planId === 'grok-plus')!;
+      assert.equal(plusResult.verdict, 'ok');
+      assert.equal(plusResult.mismatches.length, 0);
+      assert.ok(plusResult.notes?.some((n) => n.includes('quotaSummary 문구 차이 보존')));
+
+      // grok-premium: unverified credit allowance (45) and multiplier (1.5) rejected as unverified
+      const outPremium = outPlans.find((p) => p.id === 'grok-premium')!;
+      assert.equal(outPremium.monthlyCreditAllowanceUsd, null);
+      assert.equal(outPremium.overageCreditMultiplier, null);
+      assert.equal(outPremium.overagePolicy, 'unknown');
+      const grokDoc = report.planDocCoverage.find((d) => d.url === 'https://grok.com/pricing')!;
+      const premiumCheck = grokDoc.checked.find((c) => c.planId === 'grok-premium')!;
+      assert.equal(premiumCheck.verdict, 'unverified');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
+

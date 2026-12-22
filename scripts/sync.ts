@@ -2375,6 +2375,14 @@ async function runTier2Plans(
         item.annualMonthlyPriceUsd !== null && item.annualMonthlyPriceUsd !== targetPlan.annualMonthlyPriceUsd
           ? item.annualMonthlyPriceUsd
           : null,
+        item.monthlyCreditAllowanceUsd !== null &&
+        item.monthlyCreditAllowanceUsd !== targetPlan.monthlyCreditAllowanceUsd
+          ? item.monthlyCreditAllowanceUsd
+          : null,
+        item.overageCreditMultiplier !== null &&
+        item.overageCreditMultiplier !== targetPlan.overageCreditMultiplier
+          ? item.overageCreditMultiplier
+          : null,
       ];
       const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
       if (quoteVerified) verifiedCount++;
@@ -3113,12 +3121,14 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 
       const before = plan.monthlyPriceUsd;
       const beforeAnnual = plan.annualMonthlyPriceUsd;
+      const beforeQuotaType = plan.quotaType;
       const beforeQuota = plan.quotaSummary;
       const beforeOveragePolicy = plan.overagePolicy;
       const beforeCredit = plan.monthlyCreditAllowanceUsd;
       const beforeOverageMult = plan.overageCreditMultiplier;
       let planChanged = false;
       let confirmedCurrentValue = false;
+      let structuredQuotaChanged = false;
 
       if (extraction.monthlyPriceUsd !== null) {
         if (extraction.monthlyPriceUsd !== before) {
@@ -3140,35 +3150,59 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
           confirmedCurrentValue = true;
         }
       }
-      if (extraction.quotaSummary !== null) {
-        if (extraction.quotaSummary !== beforeQuota) {
-          if (plan.quotaType === 'undisclosed') {
-            plan.quotaType = /credit/i.test(extraction.quotaSummary) ? 'credits' : 'rolling-window';
-          }
-          plan.quotaSummary = extraction.quotaSummary;
+      if (extraction.overagePolicy !== null && extraction.overagePolicy !== 'unknown') {
+        if (extraction.overagePolicy !== beforeOveragePolicy) {
+          plan.overagePolicy = extraction.overagePolicy;
           planChanged = true;
+          structuredQuotaChanged = true;
         } else {
           confirmedCurrentValue = true;
         }
       }
-      if (
-        extraction.overagePolicy !== null &&
-        extraction.overagePolicy !== 'unknown' &&
-        extraction.overagePolicy !== beforeOveragePolicy
-      ) {
-        plan.overagePolicy = extraction.overagePolicy;
-        planChanged = true;
-      }
-      if (extraction.monthlyCreditAllowanceUsd !== null && extraction.monthlyCreditAllowanceUsd !== beforeCredit) {
-        if (plan.quotaType === 'undisclosed') {
-          plan.quotaType = 'credits';
+      if (extraction.monthlyCreditAllowanceUsd !== null) {
+        if (extraction.monthlyCreditAllowanceUsd !== beforeCredit) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = 'credits';
+          }
+          plan.monthlyCreditAllowanceUsd = extraction.monthlyCreditAllowanceUsd;
+          planChanged = true;
+          structuredQuotaChanged = true;
+        } else {
+          confirmedCurrentValue = true;
         }
-        plan.monthlyCreditAllowanceUsd = extraction.monthlyCreditAllowanceUsd;
-        planChanged = true;
       }
-      if (extraction.overageCreditMultiplier !== null && extraction.overageCreditMultiplier !== beforeOverageMult) {
-        plan.overageCreditMultiplier = extraction.overageCreditMultiplier;
-        planChanged = true;
+      if (extraction.overageCreditMultiplier !== null) {
+        if (extraction.overageCreditMultiplier !== beforeOverageMult) {
+          plan.overageCreditMultiplier = extraction.overageCreditMultiplier;
+          planChanged = true;
+          structuredQuotaChanged = true;
+        } else {
+          confirmedCurrentValue = true;
+        }
+      }
+      if (beforeQuotaType !== plan.quotaType) {
+        structuredQuotaChanged = true;
+      }
+
+      const trimmedQuota =
+        extraction.quotaSummary !== null && extraction.quotaSummary.trim().length > 0
+          ? extraction.quotaSummary.trim()
+          : null;
+      if (trimmedQuota !== null) {
+        if (beforeQuota !== null && trimmedQuota === beforeQuota.trim()) {
+          confirmedCurrentValue = true;
+        } else if (beforeQuota === null || structuredQuotaChanged) {
+          if (plan.quotaType === 'undisclosed') {
+            plan.quotaType = /credit/i.test(trimmedQuota) ? 'credits' : 'rolling-window';
+          }
+          plan.quotaSummary = trimmedQuota;
+          planChanged = true;
+        } else {
+          confirmedCurrentValue = true;
+          tier2Notes.push(
+            `Tier2 quotaSummary 문구 차이 보존 (구조화 한도 변경 없음): ${plan.id} — 기존 유지, 추출="${trimmedQuota}"`
+          );
+        }
       }
 
       if (!planChanged) {
@@ -3181,12 +3215,42 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       plan.lastVerifiedAt = nowIso;
       if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
       const priceChanged = before !== plan.monthlyPriceUsd;
-      const quotaChanged = extraction.quotaSummary !== null && extraction.quotaSummary !== beforeQuota;
+      const quotaChanged = beforeQuota !== plan.quotaSummary || structuredQuotaChanged;
       if (quotaChanged && !quotaChanges.includes(plan.id)) quotaChanges.push(plan.id);
       if (priceChanged || quotaChanged) {
         const bId = `brief-${nowDate}-${plan.id}-${priceChanged ? 'price' : 'quota'}`;
         if (!existingBriefingIds.has(bId)) {
           existingBriefingIds.add(bId);
+          const quotaDelta =
+            beforeQuota !== plan.quotaSummary
+              ? {
+                  label: '공식 한도 요약',
+                  before: beforeQuota ?? '미공개',
+                  after: plan.quotaSummary ?? '미공개',
+                }
+              : beforeCredit !== plan.monthlyCreditAllowanceUsd
+                ? {
+                    label: '월 포함 크레딧',
+                    before: beforeCredit === null ? '미공개' : `$${beforeCredit}`,
+                    after:
+                      plan.monthlyCreditAllowanceUsd === null
+                        ? '미공개'
+                        : `$${plan.monthlyCreditAllowanceUsd}`,
+                  }
+                : beforeOveragePolicy !== plan.overagePolicy
+                  ? {
+                      label: '초과 과금 정책',
+                      before: beforeOveragePolicy,
+                      after: plan.overagePolicy,
+                    }
+                  : {
+                      label: '초과 크레딧 배수',
+                      before: beforeOverageMult === null ? '미공개' : `${beforeOverageMult}x`,
+                      after:
+                        plan.overageCreditMultiplier === null
+                          ? '미공개'
+                          : `${plan.overageCreditMultiplier}x`,
+                    };
           newBriefings.push({
             id: bId,
             date: nowDate,
@@ -3203,11 +3267,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
                   before: `$${before}`,
                   after: `$${plan.monthlyPriceUsd}`,
                 }
-              : {
-                  label: '공식 한도 요약',
-                  before: beforeQuota ?? '미공개',
-                  after: plan.quotaSummary ?? '미공개',
-                },
+              : quotaDelta,
             verifiedBy: 'tier2-llm-doc',
             sourceUrls: [extraction.url],
           });
