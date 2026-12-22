@@ -21,6 +21,7 @@ import {
   isDerivativeModelSlug,
   isOwnFamilyModelSlug,
   lookupBenchmarkEntry,
+  MAX_CATALOG_JSON_BYTES,
   MAX_ZIP_DOWNLOAD_BYTES,
   meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
@@ -3154,6 +3155,293 @@ describe('Tier 1 concurrent prefetch and shared per-run URL cache', () => {
       assert.equal(addedModel.pricingProvenance.tier, 'first-party-doc');
     } finally {
       if (prevKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
+    }
+  });
+});
+describe('fetchIsolated byte limits and active post-header timeouts', () => {
+  it('aborts readResponseBufferWithLimit promptly on AbortSignal and handles body-less Response mocks', async () => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalledStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        timer = setTimeout(() => {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+          controller.close();
+        }, 500);
+      },
+      cancel() {
+        cancelled = true;
+        if (timer) clearTimeout(timer);
+      },
+    });
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 50);
+    const startedAt = Date.now();
+    try {
+      await assert.rejects(
+        () => readResponseBufferWithLimit(new Response(stalledStream, { status: 200 }), 1024, controller.signal),
+        (err: unknown) => err instanceof Error && err.name === 'AbortError'
+      );
+      const elapsed = Date.now() - startedAt;
+      assert.equal(controller.signal.aborted, true);
+      assert.equal(cancelled, true);
+      assert.ok(elapsed < 400, `expected abort near 50ms, got ${elapsed}ms`);
+    } finally {
+      clearTimeout(abortTimer);
+      if (timer) clearTimeout(timer);
+    }
+
+    // Body-less mock Response with text() fallback exceeding byte limit
+    const mockOversizedTextRes = {
+      headers: new Headers(),
+      body: null,
+      text: async () => '가'.repeat(100), // 300 UTF-8 bytes
+    } as unknown as Response;
+    await assert.rejects(
+      () => readResponseBufferWithLimit(mockOversizedTextRes, 100),
+      /exceeds limit/i
+    );
+
+    // Body-less mock Response when signal is already aborted
+    const abortedController = new AbortController();
+    abortedController.abort();
+    const mockAbortedRes = {
+      headers: new Headers(),
+      body: null,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    } as unknown as Response;
+    await assert.rejects(
+      () => readResponseBufferWithLimit(mockAbortedRes, 1024, abortedController.signal),
+      (err: unknown) => err instanceof Error && err.name === 'AbortError'
+    );
+  });
+
+  it('rejects oversized streaming and Content-Length JSON catalogs without buffering the full 30 MiB stream', async () => {
+    const totalTargetBytes = 30 * 1024 * 1024;
+    const chunkSize = 64 * 1024;
+    const fillerChunk = new Uint8Array(chunkSize).fill(0x20); // ASCII spaces
+    let openrouterStreamedBytes = 0;
+    let openrouterCancelled = false;
+    let litellmCancelled = false;
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('openrouter.ai')) {
+        let sentHeader = false;
+        const stream = new ReadableStream<Uint8Array>(
+          {
+            pull(controller) {
+              if (!sentHeader) {
+                sentHeader = true;
+                const prefix = new TextEncoder().encode('{"data":[');
+                openrouterStreamedBytes += prefix.byteLength;
+                controller.enqueue(prefix);
+                return;
+              }
+              if (openrouterStreamedBytes >= totalTargetBytes) {
+                controller.enqueue(new TextEncoder().encode(']}'));
+                controller.close();
+                return;
+              }
+              openrouterStreamedBytes += fillerChunk.byteLength;
+              controller.enqueue(fillerChunk);
+            },
+            cancel() {
+              openrouterCancelled = true;
+            },
+          },
+          { highWaterMark: 0 }
+        );
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('litellm')) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{}'));
+          },
+          cancel() {
+            litellmCancelled = true;
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-length': String(MAX_CATALOG_JSON_BYTES + 1) },
+        });
+      }
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { report } = await runSync({
+      dryRun: true,
+      timeoutMs: 5000,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: clone(models),
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const orFailure = report.failures.find((f) => f.source === 'tier1-openrouter');
+    assert.ok(orFailure, 'expected tier1-openrouter failure for 30 MiB stream');
+    assert.match(orFailure.error, /exceeds limit/i);
+    assert.equal(openrouterCancelled, true, 'expected oversized stream to be cancelled');
+    assert.ok(
+      openrouterStreamedBytes <= MAX_CATALOG_JSON_BYTES + chunkSize,
+      `expected streamed bytes (${openrouterStreamedBytes}) to stop right after MAX_CATALOG_JSON_BYTES (${MAX_CATALOG_JSON_BYTES})`
+    );
+    assert.ok(openrouterStreamedBytes < totalTargetBytes);
+
+    const lmFailure = report.failures.find((f) => f.source === 'tier1-litellm');
+    assert.ok(lmFailure, 'expected tier1-litellm failure for oversized Content-Length');
+    assert.match(lmFailure.error, /Content-Length.*exceeds limit/i);
+    assert.equal(litellmCancelled, true, 'expected Content-Length rejected stream to be cancelled');
+  });
+
+  it('aborts stalled JSON and ZIP response bodies promptly when timeoutMs elapses after headers arrive', async () => {
+    let modelsDevSignal: AbortSignal | undefined;
+    let modelsDevCancelled = false;
+    let epochSignal: AbortSignal | undefined;
+    let epochCancelled = false;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+
+    const makeStalledResponse = (onCancel: () => void) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          timer = setTimeout(() => {
+            controller.enqueue(new TextEncoder().encode('{}'));
+            controller.close();
+          }, 500);
+          timers.push(timer);
+        },
+        cancel() {
+          onCancel();
+          if (timer) clearTimeout(timer);
+        },
+      });
+      return new Response(stream, { status: 200 });
+    };
+
+    const mockFetch: FetchFn = async (url, init) => {
+      if (url.includes('models.dev')) {
+        modelsDevSignal = init?.signal ?? undefined;
+        return makeStalledResponse(() => {
+          modelsDevCancelled = true;
+        });
+      }
+      if (url.includes('epoch.ai/data/benchmark_data.zip')) {
+        epochSignal = init?.signal ?? undefined;
+        return makeStalledResponse(() => {
+          epochCancelled = true;
+        });
+      }
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const startedAt = Date.now();
+    try {
+      const { report } = await runSync({
+        dryRun: true,
+        timeoutMs: 150,
+        fetchFn: mockFetch,
+        plans: clone(plans),
+        models: clone(models),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      const elapsed = Date.now() - startedAt;
+
+      assert.equal(modelsDevSignal?.aborted, true, 'expected models.dev AbortSignal to be aborted');
+      assert.equal(modelsDevCancelled, true, 'expected models.dev stream to be cancelled on timeout');
+      const mdFailure = report.failures.find((f) => f.source === 'tier1-modelsdev');
+      assert.ok(mdFailure, 'expected tier1-modelsdev failure on stalled body');
+
+      assert.equal(epochSignal?.aborted, true, 'expected epoch ZIP AbortSignal to be aborted');
+      assert.equal(epochCancelled, true, 'expected epoch ZIP stream to be cancelled on timeout');
+      const epochFailure = report.failures.find((f) => f.source === 'tier1-epoch-benchmarks');
+      assert.ok(epochFailure, 'expected tier1-epoch-benchmarks failure on stalled ZIP body');
+
+      // Both stalled fetches run in separate phases (epoch then catalogs), each timing out near 150ms,
+      // so total elapsed time should stay well under the 1000ms sum of two 500ms stalls.
+      assert.ok(elapsed < 850, `expected stalled bodies to abort promptly near 150ms each, got ${elapsed}ms`);
+    } finally {
+      for (const t of timers) clearTimeout(t);
+    }
+  });
+
+  it('enforces byte limits on Artificial Analysis JSON and parses valid bounded JSON responses cleanly', async () => {
+    const prevKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+    try {
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('artificialanalysis.ai')) {
+          return new Response('{}', {
+            status: 200,
+            headers: { 'content-length': String(MAX_CATALOG_JSON_BYTES + 1) },
+          });
+        }
+        if (url.includes('models.dev')) {
+          return new Response(
+            '\uFEFF' +
+              JSON.stringify({
+                openai: {
+                  models: {
+                    'gpt-4o': {
+                      name: 'GPT-4o',
+                      cost: { input: 2.5, output: 10 },
+                      limit: { context: 128000, output: 16384 },
+                    },
+                  },
+                },
+              }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        timeoutMs: 2000,
+        fetchFn: mockFetch,
+        plans: clone(plans),
+        models: clone(models),
+        briefings: clone(briefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      const aaFailure = report.failures.find((f) => f.source === 'tier1-artificialanalysis');
+      assert.ok(aaFailure, 'expected tier1-artificialanalysis failure for oversized response');
+      assert.match(aaFailure.error, /exceeds limit/i);
+
+      assert.equal(
+        report.failures.some((f) => f.source === 'tier1-modelsdev'),
+        false,
+        'expected valid bounded models.dev JSON (with UTF-8 BOM) to succeed'
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('models.dev 공개 카탈로그 수집 완료 (제조사 항목 1개)')),
+        'expected valid bounded models.dev payload to populate 1 catalog entry'
+      );
+    } finally {
+      if (prevKey === undefined) {
+        delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+      } else {
+        process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevKey;
+      }
     }
   });
 });
