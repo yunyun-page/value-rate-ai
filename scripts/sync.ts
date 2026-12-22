@@ -2319,15 +2319,6 @@ async function runTier2Plans(
     return { extractions, fingerprintChanged, updatedFingerprints };
   }
 
-  const verifierByUrl = new Map<string, EvidenceQuoteVerifier>();
-  const getPageVerifier = (url: string, text: string) => {
-    let verifier = verifierByUrl.get(url);
-    if (!verifier) {
-      verifier = createEvidenceQuoteVerifier(text);
-      verifierByUrl.set(url, verifier);
-    }
-    return verifier;
-  };
   const plansByUrl = new Map<string, Plan[]>();
   for (const p of changedPages) {
     plansByUrl.set(
@@ -2354,17 +2345,25 @@ async function runTier2Plans(
     ].join('\n\n');
   };
 
-  const processPageResults = (
+  type PageEvaluation = {
+    entries: PlanExtractionWithId[];
+    verifiedCount: number;
+    valid: boolean;
+  };
+
+  const evaluatePageResults = (
     results: z.infer<typeof BatchPlanDocExtractionSchema>['results'],
-    page: { url: string; text: string; pendingFingerprint: SourceFingerprint },
-    targetPlans: Plan[]
-  ): boolean => {
+    pageUrl: string,
+    targetPlans: Plan[],
+    verifyQuote: EvidenceQuoteVerifier
+  ): PageEvaluation => {
+    const entries: PlanExtractionWithId[] = [];
     let seen = false;
     let hasInvalid = false;
     let verifiedCount = 0;
 
     for (const item of results) {
-      if (item.url !== page.url) continue;
+      if (item.url !== pageUrl) continue;
       const targetPlan = targetPlans.find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seen = true;
@@ -2376,7 +2375,7 @@ async function runTier2Plans(
           ? item.annualMonthlyPriceUsd
           : null,
       ];
-      const quoteVerified = getPageVerifier(page.url, page.text)(item.evidenceQuote, expectedValues);
+      const quoteVerified = verifyQuote(item.evidenceQuote, expectedValues);
       if (quoteVerified) verifiedCount++;
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
@@ -2389,7 +2388,7 @@ async function runTier2Plans(
       if (hasAnyValue && !quoteVerified) {
         hasInvalid = true;
       } else {
-        extractions.set(item.planId, {
+        entries.push({
           url: item.url,
           planId: item.planId,
           monthlyPriceUsd: item.monthlyPriceUsd,
@@ -2403,8 +2402,62 @@ async function runTier2Plans(
         });
       }
     }
-    if (seen && !hasInvalid) {
-      if (verifiedCount > 0) {
+    return {
+      entries,
+      verifiedCount,
+      valid: seen && !hasInvalid,
+    };
+  };
+
+  type Tier2PageOutcome = {
+    page: { url: string; text: string; pendingFingerprint: SourceFingerprint };
+    flError?: string;
+    flEval?: PageEvaluation;
+    midError?: string;
+    midEval?: PageEvaluation;
+  };
+
+  const pageOutcomes = await mapWithConcurrency<
+    { url: string; text: string; pendingFingerprint: SourceFingerprint },
+    Tier2PageOutcome
+  >(changedPages, concurrency, async (page) => {
+    const targetPlans = plansByUrl.get(page.url) ?? [];
+    const prompt = buildPlanPagePrompt(page, targetPlans);
+    const verifyQuote = createEvidenceQuoteVerifier(page.text);
+    const flRes = await geminiClient.generateJson('fl', prompt, BatchPlanDocExtractionSchema);
+    let flError: string | undefined;
+    let flEval: PageEvaluation | undefined;
+    let needsMidRetry = false;
+
+    if (!flRes.ok) {
+      flError = flRes.error;
+      needsMidRetry = true;
+    } else {
+      flEval = evaluatePageResults(flRes.data.results, page.url, targetPlans, verifyQuote);
+      needsMidRetry = !flEval.valid;
+    }
+
+    if (!needsMidRetry) {
+      return { page, flEval };
+    }
+
+    const midRes = await geminiClient.generateJson('mid', prompt, BatchPlanDocExtractionSchema);
+    if (!midRes.ok) {
+      return { page, flError, flEval, midError: midRes.error };
+    }
+    const midEval = evaluatePageResults(midRes.data.results, page.url, targetPlans, verifyQuote);
+    return { page, flError, flEval, midEval };
+  });
+
+  const applyPageEvaluation = (
+    page: { url: string; pendingFingerprint: SourceFingerprint },
+    evaluation: PageEvaluation
+  ): boolean => {
+    for (const entry of evaluation.entries) {
+      extractions.set(entry.planId, entry);
+    }
+    if (evaluation.valid) {
+      if (evaluation.verifiedCount > 0) {
         fingerprints[page.url] = page.pendingFingerprint;
         updatedFingerprints[page.url] = page.pendingFingerprint;
         fingerprintChanged = true;
@@ -2414,28 +2467,23 @@ async function runTier2Plans(
     return false;
   };
 
-  for (const page of changedPages) {
-    const targetPlans = plansByUrl.get(page.url) ?? [];
-    const prompt = buildPlanPagePrompt(page, targetPlans);
-    const flRes = await geminiClient.generateJson('fl', prompt, BatchPlanDocExtractionSchema);
-    let needsMidRetry = false;
-    if (!flRes.ok) {
-      notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flRes.error})`);
-      needsMidRetry = true;
-    } else {
-      needsMidRetry = !processPageResults(flRes.data.results, page, targetPlans);
+  for (const outcome of pageOutcomes) {
+    const { page, flError, flEval, midError, midEval } = outcome;
+    if (flError !== undefined) {
+      notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flError})`);
+    } else if (flEval) {
+      applyPageEvaluation(page, flEval);
     }
 
-    if (needsMidRetry) {
-      const midRes = await geminiClient.generateJson('mid', prompt, BatchPlanDocExtractionSchema);
-      if (!midRes.ok) {
-        // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
-        failures.push({
-          source: 'tier2-llm',
-          url: page.url,
-          error: midRes.error,
-        });
-      } else if (!processPageResults(midRes.data.results, page, targetPlans)) {
+    if (midError !== undefined) {
+      // LLM 추출 실패 시 해시를 저장하지 않아 다음 실행에서 재시도하도록 한다
+      failures.push({
+        source: 'tier2-llm',
+        url: page.url,
+        error: midError,
+      });
+    } else if (midEval) {
+      if (!applyPageEvaluation(page, midEval)) {
         notes.push(`Tier2 근거 인용 미검증으로 폐기: ${page.url}`);
       }
     }
