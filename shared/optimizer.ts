@@ -1,12 +1,11 @@
-import {
-  RoutingPolicySchema,
-  type BenchmarkMetric,
-  type Model,
-  type OptimizationObjective,
-  type Plan,
-  type RoutingPolicy,
-  type RoutingPolicyEndpoint,
-  type TaskPreset,
+import type {
+  BenchmarkMetric,
+  Model,
+  OptimizationObjective,
+  Plan,
+  RoutingPolicy,
+  RoutingPolicyEndpoint,
+  TaskPreset,
 } from './schema';
 import {
   allowedModalitiesForPreset,
@@ -21,7 +20,6 @@ import {
   type TaskCostInput,
 } from './pricing';
 
-export { RoutingPolicySchema };
 export type { OptimizationObjective, RoutingPolicy, RoutingPolicyEndpoint };
 
 export interface WorkloadProfile extends TaskCostInput {
@@ -587,7 +585,7 @@ export function evaluateTwoTierRouting(
 }
 
 /**
- * 선택된 단일 모델 또는 2-티어 라우팅 결과를 버전 관리되는 Zod 검증 정책 JSON으로 생성한다.
+ * 선택된 단일 모델 또는 2-티어 라우팅 결과를 버전 관리되는 정책 JSON으로 생성한다.
  */
 export function buildRoutingPolicy(params: {
   query: OptimizerQuery;
@@ -650,7 +648,7 @@ export function buildRoutingPolicy(params: {
         savingsPercent: null,
       },
     };
-    return RoutingPolicySchema.parse(candidate);
+    return candidate;
   }
 
   if (
@@ -708,7 +706,7 @@ export function buildRoutingPolicy(params: {
     },
   };
 
-  return RoutingPolicySchema.parse(twoTierPolicy);
+  return twoTierPolicy;
 }
 
 export interface OptimizerUrlState {
