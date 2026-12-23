@@ -775,7 +775,8 @@ describe('non-text presets, token limits, long-context disclosures, and island p
       assert.equal('summary' in m, false);
       assert.equal('highlights' in m, false);
       assert.equal('sourceUrls' in m, false);
-      assert.equal('pricingProvenance' in m, false);
+      assert.equal('pricingProvenance' in m, true);
+      assert.equal('pricingSourceUrl' in (m.pricingProvenance ?? {}), false);
     }
     for (const p of projectedPlans) {
       assert.equal('sourceUrls' in p, false);

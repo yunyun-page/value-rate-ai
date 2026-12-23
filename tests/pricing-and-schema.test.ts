@@ -766,10 +766,17 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(summary.stalePlanCount, expectedStalePlans);
     assert.equal(summary.staleCount, expectedStaleModels + expectedStalePlans);
 
-    // Cohere seed models with 11-day-old pricingProvenance.verifiedAt must be counted as stale
-    const cohereModels = models.filter((m) =>
-      ['cohere-transcribe-2.0', 'cohere-transcribe-nano'].includes(m.id)
-    );
+    // Models with 11-day-old pricingProvenance.verifiedAt (even if lastVerifiedAt is recent) must be counted as stale
+    const cohereModels = models
+      .filter((m) => ['cohere-transcribe-2.0', 'cohere-transcribe-nano'].includes(m.id))
+      .map((m) => ({
+        ...m,
+        lastVerifiedAt: '2026-12-21T00:00:00Z',
+        pricingProvenance: {
+          ...m.pricingProvenance,
+          verifiedAt: '2026-12-10T02:14:09Z',
+        },
+      }));
     assert.equal(cohereModels.length, 2);
     const cohereSummary = getFreshnessSummary([], cohereModels, refNow);
     assert.equal(cohereSummary.staleModelCount, 2);
