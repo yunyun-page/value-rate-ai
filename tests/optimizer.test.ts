@@ -13,6 +13,7 @@ import { computeValueRateScore } from '../shared/pricing.ts';
 import {
   buildRoutingPolicy,
   compareAgainstPlans,
+  createDefaultOptimizerQuery,
   evaluateTwoTierRouting,
   parseOptimizerStateFromQuery,
   selectCheapestIncludedModelForPreset,
@@ -889,6 +890,7 @@ describe('optimizer bundle & import hygiene', () => {
     }
   });
 });
+
 describe('scoped plan comparisons and breakeven pricing reuse', () => {
   it('applies top-up credit overages on claude-max and claude-ultra so subscriptionCheaper flips to false', () => {
     const claudeMax = plans.find((p) => p.id === 'claude-max');
@@ -1042,5 +1044,149 @@ describe('scoped plan comparisons and breakeven pricing reuse', () => {
     };
     assert.equal(selectCheapestIncludedModelForPreset(models, emptyPlan, codingPreset), null);
     assert.equal(selectCheapestIncludedModelForPreset(models, null, codingPreset), null);
+  });
+});
+
+describe('unified solver pricing, token limits, credit caps, and non-text cost-only mode', () => {
+  it('marks zero excluded plans as subscriptionCheaper for anthropic-claude-opus-5-5 at $150/mo and computes effectiveMonthlyPlanUsd=$150 for credit-capped claude-max', () => {
+    const comparisons = compareAgainstPlans(150, plans, 'anthropic-claude-opus-5-5');
+    assert.ok(comparisons.length > 0);
+
+    const excludedCheaper = comparisons.filter(
+      (c) => !c.includesPrimaryModel && c.subscriptionCheaper
+    );
+    assert.equal(
+      excludedCheaper.length,
+      0,
+      `expected zero excluded plans marked subscriptionCheaper, got: ${excludedCheaper.map((c) => c.plan.id).join(', ')}`
+    );
+
+    const claudeMax = comparisons.find((c) => c.plan.id === 'claude-max');
+    assert.ok(claudeMax, 'expected claude-max in plan comparisons');
+    assert.equal(claudeMax.includesPrimaryModel, true);
+    assert.equal(claudeMax.capExhausted, true);
+    assert.equal(claudeMax.overageCostUsd, 50);
+    assert.equal(claudeMax.effectiveMonthlyPlanUsd, 150);
+    assert.equal(claudeMax.subscriptionCheaper, false);
+    assert.equal(claudeMax.apiSavingsVsPlanUsd, 0);
+    assert.equal(claudeMax.quotaWarningType, 'credit-cap-exhausted');
+  });
+
+  it('excludes x-ai-grok-4-7 at 600K input tokens with exceeds-context-window and google-gemini-4-carbon/argon at 64K output tokens with exceeds-max-output', () => {
+    const contextRes = solveWorkload(models, plans, presets, {
+      presetId: 'coding',
+      inputTokens: 600_000,
+      cachedInputTokens: 0,
+      outputTokens: 1_200,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    });
+
+    const grokExcluded = contextRes.excluded.find((e) => e.model.id === 'x-ai-grok-4-7');
+    assert.ok(grokExcluded, 'expected x-ai-grok-4-7 to be excluded at 600K input tokens');
+    assert.ok(grokExcluded.reasons.includes('exceeds-context-window'));
+    assert.equal(
+      contextRes.feasible.some((f) => f.model.id === 'x-ai-grok-4-7'),
+      false
+    );
+
+    const outputRes = solveWorkload(models, plans, presets, {
+      presetId: 'coding',
+      inputTokens: 8_000,
+      cachedInputTokens: 0,
+      outputTokens: 64_000,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    });
+
+    for (const id of ['google-gemini-4-carbon', 'google-gemini-4-argon']) {
+      const ex = outputRes.excluded.find((e) => e.model.id === id);
+      assert.ok(ex, `expected ${id} to be excluded at 64K output tokens`);
+      assert.ok(ex.reasons.includes('exceeds-max-output'));
+      assert.equal(
+        outputRes.feasible.some((f) => f.model.id === id),
+        false
+      );
+    }
+  });
+
+  it('sets appliedLongContext=true at 300K prompt tokens for openai-gpt-5-6-sol, x-ai-grok-4-7, and meta-muse-ember-1.0', () => {
+    const res = solveWorkload(models, plans, presets, {
+      presetId: 'coding',
+      inputTokens: 300_000,
+      cachedInputTokens: 0,
+      outputTokens: 1_200,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    });
+
+    for (const id of ['openai-gpt-5-6-sol', 'x-ai-grok-4-7', 'meta-muse-ember-1.0']) {
+      const row = res.feasible.find((f) => f.model.id === id);
+      assert.ok(row, `expected ${id} to be feasible at 300K prompt tokens`);
+      assert.equal(row.appliedLongContext, true, `expected appliedLongContext=true for ${id}`);
+    }
+  });
+
+  it('returns feasible natively priced models in cost-only mode for audio-transcription, image-generation, and video-generation', () => {
+    for (const presetId of ['audio-transcription', 'image-generation', 'video-generation']) {
+      const preset = presets.find((p) => p.id === presetId)!;
+      assert.ok(preset, `expected preset ${presetId}`);
+
+      const query = createDefaultOptimizerQuery(preset);
+      const res = solveWorkload(models, plans, presets, query);
+
+      assert.equal(res.isCostOnlyMode, true);
+      assert.ok(res.feasible.length >= 1, `expected >=1 feasible model for ${presetId}`);
+      assert.ok(res.recommended, `expected recommended model for ${presetId}`);
+      assert.equal(res.recommended.benchmarkScore, null);
+      assert.equal(res.recommended.benchmarkMetric, null);
+      assert.ok(res.recommended.costPerTaskUsd > 0);
+      assert.ok(res.recommended.monthlyApiUsd > 0);
+
+      // Verify single-model policy validates against RoutingPolicySchema
+      const policy = buildRoutingPolicy({
+        query,
+        mode: 'single',
+        singleCandidate: res.recommended,
+      });
+      assert.ok(policy, `expected valid policy for ${presetId}`);
+      const parsed = RoutingPolicySchema.safeParse(JSON.parse(JSON.stringify(policy)));
+      assert.equal(parsed.success, true, `policy schema failed for ${presetId}`);
+
+      // Verify two-tier routing works on non-text presets
+      const twoTier = evaluateTwoTierRouting(models, plans, presets, {
+        workload: query,
+        primaryModelId: res.recommended.model.id,
+        fallbackModelId: res.recommended.model.id,
+        primaryTrafficRatio: 0.8,
+      });
+      assert.ok(twoTier && twoTier.blendedMonthlyUsd !== null && twoTier.blendedMonthlyUsd > 0);
+
+      // Verify URL round-trip preserves native unit quantity
+      const qs = serializeOptimizerStateToQuery({
+        query,
+        routingEnabled: false,
+        primaryModelId: res.recommended.model.id,
+        fallbackModelId: res.recommended.model.id,
+        primaryTrafficRatio: 0.8,
+      });
+      const reparsed = parseOptimizerStateFromQuery(`?${qs}`, presets);
+      assert.equal(reparsed.query.presetId, presetId);
+      assert.equal(reparsed.query.audioMinutes, query.audioMinutes);
+      assert.equal(reparsed.query.imageCount, query.imageCount);
+      assert.equal(reparsed.query.videoSeconds, query.videoSeconds);
+    }
   });
 });

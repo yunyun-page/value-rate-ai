@@ -17,6 +17,7 @@ import {
   costPerTaskFromPreset,
   costPerTaskUsd,
   DEFAULT_PERFORMANCE_WEIGHT,
+  type PresetCostInput,
 } from '../../shared/pricing';
 import {
   buildRoutingPolicy,
@@ -34,7 +35,15 @@ import {
   type OptimizerPresetInput,
   type OptimizerQuery,
 } from '../../shared/optimizer';
-import { formatMonthlyUsd, formatUsdRate } from '../lib/format';
+import {
+  formatMonthlyUsd,
+  formatProvenanceSources,
+  formatUsdRate,
+  formatUtcDate,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_SHORT_LABELS,
+} from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 
 interface WorkloadOptimizerProps {
@@ -117,10 +126,9 @@ function defaultRoutingPair(
   if (preset.modality !== 'text') {
     return {
       primaryId: byCost[0]?.id ?? '',
-      fallbackId: byCost[byCost.length - 1]?.id ?? '',
+      fallbackId: byCost[byCost.length - 1]?.id ?? byCost[0]?.id ?? '',
     };
   }
-
   const byScore = [...priced].sort((a, b) => {
     const sa =
       preset.id === 'coding'
@@ -178,6 +186,9 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       'in',
       'cache',
       'out',
+      'audioMin',
+      'imgCnt',
+      'vidSec',
       'runs',
       'obj',
       'minScore',
@@ -211,6 +222,27 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     [presets, query.presetId]
   );
 
+  const activePresetCostInput = useMemo<PresetCostInput>(
+    () => ({
+      modality: activePreset.modality,
+      inputTokens: query.inputTokens,
+      cachedInputTokens: query.cachedInputTokens,
+      outputTokens: query.outputTokens,
+      audioMinutes: query.audioMinutes ?? activePreset.audioMinutes ?? null,
+      imageCount: query.imageCount ?? activePreset.imageCount ?? null,
+      videoSeconds: query.videoSeconds ?? activePreset.videoSeconds ?? null,
+    }),
+    [
+      activePreset,
+      query.inputTokens,
+      query.cachedInputTokens,
+      query.outputTokens,
+      query.audioMinutes,
+      query.imageCount,
+      query.videoSeconds,
+    ]
+  );
+
   const pricedModalityModels = useMemo(() => {
     const allowed = allowedModalitiesForPreset(activePreset);
     const task = {
@@ -222,14 +254,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       .filter((m) => {
         if (m.status !== 'active' || !allowed.includes(m.modality)) return false;
         if (activePreset.modality !== 'text') {
-          return costPerTaskFromPreset(m, activePreset) !== null;
+          return costPerTaskFromPreset(m, activePresetCostInput) !== null;
         }
         if (costPerTaskUsd(m, task) === null) return false;
         const limits = checkModelTokenLimits(m, task, activePreset);
         return !limits.exceedsContextWindow && !limits.exceedsMaxOutput;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [models, activePreset, query.inputTokens, query.cachedInputTokens, query.outputTokens]);
+  }, [models, activePreset, activePresetCostInput]);
 
   const canUseTwoTier = pricedModalityModels.length >= 2;
 
@@ -310,13 +342,21 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   function handleSelectPreset(preset: OptimizerPresetInput) {
     const nextPair = defaultRoutingPair(models, preset);
+    const isText = preset.modality === 'text';
     setQuery((prev) => ({
       ...prev,
       presetId: preset.id,
       inputTokens: preset.inputTokens,
       cachedInputTokens: preset.cachedInputTokens,
       outputTokens: preset.outputTokens,
+      audioMinutes: preset.audioMinutes ?? null,
+      imageCount: preset.imageCount ?? null,
+      videoSeconds: preset.videoSeconds ?? null,
       monthlyRuns: preset.runsPerMonthHeavy,
+      minScore: isText
+        ? prev.minScore ?? (prev.objective === 'min-cost' ? 75 : null)
+        : null,
+      directBenchmarkOnly: isText ? prev.directBenchmarkOnly : false,
     }));
     setPrimaryModelId(nextPair.primaryId);
     setFallbackModelId(nextPair.fallbackId);
@@ -426,6 +466,19 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   const standardPlanRef = selectReferencePlanComparison(result.planComparisons);
 
+  const textPresets = presets.filter((p) => p.modality === 'text');
+  const nonTextPresets = presets.filter((p) => p.modality !== 'text');
+  const isCostOnlyMode = result.isCostOnlyMode;
+
+  const activeWorkloadSummary =
+    activePreset.modality === 'audio'
+      ? `${activePreset.label} · ${query.audioMinutes ?? activePreset.audioMinutes ?? 10}분/회`
+      : activePreset.modality === 'image'
+        ? `${activePreset.label} · ${query.imageCount ?? activePreset.imageCount ?? 4}장/회`
+        : activePreset.modality === 'video'
+          ? `${activePreset.label} · ${query.videoSeconds ?? activePreset.videoSeconds ?? 10}초/회`
+          : `${activePreset.label} · ${query.inputTokens.toLocaleString()}/${query.cachedInputTokens.toLocaleString()}/${query.outputTokens.toLocaleString()} tok`;
+
   return (
     <div className="space-y-6">
       {/* 1. Control Deck */}
@@ -434,14 +487,18 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
         className="surface-frame p-5 sm:p-6 space-y-5"
       >
         {/* Row 1: Preset Templates */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-primary" aria-hidden="true" />
               <span className="ledger-label">1. 프리셋 템플릿 (시작점)</span>
             </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="최적화 프리셋 템플릿">
-              {presets.map((p) => {
+            <div
+              className="flex flex-wrap items-start gap-2"
+              role="group"
+              aria-label="최적화 프리셋 템플릿"
+            >
+              {textPresets.map((p) => {
                 const active = query.presetId === p.id;
                 return (
                   <button
@@ -455,22 +512,52 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   </button>
                 );
               })}
+              {nonTextPresets.length > 0 && (
+                <div className="inline-flex flex-col">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nonTextPresets.map((p) => {
+                      const active = query.presetId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleSelectPreset(p)}
+                          className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-variant">
+                    비텍스트 프리셋은 네이티브 단가 기준 비용 최적화 모드로 동작합니다
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              aria-pressed={query.directBenchmarkOnly}
+              disabled={isCostOnlyMode}
+              aria-pressed={!isCostOnlyMode && query.directBenchmarkOnly}
               onClick={() =>
                 setQuery((prev) => ({ ...prev, directBenchmarkOnly: !prev.directBenchmarkOnly }))
               }
               className={`vr-pill vr-pill--sm ${
-                query.directBenchmarkOnly ? 'vr-pill--selected' : 'vr-pill--outline'
-              }`}
-              title="전용 벤치마크가 없어 종합(general) 점수로 대체된 모델을 제외합니다"
+                !isCostOnlyMode && query.directBenchmarkOnly
+                  ? 'vr-pill--selected'
+                  : 'vr-pill--outline'
+              } ${isCostOnlyMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+              title={
+                isCostOnlyMode
+                  ? '비텍스트 프리셋은 벤치마크 없이 네이티브 단가 기준 비용 최적화 모드로 동작합니다'
+                  : '전용 벤치마크가 없어 종합(general) 점수로 대체된 모델을 제외합니다'
+              }
             >
-              전용 벤치마크만 {query.directBenchmarkOnly ? 'ON' : 'OFF'}
+              전용 벤치마크만 {!isCostOnlyMode && query.directBenchmarkOnly ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -488,110 +575,213 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
           </div>
         </div>
 
-        {/* Row 2: Custom Token Mix & Monthly Volume */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-hairline">
-          <div className="space-y-1.5">
-            <label htmlFor="opt-input-tokens" className="ledger-label block">
-              입력 토큰 (Input)
-            </label>
-            <input
-              id="opt-input-tokens"
-              type="number"
-              min={0}
-              step={500}
-              value={query.inputTokens}
-              onChange={(e) =>
-                setQuery((prev) => ({
-                  ...prev,
-                  inputTokens: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
-              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-            />
-          </div>
+        {/* Row 2: Custom Token Mix (Text) OR Native Unit Input (Non-Text) & Monthly Volume */}
+        {activePreset.modality === 'text' ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-hairline">
+            <div className="space-y-1.5">
+              <label htmlFor="opt-input-tokens" className="ledger-label block">
+                입력 토큰 (Input)
+              </label>
+              <input
+                id="opt-input-tokens"
+                type="number"
+                min={0}
+                step={500}
+                value={query.inputTokens}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    inputTokens: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="opt-cached-tokens" className="ledger-label block">
-              캐시 입력 (Cached)
-            </label>
-            <input
-              id="opt-cached-tokens"
-              type="number"
-              min={0}
-              step={500}
-              value={query.cachedInputTokens}
-              onChange={(e) =>
-                setQuery((prev) => ({
-                  ...prev,
-                  cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
-              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <label htmlFor="opt-cached-tokens" className="ledger-label block">
+                캐시 입력 (Cached)
+              </label>
+              <input
+                id="opt-cached-tokens"
+                type="number"
+                min={0}
+                step={500}
+                value={query.cachedInputTokens}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="opt-output-tokens" className="ledger-label block">
-              출력 토큰 (Output)
-            </label>
-            <input
-              id="opt-output-tokens"
-              type="number"
-              min={0}
-              step={200}
-              value={query.outputTokens}
-              onChange={(e) =>
-                setQuery((prev) => ({
-                  ...prev,
-                  outputTokens: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
-              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <label htmlFor="opt-output-tokens" className="ledger-label block">
+                출력 토큰 (Output)
+              </label>
+              <input
+                id="opt-output-tokens"
+                type="number"
+                min={0}
+                step={200}
+                value={query.outputTokens}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    outputTokens: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="opt-monthly-runs" className="ledger-label block">
-              월간 실행 횟수
-            </label>
-            <input
-              id="opt-monthly-runs"
-              type="number"
-              min={1}
-              step={100}
-              value={query.monthlyRuns}
-              onChange={(e) =>
-                setQuery((prev) => ({
-                  ...prev,
-                  monthlyRuns: Math.max(1, Number(e.target.value) || 1),
-                }))
-              }
-              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-            />
+            <div className="space-y-1.5">
+              <label htmlFor="opt-monthly-runs" className="ledger-label block">
+                월간 실행 횟수
+              </label>
+              <input
+                id="opt-monthly-runs"
+                type="number"
+                min={1}
+                step={100}
+                value={query.monthlyRuns}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    monthlyRuns: Math.max(1, Number(e.target.value) || 1),
+                  }))
+                }
+                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-hairline">
+            {activePreset.modality === 'audio' && (
+              <div className="space-y-1.5">
+                <label htmlFor="opt-audio-minutes" className="ledger-label block">
+                  오디오 길이 (분 / 회)
+                </label>
+                <input
+                  id="opt-audio-minutes"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={query.audioMinutes ?? activePreset.audioMinutes ?? 10}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      audioMinutes: Math.max(1, Number(e.target.value) || 1),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+            )}
+            {activePreset.modality === 'image' && (
+              <div className="space-y-1.5">
+                <label htmlFor="opt-image-count" className="ledger-label block">
+                  이미지 수량 (장 / 회)
+                </label>
+                <input
+                  id="opt-image-count"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={query.imageCount ?? activePreset.imageCount ?? 4}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      imageCount: Math.max(1, Math.floor(Number(e.target.value) || 1)),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+            )}
+            {activePreset.modality === 'video' && (
+              <div className="space-y-1.5">
+                <label htmlFor="opt-video-seconds" className="ledger-label block">
+                  비디오 길이 (초 / 회)
+                </label>
+                <input
+                  id="opt-video-seconds"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={query.videoSeconds ?? activePreset.videoSeconds ?? 10}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      videoSeconds: Math.max(1, Number(e.target.value) || 1),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label htmlFor="opt-monthly-runs" className="ledger-label block">
+                월간 실행 횟수
+              </label>
+              <input
+                id="opt-monthly-runs"
+                type="number"
+                min={1}
+                step={50}
+                value={query.monthlyRuns}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    monthlyRuns: Math.max(1, Number(e.target.value) || 1),
+                  }))
+                }
+                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              />
+            </div>
+
+            <div className="sm:col-span-2 flex items-end">
+              <div className="w-full rounded-btn border border-hairline bg-stone-low px-3.5 py-2 text-xs text-ink-variant leading-relaxed">
+                <strong className="font-semibold text-carbon">비용 최적화 모드:</strong>{' '}
+                비텍스트 모달리티는 텍스트 벤치마크 없이 공식 네이티브 단가(분당·장당·초당) 기준으로 최저 월간 API 비용을 산출합니다.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Row 3: Objective, Quality Floor, Budget Cap, Composite Weights */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 border-t border-hairline items-end">
           <div className="lg:col-span-5 space-y-2">
             <span className="ledger-label block">2. 최적화 목표</span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="최적화 목표 선택">
-              {OBJECTIVE_OPTIONS.map((opt) => {
-                const active = query.objective === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    title={opt.hint}
-                    onClick={() => handleObjectiveChange(opt.id)}
-                    className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            {isCostOnlyMode ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="vr-tier-chip vr-tier-chip--active">
+                  최저 비용 (네이티브 단가 기준)
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="최적화 목표 선택">
+                {OBJECTIVE_OPTIONS.map((opt) => {
+                  const active = query.objective === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      title={opt.hint}
+                      onClick={() => handleObjectiveChange(opt.id)}
+                      className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-2 space-y-1.5">
@@ -604,8 +794,9 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               min={0}
               max={100}
               step={1}
-              placeholder="제한 없음"
-              value={query.minScore ?? ''}
+              disabled={isCostOnlyMode}
+              placeholder={isCostOnlyMode ? '비용 전용' : '제한 없음'}
+              value={isCostOnlyMode ? '' : (query.minScore ?? '')}
               onChange={(e) => {
                 const raw = e.target.value.trim();
                 setQuery((prev) => ({
@@ -613,7 +804,9 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   minScore: raw === '' ? null : Math.max(0, Math.min(100, Number(raw))),
                 }));
               }}
-              className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+              className={`vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary ${
+                isCostOnlyMode ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
             />
           </div>
 
@@ -639,13 +832,13 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
             />
           </div>
 
-          <div className="lg:col-span-3 space-y-1.5">
+          <div className={`lg:col-span-3 space-y-1.5 ${isCostOnlyMode ? 'opacity-50' : ''}`}>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="opt-perf-weight" className="ledger-label">
                 성능 / 비용 가중치
               </label>
               <span className="tnum text-xs font-semibold text-primary">
-                {perfWeightPct}% / {costWeightPct}%
+                {isCostOnlyMode ? '비용 100%' : `${perfWeightPct}% / ${costWeightPct}%`}
               </span>
             </div>
             <input
@@ -654,6 +847,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               min={0}
               max={100}
               step={5}
+              disabled={isCostOnlyMode}
               value={perfWeightPct}
               onChange={(e) =>
                 setQuery((prev) => ({
@@ -685,13 +879,40 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   PARETO
                 </span>
               )}
+              {isCostOnlyMode && (
+                <span className="vr-badge vr-badge--soft text-xs py-0 px-1.5">
+                  비용 최적화
+                </span>
+              )}
+              {result.recommended.model.pricingProvenance && (
+                <span
+                  className={`${
+                    PROVENANCE_TIER_BADGE_CLASS[result.recommended.model.pricingProvenance.tier]
+                  } text-xs py-0 px-1.5`}
+                  title={`${
+                    PROVENANCE_TIER_DESCRIPTIONS[result.recommended.model.pricingProvenance.tier]
+                  } · 출처: ${formatProvenanceSources(
+                    result.recommended.model.pricingProvenance
+                  )} · 확인일: ${formatUtcDate(
+                    result.recommended.model.pricingProvenance.verifiedAt
+                  )}`}
+                >
+                  {PROVENANCE_TIER_SHORT_LABELS[result.recommended.model.pricingProvenance.tier]}
+                </span>
+              )}
               {result.recommended.appliedLongContext && (
-                <span className="vr-badge vr-badge--signal text-xs py-0 px-1.5">
+                <span
+                  className="vr-badge vr-badge--signal text-xs py-0 px-1.5"
+                  title="프롬프트 토큰이 장문 컨텍스트 할증 기준을 초과해 할증 단가가 적용되었습니다"
+                >
                   장문 할증
                 </span>
               )}
               {result.recommended.longContextRatesUndisclosed && (
-                <span className="vr-badge vr-badge--caution text-xs py-0 px-1.5">
+                <span
+                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
+                  title="장문 컨텍스트 기준 초과 구간이나 공식 할증 단가가 미공개여서 기본 단가로 산출했습니다"
+                >
                   장문 할증 미공개
                 </span>
               )}
@@ -741,6 +962,13 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 </>
               )}
             </p>
+            {!isCostOnlyMode && (
+              <p className="text-xs text-accent-ink/75">
+                {result.recommended.appliedLongContext
+                  ? '컨텍스트·출력 한도 검증 완료 · 장문 컨텍스트 할증 단가 반영'
+                  : '컨텍스트·출력 한도 및 장문 할증 검증 완료'}
+              </p>
+            )}
           </div>
 
           <div className="lg:col-span-5 grid grid-cols-2 gap-3 rounded-btn border border-hairline bg-paper p-4">
@@ -759,15 +987,28 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 <>
                   <span className="tnum text-lg font-semibold text-carbon">
                     {standardPlanRef.subscriptionCheaper
-                      ? `구독 유리`
+                      ? '구독 유리'
                       : `API ${formatMonthlyUsd(standardPlanRef.apiSavingsVsPlanUsd)} 절감`}
                   </span>
                   <span className="tnum text-xs text-ink-variant truncate">
-                    vs {standardPlanRef.plan.name} ({formatMonthlyUsd(standardPlanRef.planMonthlyUsd)}/월)
+                    vs {standardPlanRef.plan.name} (
+                    {formatMonthlyUsd(standardPlanRef.effectiveMonthlyPlanUsd)}/월)
                   </span>
+                  {standardPlanRef.capExhausted && (
+                    <span className="tnum text-xs text-primary">
+                      크레딧 한도 초과 · 추가 충전 +{formatMonthlyUsd(standardPlanRef.overageCostUsd)} 반영
+                    </span>
+                  )}
                 </>
               ) : (
-                <span className="tnum text-sm text-ink-variant">비교 플랜 없음</span>
+                <>
+                  <span className="text-base font-semibold text-carbon">
+                    포함 구독 플랜 없음
+                  </span>
+                  <span className="text-xs text-ink-variant leading-snug">
+                    이 모델을 포함하는 활성 유료 플랜 없음 · 크레딧 한도 반영
+                  </span>
+                </>
               )}
             </div>
           </div>
@@ -849,9 +1090,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               제약 충족 모델 순위 ({result.feasible.length}개)
             </h3>
             <span className="vr-badge vr-badge--soft tnum whitespace-normal break-words">
-              {activePreset.modality === 'text'
-                ? `${activePreset.label} · ${query.inputTokens.toLocaleString()}/${query.cachedInputTokens.toLocaleString()}/${query.outputTokens.toLocaleString()} tok`
-                : `${activePreset.label} · 네이티브 과금`}
+              {activeWorkloadSummary}
             </span>
           </div>
           <span className="tnum text-xs text-ink-variant">
@@ -936,6 +1175,20 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                                   PARETO
                                 </span>
                               )}
+                              {m.pricingProvenance && (
+                                <span
+                                  className={`${
+                                    PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]
+                                  } text-xs py-0 px-1.5`}
+                                  title={`${
+                                    PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]
+                                  } · 출처: ${formatProvenanceSources(
+                                    m.pricingProvenance
+                                  )} · 확인일: ${formatUtcDate(m.pricingProvenance.verifiedAt)}`}
+                                >
+                                  {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
+                                </span>
+                              )}
                               {row.batchDiscountAppliedPercent > 0 && (
                                 <span className="vr-badge vr-badge--signal text-xs py-0 px-1.5">
                                   BATCH -{row.batchDiscountAppliedPercent}%
@@ -978,7 +1231,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             </span>
                           </div>
                         ) : (
-                          <span className="text-ink-variant">—</span>
+                          <div className="inline-flex flex-col items-end">
+                            <span className="text-ink-variant">—</span>
+                            <span className="text-xs text-ink-variant">비용 전용</span>
+                          </div>
                         )}
                       </td>
 
@@ -1011,7 +1267,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             <span className="text-xs font-normal text-ink-variant">/100</span>
                           </>
                         ) : (
-                          <span className="text-ink-variant font-normal">—</span>
+                          <span className="text-xs font-normal text-ink-variant">—</span>
                         )}
                       </td>
 
@@ -1285,7 +1541,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   {(() => {
                     const refPlan = selectReferencePlanComparison(routingResult.planComparisons);
                     if (!refPlan) {
-                      return <div className="text-xs text-ink-variant">비교 가능한 유료 플랜 없음</div>;
+                      return (
+                        <>
+                          <div className="text-base font-semibold text-carbon">포함 구독 플랜 없음</div>
+                          <div className="text-xs text-ink-variant">
+                            폴백 모델을 포함하는 활성 유료 플랜 없음 · 크레딧 한도 반영
+                          </div>
+                        </>
+                      );
                     }
                     return (
                       <>
