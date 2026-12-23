@@ -36,6 +36,11 @@ import {
   type OptimizerQuery,
 } from '../../shared/optimizer';
 import {
+  ROUTER_EXPORT_FORMATS,
+  serializeRoutingPolicy,
+  type RouterExportFormat,
+} from '../../shared/router-export';
+import {
   formatMonthlyUsd,
   formatProvenanceSources,
   formatUsdRate,
@@ -169,9 +174,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   const [primaryTrafficRatio, setPrimaryTrafficRatio] = useState<number>(0.8);
   const [showExcluded, setShowExcluded] = useState<boolean>(false);
   const [showAllFeasible, setShowAllFeasible] = useState<boolean>(false);
-  const [showPolicyJson, setShowPolicyJson] = useState<boolean>(false);
+  const [showPolicyPreview, setShowPolicyPreview] = useState<boolean>(false);
+  const [exportFormat, setExportFormat] = useState<RouterExportFormat>('valuerate');
   const [policyTimestamp, setPolicyTimestamp] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<'json' | 'url' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'policy' | 'url' | null>(null);
 
   useEffect(() => {
     setShowAllFeasible(false);
@@ -320,8 +326,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
         )
       : Boolean(result.recommended);
 
-  const policyJsonText = useMemo(() => {
-    if (!showPolicyJson || !canExportPolicy || !policyTimestamp) return null;
+  const selectedFormatMeta = useMemo(
+    () =>
+      ROUTER_EXPORT_FORMATS.find((fmt) => fmt.id === exportFormat) ?? ROUTER_EXPORT_FORMATS[0],
+    [exportFormat]
+  );
+
+  const exportArtifact = useMemo(() => {
+    if (!showPolicyPreview || !canExportPolicy || !policyTimestamp) return null;
     const policy = buildRoutingPolicy({
       query,
       mode: exportMode,
@@ -329,15 +341,16 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
       generatedAt: policyTimestamp,
     });
-    return policy ? JSON.stringify(policy, null, 2) : null;
+    return policy ? serializeRoutingPolicy(policy, exportFormat) : null;
   }, [
-    showPolicyJson,
+    showPolicyPreview,
     canExportPolicy,
     query,
     exportMode,
     result.recommended,
     routingResult,
     policyTimestamp,
+    exportFormat,
   ]);
 
   function handleSelectPreset(preset: OptimizerPresetInput) {
@@ -397,7 +410,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     }));
   }
 
-  async function handleCopyJson() {
+  async function handleCopyPolicy() {
     if (!canExportPolicy) return;
     const freshPolicy = buildRoutingPolicy({
       query,
@@ -406,17 +419,17 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
     });
     if (!freshPolicy) return;
-    const text = JSON.stringify(freshPolicy, null, 2);
+    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey('json');
+      await navigator.clipboard.writeText(artifact.content);
+      setCopiedKey('policy');
       window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      setShowPolicyJson(true);
+      setShowPolicyPreview(true);
     }
   }
 
-  function handleDownloadJson() {
+  function handleDownloadPolicy() {
     if (!canExportPolicy) return;
     const freshPolicy = buildRoutingPolicy({
       query,
@@ -425,12 +438,12 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
     });
     if (!freshPolicy) return;
-    const text = JSON.stringify(freshPolicy, null, 2);
-    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
+    const blob = new Blob([artifact.content], { type: artifact.mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `valuerate-routing-policy-${query.presetId}-${exportMode}.json`;
+    a.download = artifact.filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1579,68 +1592,110 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
           </p>
         )}
 
-        {/* 5. Export Policy JSON & Share URL Bar */}
-        <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="vr-badge vr-badge--soft tnum">
-              정책 모드: {exportMode === 'two-tier' ? '2-티어 라우팅 (v1.0.0)' : '단일 모델 (v1.0.0)'}
-            </span>
-            <button
-              type="button"
-              disabled={!canExportPolicy}
-              onClick={() => setShowPolicyJson((v) => !v)}
-              className="vr-pill vr-pill--sm vr-pill--outline"
-            >
-              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{showPolicyJson ? 'JSON 닫기' : 'JSON 미리보기'}</span>
-            </button>
+        {/* 5. Export Policy (Gateway Templates) & Share URL Bar */}
+        <div className="pt-4 border-t border-hairline space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="vr-badge vr-badge--soft tnum">
+                정책 모드: {exportMode === 'two-tier' ? '2-티어 라우팅 (v1.0.0)' : '단일 모델 (v1.0.0)'}
+              </span>
+              <div
+                role="group"
+                aria-label="게이트웨이 내보내기 포맷"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {ROUTER_EXPORT_FORMATS.map((fmt) => {
+                  const active = exportFormat === fmt.id;
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setExportFormat(fmt.id);
+                        setCopiedKey(null);
+                      }}
+                      className={`vr-pill vr-pill--sm ${
+                        active ? 'vr-pill--active' : 'vr-pill--outline'
+                      }`}
+                    >
+                      <span>{fmt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!canExportPolicy}
+                onClick={() => setShowPolicyPreview((v) => !v)}
+                className="vr-pill vr-pill--sm vr-pill--outline"
+              >
+                <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {showPolicyPreview
+                    ? `${selectedFormatMeta.extension.toUpperCase()} 닫기`
+                    : `${selectedFormatMeta.extension.toUpperCase()} 미리보기`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canExportPolicy}
+                onClick={handleCopyPolicy}
+                className="vr-btn-secondary text-xs px-3 py-2"
+              >
+                {copiedKey === 'policy' ? (
+                  <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {copiedKey === 'policy'
+                    ? `${selectedFormatMeta.label} 복사됨`
+                    : `${selectedFormatMeta.extension.toUpperCase()} 복사`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canExportPolicy}
+                onClick={handleDownloadPolicy}
+                className="vr-btn-secondary text-xs px-3 py-2"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>.{selectedFormatMeta.extension} 다운로드</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyShareUrl}
+                className="vr-btn-primary text-xs px-3.5 py-2"
+              >
+                {copiedKey === 'url' ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{copiedKey === 'url' ? '공유 URL 복사됨' : '공유 URL 복사'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={!canExportPolicy}
-              onClick={handleCopyJson}
-              className="vr-btn-secondary text-xs px-3 py-2"
-            >
-              {copiedKey === 'json' ? (
-                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{copiedKey === 'json' ? 'JSON 복사됨' : 'JSON 정책 복사'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!canExportPolicy}
-              onClick={handleDownloadJson}
-              className="vr-btn-secondary text-xs px-3 py-2"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>JSON 다운로드</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyShareUrl}
-              className="vr-btn-primary text-xs px-3.5 py-2"
-            >
-              {copiedKey === 'url' ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{copiedKey === 'url' ? '공유 URL 복사됨' : '공유 URL 복사'}</span>
-            </button>
-          </div>
+          {showPolicyPreview && exportArtifact && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-ink-variant tnum">
+                <span>{exportArtifact.label}</span>
+                <span>{exportArtifact.filename}</span>
+              </div>
+              <pre className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon">
+                <code>{exportArtifact.content}</code>
+              </pre>
+            </div>
+          )}
         </div>
-
-        {showPolicyJson && policyJsonText && (
-          <pre className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon">
-            <code>{policyJsonText}</code>
-          </pre>
-        )}
       </section>
     </div>
   );
