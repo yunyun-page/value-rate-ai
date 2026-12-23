@@ -420,8 +420,9 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
       writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
       writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
 
+      const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
       assert.throws(
-        () => loadAndValidateDatasets(tempDir),
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
         /무료 단가를 표기하지만 참조 모델 "meta-muse-ember-1\.1"은 유료 단가를 갖고 있습니다/
       );
 
@@ -448,7 +449,190 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
         ...briefingsRaw,
       ];
       writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(updatedBriefings, null, 2));
-      assert.doesNotThrow(() => loadAndValidateDatasets(tempDir));
+      assert.doesNotThrow(() => loadAndValidateDatasets(tempDir, referenceNowMs));
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects verified provenance tiers on unpriced models while allowing static-seed and explicit 0 rates', () => {
+    const baseFree = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'meta-muse-ember-1.1'))
+    );
+    assert.ok(baseFree);
+    assert.equal(baseFree.pricingProvenance.tier, 'static-seed');
+    assert.equal(ModelSchema.safeParse(baseFree).success, true);
+
+    // Unpriced model (all rates null) must reject first-party-doc, multi-catalog, and single-catalog
+    const verifiedVariants = [
+      {
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: 'https://ai.meta.com',
+        verifiedAt: '2026-12-21T04:28:43Z',
+      },
+      {
+        tier: 'multi-catalog',
+        sources: ['models.dev', 'openrouter'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-21T04:28:43Z',
+      },
+      {
+        tier: 'single-catalog',
+        sources: ['openrouter'],
+        pricingSourceUrl: 'https://openrouter.ai/api/v1/models',
+        verifiedAt: '2026-12-21T04:28:43Z',
+      },
+    ];
+
+    for (const prov of verifiedVariants) {
+      const unpriced = JSON.parse(JSON.stringify(baseFree));
+      unpriced.pricingProvenance = prov;
+      assert.equal(
+        ModelSchema.safeParse(unpriced).success,
+        false,
+        `expected unpriced model with tier=${prov.tier} to be rejected`
+      );
+
+      // Explicit 0 rate on :free model is a confirmed numeric price and MUST be allowed
+      const zeroPriced = JSON.parse(JSON.stringify(unpriced));
+      zeroPriced.officialPricing.inputPer1M = 0;
+      zeroPriced.officialPricing.outputPer1M = 0;
+      zeroPriced.officialPricing.cachedInputPer1M = 0;
+      assert.equal(
+        ModelSchema.safeParse(zeroPriced).success,
+        true,
+        `expected explicit $0 :free model with tier=${prov.tier} to be accepted`
+      );
+    }
+
+    // Non-text model with nativePricing.rateUsd === null must also reject verified provenance
+    const videoModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'gemini-omni-1.2-flash'))
+    );
+    assert.equal(ModelSchema.safeParse(videoModel).success, true);
+    videoModel.officialPricing.nativePricing.rateUsd = null;
+    assert.equal(ModelSchema.safeParse(videoModel).success, false);
+  });
+
+  it('rejects per-1M briefing claims on non-token nativePricing models unless superseded', () => {
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const presetsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+    const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-unit-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(plans, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(models, null, 2));
+      writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
+
+      const mismatchedBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      const cohereBrief = mismatchedBriefings.find(
+        (b: { id: string }) => b.id === 'brief-2026-11-29-cohere-transcribe-nano'
+      );
+      cohereBrief.metricsDelta.after = '$0.12 / $0.30 per 1M';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(mismatchedBriefings, null, 2)
+      );
+
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /1M 토큰 단가를 표기하지만 참조 모델 "cohere-transcribe-2\.0"은 비토큰 네이티브 단위\(per_audio_minute\)/
+      );
+
+      // Superseding newer briefing with native per-minute pricing clears the conflict
+      const supersededBriefings = [
+        {
+          id: 'brief-2026-12-21-cohere-native-unit',
+          date: '2026-12-21',
+          detectedAt: '2026-12-21T05:00:00Z',
+          type: 'price-drop',
+          severity: 'info',
+          title: 'Cohere Transcribe 분당 과금 단위 정정',
+          summary: 'Cohere Transcribe 2.0($0.006/분) 및 Nano($0.002/분)의 분당 단가를 반영했습니다.',
+          relatedPlanIds: [],
+          relatedModelIds: ['cohere-transcribe-2.0', 'cohere-transcribe-nano'],
+          metricsDelta: {
+            label: 'Transcribe Nano 분당 단가',
+            before: '$0.12 / $0.30 per 1M',
+            after: '$0.002 / 분 (per_audio_minute)',
+          },
+          verifiedBy: 'tier1-api',
+          sourceUrls: ['https://cohere.com/pricing'],
+        },
+        ...mismatchedBriefings,
+      ];
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(supersededBriefings, null, 2)
+      );
+      assert.doesNotThrow(() => loadAndValidateDatasets(tempDir, referenceNowMs));
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects future provenance timestamps, >7d timestamp drift, and stale records while validating production datasets', () => {
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const presetsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+    const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
+
+    // Full production dataset validation passes deterministically at referenceNowMs
+    assert.doesNotThrow(() => loadAndValidateDatasets(process.cwd(), referenceNowMs));
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-freshness-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(plans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
+      writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
+
+      // 1. Future pricingProvenance.verifiedAt (>24h ahead)
+      const futureProvModels = JSON.parse(JSON.stringify(models));
+      futureProvModels[0].pricingProvenance.verifiedAt = '2026-12-24T00:00:00Z';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(futureProvModels, null, 2));
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /pricingProvenance\.verifiedAt이 미래입니다/
+      );
+
+      // 2. Drift > 7 days between lastVerifiedAt and pricingProvenance.verifiedAt
+      //    (keep both within 7 days of referenceNowMs? Test drift by placing lastVerifiedAt +12h and prov -7d+... or using ref=2026-12-21T12:00:00Z)
+      const driftModels = JSON.parse(JSON.stringify(models));
+      driftModels[0].lastVerifiedAt = '2026-12-22T20:00:00Z';
+      driftModels[0].pricingProvenance.verifiedAt = '2026-12-15T12:00:00Z';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(driftModels, null, 2));
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /차이가 7일을 초과합니다/
+      );
+
+      // 3. Stale lastVerifiedAt (> STALE_THRESHOLD_DAYS = 7 days old)
+      const staleModels = JSON.parse(JSON.stringify(models));
+      staleModels[0].lastVerifiedAt = '2026-12-14T23:59:59Z';
+      staleModels[0].pricingProvenance.verifiedAt = '2026-12-14T23:59:59Z';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(staleModels, null, 2));
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /lastVerifiedAt이 7일 기준을 초과해 만료\(stale\)되었습니다/
+      );
+
+      // 4. Exactly 7 days old is NOT stale (boundary check)
+      const boundaryModels = JSON.parse(JSON.stringify(models));
+      boundaryModels[0].lastVerifiedAt = '2026-12-15T00:00:00Z';
+      boundaryModels[0].pricingProvenance.verifiedAt = '2026-12-15T00:00:00Z';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(boundaryModels, null, 2));
+      assert.doesNotThrow(() => loadAndValidateDatasets(tempDir, referenceNowMs));
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
