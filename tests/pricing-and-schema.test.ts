@@ -420,7 +420,10 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
       writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
       writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
 
-      const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
+      const referenceNowMs = Math.max(
+        ...paidModels.map((m: { lastVerifiedAt: string }) => Date.parse(m.lastVerifiedAt)),
+        ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+      );
       assert.throws(
         () => loadAndValidateDatasets(tempDir, referenceNowMs),
         /무료 단가를 표기하지만 참조 모델 "meta-muse-ember-1\.1"은 유료 단가를 갖고 있습니다/
@@ -510,6 +513,12 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
     const videoModel = JSON.parse(
       JSON.stringify(models.find((m) => m.id === 'gemini-omni-1.2-flash'))
     );
+    videoModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://ai.google.dev/gemini-api/docs/pricing',
+      verifiedAt: videoModel.lastVerifiedAt,
+    };
     assert.equal(ModelSchema.safeParse(videoModel).success, true);
     videoModel.officialPricing.nativePricing.rateUsd = null;
     assert.equal(ModelSchema.safeParse(videoModel).success, false);
@@ -522,7 +531,10 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
     const presetsRaw = JSON.parse(
       readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
     );
-    const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
 
     const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-unit-'));
     try {
@@ -585,7 +597,11 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
     const presetsRaw = JSON.parse(
       readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
     );
-    const referenceNowMs = Date.parse('2026-12-22T00:00:00Z');
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
+    const dayMs = 24 * 60 * 60 * 1000;
 
     // Full production dataset validation passes deterministically at referenceNowMs
     assert.doesNotThrow(() => loadAndValidateDatasets(process.cwd(), referenceNowMs));
@@ -599,7 +615,9 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
 
       // 1. Future pricingProvenance.verifiedAt (>24h ahead)
       const futureProvModels = JSON.parse(JSON.stringify(models));
-      futureProvModels[0].pricingProvenance.verifiedAt = '2026-12-24T00:00:00Z';
+      futureProvModels[0].pricingProvenance.verifiedAt = new Date(
+        referenceNowMs + 2 * dayMs
+      ).toISOString();
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(futureProvModels, null, 2));
       assert.throws(
         () => loadAndValidateDatasets(tempDir, referenceNowMs),
@@ -607,10 +625,11 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
       );
 
       // 2. Drift > 7 days between lastVerifiedAt and pricingProvenance.verifiedAt
-      //    (keep both within 7 days of referenceNowMs? Test drift by placing lastVerifiedAt +12h and prov -7d+... or using ref=2026-12-21T12:00:00Z)
       const driftModels = JSON.parse(JSON.stringify(models));
-      driftModels[0].lastVerifiedAt = '2026-12-22T20:00:00Z';
-      driftModels[0].pricingProvenance.verifiedAt = '2026-12-15T12:00:00Z';
+      driftModels[0].lastVerifiedAt = new Date(referenceNowMs + 12 * 60 * 60 * 1000).toISOString();
+      driftModels[0].pricingProvenance.verifiedAt = new Date(
+        referenceNowMs - 7 * dayMs + 60 * 60 * 1000
+      ).toISOString();
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(driftModels, null, 2));
       assert.throws(
         () => loadAndValidateDatasets(tempDir, referenceNowMs),
@@ -619,8 +638,9 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
 
       // 3. Stale lastVerifiedAt (> STALE_THRESHOLD_DAYS = 7 days old)
       const staleModels = JSON.parse(JSON.stringify(models));
-      staleModels[0].lastVerifiedAt = '2026-12-14T23:59:59Z';
-      staleModels[0].pricingProvenance.verifiedAt = '2026-12-14T23:59:59Z';
+      const staleIso = new Date(referenceNowMs - 7 * dayMs - 1000).toISOString();
+      staleModels[0].lastVerifiedAt = staleIso;
+      staleModels[0].pricingProvenance.verifiedAt = staleIso;
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(staleModels, null, 2));
       assert.throws(
         () => loadAndValidateDatasets(tempDir, referenceNowMs),
@@ -629,8 +649,9 @@ describe('model schema :free pricing invariant & briefing consistency', () => {
 
       // 4. Exactly 7 days old is NOT stale (boundary check)
       const boundaryModels = JSON.parse(JSON.stringify(models));
-      boundaryModels[0].lastVerifiedAt = '2026-12-15T00:00:00Z';
-      boundaryModels[0].pricingProvenance.verifiedAt = '2026-12-15T00:00:00Z';
+      const boundaryIso = new Date(referenceNowMs - 7 * dayMs).toISOString();
+      boundaryModels[0].lastVerifiedAt = boundaryIso;
+      boundaryModels[0].pricingProvenance.verifiedAt = boundaryIso;
       writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(boundaryModels, null, 2));
       assert.doesNotThrow(() => loadAndValidateDatasets(tempDir, referenceNowMs));
     } finally {
