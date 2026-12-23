@@ -11,6 +11,7 @@ import {
   ModelSchema,
   ModelsDatasetSchema,
   NativePricingSchema,
+  OffPeakPricingSchema,
   OfficialPricingSchema,
   PlanSchema,
   PlansDatasetSchema,
@@ -925,6 +926,8 @@ const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
     'Official 1st-party API pricing per 1M tokens in USD (and optional native unit pricing). Any undisclosed rate is strictly null.',
   NativePricing:
     'Native per-unit pricing for non-text modalities (audio minutes, images, video seconds) or token rates.',
+  OffPeakPricing:
+    'Optional off-peak discounted API pricing per 1M tokens in USD alongside the active UTC schedule window.',
   PricingProvenance:
     'Pricing verification tier, catalog/document sources, pricing source URL, and verification timestamp.',
   ModelBenchmarks: 'Normalized 0-100 benchmark scores. Unmeasured scores are strictly null.',
@@ -996,6 +999,7 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   const registry = z.registry<{ id: string }>();
 
   registry.add(NativePricingSchema, { id: 'NativePricing' });
+  registry.add(OffPeakPricingSchema, { id: 'OffPeakPricing' });
   registry.add(OfficialPricingSchema, { id: 'OfficialPricing' });
   registry.add(PricingProvenanceSchema, { id: 'PricingProvenance' });
   registry.add(ModelBenchmarksSchema, { id: 'ModelBenchmarks' });

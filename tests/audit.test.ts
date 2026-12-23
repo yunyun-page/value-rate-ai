@@ -90,6 +90,12 @@ describe('audit --fix verified document comparison', () => {
     try {
       mkdirSync(join(tempDir, 'data'), { recursive: true });
       const target = JSON.parse(JSON.stringify(models.find((m) => m.id === 'qwen3.8-flash')!)) as Model;
+      target.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-20T10:05:00Z',
+      };
       const curIn = target.officialPricing.inputPer1M!;
       const curOut = target.officialPricing.outputPer1M!;
       assert.notEqual(target.pricingProvenance.tier, 'first-party-doc');

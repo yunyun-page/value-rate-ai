@@ -140,7 +140,12 @@ export type CatalogModel = Pick<
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
     OfficialPricing,
-    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'unitNote' | 'nativePricing'
+    | 'inputPer1M'
+    | 'cachedInputPer1M'
+    | 'outputPer1M'
+    | 'unitNote'
+    | 'nativePricing'
+    | 'offPeakPricing'
   >;
   pricingProvenance: PricingProvenance;
 };
@@ -377,6 +382,7 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
         outputPer1M: m.officialPricing.outputPer1M,
         unitNote: m.officialPricing.unitNote,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+        ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
       },
       pricingProvenance: m.pricingProvenance,
     }));

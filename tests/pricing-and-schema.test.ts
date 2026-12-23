@@ -1169,3 +1169,66 @@ describe('price tier grouping & range formatting', () => {
     assert.equal(formatPriceTierLabel('team', withTeamRange.team), '$25–$60 팀');
   });
 });
+
+describe('off-peak dual pricing schema invariants and #106 model resolutions', () => {
+  it('validates offPeakPricing invariants (<= peak, non-empty rates, :free guard)', () => {
+    const base = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-flash'))
+    );
+    assert.ok(base);
+    assert.equal(ModelSchema.safeParse(base).success, true);
+
+    const higherInput = JSON.parse(JSON.stringify(base));
+    higherInput.officialPricing.offPeakPricing.inputPer1M = 0.5;
+    assert.equal(ModelSchema.safeParse(higherInput).success, false);
+
+    const higherOutput = JSON.parse(JSON.stringify(base));
+    higherOutput.officialPricing.offPeakPricing.outputPer1M = 2.0;
+    assert.equal(ModelSchema.safeParse(higherOutput).success, false);
+
+    const allNull = JSON.parse(JSON.stringify(base));
+    allNull.officialPricing.offPeakPricing.inputPer1M = null;
+    allNull.officialPricing.offPeakPricing.outputPer1M = null;
+    assert.equal(ModelSchema.safeParse(allNull).success, false);
+
+    const freeWithPositiveOffPeak = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'meta-muse-ember-1.1'))
+    );
+    freeWithPositiveOffPeak.officialPricing.offPeakPricing = {
+      inputPer1M: 0.05,
+      outputPer1M: 0.1,
+      cachedInputPer1M: null,
+      windowUtc: 'UTC 10:00–01:00',
+      discountPercent: 50,
+    };
+    assert.equal(ModelSchema.safeParse(freeWithPositiveOffPeak).success, false);
+  });
+
+  it('tracks #106 resolved models as first-party-doc with expected peak and off-peak rates', () => {
+    const qwen = models.find((m) => m.id === 'qwen3.8-flash')!;
+    assert.equal(qwen.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(qwen.officialPricing.inputPer1M, 0.15);
+    assert.equal(qwen.officialPricing.outputPer1M, 0.47);
+    assert.equal(qwen.officialPricing.cachedInputPer1M, 0.016);
+
+    const gemini = models.find((m) => m.id === 'google-gemini-3.8-flash')!;
+    assert.equal(gemini.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(gemini.officialPricing.inputPer1M, 0.75);
+    assert.equal(gemini.officialPricing.outputPer1M, 3.75);
+    assert.equal(gemini.officialPricing.cachedInputPer1M, 0.075);
+
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    assert.equal(dsPro.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(dsPro.officialPricing.inputPer1M, 1.32);
+    assert.equal(dsPro.officialPricing.outputPer1M, 3.96);
+    assert.equal(dsPro.officialPricing.offPeakPricing?.inputPer1M, 0.66);
+    assert.equal(dsPro.officialPricing.offPeakPricing?.outputPer1M, 1.98);
+
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    assert.equal(dsFlash.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(dsFlash.officialPricing.inputPer1M, 0.3);
+    assert.equal(dsFlash.officialPricing.outputPer1M, 1.2);
+    assert.equal(dsFlash.officialPricing.offPeakPricing?.inputPer1M, 0.15);
+    assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
+  });
+});

@@ -457,6 +457,12 @@ describe('dynamic 1st-party model ingestion rules', () => {
     seedQwen.officialPricing.inputPer1M = 0.15;
     seedQwen.officialPricing.outputPer1M = 0.47;
     seedQwen.officialPricing.cachedInputPer1M = 0.03;
+    seedQwen.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
     const mockFetch: FetchFn = async (url) => {
       if (url === 'https://models.dev/api.json') {
         return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
@@ -1804,6 +1810,12 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
     seedModels[0].officialPricing.inputPer1M = 0.15;
     seedModels[0].officialPricing.outputPer1M = 0.47;
+    seedModels[0].pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     const modelsDevPayload = {
       alibaba: {
@@ -1888,6 +1900,12 @@ describe('hardened deterministic gates and fail-closed QA', () => {
       const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
       seedModels[0].officialPricing.inputPer1M = 0.15;
       seedModels[0].officialPricing.outputPer1M = 0.47;
+      seedModels[0].pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-10T00:00:00Z',
+      };
 
       const changedFetch: FetchFn = async (url) => {
         if (url === 'https://models.dev/api.json') {
@@ -4217,18 +4235,37 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     qwen.officialPricing.inputPer1M = 0.113;
     qwen.officialPricing.outputPer1M = 0.382;
     qwen.officialPricing.cachedInputPer1M = 0.014;
+    qwen.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     // Backfill case: cachedInputPer1M is null, models.dev omits cache_read, litellm supplies it
     glm.lastVerifiedAt = '2026-12-10T00:00:00Z';
     glm.officialPricing.inputPer1M = 0.1;
     glm.officialPricing.outputPer1M = 0.4;
     glm.officialPricing.cachedInputPer1M = null;
+    glm.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     // Pure steady-state case: base & cache prices unchanged
     deepseek.lastVerifiedAt = '2026-12-10T00:00:00Z';
     deepseek.officialPricing.inputPer1M = 0.28;
     deepseek.officialPricing.outputPer1M = 0.42;
     deepseek.officialPricing.cachedInputPer1M = 0.028;
+    deepseek.officialPricing.offPeakPricing = null;
+    deepseek.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     const modelsDevPayload = {
       alibaba: {
@@ -4319,6 +4356,12 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     qwen.officialPricing.inputPer1M = 0.113;
     qwen.officialPricing.outputPer1M = 0.382;
     qwen.officialPricing.cachedInputPer1M = 0.014;
+    qwen.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     const modelsDevPayload = {
       alibaba: {
@@ -4371,10 +4414,22 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     const updatedModel = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
     updatedModel.officialPricing.inputPer1M = 0.15;
     updatedModel.officialPricing.outputPer1M = 0.45;
+    updatedModel.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     const filledModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
     filledModel.officialPricing.inputPer1M = null;
     filledModel.officialPricing.outputPer1M = null;
+    filledModel.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: '2026-12-10T00:00:00Z',
+    };
 
     const modelsDevPayload = {
       alibaba: {

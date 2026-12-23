@@ -162,23 +162,23 @@
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
     "officialPricing": {
-      "inputPer1M": 0.113,
-      "outputPer1M": 0.382,
-      "cachedInputPer1M": 0.014,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.47,
+      "cachedInputPer1M": 0.016,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+      "unitNote": "1차 공식 문서 확인 단가 (DashScope/Qwen 공식 API 정가)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "pricingSourceUrl": "https://www.alibabacloud.com/help/en/model-studio/models",
+      "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -191,7 +191,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z"
   },
   {
     "id": "deepseek-v4.1-flash",
@@ -1717,7 +1717,14 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "주간 공식 문서 감사 인용 검증 단가"
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .66/.98 별도 제공)",
+      "offPeakPricing": {
+        "inputPer1M": 0.66,
+        "outputPer1M": 1.98,
+        "cachedInputPer1M": null,
+        "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
+        "discountPercent": 50
+      }
     },
     "pricingProvenance": {
       "tier": "first-party-doc",
@@ -1725,7 +1732,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
-      "verifiedAt": "2026-12-21T08:23:45Z"
+      "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
       "추론 모델",
@@ -1738,7 +1745,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z"
   },
   {
     "id": "openai-gpt-6.1-sol",
@@ -2009,23 +2016,23 @@
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
     "officialPricing": {
-      "inputPer1M": 1.5,
-      "outputPer1M": 7.5,
-      "cachedInputPer1M": 0.15,
+      "inputPer1M": 0.75,
+      "outputPer1M": 3.75,
+      "cachedInputPer1M": 0.075,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+      "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 .75/.75 · 2027-01-01부터 .50/.50, 캐시 .15 인상 예정)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "pricingSourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+      "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -2038,7 +2045,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z"
   },
   {
     "id": "deepseek-deepseek-v4-flash",
@@ -2058,23 +2065,30 @@
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
-      "inputPer1M": 0.15,
-      "outputPer1M": 0.6,
-      "cachedInputPer1M": 0.003,
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .15/.60 별도 제공)",
+      "offPeakPricing": {
+        "inputPer1M": 0.15,
+        "outputPer1M": 0.6,
+        "cachedInputPer1M": null,
+        "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
+        "discountPercent": 50
+      }
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
       "Epoch ECI 154.3",
@@ -2087,7 +2101,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z"
   },
   {
     "id": "qwen-qwen4-max",

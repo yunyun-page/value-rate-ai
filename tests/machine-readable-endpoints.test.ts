@@ -960,6 +960,7 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     for (const componentName of [
       'OfficialPricing',
       'NativePricing',
+      'OffPeakPricing',
       'PricingProvenance',
       'ModelBenchmarks',
       'Model',
@@ -986,7 +987,7 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     }
 
     assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 18);
-    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 10);
+    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 11);
     assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 18);
     assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 12);
     assert.equal(schemas.TaskPreset.properties?.inputTokens?.minimum, 0);

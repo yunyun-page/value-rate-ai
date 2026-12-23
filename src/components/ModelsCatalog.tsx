@@ -546,6 +546,21 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       {nativeTierNote && (
                         <span className="text-xs text-ink-variant block">{nativeTierNote}</span>
                       )}
+                      {model.officialPricing.offPeakPricing && (
+                        <span
+                          className="vr-badge vr-badge--accent tnum text-2xs py-0 px-1.5"
+                          title={model.officialPricing.offPeakPricing.windowUtc}
+                        >
+                          Off-Peak{' '}
+                          {model.officialPricing.offPeakPricing.inputPer1M !== null
+                            ? formatUsdRate(model.officialPricing.offPeakPricing.inputPer1M)
+                            : '—'}{' '}
+                          /{' '}
+                          {model.officialPricing.offPeakPricing.outputPer1M !== null
+                            ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
+                            : '—'}
+                        </span>
+                      )}
                     </div>
                     {priced ? (
                       <span className="tnum text-sm font-semibold text-carbon">
@@ -757,6 +772,23 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                             {formatUtcDate(model.pricingProvenance.verifiedAt)}
                           </a>
                         </div>
+                        {model.officialPricing.offPeakPricing && (
+                          <div className="mt-0.5">
+                            <span
+                              className="vr-badge vr-badge--accent tnum text-2xs py-0 px-1.5"
+                              title={model.officialPricing.offPeakPricing.windowUtc}
+                            >
+                              Off-Peak{' '}
+                              {model.officialPricing.offPeakPricing.inputPer1M !== null
+                                ? formatUsdRate(model.officialPricing.offPeakPricing.inputPer1M)
+                                : '—'}{' '}
+                              /{' '}
+                              {model.officialPricing.offPeakPricing.outputPer1M !== null
+                                ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
+                                : '—'}
+                            </span>
+                          </div>
+                        )}
                         {model.officialPricing.unitNote && (
                           <div className="text-micro font-normal font-sans text-ink-variant mt-0.5 max-w-[220px] leading-snug">
                             {model.officialPricing.unitNote}

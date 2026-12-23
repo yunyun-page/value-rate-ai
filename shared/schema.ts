@@ -326,6 +326,15 @@ export const NativePricingSchema = z.object({
 });
 export type NativePricing = z.infer<typeof NativePricingSchema>;
 
+export const OffPeakPricingSchema = z.object({
+  inputPer1M: z.number().min(0).nullable(),
+  outputPer1M: z.number().min(0).nullable(),
+  cachedInputPer1M: z.number().min(0).nullable().default(null),
+  windowUtc: z.string().min(1),
+  discountPercent: z.number().min(0).max(100).nullable().default(null),
+});
+export type OffPeakPricing = z.infer<typeof OffPeakPricingSchema>;
+
 export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
@@ -337,6 +346,7 @@ export const OfficialPricingSchema = z.object({
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().nullable(),
   nativePricing: NativePricingSchema.nullable().optional(),
+  offPeakPricing: OffPeakPricingSchema.nullable().optional(),
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
 
@@ -419,6 +429,56 @@ export const ModelSchema = z
         ['officialPricing', 'longContextThreshold'],
         '장문 컨텍스트 단가가 있는데 longContextThreshold가 null 입니다.'
       );
+    }
+    // 오프피크 이중 요금제 불변조건 검증
+    const offPeak = model.officialPricing.offPeakPricing;
+    if (offPeak) {
+      if (offPeak.inputPer1M === null && offPeak.outputPer1M === null) {
+        issue(
+          ['officialPricing', 'offPeakPricing'],
+          'offPeakPricing이 지정된 경우 inputPer1M 또는 outputPer1M 중 하나 이상이 필요합니다.'
+        );
+      }
+      if (isFreeApiModelId(model.apiModelId)) {
+        if (offPeak.inputPer1M !== null && offPeak.inputPer1M > 0) {
+          issue(
+            ['officialPricing', 'offPeakPricing', 'inputPer1M'],
+            ':free 변형 모델인데 offPeakPricing.inputPer1M이 0보다 큽니다.'
+          );
+        }
+        if (offPeak.outputPer1M !== null && offPeak.outputPer1M > 0) {
+          issue(
+            ['officialPricing', 'offPeakPricing', 'outputPer1M'],
+            ':free 변형 모델인데 offPeakPricing.outputPer1M이 0보다 큽니다.'
+          );
+        }
+        if (offPeak.cachedInputPer1M !== null && offPeak.cachedInputPer1M > 0) {
+          issue(
+            ['officialPricing', 'offPeakPricing', 'cachedInputPer1M'],
+            ':free 변형 모델인데 offPeakPricing.cachedInputPer1M이 0보다 큽니다.'
+          );
+        }
+      }
+      if (
+        offPeak.inputPer1M !== null &&
+        model.officialPricing.inputPer1M !== null &&
+        offPeak.inputPer1M > model.officialPricing.inputPer1M
+      ) {
+        issue(
+          ['officialPricing', 'offPeakPricing', 'inputPer1M'],
+          'offPeakPricing.inputPer1M은 기본(peak) inputPer1M을 초과할 수 없습니다.'
+        );
+      }
+      if (
+        offPeak.outputPer1M !== null &&
+        model.officialPricing.outputPer1M !== null &&
+        offPeak.outputPer1M > model.officialPricing.outputPer1M
+      ) {
+        issue(
+          ['officialPricing', 'offPeakPricing', 'outputPer1M'],
+          'offPeakPricing.outputPer1M은 기본(peak) outputPer1M을 초과할 수 없습니다.'
+        );
+      }
     }
     // 공식 단가가 모두 null(미공개)인 모델은 검증된 단가 출처 티어를 가질 수 없다 (명시적 0 단가는 허용)
     const hasNumericPrice =
