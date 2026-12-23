@@ -491,7 +491,6 @@ describe('island prop projections — field stripping & status filtering regress
 
     const forbiddenOptimizerModelKeys = [
       'summary',
-      'pricingProvenance',
       'highlights',
       'sourceUrls',
       'lastVerifiedAt',
@@ -513,6 +512,11 @@ describe('island prop projections — field stripping & status filtering regress
         assert.equal(key in m, false, `OptimizerModel leaked "${key}"`);
       }
       assert.equal('sourceUrl' in m.benchmarks, false, 'OptimizerModel leaked benchmarks.sourceUrl');
+      assert.equal(
+        'pricingSourceUrl' in (m.pricingProvenance ?? {}),
+        false,
+        'OptimizerModel leaked pricingProvenance.pricingSourceUrl'
+      );
       for (const key of forbiddenOptimizerPricingKeys) {
         assert.equal(
           key in m.officialPricing,

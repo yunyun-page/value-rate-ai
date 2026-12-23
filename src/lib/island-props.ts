@@ -275,6 +275,11 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
         batchDiscountPercent: m.officialPricing.batchDiscountPercent,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       },
+      pricingProvenance: {
+        tier: m.pricingProvenance.tier,
+        sources: m.pricingProvenance.sources,
+        verifiedAt: m.pricingProvenance.verifiedAt,
+      },
     }));
 }
 
