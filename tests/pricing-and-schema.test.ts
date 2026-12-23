@@ -66,6 +66,8 @@ describe('1st-party whitelist', () => {
   it('allows official domains', () => {
     assert.equal(isFirstPartyUrl('https://openai.com/chatgpt/pricing'), true);
     assert.equal(isFirstPartyUrl('https://www.anthropic.com/pricing'), true);
+    assert.equal(isFirstPartyUrl('https://claude.com/pricing'), true);
+    assert.equal(isFirstPartyUrl('https://developer.meta.com/ai/models/'), true);
     assert.equal(isFirstPartyUrl('https://github.com/features/copilot/plans'), true);
     assert.equal(isFirstPartyUrl('https://epoch.ai/data/eci'), true);
   });
@@ -74,6 +76,7 @@ describe('1st-party whitelist', () => {
     assert.equal(isFirstPartyUrl('https://medium.com/some-post'), false);
     assert.equal(isFirstPartyUrl('https://velog.io/post'), false);
     assert.equal(isFirstPartyUrl('http://openai.com/chatgpt/pricing'), false);
+    assert.equal(isFirstPartyUrl('https://meta.com/pricing'), false);
     assert.equal(FirstPartyUrlSchema.safeParse('https://dev.to/x').success, false);
   });
 

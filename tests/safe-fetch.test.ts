@@ -178,6 +178,72 @@ describe('safeFetch', () => {
     }
   });
 
+  it('allows official 301 redirects to developer.meta.com and claude.com under firstPartyHostPolicy', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchFn = async (url) => {
+      seen.push(url);
+      if (url === 'https://www.llama.com/models/') {
+        return new Response('', {
+          status: 301,
+          headers: { Location: 'https://developer.meta.com/ai/models/' },
+        });
+      }
+      if (url === 'https://www.anthropic.com/pricing') {
+        return new Response('', {
+          status: 301,
+          headers: { Location: 'https://claude.com/pricing' },
+        });
+      }
+      if (url === 'https://developer.meta.com/ai/models/' || url === 'https://claude.com/pricing') {
+        return new Response(`<html>${url}</html>`, { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const metaRes = await safeFetch('https://www.llama.com/models/', {
+      fetchFn,
+      hostPolicy: firstPartyHostPolicy,
+    });
+    assert.equal(metaRes.status, 200);
+    assert.equal(await metaRes.text(), '<html>https://developer.meta.com/ai/models/</html>');
+
+    const claudeRes = await safeFetch('https://www.anthropic.com/pricing', {
+      fetchFn,
+      hostPolicy: firstPartyHostPolicy,
+    });
+    assert.equal(claudeRes.status, 200);
+    assert.equal(await claudeRes.text(), '<html>https://claude.com/pricing</html>');
+
+    assert.deepEqual(seen, [
+      'https://www.llama.com/models/',
+      'https://developer.meta.com/ai/models/',
+      'https://www.anthropic.com/pricing',
+      'https://claude.com/pricing',
+    ]);
+  });
+
+  it('still blocks redirects to non-allowlisted domains including bare meta.com', async () => {
+    for (const badLocation of ['https://meta.com/pricing', 'https://evil.example/fake-pricing']) {
+      const requestedUrls: string[] = [];
+      const fetchFn: FetchFn = async (url) => {
+        requestedUrls.push(url);
+        return new Response('', {
+          status: 301,
+          headers: { Location: badLocation },
+        });
+      };
+      await assert.rejects(
+        () =>
+          safeFetch('https://www.llama.com/models/', {
+            fetchFn,
+            hostPolicy: firstPartyHostPolicy,
+          }),
+        /host policy/
+      );
+      assert.deepEqual(requestedUrls, ['https://www.llama.com/models/']);
+    }
+  });
+
   it('rejects off-allowlist HTTPS redirects and enforces exact-origin policy for Artificial Analysis', async () => {
     const requestedUrls: string[] = [];
     const fetchFn: FetchFn = async (url) => {
