@@ -3,12 +3,20 @@
  *
  * - 미들급 ('mid'): gemini-4-hydrogen → gemini-helium → gemini-3.8-flash → gemini-3.6-flash
  *   각 모델: 5 RPM / 20 RPD / 250k TPM
- *   한도 초과(429/quota) 오류 시 즉시 다음 모델로 폴백
+ *   일일 한도(RPD) 소진 시 즉시 다음 모델로 폴백
  * - FL급 ('fl'): gemini-3.5-flash-lite
- *   15 RPM / 500 RPD / 250k TPM
+ *   10 RPM(보수적) / 500 RPD / 250k TPM / 최소 750ms stagger
+ * - 429 처리: quotaMetric/quotaId가 PerDay이면 일일 소진(exhausted)으로 표시하고 다음 모델로 폴백,
+ *   그 외 RPM/TPM 일시 제한은 RetryInfo.retryDelay 또는 짧은 백오프 후 같은 모델을 재시도
  * - 한도 이외 오류(5xx, 네트워크 등): 10초 간격 최대 3회 재시도
+ * - 전역 동시 호출 상한(DEFAULT_GEMINI_CONCURRENCY)으로 Tier1/Tier2 중첩 시 호출 집중 완화
  */
 import type { z } from 'zod';
+import {
+  DEFAULT_GEMINI_CONCURRENCY,
+  createConcurrencyLimiter,
+  type ConcurrencyLimiter,
+} from './concurrency';
 
 export type GeminiTier = 'fl' | 'mid';
 
@@ -17,6 +25,8 @@ export interface GeminiModelSpec {
   rpm: number;
   rpd: number;
   tpm: number;
+  /** 동일 모델의 연속 호출 시작 시각 사이 최소 간격(ms). 버스트 완화용 */
+  minIntervalMs?: number;
 }
 
 export const DEFAULT_MID_MODELS: readonly GeminiModelSpec[] = [
@@ -27,7 +37,8 @@ export const DEFAULT_MID_MODELS: readonly GeminiModelSpec[] = [
 ];
 
 export const DEFAULT_FL_MODELS: readonly GeminiModelSpec[] = [
-  { id: 'gemini-3.5-flash-lite', rpm: 15, rpd: 500, tpm: 250_000 },
+  // Google 무료 티어 15 RPM을 그대로 쓰지 않고 보수적 10 RPM + 750ms stagger로 버스트를 완화한다.
+  { id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000, minIntervalMs: 750 },
 ];
 
 export interface GeminiClientOptions {
@@ -36,6 +47,10 @@ export interface GeminiClientOptions {
   flModels?: readonly GeminiModelSpec[];
   maxRetries?: number;
   retryDelayMs?: number;
+  /** 429 RPM/TPM 일시 제한 시 기본 백오프(ms). RetryInfo.retryDelay가 있으면 우선 사용 */
+  rateLimitDelayMs?: number;
+  /** 전체 Gemini API 동시 호출 상한(큐잉) */
+  maxConcurrentCalls?: number;
   sleepFn?: (ms: number) => Promise<void>;
   nowFn?: () => number;
   invokeFn?: (model: string, prompt: string) => Promise<string>;
@@ -46,6 +61,19 @@ export interface GeminiAttemptError {
   attempt: number;
   kind: 'quota' | 'non-retryable' | 'transient';
   error: string;
+  quotaScope?: 'daily' | 'rate-limit';
+  quotaMetric?: string;
+  quotaId?: string;
+  retryDelayMs?: number;
+}
+
+export interface GeminiQuotaDetails {
+  scope: 'daily' | 'rate-limit';
+  quotaMetric?: string;
+  quotaId?: string;
+  quotaValue?: string;
+  retryDelayRaw?: string;
+  retryDelayMs?: number;
 }
 
 export interface GeminiUsageSummary {
@@ -70,7 +98,21 @@ interface ModelRuntimeState {
   rpdInFlight: number;
   exhausted: boolean;
   degradedUntil: number;
+  lastDispatchAt?: number;
 }
+
+interface ModelSelection {
+  spec: GeminiModelSpec;
+  state: ModelRuntimeState;
+  rollback: () => void;
+  waitMs: number;
+}
+
+const DEFAULT_RATE_LIMIT_BACKOFF_MS = 1_500;
+const MAX_RETRY_DELAY_MS = 60_000;
+const MAX_ERROR_MESSAGE_CHARS = 1_500;
+const MAX_PROMPT_TOKENS = 240_000;
+const CHARS_PER_ESTIMATED_TOKEN = 3;
 
 function parseModelOverride(
   envVal: string | undefined,
@@ -78,7 +120,13 @@ function parseModelOverride(
 ): readonly GeminiModelSpec[] {
   const raw = (envVal ?? '').trim();
   if (!raw) return fallback;
-  const base = fallback[0] ?? { id: 'gemini-3.5-flash-lite', rpm: 5, rpd: 20, tpm: 250_000 };
+  const base = fallback[0] ?? {
+    id: 'gemini-3.5-flash-lite',
+    rpm: 10,
+    rpd: 500,
+    tpm: 250_000,
+    minIntervalMs: 750,
+  };
   const ids = raw
     .split(',')
     .map((s) => s.trim())
@@ -89,6 +137,7 @@ function parseModelOverride(
     rpm: base.rpm,
     rpd: base.rpd,
     tpm: base.tpm,
+    ...(base.minIntervalMs !== undefined ? { minIntervalMs: base.minIntervalMs } : {}),
   }));
 }
 
@@ -113,7 +162,147 @@ export function isNonRetryableClientError(err: unknown): boolean {
   return /\b(400|401|403|404)\b|INVALID_ARGUMENT|NOT_FOUND|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg);
 }
 
-function formatGeminiError(err: unknown): string {
+function parseDurationMs(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.round(value));
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const simple = /^(\d+(?:\.\d+)?)\s*(ms|s)?$/i.exec(trimmed);
+    if (simple) {
+      const amount = Number(simple[1]);
+      const unit = (simple[2] ?? 's').toLowerCase();
+      return Math.max(0, Math.round(unit === 'ms' ? amount : amount * 1000));
+    }
+    const minSec = /^(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$/i.exec(trimmed);
+    if (minSec && (minSec[1] || minSec[2])) {
+      const minutes = minSec[1] ? Number(minSec[1]) : 0;
+      const seconds = minSec[2] ? Number(minSec[2]) : 0;
+      return Math.max(0, Math.round((minutes * 60 + seconds) * 1000));
+    }
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as { seconds?: unknown; nanos?: unknown };
+    if (typeof obj.seconds === 'number' || typeof obj.nanos === 'number') {
+      const seconds = typeof obj.seconds === 'number' ? obj.seconds : 0;
+      const nanos = typeof obj.nanos === 'number' ? obj.nanos : 0;
+      return Math.max(0, Math.round(seconds * 1000 + nanos / 1_000_000));
+    }
+  }
+  return undefined;
+}
+
+interface ExtractedQuotaFields {
+  quotaMetric?: string;
+  quotaId?: string;
+  quotaValue?: string;
+  retryDelayRaw?: string;
+  retryDelayMs?: number;
+}
+
+function extractQuotaFields(value: unknown): ExtractedQuotaFields {
+  const found: ExtractedQuotaFields = {};
+  const seen = new Set<unknown>();
+
+  const visit = (node: unknown, depth: number): void => {
+    if (node === null || node === undefined || depth > 12) return;
+    if (typeof node === 'string') {
+      const trimmed = node.trim();
+      if (
+        (trimmed.startsWith('{') || trimmed.startsWith('[')) &&
+        trimmed.length <= 100_000
+      ) {
+        try {
+          visit(JSON.parse(trimmed), depth + 1);
+        } catch {
+          // not standalone JSON; ignore
+        }
+      }
+      return;
+    }
+    if (typeof node !== 'object') return;
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    for (const [key, val] of Object.entries(obj)) {
+      if (key === 'quotaMetric' && typeof val === 'string' && !found.quotaMetric) {
+        found.quotaMetric = val;
+      } else if (key === 'quotaId' && typeof val === 'string' && !found.quotaId) {
+        found.quotaId = val;
+      } else if (
+        key === 'quotaValue' &&
+        (typeof val === 'string' || typeof val === 'number') &&
+        !found.quotaValue
+      ) {
+        found.quotaValue = String(val);
+      } else if (key === 'retryDelay' && found.retryDelayMs === undefined) {
+        const ms = parseDurationMs(val);
+        if (ms !== undefined) {
+          found.retryDelayMs = ms;
+          found.retryDelayRaw =
+            typeof val === 'string' ? val : JSON.stringify(val);
+        }
+      }
+      visit(val, depth + 1);
+    }
+  };
+
+  visit(value, 0);
+  return found;
+}
+
+function extractQuotaFieldsFromText(text: string): ExtractedQuotaFields {
+  const stringField = (key: string): string | undefined => {
+    const re = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`);
+    const match = re.exec(text);
+    return match ? match[1].replace(/\\"/g, '"') : undefined;
+  };
+  const quotaMetric = stringField('quotaMetric');
+  const quotaId = stringField('quotaId');
+  const quotaValue = stringField('quotaValue');
+  const retryDelayRaw = stringField('retryDelay');
+  if (!quotaMetric && !quotaId && !quotaValue && !retryDelayRaw) return {};
+  const retryDelayMs = retryDelayRaw !== undefined ? parseDurationMs(retryDelayRaw) : undefined;
+  return { quotaMetric, quotaId, quotaValue, retryDelayRaw, retryDelayMs };
+}
+
+export function parseGeminiQuotaDetails(err: unknown): GeminiQuotaDetails {
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const fromMessage = extractQuotaFields(rawMessage);
+  const fromErrorObject =
+    typeof err === 'object' && err !== null ? extractQuotaFields(err) : {};
+  const fromRegex = extractQuotaFieldsFromText(rawMessage);
+
+  const quotaMetric =
+    fromMessage.quotaMetric ?? fromErrorObject.quotaMetric ?? fromRegex.quotaMetric;
+  const quotaId = fromMessage.quotaId ?? fromErrorObject.quotaId ?? fromRegex.quotaId;
+  const quotaValue = fromMessage.quotaValue ?? fromErrorObject.quotaValue ?? fromRegex.quotaValue;
+  const retryDelayRaw =
+    fromMessage.retryDelayRaw ?? fromErrorObject.retryDelayRaw ?? fromRegex.retryDelayRaw;
+  const retryDelayMs =
+    fromMessage.retryDelayMs ?? fromErrorObject.retryDelayMs ?? fromRegex.retryDelayMs;
+
+  const haystack = `${quotaMetric ?? ''} ${quotaId ?? ''} ${rawMessage}`.toLowerCase();
+  const scope: GeminiQuotaDetails['scope'] = /per[-_\s]?day|daily|perday/.test(haystack)
+    ? 'daily'
+    : 'rate-limit';
+
+  return {
+    scope,
+    ...(quotaMetric !== undefined ? { quotaMetric } : {}),
+    ...(quotaId !== undefined ? { quotaId } : {}),
+    ...(quotaValue !== undefined ? { quotaValue } : {}),
+    ...(retryDelayRaw !== undefined ? { retryDelayRaw } : {}),
+    ...(retryDelayMs !== undefined ? { retryDelayMs } : {}),
+  };
+}
+
+function formatGeminiError(err: unknown, quota?: GeminiQuotaDetails): string {
   const parts: string[] = [];
   if (typeof err === 'object' && err !== null) {
     const status = (err as { status?: unknown }).status;
@@ -121,15 +310,28 @@ function formatGeminiError(err: unknown): string {
     if (status !== undefined) parts.push(`status=${String(status)}`);
     if (code !== undefined) parts.push(`code=${String(code)}`);
   }
-  const base = err instanceof Error ? err.message : String(err);
-  if (parts.length > 0 && !base.includes(parts[0])) {
-    return `${parts.join(' ')} ${base}`.slice(0, 300);
+  if (quota) {
+    parts.push(`quotaScope=${quota.scope}`);
+    if (quota.quotaMetric) parts.push(`quotaMetric=${quota.quotaMetric}`);
+    if (quota.quotaId) parts.push(`quotaId=${quota.quotaId}`);
+    if (quota.quotaValue) parts.push(`quotaValue=${quota.quotaValue}`);
+    if (quota.retryDelayRaw !== undefined) {
+      parts.push(`retryDelay=${quota.retryDelayRaw}`);
+    } else if (quota.retryDelayMs !== undefined) {
+      parts.push(`retryDelayMs=${quota.retryDelayMs}`);
+    }
   }
-  return base.slice(0, 300);
+  const base = err instanceof Error ? err.message : String(err);
+  const prefix = parts.filter((part) => !base.includes(part)).join(' ');
+  const combined = prefix ? `${prefix} ${base}` : base;
+  return combined.length > MAX_ERROR_MESSAGE_CHARS
+    ? `${combined.slice(0, MAX_ERROR_MESSAGE_CHARS)}…`
+    : combined;
 }
 
 export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 3.5);
+  // 보수적 추정: 영문/JSON 혼합 기준 약 3 chars/token (기존 3.5에서 상향)
+  return Math.ceil(text.length / CHARS_PER_ESTIMATED_TOKEN);
 }
 
 function stripJsonFence(raw: string): string {
@@ -147,8 +349,10 @@ export class GeminiClient {
   private readonly flModels: readonly GeminiModelSpec[];
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly rateLimitDelayMs: number;
   private readonly sleepFn: (ms: number) => Promise<void>;
   private readonly nowFn: () => number;
+  private readonly callLimiter: ConcurrencyLimiter;
   private readonly customInvokeFn?: (model: string, prompt: string) => Promise<string>;
   private sdkClient: {
     models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
@@ -173,8 +377,12 @@ export class GeminiClient {
       options.flModels ?? parseModelOverride(process.env.GEMINI_MODELS_FL, DEFAULT_FL_MODELS);
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 10_000;
+    this.rateLimitDelayMs = options.rateLimitDelayMs ?? DEFAULT_RATE_LIMIT_BACKOFF_MS;
     this.sleepFn = options.sleepFn ?? defaultSleep;
     this.nowFn = options.nowFn ?? (() => Date.now());
+    this.callLimiter = createConcurrencyLimiter(
+      options.maxConcurrentCalls ?? DEFAULT_GEMINI_CONCURRENCY
+    );
     this.customInvokeFn = options.invokeFn;
   }
 
@@ -220,8 +428,7 @@ export class GeminiClient {
   ): number {
     const windowTokens = this.pruneWindow(state, now);
     const rpmOk = state.windowEntries.length < spec.rpm;
-    const tpmOk =
-      state.windowEntries.length === 0 || windowTokens + estTokens <= spec.tpm;
+    const tpmOk = state.windowEntries.length === 0 || windowTokens + estTokens <= spec.tpm;
     if (rpmOk && tpmOk) return 0;
     const oldest = state.windowEntries[0];
     if (!oldest) return 0;
@@ -235,6 +442,7 @@ export class GeminiClient {
   ): () => void {
     const entry = { ts, tokens };
     state.windowEntries.push(entry);
+    state.windowEntries.sort((a, b) => a.ts - b.ts);
     return () => {
       const idx = state.windowEntries.indexOf(entry);
       if (idx !== -1) {
@@ -247,37 +455,92 @@ export class GeminiClient {
     spec: GeminiModelSpec,
     state: ModelRuntimeState,
     estTokens: number,
-    now: number
-  ): { reserved: true; rollback: () => void } | { reserved: false; waitMs: number } {
-    const waitMs = this.getWindowWaitMs(spec, state, estTokens, now);
-    if (waitMs > 0) {
-      return { reserved: false, waitMs };
+    now: number,
+    enforceStagger: boolean
+  ):
+    | { reserved: true; rollback: () => void; staggerWaitMs: number }
+    | { reserved: false; waitMs: number } {
+    const windowWaitMs = this.getWindowWaitMs(spec, state, estTokens, now);
+    if (windowWaitMs > 0) {
+      return { reserved: false, waitMs: windowWaitMs };
     }
-    return {
-      reserved: true,
-      rollback: this.pushWindowEntry(state, now, estTokens),
-    };
+
+    let scheduledAt = now;
+    const minIntervalMs = spec.minIntervalMs ?? 0;
+    if (
+      enforceStagger &&
+      minIntervalMs > 0 &&
+      state.lastDispatchAt !== undefined &&
+      state.lastDispatchAt + minIntervalMs > now
+    ) {
+      scheduledAt = state.lastDispatchAt + minIntervalMs;
+    }
+    const staggerWaitMs = Math.max(0, scheduledAt - now);
+    const rollback = this.pushWindowEntry(state, scheduledAt, estTokens);
+    state.lastDispatchAt =
+      enforceStagger && minIntervalMs > 0
+        ? scheduledAt
+        : Math.max(state.lastDispatchAt ?? now, now);
+    return { reserved: true, rollback, staggerWaitMs };
+  }
+
+  private pushForcedWindowEntry(
+    spec: GeminiModelSpec,
+    state: ModelRuntimeState,
+    estTokens: number,
+    now: number,
+    enforceStagger: boolean
+  ): () => void {
+    const minIntervalMs = spec.minIntervalMs ?? 0;
+    let scheduledAt = now;
+    if (
+      enforceStagger &&
+      minIntervalMs > 0 &&
+      state.lastDispatchAt !== undefined &&
+      state.lastDispatchAt + minIntervalMs > now
+    ) {
+      scheduledAt = state.lastDispatchAt + minIntervalMs;
+    }
+    const rollback = this.pushWindowEntry(state, scheduledAt, estTokens);
+    state.lastDispatchAt =
+      enforceStagger && minIntervalMs > 0
+        ? scheduledAt
+        : Math.max(state.lastDispatchAt ?? now, now);
+    return rollback;
   }
 
   private async reserveWindowSlotForModel(
     spec: GeminiModelSpec,
     state: ModelRuntimeState,
-    estTokens: number
+    estTokens: number,
+    enforceStagger: boolean
   ): Promise<() => void> {
     for (let guard = 0; guard < 5; guard++) {
       const now = this.nowFn();
-      const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+      const reservation = this.tryReserveWindowSlot(
+        spec,
+        state,
+        estTokens,
+        now,
+        enforceStagger
+      );
       if (reservation.reserved) {
         return reservation.rollback;
       }
       await this.sleepFn(reservation.waitMs);
     }
     const now = this.nowFn();
-    const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+    const reservation = this.tryReserveWindowSlot(
+      spec,
+      state,
+      estTokens,
+      now,
+      enforceStagger
+    );
     if (reservation.reserved) {
       return reservation.rollback;
     }
-    return this.pushWindowEntry(state, now, estTokens);
+    return this.pushForcedWindowEntry(spec, state, estTokens, now, enforceStagger);
   }
 
   private trySelectAndReserveReadyModel(
@@ -286,7 +549,7 @@ export class GeminiClient {
     hasHealthyModel: boolean,
     estTokens: number
   ): {
-    selection: { spec: GeminiModelSpec; state: ModelRuntimeState; rollback: () => void } | null;
+    selection: ModelSelection | null;
     lastError?: string;
     hasEligible: boolean;
     sawEligible: boolean;
@@ -317,10 +580,15 @@ export class GeminiClient {
       hasEligible = true;
       sawEligible = true;
 
-      const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now);
+      const reservation = this.tryReserveWindowSlot(spec, state, estTokens, now, true);
       if (reservation.reserved) {
         return {
-          selection: { spec, state, rollback: reservation.rollback },
+          selection: {
+            spec,
+            state,
+            rollback: reservation.rollback,
+            waitMs: reservation.staggerWaitMs,
+          },
           hasEligible,
           sawEligible,
           earliestWaitMs,
@@ -338,7 +606,7 @@ export class GeminiClient {
     hasHealthyModel: boolean,
     estTokens: number
   ): Promise<{
-    selection: { spec: GeminiModelSpec; state: ModelRuntimeState; rollback: () => void } | null;
+    selection: ModelSelection | null;
     lastError?: string;
     sawEligible: boolean;
   }> {
@@ -383,12 +651,10 @@ export class GeminiClient {
         continue;
       }
       if (hasHealthyModel && state.degradedUntil > now) continue;
+      const waitMs = 0;
+      const rollback = this.pushForcedWindowEntry(spec, state, estTokens, now, true);
       return {
-        selection: {
-          spec,
-          state,
-          rollback: this.pushWindowEntry(state, now, estTokens),
-        },
+        selection: { spec, state, rollback, waitMs },
         lastError,
         sawEligible: true,
       };
@@ -397,34 +663,36 @@ export class GeminiClient {
   }
 
   private async invoke(model: string, prompt: string): Promise<string> {
-    if (this.customInvokeFn) {
-      return this.customInvokeFn(model, prompt);
-    }
-    if (!this.apiKey) {
-      throw new Error('GEMINI_API_KEY is not configured');
-    }
-    if (!this.sdkClient) {
-      const mod = await import('@google/genai');
-      const Ctor = (
-        mod as {
-          GoogleGenAI: new (opts: { apiKey: string }) => {
-            models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
-          };
-        }
-      ).GoogleGenAI;
-      this.sdkClient = new Ctor({ apiKey: this.apiKey });
-    }
-    const result = await this.sdkClient.models.generateContent({
-      model,
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
+    return this.callLimiter.run(async () => {
+      if (this.customInvokeFn) {
+        return this.customInvokeFn(model, prompt);
+      }
+      if (!this.apiKey) {
+        throw new Error('GEMINI_API_KEY is not configured');
+      }
+      if (!this.sdkClient) {
+        const mod = await import('@google/genai');
+        const Ctor = (
+          mod as {
+            GoogleGenAI: new (opts: { apiKey: string }) => {
+              models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
+            };
+          }
+        ).GoogleGenAI;
+        this.sdkClient = new Ctor({ apiKey: this.apiKey });
+      }
+      const result = await this.sdkClient.models.generateContent({
+        model,
+        contents: prompt,
+        config: { responseMimeType: 'application/json' },
+      });
+      return result.text ?? '';
     });
-    return result.text ?? '';
   }
 
   async generateText(tier: GeminiTier, prompt: string): Promise<GeminiTextResult> {
     const models = tier === 'mid' ? this.midModels : this.flModels;
-    const maxChars = Math.floor(240_000 * 3.5);
+    const maxChars = MAX_PROMPT_TOKENS * CHARS_PER_ESTIMATED_TOKEN;
     const safePrompt = prompt.length > maxChars ? prompt.slice(0, maxChars) : prompt;
     const estTokens = estimateTokens(safePrompt);
 
@@ -459,12 +727,17 @@ export class GeminiClient {
         break;
       }
 
-      const { spec, state } = picked.selection;
+      const { spec, state, waitMs } = picked.selection;
       let rollback = picked.selection.rollback;
       triedModelIds.add(spec.id);
 
+      if (waitMs > 0) {
+        await this.sleepFn(waitMs);
+      }
+
       let hitQuotaOnModel = false;
       let transientExhaustedOnModel = false;
+      let rateLimitExhaustedOnModel = false;
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         let reservation: { ok: true } | { ok: false; error: string };
         if (attempt === 0) {
@@ -491,7 +764,7 @@ export class GeminiClient {
             if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
               return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
             }
-            rollback = await this.reserveWindowSlotForModel(spec, state, estTokens);
+            rollback = await this.reserveWindowSlotForModel(spec, state, estTokens, false);
             if (state.exhausted || state.rpdUsed >= spec.rpd) {
               rollback();
               state.exhausted = true;
@@ -526,23 +799,69 @@ export class GeminiClient {
           return { ok: true, text, model: spec.id };
         } catch (err) {
           state.rpdInFlight = Math.max(0, state.rpdInFlight - 1);
-          const msg = formatGeminiError(err);
-          const kind: GeminiAttemptError['kind'] = isQuotaOrRateLimitError(err)
+          const isQuota = isQuotaOrRateLimitError(err);
+          const quotaDetails = isQuota ? parseGeminiQuotaDetails(err) : undefined;
+          const msg = formatGeminiError(err, quotaDetails);
+          const kind: GeminiAttemptError['kind'] = isQuota
             ? 'quota'
             : isNonRetryableClientError(err)
               ? 'non-retryable'
               : 'transient';
           if (this.errors.length < 30) {
-            this.errors.push({ model: spec.id, attempt: attempt + 1, kind, error: msg });
+            this.errors.push({
+              model: spec.id,
+              attempt: attempt + 1,
+              kind,
+              error: msg,
+              ...(quotaDetails
+                ? {
+                    quotaScope: quotaDetails.scope,
+                    ...(quotaDetails.quotaMetric
+                      ? { quotaMetric: quotaDetails.quotaMetric }
+                      : {}),
+                    ...(quotaDetails.quotaId ? { quotaId: quotaDetails.quotaId } : {}),
+                    ...(quotaDetails.retryDelayMs !== undefined
+                      ? { retryDelayMs: quotaDetails.retryDelayMs }
+                      : {}),
+                  }
+                : {}),
+            });
           }
           if (!this.customInvokeFn) {
-            console.warn(`[GeminiClient] ${spec.id} attempt ${attempt + 1} (${kind}): ${msg}`);
+            const structured = quotaDetails
+              ? ` quotaScope=${quotaDetails.scope}` +
+                (quotaDetails.quotaMetric ? ` quotaMetric=${quotaDetails.quotaMetric}` : '') +
+                (quotaDetails.quotaId ? ` quotaId=${quotaDetails.quotaId}` : '') +
+                (quotaDetails.retryDelayRaw !== undefined
+                  ? ` retryDelay=${quotaDetails.retryDelayRaw}`
+                  : quotaDetails.retryDelayMs !== undefined
+                    ? ` retryDelayMs=${quotaDetails.retryDelayMs}`
+                    : '')
+              : '';
+            console.warn(
+              `[GeminiClient] ${spec.id} attempt ${attempt + 1} (${kind}${structured}): ${msg}`
+            );
           }
           lastError = `${spec.id}: ${msg}`;
+
           if (kind === 'quota') {
-            state.rpdUsed++;
-            state.exhausted = true;
-            hitQuotaOnModel = true;
+            const details = quotaDetails ?? { scope: 'rate-limit' as const };
+            if (details.scope === 'daily') {
+              state.rpdUsed++;
+              state.exhausted = true;
+              hitQuotaOnModel = true;
+              break;
+            }
+            // RPM/TPM 일시 제한: 일일 소진으로 오인하지 않고 retryDelay/짧은 백오프 후 같은 모델 재시도
+            if (attempt < this.maxRetries) {
+              const delayMs =
+                details.retryDelayMs !== undefined
+                  ? Math.min(Math.max(0, details.retryDelayMs), MAX_RETRY_DELAY_MS)
+                  : Math.min(this.rateLimitDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS);
+              await this.sleepFn(delayMs);
+              continue;
+            }
+            rateLimitExhaustedOnModel = true;
             break;
           }
           if (kind === 'non-retryable') {
@@ -558,6 +877,9 @@ export class GeminiClient {
 
       if (transientExhaustedOnModel) {
         state.degradedUntil = this.nowFn() + 5 * 60_000;
+      }
+      if (rateLimitExhaustedOnModel) {
+        state.degradedUntil = this.nowFn() + 60_000;
       }
       if (hitQuotaOnModel) {
         continue;

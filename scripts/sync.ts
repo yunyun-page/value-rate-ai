@@ -108,6 +108,81 @@ export interface SourceFingerprint {
 
 export type SourceFingerprintMap = Record<string, SourceFingerprint>;
 
+export interface UnverifiedQuoteRetryRecord {
+  contentHash: string;
+  attempts: number;
+  lastAttemptAt: string;
+}
+
+export type UnverifiedQuoteRetryState = Record<string, UnverifiedQuoteRetryRecord>;
+
+interface UnverifiedQuoteRetryTracker {
+  state: UnverifiedQuoteRetryState;
+  changed: boolean;
+}
+
+function loadUnverifiedQuoteRetryState(rootDir: string): UnverifiedQuoteRetryState {
+  const path = resolve(rootDir, 'data/unverified-quote-retries.json');
+  if (!existsSync(path)) return {};
+  try {
+    const raw = JSON.parse(readFileSync(path, 'utf-8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: UnverifiedQuoteRetryState = {};
+    for (const [url, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object') continue;
+      const rec = value as Partial<UnverifiedQuoteRetryRecord>;
+      if (
+        typeof rec.contentHash !== 'string' ||
+        typeof rec.attempts !== 'number' ||
+        !Number.isFinite(rec.attempts)
+      ) {
+        continue;
+      }
+      out[url] = {
+        contentHash: rec.contentHash,
+        attempts: Math.max(0, Math.floor(rec.attempts)),
+        lastAttemptAt: typeof rec.lastAttemptAt === 'string' ? rec.lastAttemptAt : '',
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function getUnverifiedQuoteRetryStatus(
+  tracker: UnverifiedQuoteRetryTracker,
+  url: string,
+  contentHash: string,
+  cap: number
+): { attempts: number; capped: boolean } {
+  const rec = tracker.state[url];
+  if (!rec || rec.contentHash !== contentHash) {
+    return { attempts: 0, capped: false };
+  }
+  return { attempts: rec.attempts, capped: cap > 0 && rec.attempts >= cap };
+}
+
+function recordUnverifiedQuoteAttempt(
+  tracker: UnverifiedQuoteRetryTracker,
+  url: string,
+  contentHash: string,
+  nowIso: string
+): number {
+  const prev = tracker.state[url];
+  const attempts = prev && prev.contentHash === contentHash ? prev.attempts + 1 : 1;
+  tracker.state[url] = { contentHash, attempts, lastAttemptAt: nowIso };
+  tracker.changed = true;
+  return attempts;
+}
+
+function clearUnverifiedQuoteRetry(tracker: UnverifiedQuoteRetryTracker, url: string): void {
+  if (Object.prototype.hasOwnProperty.call(tracker.state, url)) {
+    delete tracker.state[url];
+    tracker.changed = true;
+  }
+}
+
 export interface PriceConflict {
   modelId: string;
   name: string;
@@ -142,6 +217,7 @@ export interface SyncReport {
 }
 
 export const DEFAULT_TIER1_UNCHANGED_RETRY_CAP = 5;
+export const DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP = 3;
 
 export interface RunSyncOptions {
   dryRun?: boolean;
@@ -157,6 +233,7 @@ export interface RunSyncOptions {
   timeoutMs?: number;
   concurrency?: number;
   maxTier1UnchangedRetries?: number;
+  maxUnverifiedQuoteRetries?: number;
 }
 
 /**
@@ -2315,7 +2392,9 @@ async function runTier1Models(
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null,
   concurrency = DEFAULT_HTTP_CONCURRENCY,
-  maxUnchangedRetries = DEFAULT_TIER1_UNCHANGED_RETRY_CAP
+  maxUnchangedRetries = DEFAULT_TIER1_UNCHANGED_RETRY_CAP,
+  retryTracker: UnverifiedQuoteRetryTracker = { state: {}, changed: false },
+  maxUnverifiedQuoteRetries = DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP
 ): Promise<boolean> {
   const modelUrls = collectTier1ModelUrls(models);
   let fingerprintChanged = false;
@@ -2329,7 +2408,10 @@ async function runTier1Models(
     urlModels: Model[];
     bypassedUnchanged?: boolean;
     cappedUnchanged?: boolean;
+    unverifiedRetrySkipped?: boolean;
+    unverifiedRetryAttempts?: number;
     flFallbackError?: string;
+    flExhaustedSkippedMid?: boolean;
     parsed?: GeminiJsonResult<z.infer<typeof ModelDocExtractionBatchSchema>>;
   };
 
@@ -2373,6 +2455,22 @@ async function runTier1Models(
         return { url, fetchRes, urlModels };
       }
 
+      const retryStatus = getUnverifiedQuoteRetryStatus(
+        retryTracker,
+        url,
+        fetchRes.pendingFingerprint.contentHash,
+        maxUnverifiedQuoteRetries
+      );
+      if (retryStatus.capped) {
+        return {
+          url,
+          fetchRes,
+          urlModels,
+          unverifiedRetrySkipped: true,
+          unverifiedRetryAttempts: retryStatus.attempts,
+        };
+      }
+
       const prompt = buildModelExtractionPrompt({
         url,
         models: urlModels,
@@ -2382,19 +2480,50 @@ async function runTier1Models(
       });
 
       let flFallbackError: string | undefined;
+      let flExhaustedSkippedMid = false;
       let parsed = await geminiClient.generateJson('fl', prompt, ModelDocExtractionBatchSchema);
       if (!parsed.ok) {
         flFallbackError = parsed.error;
-        parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionBatchSchema);
+        if (parsed.exhausted) {
+          // FL 일일 한도 소진 시 모든 페이지가 mid로 폴백되어 mid RPD까지 연쇄 소진되는 것을 방지
+          flExhaustedSkippedMid = true;
+        } else {
+          parsed = await geminiClient.generateJson('mid', prompt, ModelDocExtractionBatchSchema);
+        }
       }
-      return { url, fetchRes, urlModels, bypassedUnchanged, flFallbackError, parsed };
+      return {
+        url,
+        fetchRes,
+        urlModels,
+        bypassedUnchanged,
+        flFallbackError,
+        flExhaustedSkippedMid,
+        parsed,
+      };
     }
   );
 
   for (const item of taskResults) {
-    const { url, fetchRes: res, urlModels, bypassedUnchanged, cappedUnchanged, flFallbackError, parsed } = item;
+    const {
+      url,
+      fetchRes: res,
+      urlModels,
+      bypassedUnchanged,
+      cappedUnchanged,
+      unverifiedRetrySkipped,
+      unverifiedRetryAttempts,
+      flFallbackError,
+      flExhaustedSkippedMid,
+      parsed,
+    } = item;
     if (!res.ok) {
       failures.push(res.failure);
+      continue;
+    }
+    if (unverifiedRetrySkipped) {
+      notes.push(
+        `Tier1 근거 인용 미검증 재시도 상한 도달 — 추출 생략: ${url} (${unverifiedRetryAttempts}/${maxUnverifiedQuoteRetries})`
+      );
       continue;
     }
     if (bypassedUnchanged) {
@@ -2435,7 +2564,9 @@ async function runTier1Models(
       notes.push(`Tier1 문서 수집 OK (LLM 미설정 — 추출 및 해시 저장 생략): ${url}`);
       continue;
     }
-    if (flFallbackError) {
+    if (flExhaustedSkippedMid) {
+      notes.push(`Tier1 FL 일일 한도 소진 — 미들급 폴백 생략: ${url} (${flFallbackError})`);
+    } else if (flFallbackError) {
       notes.push(`Tier1 FL 추출 실패 — 미들급 폴백 재시도: ${url} (${flFallbackError})`);
     }
     if (!parsed || !parsed.ok) {
@@ -2563,8 +2694,23 @@ async function runTier1Models(
         fingerprints[url] = res.pendingFingerprint;
         fingerprintChanged = true;
       }
+      clearUnverifiedQuoteRetry(retryTracker, url);
     } else if (res.changed) {
-      notes.push(`Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})`);
+      const attempts = res.pendingFingerprint
+        ? recordUnverifiedQuoteAttempt(
+            retryTracker,
+            url,
+            res.pendingFingerprint.contentHash,
+            nowIso
+          )
+        : 0;
+      const retrySuffix =
+        attempts > 0 && maxUnverifiedQuoteRetries > 0
+          ? ` (재시도 ${attempts}/${maxUnverifiedQuoteRetries})`
+          : '';
+      notes.push(
+        `Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})${retrySuffix}`
+      );
     }
   }
   if (unchangedRetriesCapped > 0) {
@@ -2590,7 +2736,9 @@ async function runTier2Plans(
   verifiedPlanIds: string[],
   fingerprints: SourceFingerprintMap,
   geminiClient: GeminiClient | null,
-  concurrency = DEFAULT_HTTP_CONCURRENCY
+  concurrency = DEFAULT_HTTP_CONCURRENCY,
+  retryTracker: UnverifiedQuoteRetryTracker = { state: {}, changed: false },
+  maxUnverifiedQuoteRetries = DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP
 ): Promise<{
   extractions: Map<string, PlanExtractionWithId>;
   fingerprintChanged: boolean;
@@ -2643,8 +2791,32 @@ async function runTier2Plans(
     return { extractions, fingerprintChanged, updatedFingerprints };
   }
 
+  const extractionPages: Array<{
+    url: string;
+    text: string;
+    pendingFingerprint: SourceFingerprint;
+  }> = [];
+  for (const page of changedPages) {
+    const retryStatus = getUnverifiedQuoteRetryStatus(
+      retryTracker,
+      page.url,
+      page.pendingFingerprint.contentHash,
+      maxUnverifiedQuoteRetries
+    );
+    if (retryStatus.capped) {
+      notes.push(
+        `Tier2 근거 인용 미검증 재시도 상한 도달 — 추출 생략: ${page.url} (${retryStatus.attempts}/${maxUnverifiedQuoteRetries})`
+      );
+      continue;
+    }
+    extractionPages.push(page);
+  }
+  if (extractionPages.length === 0) {
+    return { extractions, fingerprintChanged, updatedFingerprints };
+  }
+
   const plansByUrl = new Map<string, Plan[]>();
-  for (const p of changedPages) {
+  for (const p of extractionPages) {
     plansByUrl.set(
       p.url,
       plans.filter((pl) => pl.sourceUrls.includes(p.url))
@@ -2710,6 +2882,7 @@ async function runTier2Plans(
   type Tier2PageOutcome = {
     page: { url: string; text: string; pendingFingerprint: SourceFingerprint };
     flError?: string;
+    flExhaustedSkippedMid?: boolean;
     flEval?: PageEvaluation;
     midError?: string;
     midEval?: PageEvaluation;
@@ -2718,7 +2891,7 @@ async function runTier2Plans(
   const pageOutcomes = await mapWithConcurrency<
     { url: string; text: string; pendingFingerprint: SourceFingerprint },
     Tier2PageOutcome
-  >(changedPages, concurrency, async (page) => {
+  >(extractionPages, concurrency, async (page) => {
     const targetPlans = plansByUrl.get(page.url) ?? [];
     const prompt = buildPlanExtractionPrompt({
       url: page.url,
@@ -2730,27 +2903,33 @@ async function runTier2Plans(
     const verifyQuote = createEvidenceQuoteVerifier(page.text);
     const flRes = await geminiClient.generateJson('fl', prompt, PlanDocExtractionBatchSchema);
     let flError: string | undefined;
+    let flExhaustedSkippedMid = false;
     let flEval: PageEvaluation | undefined;
     let needsMidRetry = false;
 
     if (!flRes.ok) {
       flError = flRes.error;
-      needsMidRetry = true;
+      if (flRes.exhausted) {
+        // FL 일일 한도 소진 시 mid 폴백을 생략해 mid RPD 연쇄 소진을 방지
+        flExhaustedSkippedMid = true;
+      } else {
+        needsMidRetry = true;
+      }
     } else {
       flEval = evaluatePageResults(flRes.data.results, page.url, targetPlans, verifyQuote);
       needsMidRetry = !flEval.valid;
     }
 
     if (!needsMidRetry) {
-      return { page, flEval };
+      return { page, flError, flExhaustedSkippedMid, flEval };
     }
 
     const midRes = await geminiClient.generateJson('mid', prompt, PlanDocExtractionBatchSchema);
     if (!midRes.ok) {
-      return { page, flError, flEval, midError: midRes.error };
+      return { page, flError, flExhaustedSkippedMid, flEval, midError: midRes.error };
     }
     const midEval = evaluatePageResults(midRes.data.results, page.url, targetPlans, verifyQuote);
-    return { page, flError, flEval, midEval };
+    return { page, flError, flExhaustedSkippedMid, flEval, midEval };
   });
 
   const applyPageEvaluation = (
@@ -2765,14 +2944,40 @@ async function runTier2Plans(
         fingerprints[page.url] = page.pendingFingerprint;
         updatedFingerprints[page.url] = page.pendingFingerprint;
         fingerprintChanged = true;
+        clearUnverifiedQuoteRetry(retryTracker, page.url);
       }
       return true;
     }
     return false;
   };
 
+  const recordUnverifiedPageAttempt = (
+    page: { url: string; pendingFingerprint: SourceFingerprint }
+  ): void => {
+    const attempts = recordUnverifiedQuoteAttempt(
+      retryTracker,
+      page.url,
+      page.pendingFingerprint.contentHash,
+      nowIso
+    );
+    const retrySuffix =
+      maxUnverifiedQuoteRetries > 0
+        ? ` (재시도 ${attempts}/${maxUnverifiedQuoteRetries})`
+        : '';
+    notes.push(`Tier2 검증된 근거 인용 없음 — 해시 저장 보류: ${page.url}${retrySuffix}`);
+  };
+
   for (const outcome of pageOutcomes) {
-    const { page, flError, flEval, midError, midEval } = outcome;
+    const { page, flError, flExhaustedSkippedMid, flEval, midError, midEval } = outcome;
+    if (flExhaustedSkippedMid) {
+      notes.push(`Tier2 FL 일일 한도 소진 — 미들급 폴백 생략: ${page.url} (${flError})`);
+      failures.push({
+        source: 'tier2-llm',
+        url: page.url,
+        error: flError ?? 'FL quota exhausted',
+      });
+      continue;
+    }
     if (flError !== undefined) {
       notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flError})`);
     } else if (flEval) {
@@ -2789,7 +2994,12 @@ async function runTier2Plans(
     } else if (midEval) {
       if (!applyPageEvaluation(page, midEval)) {
         notes.push(`Tier2 근거 인용 미검증으로 폐기: ${page.url}`);
+        recordUnverifiedPageAttempt(page);
+      } else if (midEval.verifiedCount === 0) {
+        recordUnverifiedPageAttempt(page);
       }
+    } else if (flEval && flEval.verifiedCount === 0) {
+      recordUnverifiedPageAttempt(page);
     }
   }
   return { extractions, fingerprintChanged, updatedFingerprints };
@@ -3401,6 +3611,12 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const fingerprints: SourceFingerprintMap = options.fingerprints
     ? JSON.parse(JSON.stringify(options.fingerprints))
     : loadFingerprints(rootDir);
+  const unverifiedRetryTracker: UnverifiedQuoteRetryTracker = {
+    state: loadUnverifiedQuoteRetryState(rootDir),
+    changed: false,
+  };
+  const maxUnverifiedQuoteRetries =
+    options.maxUnverifiedQuoteRetries ?? DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP;
   let fingerprintChanged = false;
   let priceConflicts: PriceConflict[] = [];
   let informationalPriceConflicts: PriceConflict[] = [];
@@ -3440,7 +3656,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       verifiedPlanIds,
       t2FingerprintsSnapshot,
       geminiClient,
-      concurrency
+      concurrency,
+      unverifiedRetryTracker,
+      maxUnverifiedQuoteRetries
     );
 
     const modelStagesPromise = (async () => {
@@ -3497,7 +3715,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         fingerprints,
         geminiClient,
         concurrency,
-        options.maxTier1UnchangedRetries ?? DEFAULT_TIER1_UNCHANGED_RETRY_CAP
+        options.maxTier1UnchangedRetries ?? DEFAULT_TIER1_UNCHANGED_RETRY_CAP,
+        unverifiedRetryTracker,
+        maxUnverifiedQuoteRetries
       );
       await tier1DocPrefetchPromise;
 
@@ -3840,6 +4060,13 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       writeFileSync(
         resolve(rootDir, 'data/source-fingerprints.json'),
         `${JSON.stringify(fingerprints, null, 2)}\n`,
+        'utf-8'
+      );
+    }
+    if (unverifiedRetryTracker.changed) {
+      writeFileSync(
+        resolve(rootDir, 'data/unverified-quote-retries.json'),
+        `${JSON.stringify(unverifiedRetryTracker.state, null, 2)}\n`,
         'utf-8'
       );
     }

@@ -3,6 +3,8 @@
  */
 
 export const DEFAULT_HTTP_CONCURRENCY = 6;
+/** Tier1/Tier2 중첩 시 Gemini API 호출 집중을 완화하는 전역 동시 호출 상한 */
+export const DEFAULT_GEMINI_CONCURRENCY = 3;
 
 /**
  * Maps over `items` with at most `limit` concurrent invocations of `fn`,
@@ -51,33 +53,46 @@ export function createConcurrencyLimiter(limit: number): ConcurrencyLimiter {
   let active = 0;
   const queue: Array<() => void> = [];
 
-  const acquire = (): Promise<void> => {
-    if (active < cap) {
-      active++;
-      return Promise.resolve();
-    }
-    return new Promise<void>((resolve) => {
-      queue.push(() => {
-        active++;
-        resolve();
-      });
-    });
-  };
-
   const release = (): void => {
     active--;
     const next = queue.shift();
     if (next) next();
   };
 
-  return {
-    async run<T>(fn: () => Promise<T>): Promise<T> {
-      await acquire();
-      try {
-        return await fn();
-      } finally {
+  const execute = <T>(fn: () => Promise<T>): Promise<T> => {
+    let result: Promise<T>;
+    try {
+      result = fn();
+    } catch (err) {
+      release();
+      return Promise.reject(err);
+    }
+    return Promise.resolve(result).then(
+      (value) => {
         release();
+        return value;
+      },
+      (err) => {
+        release();
+        throw err;
       }
+    );
+  };
+
+  return {
+    run<T>(fn: () => Promise<T>): Promise<T> {
+      // 슬롯이 비어 있으면 마이크로태스크 지연 없이 즉시 시작해 호출 시점 기준
+      // 레이트리밋 예약(타임스탬프)과 실제 호출 시각이 어긋나지 않게 한다.
+      if (active < cap) {
+        active++;
+        return execute(fn);
+      }
+      return new Promise<void>((resolve) => {
+        queue.push(() => {
+          active++;
+          resolve();
+        });
+      }).then(() => execute(fn));
     },
   };
 }

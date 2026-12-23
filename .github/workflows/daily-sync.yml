@@ -102,7 +102,7 @@ jobs:
           else
             echo "content_changed=true" >> "$GITHUB_OUTPUT"
           fi
-          if git diff --quiet -- data/; then
+          if [ -z "$(git status --porcelain -- data/)" ]; then
             echo "변경 없음 — 커밋 생략"
             exit 0
           fi
@@ -111,6 +111,13 @@ jobs:
           git add data/plans.json data/models.json data/briefings.json
           if [ -f data/source-fingerprints.json ]; then
             git add data/source-fingerprints.json
+          fi
+          if [ -f data/unverified-quote-retries.json ]; then
+            git add data/unverified-quote-retries.json
+          fi
+          if git diff --cached --quiet; then
+            echo "변경 없음 — 커밋 생략"
+            exit 0
           fi
           git commit -m "chore(data): hourly 1st-party sync $(date -u +%Y-%m-%dT%H:00Z)"
           git push

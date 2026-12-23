@@ -4,9 +4,49 @@ import {
   DEFAULT_FL_MODELS,
   DEFAULT_MID_MODELS,
   GeminiClient,
+  estimateTokens,
   isNonRetryableClientError,
   isQuotaOrRateLimitError,
+  parseGeminiQuotaDetails,
 } from '../scripts/gemini-client.ts';
+
+function makeQuotaError(options: {
+  scope: 'daily' | 'rate-limit';
+  retryDelay?: string;
+  extraMessage?: string;
+}): Error & { status: number } {
+  const quotaId =
+    options.scope === 'daily'
+      ? 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'
+      : 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier';
+  const details: Array<Record<string, unknown>> = [
+    {
+      '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+      violations: [
+        {
+          quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+          quotaId,
+          quotaValue: '500',
+        },
+      ],
+    },
+  ];
+  if (options.retryDelay) {
+    details.push({
+      '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+      retryDelay: options.retryDelay,
+    });
+  }
+  const payload = {
+    error: {
+      code: 429,
+      message: options.extraMessage ?? 'You exceeded your current quota, please check your plan and billing details.',
+      status: 'RESOURCE_EXHAUSTED',
+      details,
+    },
+  };
+  return Object.assign(new Error(JSON.stringify(payload)), { status: 429 });
+}
 
 describe('GeminiClient fallback, retry, and rate limits', () => {
   it('recognizes quota and rate limit errors', () => {
@@ -15,7 +55,29 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     assert.equal(isQuotaOrRateLimitError(new Error('500 Internal Server Error')), false);
   });
 
-  it('falls back immediately across Mid-tier models in exact order on quota error without 10s retry sleep', async () => {
+  it('classifies structured daily vs per-minute quota 429 and extracts metric, quotaId, and retryDelay', () => {
+    const daily = parseGeminiQuotaDetails(makeQuotaError({ scope: 'daily', retryDelay: '40s' }));
+    assert.equal(daily.scope, 'daily');
+    assert.equal(daily.quotaId, 'GenerateRequestsPerDayPerProjectPerModel-FreeTier');
+    assert.equal(
+      daily.quotaMetric,
+      'generativelanguage.googleapis.com/generate_content_free_tier_requests'
+    );
+    assert.equal(daily.quotaValue, '500');
+    assert.equal(daily.retryDelayRaw, '40s');
+    assert.equal(daily.retryDelayMs, 40_000);
+
+    const rpm = parseGeminiQuotaDetails(makeQuotaError({ scope: 'rate-limit', retryDelay: '3s' }));
+    assert.equal(rpm.scope, 'rate-limit');
+    assert.equal(rpm.quotaId, 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier');
+    assert.equal(rpm.retryDelayMs, 3_000);
+
+    const legacyBare = parseGeminiQuotaDetails(Object.assign(new Error('429 RESOURCE_EXHAUSTED'), { status: 429 }));
+    assert.equal(legacyBare.scope, 'rate-limit');
+    assert.equal(legacyBare.quotaMetric, undefined);
+  });
+
+  it('falls back immediately across Mid-tier models in exact order on daily quota error without retry sleep', async () => {
     const called: string[] = [];
     const sleeps: number[] = [];
     const client = new GeminiClient({
@@ -27,9 +89,7 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
       invokeFn: async (model) => {
         called.push(model);
         if (model !== 'gemini-3.6-flash') {
-          const err = new Error('429 RESOURCE_EXHAUSTED');
-          (err as { status?: number }).status = 429;
-          throw err;
+          throw makeQuotaError({ scope: 'daily' });
         }
         return '{"ok":true}';
       },
@@ -43,6 +103,195 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
       DEFAULT_MID_MODELS.map((m) => m.id)
     );
     assert.deepEqual(sleeps, []);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 3);
+    assert.ok(summary.errors.every((e) => e.quotaScope === 'daily'));
+    assert.equal(
+      summary.errors[0].quotaId,
+      'GenerateRequestsPerDayPerProjectPerModel-FreeTier'
+    );
+    assert.deepEqual(
+      summary.exhaustedModels,
+      DEFAULT_MID_MODELS.filter((m) => m.id !== 'gemini-3.6-flash').map((m) => m.id)
+    );
+  });
+
+  it('retries per-minute 429 on the same model using RetryInfo.retryDelay before succeeding', async () => {
+    const called: string[] = [];
+    const sleeps: number[] = [];
+    let calls = 0;
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 100, tpm: 250_000 }],
+      maxRetries: 2,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        calls++;
+        if (calls === 1) {
+          throw makeQuotaError({ scope: 'rate-limit', retryDelay: '2s' });
+        }
+        return '{"ok":true}';
+      },
+    });
+
+    const res = await client.generateText('fl', 'hello');
+    assert.equal(res.ok, true);
+    assert.deepEqual(called, ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
+    assert.deepEqual(sleeps, [2_000]);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 1);
+    assert.equal(summary.errors[0].quotaScope, 'rate-limit');
+    assert.equal(summary.errors[0].retryDelayMs, 2_000);
+    assert.equal(summary.errors[0].quotaMetric, 'generativelanguage.googleapis.com/generate_content_free_tier_requests');
+    assert.equal(summary.exhaustedModels.includes('gemini-3.5-flash-lite'), false);
+  });
+
+  it('retries rate-limit 429 with exponential backoff when retryDelay is absent, then falls back to sibling model', async () => {
+    const called: string[] = [];
+    const sleeps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [
+        { id: 'fl-a', rpm: 10, rpd: 100, tpm: 250_000 },
+        { id: 'fl-b', rpm: 10, rpd: 100, tpm: 250_000 },
+      ],
+      maxRetries: 2,
+      rateLimitDelayMs: 1_000,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      invokeFn: async (model) => {
+        called.push(model);
+        if (model === 'fl-a') {
+          throw makeQuotaError({ scope: 'rate-limit' });
+        }
+        return '{"ok":true}';
+      },
+    });
+
+    const res = await client.generateText('fl', 'hello');
+    assert.equal(res.ok && res.model, 'fl-b');
+    assert.deepEqual(called, ['fl-a', 'fl-a', 'fl-a', 'fl-b']);
+    assert.deepEqual(sleeps, [1_000, 2_000]);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 3);
+    assert.ok(summary.errors.every((e) => e.kind === 'quota' && e.quotaScope === 'rate-limit'));
+    assert.equal(summary.exhaustedModels.includes('fl-a'), false);
+  });
+
+  it('keeps structured quota fields and long error text beyond the legacy 300-char truncation', async () => {
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'model-a', rpm: 5, rpd: 20, tpm: 250_000 }],
+      sleepFn: async () => {},
+      nowFn: () => 1_000_000,
+      invokeFn: async () => {
+        throw makeQuotaError({ scope: 'daily', extraMessage: 'quota detail '.repeat(60) });
+      },
+    });
+
+    const res = await client.generateText('mid', 'hello');
+    assert.equal(res.ok, false);
+    const err = client.getUsageSummary().errors[0];
+    assert.ok(err.error.length > 300, `Expected error text > 300 chars, got ${err.error.length}`);
+    assert.ok(err.error.length <= 1_500);
+    assert.ok(err.error.includes('quotaScope=daily'));
+    assert.ok(err.error.includes('quotaId=GenerateRequestsPerDayPerProjectPerModel-FreeTier'));
+    assert.equal(err.quotaScope, 'daily');
+  });
+
+  it('uses conservative 3 chars/token TPM estimate and conservative FL default policy', () => {
+    assert.equal(estimateTokens('a'.repeat(1400)), 467);
+    assert.equal(estimateTokens(''), 0);
+    assert.equal(DEFAULT_FL_MODELS[0].rpm, 10);
+    assert.ok((DEFAULT_FL_MODELS[0].minIntervalMs ?? 0) >= 500);
+  });
+
+  it('caps concurrent Gemini invocations via maxConcurrentCalls queueing', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const client = new GeminiClient({
+      apiKey: 'test',
+      midModels: [{ id: 'model-a', rpm: 100, rpd: 100, tpm: 1_000_000 }],
+      maxConcurrentCalls: 2,
+      sleepFn: async () => {},
+      invokeFn: async () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        inFlight--;
+        return '{"ok":true}';
+      },
+    });
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => client.generateText('mid', `parallel-${i}`))
+    );
+    assert.ok(results.every((r) => r.ok));
+    assert.equal(maxInFlight, 2);
+  });
+
+  it('staggers FL dispatches to avoid bursting beyond RPM/minInterval limits', async () => {
+    let now = 1_000_000;
+    const dispatchTimes: number[] = [];
+    const sleeps: number[] = [];
+    const pendingTimers: { wakeAt: number; resolve: () => void }[] = [];
+
+    const flushTimers = async (): Promise<void> => {
+      while (pendingTimers.length > 0) {
+        pendingTimers.sort((a, b) => a.wakeAt - b.wakeAt);
+        const nextWake = pendingTimers[0].wakeAt;
+        if (nextWake > now) now = nextWake;
+        const ready: (() => void)[] = [];
+        while (pendingTimers.length > 0 && pendingTimers[0].wakeAt <= now) {
+          ready.push(pendingTimers.shift()!.resolve);
+        }
+        for (const resolve of ready) resolve();
+        await new Promise((r) => setImmediate(r));
+      }
+    };
+
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000, minIntervalMs: 750 }],
+      maxConcurrentCalls: 10,
+      nowFn: () => now,
+      sleepFn: (ms) => {
+        sleeps.push(ms);
+        return new Promise<void>((resolve) => {
+          pendingTimers.push({ wakeAt: now + ms, resolve });
+        });
+      },
+      invokeFn: async () => {
+        dispatchTimes.push(now);
+        await Promise.resolve();
+        return '{"ok":true}';
+      },
+    });
+
+    const requests = Promise.all(
+      Array.from({ length: 11 }, (_, i) => client.generateText('fl', `burst-${i}`))
+    );
+    await new Promise((r) => setImmediate(r));
+    await flushTimers();
+    const results = await requests;
+
+    assert.ok(results.every((r) => r.ok));
+    assert.equal(dispatchTimes.length, 11);
+    assert.equal(dispatchTimes[0], 1_000_000);
+    for (let i = 1; i < 10; i++) {
+      assert.ok(
+        dispatchTimes[i] - dispatchTimes[i - 1] >= 750,
+        `Expected >=750ms stagger between FL dispatches, got ${dispatchTimes[i]} - ${dispatchTimes[i - 1]}`
+      );
+    }
+    assert.equal(dispatchTimes.filter((t) => t < 1_060_250).length, 10);
+    assert.ok(sleeps.some((ms) => ms === 750 || ms > 750));
   });
 
   it('retries non-quota errors exactly 3 times with 10s delay before moving on', async () => {
@@ -430,8 +679,8 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     let now = 2_000_000;
     const sleeps: number[] = [];
     const callTimestamps: number[] = [];
-    // Each prompt is 1400 chars => ~400 tokens; with tpm=900, at most 2 fit in one 60s window
-    const prompt = 'a'.repeat(1400);
+    // Each prompt is 1200 chars => 400 tokens; with tpm=900, at most 2 fit in one 60s window
+    const prompt = 'a'.repeat(1200);
     const client = new GeminiClient({
       apiKey: 'test',
       flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 15, rpd: 50, tpm: 900 }],

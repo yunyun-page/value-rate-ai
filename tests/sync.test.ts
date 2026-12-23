@@ -4770,3 +4770,195 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
     assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
   });
 });
+
+describe('Gemini quota exhaustion fallback guard and unverified quote retry cap', () => {
+  it('skips Tier1/Tier2 mid fallback when FL daily quota is exhausted to avoid cascading mid exhaustion', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>Gemini input $0.30 output $2.50 per 1M tokens</body></html>', { status: 200 });
+      };
+
+      const dailyQuotaError = Object.assign(
+        new Error(
+          JSON.stringify({
+            error: {
+              code: 429,
+              message: 'You exceeded your current quota',
+              status: 'RESOURCE_EXHAUSTED',
+              details: [
+                {
+                  '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                  violations: [
+                    {
+                      quotaMetric:
+                        'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+                      quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+                      quotaValue: '500',
+                    },
+                  ],
+                },
+              ],
+            },
+          })
+        ),
+        { status: 429 }
+      );
+
+      let midCalls = 0;
+      const dailyExhaustedGemini = new GeminiClient({
+        apiKey: 'test',
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 5, rpd: 20, tpm: 250_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (model) => {
+          if (model === 'gemini-3.5-flash-lite') {
+            throw dailyQuotaError;
+          }
+          midCalls++;
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: singlePlan,
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: dailyExhaustedGemini,
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.equal(midCalls, 0, 'Expected no mid fallback calls when FL daily quota is exhausted');
+      const usage = report.geminiUsage!;
+      assert.ok(usage.exhaustedModels.includes('gemini-3.5-flash-lite'));
+      assert.ok(
+        usage.errors.some(
+          (e) =>
+            e.quotaScope === 'daily' &&
+            e.quotaId === 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'
+        )
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Tier1 FL 일일 한도 소진 — 미들급 폴백 생략')),
+        'Expected Tier1 note to skip mid fallback'
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('Tier2 FL 일일 한도 소진 — 미들급 폴백 생략')),
+        'Expected Tier2 note to skip mid fallback'
+      );
+      assert.ok(report.failures.some((f) => f.source === 'tier1-llm'));
+      assert.ok(report.failures.some((f) => f.source === 'tier2-llm'));
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('caps repeated extraction of pages whose evidence quotes never verify and skips them on later runs', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-unverified-cap-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(singlePlan, null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>Gemini 3.5 Flash-Lite input $0.30 output $2.50 per 1M tokens</body></html>', { status: 200 });
+      };
+
+      let tier1Calls = 0;
+      const zeroQuoteGemini = new GeminiClient({
+        apiKey: 'test',
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 100, rpd: 1000, tpm: 1_000_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-1M-token USD pricing facts')) {
+            tier1Calls++;
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'gemini-3.5-flash-lite',
+                  inputPer1M: 0.3,
+                  cachedInputPer1M: null,
+                  outputPer1M: 2.5,
+                  contextWindow: null,
+                  maxOutputTokens: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'totally fabricated quote not in page',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const run = (iso: string) =>
+        runSync({
+          dryRun: false,
+          rootDir: tempDir,
+          fetchFn: mockFetch,
+          geminiClient: zeroQuoteGemini,
+          maxUnverifiedQuoteRetries: 2,
+          now: new Date(iso),
+        });
+
+      await run('2026-12-20T01:00:00Z');
+      const callsAfterFirst = tier1Calls;
+      assert.ok(callsAfterFirst > 0);
+
+      await run('2026-12-20T02:00:00Z');
+      assert.equal(tier1Calls, callsAfterFirst * 2, 'Expected unverified pages to retry within cap');
+      const callsAfterSecond = tier1Calls;
+
+      const { report } = await run('2026-12-20T03:00:00Z');
+      assert.equal(
+        tier1Calls,
+        callsAfterSecond,
+        'Expected capped unverified pages to skip LLM extraction on 3rd run'
+      );
+      assert.ok(
+        report.tier2Notes.some((n) => n.includes('재시도 상한 도달 — 추출 생략')),
+        'Expected retry-cap skip notes for capped pages'
+      );
+
+      const savedRetries = JSON.parse(
+        readFileSync(join(tempDir, 'data/unverified-quote-retries.json'), 'utf-8')
+      ) as Record<string, { contentHash: string; attempts: number }>;
+      const urls = Object.keys(savedRetries);
+      assert.ok(urls.length > 0);
+      assert.ok(urls.every((u) => savedRetries[u].attempts >= 2));
+
+      let savedFp: Record<string, unknown> = {};
+      try {
+        savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+      } catch {
+        savedFp = {};
+      }
+      assert.equal(Object.keys(savedFp).length, 0, 'Unverified quotes must still not persist fingerprints');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+});
