@@ -484,11 +484,11 @@
       }
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "static-seed",
       "sources": [
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "pricingSourceUrl": null,
       "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
@@ -539,12 +539,11 @@
       }
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "static-seed",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "static-seed"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
+      "pricingSourceUrl": null,
       "verifiedAt": "2026-12-21T04:28:43Z"
     },
     "highlights": [

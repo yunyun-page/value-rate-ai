@@ -3155,6 +3155,13 @@ describe('Tier 1 concurrent prefetch and shared per-run URL cache', () => {
           url.includes('genai-prices')
         ) {
           stage = 'tier1-c';
+        } else if (
+          url.includes('swebench.com') ||
+          url.includes('livebench.ai') ||
+          url.includes('lmarena.ai') ||
+          url.includes('arena.ai')
+        ) {
+          stage = 'tier1-fallback-bench';
         } else {
           stage = 'tier1-d-or-t2';
         }

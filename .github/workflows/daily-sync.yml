@@ -55,6 +55,14 @@ jobs:
       - name: Validate current datasets (Zod + whitelist)
         run: npm run validate:data
 
+      - name: Check benchmark API key provisioning
+        run: |
+          if [ -z "${ARTIFICIAL_ANALYSIS_API_KEY:-}" ]; then
+            echo "::warning title=Missing ARTIFICIAL_ANALYSIS_API_KEY::ARTIFICIAL_ANALYSIS_API_KEY secret is not configured. Artificial Analysis benchmark ingestion will be skipped and only Epoch AI and public fallback benchmark feeds will be used."
+          else
+            echo "ARTIFICIAL_ANALYSIS_API_KEY is configured — Artificial Analysis benchmark ingestion enabled."
+          fi
+
       - name: Run Tier1/Tier2 sync
         id: sync
         continue-on-error: true

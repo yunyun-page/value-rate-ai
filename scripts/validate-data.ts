@@ -40,6 +40,26 @@ function usesNonTokenNativePricing(model: Model): boolean {
   return np != null && np.unit !== 'per_1m_tokens';
 }
 
+/**
+ * inputPer1M과 outputPer1M이 모두 null인 모델이 multi-catalog / single-catalog
+ * 단가 출처(pricingProvenance)를 잔존시키지 않도록 검증한다.
+ */
+export function assertPricingProvenanceHygiene(models: ReadonlyArray<Model>): void {
+  for (const model of models) {
+    const { inputPer1M, outputPer1M } = model.officialPricing;
+    if (
+      inputPer1M === null &&
+      outputPer1M === null &&
+      (model.pricingProvenance.tier === 'multi-catalog' ||
+        model.pricingProvenance.tier === 'single-catalog')
+    ) {
+      throw new Error(
+        `모델 "${model.id}"의 officialPricing.inputPer1M과 outputPer1M이 모두 null인데 pricingProvenance.tier가 "${model.pricingProvenance.tier}"로 남아 있습니다.`
+      );
+    }
+  }
+}
+
 export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs = Date.now()) {
   const plansRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/plans.json'), 'utf-8')
@@ -204,6 +224,7 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
     }
   }
 
+  assertPricingProvenanceHygiene(models);
   assertAuditRegistryCoverage(models, plans);
 
   return { plans, models, briefings, presets };

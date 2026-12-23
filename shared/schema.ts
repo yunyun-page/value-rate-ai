@@ -67,9 +67,13 @@ export const FIRST_PARTY_DOMAINS = [
   'replit.com',
   'perplexity.ai',
 
-  // 공식 벤치마크 출처 (Artificial Analysis Data API, Epoch AI Benchmarking Hub)
+  // 공식 벤치마크 출처 (Artificial Analysis Data API, Epoch AI Benchmarking Hub, 공용 폴백 리더보드)
   'artificialanalysis.ai',
   'epoch.ai',
+  'swebench.com',
+  'livebench.ai',
+  'lmarena.ai',
+  'arena.ai',
 ] as const;
 
 export const BLOCKED_SECOND_PARTY_DOMAINS = [
@@ -211,11 +215,36 @@ export type Plan = z.infer<typeof PlanSchema>;
 export const ModelModalitySchema = z.enum(['text', 'audio', 'image', 'video']);
 export type ModelModality = z.infer<typeof ModelModalitySchema>;
 
+export const BenchmarkSourceIdSchema = z.enum([
+  'epoch-ai',
+  'artificial-analysis',
+  'swebench',
+  'livebench',
+  'arena',
+  'first-party-card',
+]);
+export type BenchmarkSourceId = z.infer<typeof BenchmarkSourceIdSchema>;
+
+export const BenchmarkMetricProvenanceSchema = z.object({
+  source: BenchmarkSourceIdSchema,
+  sourceUrl: FirstPartyUrlSchema,
+  verifiedAt: IsoDateTimeSchema,
+});
+export type BenchmarkMetricProvenance = z.infer<typeof BenchmarkMetricProvenanceSchema>;
+
+export const ModelBenchmarkProvenanceSchema = z.object({
+  general: BenchmarkMetricProvenanceSchema.nullable().optional(),
+  coding: BenchmarkMetricProvenanceSchema.nullable().optional(),
+  reasoning: BenchmarkMetricProvenanceSchema.nullable().optional(),
+});
+export type ModelBenchmarkProvenance = z.infer<typeof ModelBenchmarkProvenanceSchema>;
+
 export const ModelBenchmarksSchema = z.object({
   general: z.number().min(0).max(100).nullable(),
   coding: z.number().min(0).max(100).nullable(),
   reasoning: z.number().min(0).max(100).nullable(),
   sourceUrl: FirstPartyUrlSchema.nullable(),
+  provenance: ModelBenchmarkProvenanceSchema.optional(),
 });
 export type ModelBenchmarks = z.infer<typeof ModelBenchmarksSchema>;
 
