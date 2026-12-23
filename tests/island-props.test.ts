@@ -20,6 +20,15 @@ import {
 } from '../shared/pricing.ts';
 import { breakevenForPlan, estimateModelApi } from '../shared/calculator.ts';
 import {
+  buildRoutingPolicy,
+  createDefaultOptimizerQuery,
+  evaluateTwoTierRouting,
+  parseOptimizerStateFromQuery,
+  solveWorkload,
+  type OptimizationObjective,
+  type OptimizerQuery,
+} from '../shared/optimizer.ts';
+import {
   projectActivePlanRefs,
   projectBreakevenModels,
   projectBreakevenPlans,
@@ -27,6 +36,8 @@ import {
   projectCompareModels,
   projectComparePlans,
   projectLeaderboardModels,
+  projectOptimizerModels,
+  projectOptimizerPlans,
   projectTaskPresets,
 } from '../src/lib/island-props.ts';
 
@@ -232,6 +243,202 @@ describe('island prop projections — behavioral equivalence', () => {
       );
     }
   });
+
+  it('WorkloadOptimizer projections produce identical solver, two-tier routing, and policy outputs across presets and objectives', () => {
+    const projectedModels = projectOptimizerModels(models);
+    const projectedPlans = projectOptimizerPlans(plans);
+    const projectedPresets = projectTaskPresets(presets);
+
+    const objectives: OptimizationObjective[] = ['min-cost', 'max-quality', 'composite'];
+    const fixedGeneratedAt = '2026-12-20T00:00:00Z';
+
+    const normalizeSolveResult = (res: ReturnType<typeof solveWorkload>) => ({
+      presetId: res.preset.id,
+      normalizedWeights: res.normalizedWeights,
+      totalEvaluatedCount: res.totalEvaluatedCount,
+      recommendedId: res.recommended?.model.id ?? null,
+      feasible: res.feasible.map((item) => ({
+        modelId: item.model.id,
+        apiModelId: item.model.apiModelId,
+        name: item.model.name,
+        provider: item.model.provider,
+        performanceTier: item.model.performanceTier,
+        costPerTaskUsd: item.costPerTaskUsd,
+        monthlyApiUsd: item.monthlyApiUsd,
+        baseCostPerTaskUsd: item.baseCostPerTaskUsd,
+        batchDiscountAppliedPercent: item.batchDiscountAppliedPercent,
+        benchmarkScore: item.benchmarkScore,
+        benchmarkMetric: item.benchmarkMetric,
+        usedGeneralFallback: item.usedGeneralFallback,
+        costEfficiencyScore: item.costEfficiencyScore,
+        compositeScore: item.compositeScore,
+        isPareto: item.isPareto,
+        marginBelowBudgetUsd: item.marginBelowBudgetUsd,
+        marginAboveQualityFloor: item.marginAboveQualityFloor,
+      })),
+      excluded: res.excluded.map((ex) => ({
+        modelId: ex.model.id,
+        reasons: ex.reasons,
+        costPerTaskUsd: ex.costPerTaskUsd,
+        monthlyApiUsd: ex.monthlyApiUsd,
+        benchmarkScore: ex.benchmarkScore,
+        benchmarkMetric: ex.benchmarkMetric,
+        usedGeneralFallback: ex.usedGeneralFallback,
+        scoreShortfall: ex.scoreShortfall,
+        budgetOverageUsd: ex.budgetOverageUsd,
+      })),
+      infeasibility: res.infeasibility
+        ? {
+            closestCandidateId: res.infeasibility.closestCandidate?.model.id ?? null,
+            primaryEliminatingConstraint: res.infeasibility.primaryEliminatingConstraint,
+            summary: res.infeasibility.summary,
+            countsByReason: res.infeasibility.countsByReason,
+          }
+        : null,
+      planComparisons: res.planComparisons.map((c) => ({
+        planId: c.plan.id,
+        vendor: c.plan.vendor,
+        name: c.plan.name,
+        apiMonthlyUsd: c.apiMonthlyUsd,
+        planMonthlyUsd: c.planMonthlyUsd,
+        apiSavingsVsPlanUsd: c.apiSavingsVsPlanUsd,
+        subscriptionCheaper: c.subscriptionCheaper,
+        includesPrimaryModel: c.includesPrimaryModel,
+      })),
+    });
+
+    const normalizeRoutingResult = (res: ReturnType<typeof evaluateTwoTierRouting>) =>
+      res
+        ? {
+            primaryId: res.primary.id,
+            fallbackId: res.fallback.id,
+            primaryTrafficRatio: res.primaryTrafficRatio,
+            fallbackTrafficRatio: res.fallbackTrafficRatio,
+            primaryCostPerTaskUsd: res.primaryCostPerTaskUsd,
+            fallbackCostPerTaskUsd: res.fallbackCostPerTaskUsd,
+            primaryMonthlyUsd: res.primaryMonthlyUsd,
+            fallbackMonthlyUsd: res.fallbackMonthlyUsd,
+            blendedCostPerTaskUsd: res.blendedCostPerTaskUsd,
+            blendedMonthlyUsd: res.blendedMonthlyUsd,
+            savingsUsd: res.savingsUsd,
+            savingsPercent: res.savingsPercent,
+            primaryScore: res.primaryScore,
+            primaryMetric: res.primaryMetric,
+            primaryUsedGeneralFallback: res.primaryUsedGeneralFallback,
+            fallbackScore: res.fallbackScore,
+            fallbackMetric: res.fallbackMetric,
+            fallbackUsedGeneralFallback: res.fallbackUsedGeneralFallback,
+            blendedScore: res.blendedScore,
+            planComparisons: res.planComparisons.map((c) => ({
+              planId: c.plan.id,
+              apiMonthlyUsd: c.apiMonthlyUsd,
+              planMonthlyUsd: c.planMonthlyUsd,
+              apiSavingsVsPlanUsd: c.apiSavingsVsPlanUsd,
+              subscriptionCheaper: c.subscriptionCheaper,
+              includesPrimaryModel: c.includesPrimaryModel,
+            })),
+          }
+        : null;
+
+    for (let i = 0; i < presets.length; i++) {
+      const fullPreset = presets[i];
+      const projPreset = projectedPresets[i];
+
+      assert.deepEqual(
+        createDefaultOptimizerQuery(projPreset),
+        createDefaultOptimizerQuery(fullPreset)
+      );
+
+      for (const objective of objectives) {
+        for (const useBatchDiscount of [false, true]) {
+          const query: OptimizerQuery = {
+            ...createDefaultOptimizerQuery(fullPreset),
+            objective,
+            useBatchDiscount,
+            minScore: objective === 'min-cost' ? 75 : null,
+            maxMonthlyBudgetUsd: objective === 'max-quality' ? 15 : null,
+            directBenchmarkOnly: objective !== 'composite',
+          };
+
+          const fullRes = solveWorkload(models, plans, presets, query);
+          const projRes = solveWorkload(projectedModels, projectedPlans, projectedPresets, query);
+
+          assert.deepEqual(
+            normalizeSolveResult(projRes),
+            normalizeSolveResult(fullRes),
+            `solveWorkload mismatch for preset=${fullPreset.id}, objective=${objective}, batch=${useBatchDiscount}`
+          );
+
+          const fullSinglePolicy = buildRoutingPolicy({
+            query,
+            mode: 'single',
+            singleCandidate: fullRes.recommended,
+            generatedAt: fixedGeneratedAt,
+          });
+          const projSinglePolicy = buildRoutingPolicy({
+            query,
+            mode: 'single',
+            singleCandidate: projRes.recommended,
+            generatedAt: fixedGeneratedAt,
+          });
+          assert.deepEqual(
+            projSinglePolicy,
+            fullSinglePolicy,
+            `single RoutingPolicy mismatch for preset=${fullPreset.id}, objective=${objective}`
+          );
+
+          if (fullRes.feasible.length >= 2) {
+            const primaryModelId = fullRes.feasible[0].model.id;
+            const fallbackModelId = fullRes.feasible[fullRes.feasible.length - 1].model.id;
+            const routingInput = {
+              workload: query,
+              primaryModelId,
+              fallbackModelId,
+              primaryTrafficRatio: 0.8,
+            };
+
+            const fullRouting = evaluateTwoTierRouting(models, plans, presets, routingInput);
+            const projRouting = evaluateTwoTierRouting(
+              projectedModels,
+              projectedPlans,
+              projectedPresets,
+              routingInput
+            );
+
+            assert.deepEqual(
+              normalizeRoutingResult(projRouting),
+              normalizeRoutingResult(fullRouting),
+              `evaluateTwoTierRouting mismatch for preset=${fullPreset.id}, objective=${objective}`
+            );
+
+            const fullTwoTierPolicy = buildRoutingPolicy({
+              query,
+              mode: 'two-tier',
+              twoTierResult: fullRouting,
+              generatedAt: fixedGeneratedAt,
+            });
+            const projTwoTierPolicy = buildRoutingPolicy({
+              query,
+              mode: 'two-tier',
+              twoTierResult: projRouting,
+              generatedAt: fixedGeneratedAt,
+            });
+            assert.deepEqual(
+              projTwoTierPolicy,
+              fullTwoTierPolicy,
+              `two-tier RoutingPolicy mismatch for preset=${fullPreset.id}, objective=${objective}`
+            );
+          }
+        }
+      }
+    }
+
+    const search = '?preset=coding&in=6000&cache=2000&out=1500&runs=2000&obj=max-quality&budget=12&rt=1&split=75';
+    assert.deepEqual(
+      parseOptimizerStateFromQuery(search, projectedPresets, 'p1', 'f1'),
+      parseOptimizerStateFromQuery(search, presets, 'p1', 'f1')
+    );
+  });
 });
 
 describe('island prop projections — field stripping & status filtering regressions', () => {
@@ -281,6 +488,45 @@ describe('island prop projections — field stripping & status filtering regress
       }
       assert.ok(m.sourceUrls.length <= 1, 'CompareModel should only serialize the first sourceUrl');
     }
+
+    const forbiddenOptimizerModelKeys = [
+      'summary',
+      'pricingProvenance',
+      'highlights',
+      'sourceUrls',
+      'lastVerifiedAt',
+      'cautionReason',
+      'isReasoning',
+    ];
+    const forbiddenOptimizerPricingKeys = ['unitNote'];
+    const forbiddenOptimizerPlanKeys = [
+      'sourceUrls',
+      'lastVerifiedAt',
+      'cautionReason',
+      'bestForTasks',
+      'category',
+      'priceTier',
+    ];
+
+    for (const m of projectOptimizerModels(models)) {
+      for (const key of forbiddenOptimizerModelKeys) {
+        assert.equal(key in m, false, `OptimizerModel leaked "${key}"`);
+      }
+      assert.equal('sourceUrl' in m.benchmarks, false, 'OptimizerModel leaked benchmarks.sourceUrl');
+      for (const key of forbiddenOptimizerPricingKeys) {
+        assert.equal(
+          key in m.officialPricing,
+          false,
+          `OptimizerModel leaked officialPricing.${key}`
+        );
+      }
+    }
+
+    for (const p of projectOptimizerPlans(plans)) {
+      for (const key of forbiddenOptimizerPlanKeys) {
+        assert.equal(key in p, false, `OptimizerPlan leaked "${key}"`);
+      }
+    }
   });
 
   it('filters inactive and retired records according to each island predicate', () => {
@@ -308,6 +554,10 @@ describe('island prop projections — field stripping & status filtering regress
       [baseModel.id]
     );
     assert.deepEqual(
+      projectOptimizerModels(mixedModels).map((m) => m.id),
+      [baseModel.id]
+    );
+    assert.deepEqual(
       projectCatalogModels(mixedModels).map((m) => m.id),
       [baseModel.id, cautionModel.id]
     );
@@ -332,6 +582,10 @@ describe('island prop projections — field stripping & status filtering regress
     );
     assert.deepEqual(
       projectBreakevenPlans(mixedPlans).map((p) => p.id),
+      [paidPlan.id]
+    );
+    assert.deepEqual(
+      projectOptimizerPlans(mixedPlans).map((p) => p.id),
       [paidPlan.id]
     );
     assert.deepEqual(
