@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+/* Curated Korean Pretendard Variable WOFF2 subsets (wght 400..700, built at astro:build:done).
+   Declared ext-first so CSS Fonts reverse-order matching resolves core first with zero extra
+   first-load requests; unicode-range keeps Latin characters on Plus Jakarta Sans. */
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/_astro/__pretendard-kr-ext__.woff2') format('woff2');
+  unicode-range: U+10FFFF;
+}
+
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/_astro/__pretendard-kr-core__.woff2') format('woff2');
+  unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7A3, U+FF00-FFEF;
+}
+
 /* ============================================================================
    ValueRate AI — Halftone Tide (Stitch DESIGN.md)
    Warm archival cream · deep navy ink · vermilion primary · sunflower signal
