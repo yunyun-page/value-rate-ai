@@ -2577,6 +2577,14 @@ async function runStructuredPricingCatalogs(
       }
     }
 
+    if (
+      verifiedByCatalog &&
+      (model.pricingProvenance.tier === 'multi-catalog' ||
+        model.pricingProvenance.tier === 'single-catalog')
+    ) {
+      model.pricingProvenance = { ...model.pricingProvenance, verifiedAt: nowIso };
+    }
+
     if (changed) {
       model.lastVerifiedAt = nowIso;
       if (!updatedModelIds.includes(model.id)) updatedModelIds.push(model.id);
@@ -3442,7 +3450,11 @@ async function runTier1Models(
         fingerprintChanged = true;
       }
       for (const m of urlModels) {
-        if (m.status === 'active' && m.pricingProvenance.tier === 'first-party-doc') {
+        if (
+          m.status === 'active' &&
+          m.pricingProvenance.tier === 'first-party-doc' &&
+          m.pricingProvenance.pricingSourceUrl === url
+        ) {
           m.lastVerifiedAt = nowIso;
           m.pricingProvenance = { ...m.pricingProvenance, verifiedAt: nowIso };
           if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
@@ -3456,7 +3468,11 @@ async function runTier1Models(
       }
       if (!res.changed) {
         for (const m of urlModels) {
-          if (m.status === 'active' && m.pricingProvenance.tier === 'first-party-doc') {
+          if (
+            m.status === 'active' &&
+            m.pricingProvenance.tier === 'first-party-doc' &&
+            m.pricingProvenance.pricingSourceUrl === url
+          ) {
             m.lastVerifiedAt = nowIso;
             m.pricingProvenance = { ...m.pricingProvenance, verifiedAt: nowIso };
             if (!verifiedModelIds.includes(m.id)) verifiedModelIds.push(m.id);
@@ -3565,6 +3581,7 @@ async function runTier1Models(
             );
             changed = true;
           } else {
+            target.pricingProvenance = { ...target.pricingProvenance, verifiedAt: nowIso };
             confirmedExisting = true;
           }
         }
