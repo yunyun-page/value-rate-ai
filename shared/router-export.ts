@@ -1,4 +1,4 @@
-import type { RoutingPolicy, RoutingPolicyEndpoint } from './schema';
+import type { RoutingPolicy, RoutingPolicyEndpoint } from './types.js';
 
 export type RouterExportFormat = 'valuerate' | 'litellm' | 'openrouter' | 'portkey';
 

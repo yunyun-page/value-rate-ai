@@ -21,6 +21,7 @@ import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
   PlanDocExtractionSchema,
+  TaskPresetsDatasetSchema,
   isFirstPartyUrl,
   isFreeApiModelId,
   normalizeProviderName,
@@ -30,7 +31,13 @@ import {
   type Briefing,
   type Model,
   type Plan,
+  type TaskPreset,
 } from '../shared/schema';
+import {
+  buildStructuredPriceChange,
+  computeMagnitudePercentDelta,
+  computePresetImpactsForModelChange,
+} from '../shared/drift';
 import {
   ModelDocExtractionBatchSchema,
   PlanDocExtractionBatchSchema,
@@ -4067,7 +4074,8 @@ export function generateModelBriefings(
   addedModelIds: string[],
   existingBriefings: Briefing[],
   nowDate: string,
-  nowIso: string
+  nowIso: string,
+  presets: TaskPreset[] = []
 ): Briefing[] {
   const existingIds = new Set(existingBriefings.map((b) => b.id));
   const out: Briefing[] = [];
@@ -4108,25 +4116,66 @@ export function generateModelBriefings(
     if (!prev) continue;
     const bIn = prev.officialPricing.inputPer1M;
     const aIn = model.officialPricing.inputPer1M;
+    const bCached = prev.officialPricing.cachedInputPer1M;
+    const aCached = model.officialPricing.cachedInputPer1M;
     const bOut = prev.officialPricing.outputPer1M;
     const aOut = model.officialPricing.outputPer1M;
     if (bIn === null || aIn === null || bOut === null || aOut === null) continue;
-    if (bIn === aIn && bOut === aOut) continue;
-    const inPct = bIn === 0 ? (aIn > 0 ? 100 : 0) : Math.abs(((aIn - bIn) / bIn) * 100);
-    const outPct = bOut === 0 ? (aOut > 0 ? 100 : 0) : Math.abs(((aOut - bOut) / bOut) * 100);
-    if (inPct < 10 && outPct < 10) continue;
+    if (bIn === aIn && bOut === aOut && bCached === aCached) continue;
+
+    const inPct = computeMagnitudePercentDelta(bIn, aIn);
+    const cachedPct = computeMagnitudePercentDelta(bCached, aCached);
+    const outPct = computeMagnitudePercentDelta(bOut, aOut);
+    const maxPct = Math.max(inPct, cachedPct, outPct);
+    if (maxPct === 0) continue;
+
     const bId = `brief-${nowDate}-price-${slugifyBriefingId(model.id)}`;
     if (existingIds.has(bId)) continue;
     existingIds.add(bId);
-    const isDrop = aIn <= bIn && aOut <= bOut && (aIn < bIn || aOut < bOut);
-    const isIncrease = aIn >= bIn && aOut >= bOut && (aIn > bIn || aOut > bOut);
+
+    const cachedDropped = bCached !== null && aCached !== null && aCached < bCached;
+    const cachedIncreased = bCached !== null && aCached !== null && aCached > bCached;
+    const isDrop =
+      aIn <= bIn &&
+      aOut <= bOut &&
+      !cachedIncreased &&
+      (aIn < bIn || aOut < bOut || cachedDropped);
+    const isIncrease =
+      aIn >= bIn &&
+      aOut >= bOut &&
+      !cachedDropped &&
+      (aIn > bIn || aOut > bOut || cachedIncreased);
     const actionLabel = isDrop ? '인하' : isIncrease ? '인상' : '변동';
+    const severity = maxPct >= 10 ? (isDrop ? 'signal' : 'caution') : 'info';
+
+    const priceChange = buildStructuredPriceChange({
+      modelId: model.id,
+      before: {
+        inputPer1M: bIn,
+        cachedInputPer1M: bCached,
+        outputPer1M: bOut,
+      },
+      after: {
+        inputPer1M: aIn,
+        cachedInputPer1M: aCached,
+        outputPer1M: aOut,
+      },
+      unit: model.officialPricing.nativePricing?.unit ?? 'per_1m_tokens',
+    });
+
+    const presetImpacts = computePresetImpactsForModelChange(
+      beforeModels,
+      afterModels,
+      model.id,
+      presets
+    );
+
     out.push({
       id: bId,
       date: nowDate,
       detectedAt: nowIso,
       type: isDrop ? 'price-drop' : 'price-increase',
-      severity: isDrop ? 'signal' : 'caution',
+      severity,
       title: `${model.name} API 단가 ${actionLabel} 감지`,
       summary: `카탈로그/문서 동기화에서 ${model.name}의 입력/출력 1M 단가 ${actionLabel}이 감지되었습니다.`,
       relatedPlanIds: [],
@@ -4135,6 +4184,8 @@ export function generateModelBriefings(
         label: 'Input / Output 1M 단가',
         before: `$${bIn} / $${bOut}`,
         after: `$${aIn} / $${aOut}`,
+        priceChanges: [priceChange],
+        presetImpacts,
       },
       verifiedBy: 'tier1-api',
       sourceUrls: model.sourceUrls.slice(0, 2),
@@ -4358,7 +4409,11 @@ function loadDatasets(rootDir: string) {
   const briefings = BriefingsDatasetSchema.parse(
     JSON.parse(readFileSync(resolve(rootDir, 'data/briefings.json'), 'utf-8'))
   );
-  return { plans, models, briefings };
+  const presetsPath = resolve(rootDir, 'data/task-presets.json');
+  const presets = existsSync(presetsPath)
+    ? TaskPresetsDatasetSchema.parse(JSON.parse(readFileSync(presetsPath, 'utf-8')))
+    : [];
+  return { plans, models, briefings, presets };
 }
 
 function evaluatePriceTransition(
@@ -4902,7 +4957,15 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 
     // ---------- 신규 모델·단가 변동 브리핑 자동 발행 ----------
     newBriefings.push(
-      ...generateModelBriefings(loaded.models, models, addedModelIds, [...newBriefings, ...briefings], nowDate, nowIso)
+      ...generateModelBriefings(
+        loaded.models,
+        models,
+        addedModelIds,
+        [...newBriefings, ...briefings],
+        nowDate,
+        nowIso,
+        'presets' in loaded && Array.isArray(loaded.presets) ? loaded.presets : []
+      )
     );
   }
 

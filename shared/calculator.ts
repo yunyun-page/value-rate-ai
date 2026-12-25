@@ -1,4 +1,4 @@
-import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './schema';
+import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './types.js';
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
@@ -9,7 +9,7 @@ import {
   type PresetPricedModel,
   type TaskCostInput,
   type TaskCostOptions,
-} from './pricing';
+} from './pricing.js';
 
 export type BillingCycle = 'monthly' | 'annual';
 

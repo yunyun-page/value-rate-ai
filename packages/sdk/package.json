@@ -1,0 +1,57 @@
+{
+  "name": "@value-rate/sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency SDK and CLI for ValueRate AI pricing, breakeven analysis, workload optimization, routing policies, and pricing drift governance.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/packages/sdk/src/index.js",
+  "types": "./dist/packages/sdk/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/packages/sdk/src/index.d.ts",
+      "import": "./dist/packages/sdk/src/index.js"
+    },
+    "./snapshot": {
+      "types": "./dist/packages/sdk/src/snapshot.d.ts",
+      "import": "./dist/packages/sdk/src/snapshot.js"
+    },
+    "./drift": {
+      "types": "./dist/shared/drift.d.ts",
+      "import": "./dist/shared/drift.js"
+    },
+    "./router-export": {
+      "types": "./dist/shared/router-export.d.ts",
+      "import": "./dist/shared/router-export.js"
+    }
+  },
+  "bin": {
+    "value-rate": "./dist/packages/sdk/src/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "npm run clean && tsc -p tsconfig.json && node scripts/postbuild.mjs",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "pricing",
+    "cost-optimization",
+    "router",
+    "pareto",
+    "finops",
+    "drift",
+    "cli",
+    "sdk"
+  ]
+}

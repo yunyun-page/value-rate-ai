@@ -22,7 +22,7 @@ import {
   resolveTaskCost,
   type PresetCostInput,
   type TaskCostInput,
-} from './pricing';
+} from './pricing.js';
 import {
   breakevenForPlan,
   resolvePlanBaseMonthlyPrice,
@@ -30,7 +30,7 @@ import {
   type CalculatorPlan,
   type CalculatorPreset,
   type PlanQuotaWarningType,
-} from './calculator';
+} from './calculator.js';
 
 export type {
   OptimizationObjective,
