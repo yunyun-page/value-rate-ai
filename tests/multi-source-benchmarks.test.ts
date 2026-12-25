@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import {
   BriefingsDatasetSchema,
   isFirstPartyUrl,
@@ -246,6 +247,233 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
     assert.equal(hit2.general, 79.5);
     assert.equal(hit2.coding, null);
     assert.equal(hit2.reasoning, null);
+  });
+
+  it('assigns distant scores in single-target mode even beyond maxWindowChars', () => {
+    const textModel = makeSyntheticModel({
+      id: 'openai-solo-1',
+      apiModelId: 'openai/solo-1',
+      name: 'Solo Model',
+    });
+    const imageModel = makeSyntheticModel({
+      id: 'openai-solo-img',
+      apiModelId: 'openai/solo-img',
+      name: 'Solo Image',
+      modality: 'image',
+    });
+    const text = `Solo Model overview. ${'x'.repeat(500)} SWE-bench Verified: 76.8% and MMLU-Pro: 83.4%.`;
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [textModel, imageModel]
+    );
+    assert.equal(res.size, 1);
+    const hit = res.get('openai-solo-1');
+    assert.ok(hit);
+    assert.equal(hit.coding, 76.8);
+    assert.equal(hit.general, 83.4);
+    assert.equal(hit.reasoning, null);
+  });
+
+  it('breaks multi-model preceding ties in favor of the first model in targetModels order', () => {
+    const gpt5 = makeSyntheticModel({
+      id: 'openai-gpt-5',
+      apiModelId: 'openai/gpt-5',
+      name: 'GPT-5',
+    });
+    const gpt5Pro = makeSyntheticModel({
+      id: 'openai-gpt-5-pro',
+      apiModelId: 'openai/gpt-5-pro',
+      name: 'GPT-5 Pro',
+    });
+    const text = 'GPT-5 Pro achieves SWE-bench Verified: 78.4% and GPQA Diamond: 88.2%.';
+
+    const forward = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5, gpt5Pro]
+    );
+    assert.equal(forward.get('openai-gpt-5')?.coding, 78.4);
+    assert.equal(forward.get('openai-gpt-5')?.reasoning, 88.2);
+    assert.equal(forward.has('openai-gpt-5-pro'), false);
+
+    const reversed = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5Pro, gpt5]
+    );
+    assert.equal(reversed.get('openai-gpt-5-pro')?.coding, 78.4);
+    assert.equal(reversed.get('openai-gpt-5-pro')?.reasoning, 88.2);
+    assert.equal(reversed.has('openai-gpt-5'), false);
+  });
+
+  it('awards fallback nearest-following ties to all models tied at minimum distance within window', () => {
+    const gpt5 = makeSyntheticModel({
+      id: 'openai-gpt-5',
+      apiModelId: 'openai/gpt-5',
+      name: 'GPT-5',
+    });
+    const gpt5Pro = makeSyntheticModel({
+      id: 'openai-gpt-5-pro',
+      apiModelId: 'openai/gpt-5-pro',
+      name: 'GPT-5 Pro',
+    });
+    const other = makeSyntheticModel({
+      id: 'openai-other',
+      apiModelId: 'openai/other-model',
+      name: 'Other Model',
+    });
+    const text = 'SWE-bench Verified: 81.5% is achieved by GPT-5 Pro, ahead of Other Model.';
+
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5, gpt5Pro, other]
+    );
+    assert.equal(res.get('openai-gpt-5')?.coding, 81.5);
+    assert.equal(res.get('openai-gpt-5-pro')?.coding, 81.5);
+    assert.equal(res.has('openai-other'), false);
+  });
+
+  it('enforces exact 240-character maxWindowChars boundaries for preceding and following mentions', () => {
+    const alpha = makeSyntheticModel({
+      id: 'openai-alpha-1',
+      apiModelId: 'openai/alpha-1',
+      name: 'Alpha 1',
+    });
+    const beta = makeSyntheticModel({
+      id: 'openai-beta-2',
+      apiModelId: 'openai/beta-2',
+      name: 'Beta 2',
+    });
+
+    // Preceding mention at exact distance 240 -> included
+    const precAt240 = `Alpha 1${' '.repeat(240 - 'Alpha 1'.length)}MMLU-Pro: 80.0%${' '.repeat(300)}Beta 2`;
+    const resPrec240 = parseFirstPartyModelCardBenchmarks(
+      precAt240,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resPrec240.get('openai-alpha-1')?.general, 80.0);
+    assert.equal(resPrec240.has('openai-beta-2'), false);
+
+    // Preceding mention at distance 241 -> excluded
+    const precAt241 = `Alpha 1${' '.repeat(241 - 'Alpha 1'.length)}MMLU-Pro: 80.0%${' '.repeat(300)}Beta 2`;
+    const resPrec241 = parseFirstPartyModelCardBenchmarks(
+      precAt241,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resPrec241.size, 0);
+
+    // Following mention at exact distance 240 (matchIdx=0, mention at index 240) -> included via fallback
+    const scoreText = 'MMLU-Pro: 82.0%';
+    const follAt240 = `${scoreText}${' '.repeat(240 - scoreText.length)}Alpha 1${' '.repeat(300)}Beta 2`;
+    const resFoll240 = parseFirstPartyModelCardBenchmarks(
+      follAt240,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resFoll240.get('openai-alpha-1')?.general, 82.0);
+    assert.equal(resFoll240.has('openai-beta-2'), false);
+
+    // Following mention at distance 241 -> excluded
+    const follAt241 = `${scoreText}${' '.repeat(241 - scoreText.length)}Alpha 1${' '.repeat(300)}Beta 2`;
+    const resFoll241 = parseFirstPartyModelCardBenchmarks(
+      follAt241,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resFoll241.size, 0);
+  });
+
+  it('handles unsorted multi-term mentions (slug before name) accurately', () => {
+    const gamma = makeSyntheticModel({
+      id: 'openai-gamma-1',
+      apiModelId: 'openai/gamma-slug-1',
+      name: 'Gamma One',
+    });
+    const delta = makeSyntheticModel({
+      id: 'openai-delta-2',
+      apiModelId: 'openai/delta-slug-2',
+      name: 'Delta Two',
+    });
+    // Slug appears before display name so raw findModelMentions output is unsorted
+    const text = [
+      'gamma-slug-1 reaches SWE-bench Verified: 72.0%.',
+      ' '.repeat(260),
+      'Delta Two reaches SWE-bench Verified: 65.0%.',
+      ' '.repeat(260),
+      'Gamma One reaches GPQA Diamond: 84.5%.',
+    ].join('');
+
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gamma, delta]
+    );
+    assert.equal(res.get('openai-gamma-1')?.coding, 72.0);
+    assert.equal(res.get('openai-gamma-1')?.reasoning, 84.5);
+    assert.equal(res.get('openai-delta-2')?.coding, 65.0);
+    assert.equal(res.get('openai-delta-2')?.reasoning, null);
+  });
+
+  it('scales efficiently on 60 KB (13 models) and 120 KB (50 models) multi-model documents', () => {
+    const buildMultiModelDoc = (modelCount: number, targetChars: number) => {
+      const models = Array.from({ length: modelCount }, (_, i) => {
+        const tag = String(i + 1).padStart(3, '0');
+        return makeSyntheticModel({
+          id: `openai-scale-${tag}`,
+          apiModelId: `openai/scale-model-${tag}`,
+          name: `Scale Model ${tag}`,
+        });
+      });
+      const chunks: string[] = [];
+      let idx = 0;
+      while (chunks.join('\n').length < targetChars) {
+        const m = models[idx % modelCount];
+        const coding = (60 + (idx % 20)).toFixed(1);
+        const reasoning = (70 + (idx % 20)).toFixed(1);
+        const general = (75 + (idx % 20)).toFixed(1);
+        chunks.push(
+          `${m.name} (${m.apiModelId.split('/')[1]}) overview: ` +
+            `SWE-bench Verified: ${coding}% GPQA Diamond: ${reasoning}% MMLU-Pro: ${general}%. ` +
+            'Documentation filler for realistic multi-model card spacing. '.repeat(3)
+        );
+        idx++;
+      }
+      return { models, text: chunks.join('\n').slice(0, targetChars) };
+    };
+
+    const doc60 = buildMultiModelDoc(13, 60_000);
+    const t60Start = performance.now();
+    const res60 = parseFirstPartyModelCardBenchmarks(
+      doc60.text,
+      'https://platform.openai.com/docs/models',
+      doc60.models
+    );
+    const elapsed60Ms = performance.now() - t60Start;
+    assert.equal(res60.size, 13);
+    assert.deepEqual(
+      [...res60.keys()],
+      doc60.models.map((m) => m.id)
+    );
+    assert.ok(elapsed60Ms < 250, `Expected 60 KB / 13 models parse < 250ms, got ${elapsed60Ms.toFixed(2)}ms`);
+
+    const doc120 = buildMultiModelDoc(50, 120_000);
+    const t120Start = performance.now();
+    const res120 = parseFirstPartyModelCardBenchmarks(
+      doc120.text,
+      'https://platform.openai.com/docs/models',
+      doc120.models
+    );
+    const elapsed120Ms = performance.now() - t120Start;
+    assert.equal(res120.size, 50);
+    assert.deepEqual(
+      [...res120.keys()],
+      doc120.models.map((m) => m.id)
+    );
+    assert.ok(elapsed120Ms < 500, `Expected 120 KB / 50 models parse < 500ms, got ${elapsed120Ms.toFixed(2)}ms`);
   });
 });
 
