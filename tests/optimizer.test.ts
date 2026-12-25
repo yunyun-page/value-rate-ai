@@ -1190,4 +1190,66 @@ describe('unified solver pricing, token limits, credit caps, and non-text cost-o
       assert.equal(reparsed.query.videoSeconds, query.videoSeconds);
     }
   });
+
+  it('requires both primary and fallback models to be included in a plan for two-tier routing eligibility', () => {
+    // Cross-provider pair where primary is not included in any single-vendor plan covering fallback
+    const crossProviderRouting = evaluateTwoTierRouting(models, plans, presets, {
+      workload: {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1500,
+        useBatchDiscount: false,
+      },
+      primaryModelId: 'deepseek-v4.1-flash',
+      fallbackModelId: 'anthropic-claude-opus-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(crossProviderRouting);
+    assert.equal(selectReferencePlanComparison(crossProviderRouting.planComparisons), null);
+    assert.equal(
+      crossProviderRouting.planComparisons.filter((c) => c.includesPrimaryModel).length,
+      0,
+      'no single active plan covers both deepseek-v4.1-flash and anthropic-claude-opus-5-5'
+    );
+    assert.equal(
+      crossProviderRouting.planComparisons.filter((c) => c.subscriptionCheaper).length,
+      0,
+      'excluded plans must not be flagged subscriptionCheaper for cross-provider two-tier routes'
+    );
+
+    // Deduplicated [id, id] matches single-string compareAgainstPlans
+    const singleCmp = compareAgainstPlans(50, plans, 'anthropic-claude-sonnet-5-5');
+    const dupArrayCmp = compareAgainstPlans(50, plans, [
+      'anthropic-claude-sonnet-5-5',
+      'anthropic-claude-sonnet-5-5',
+    ]);
+    assert.deepEqual(dupArrayCmp, singleCmp);
+
+    // Every eligible plan in a two-tier pair must include BOTH models
+    const sameVendorRouting = evaluateTwoTierRouting(models, plans, presets, {
+      workload: {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1500,
+        useBatchDiscount: false,
+      },
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(sameVendorRouting);
+    const eligible = sameVendorRouting.planComparisons.filter((c) => c.includesPrimaryModel);
+    assert.ok(eligible.length > 0, 'expected eligible Anthropic plans');
+    for (const cmp of eligible) {
+      assert.ok(cmp.plan.includedModelIds.includes('anthropic-claude-haiku-5-5'));
+      assert.ok(cmp.plan.includedModelIds.includes('anthropic-claude-sonnet-5-5'));
+    }
+    const refPlan = selectReferencePlanComparison(sameVendorRouting.planComparisons);
+    assert.ok(refPlan);
+    assert.equal(refPlan.plan.id, 'claude-pro');
+  });
 });

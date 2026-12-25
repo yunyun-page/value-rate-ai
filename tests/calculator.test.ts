@@ -67,12 +67,15 @@ describe('breakeven calculator scoping & plan model inclusion', () => {
 
         let expectedApiCheaper = 0;
         let expectedSubCheaper = 0;
+        let expectedParity = 0;
         let expectedCapExhausted = 0;
         for (const row of includedPriced) {
           const cmp = breakevenForPlan(modelById.get(row.modelId)!, plan, input, row.costPerTask);
           assert.equal(cmp.isIncluded, true, `${plan.id} should include ${row.modelId}`);
-          if (cmp.subscriptionCheaper) {
+          if (cmp.costVerdict === 'subscription-cheaper') {
             expectedSubCheaper += 1;
+          } else if (cmp.costVerdict === 'cost-parity') {
+            expectedParity += 1;
           } else {
             expectedApiCheaper += 1;
           }
@@ -92,12 +95,17 @@ describe('breakeven calculator scoping & plan model inclusion', () => {
           `${plan.id} subCheaperCount mismatch at ${monthlyRuns} runs`
         );
         assert.equal(
+          summary.parityCount,
+          expectedParity,
+          `${plan.id} parityCount mismatch at ${monthlyRuns} runs`
+        );
+        assert.equal(
           summary.capExhaustedCount,
           expectedCapExhausted,
           `${plan.id} capExhaustedCount mismatch at ${monthlyRuns} runs`
         );
         assert.equal(
-          summary.apiCheaperCount + summary.subCheaperCount,
+          summary.apiCheaperCount + summary.subCheaperCount + summary.parityCount,
           summary.pricedCount
         );
         assert.ok(
@@ -148,7 +156,7 @@ describe('breakeven calculator scoping & plan model inclusion', () => {
 
     // At 3,000 coding runs (14k input+cached, 1.2k output):
     // low: ~$16.80/mo (under $100 allowance -> API cheaper)
-    // high: ~$168.00/mo (over $100 allowance -> 1:1 topup makes effective plan = $168.00 -> NOT subscriptionCheaper)
+    // high: ~$168.00/mo (over $100 allowance -> 1:1 topup makes effective plan = $168.00 -> cost-parity, NOT subscriptionCheaper)
     // externalHigh: ~$336.00/mo (NOT included -> must not affect counts or capExhaustedCount)
     const low = makeModel('synth-low', 0.35, 0.5);
     const high = makeModel('synth-high', 3.5, 5.0);
@@ -173,7 +181,8 @@ describe('breakeven calculator scoping & plan model inclusion', () => {
     assert.equal(summary.includedRows.length, 2);
     assert.equal(summary.capExhaustedCount, 1);
     assert.equal(summary.subCheaperCount, 0);
-    assert.equal(summary.apiCheaperCount, 2);
+    assert.equal(summary.apiCheaperCount, 1);
+    assert.equal(summary.parityCount, 1);
     assert.equal(summary.quotaCaveat, false);
   });
 
@@ -558,5 +567,212 @@ describe('formatMonthlyUsd', () => {
     for (const value of [0, 0.004, 0.005, 0.01, 1.5, 20, 199.995, 1234.56, 1000000.789, -12.34]) {
       assert.equal(formatMonthlyUsd(value), reference.format(value));
     }
+  });
+});
+
+describe('credit-cap breakeven guards, overage policies, and three-way parity verdicts', () => {
+  const templateModel = models.find((m) => m.status === 'active' && m.modality === 'text')!;
+  const templatePlan = plans.find((p) => p.id === 'claude-max')!;
+
+  it('returns null breakevenRunsPerMonth and cost-parity verdicts above cap for 1:1 credit-matched claude-max and claude-ultra', () => {
+    const cases = [
+      { planId: 'claude-max', monthlyRuns: 15_000 },
+      { planId: 'claude-ultra', monthlyRuns: 20_000 },
+    ] as const;
+
+    for (const { planId, monthlyRuns } of cases) {
+      const plan = plans.find((p) => p.id === planId)!;
+      assert.ok(plan, `expected ${planId} in plans.json`);
+      const summary = summarizePlanBreakeven(models, plan, {
+        preset: codingPreset,
+        monthlyRuns,
+        promptContextTokens: 200_000,
+      });
+
+      assert.ok(summary.pricedCount > 0, `expected priced models for ${planId}`);
+      assert.equal(summary.subCheaperCount, 0, `${planId} must never beat API`);
+      assert.equal(
+        summary.parityCount,
+        summary.pricedCount,
+        `${planId} at ${monthlyRuns}x200K must tie on all priced models`
+      );
+      assert.equal(summary.apiCheaperCount, 0);
+
+      for (const row of summary.includedRows) {
+        if (row.costPerTask === null) continue;
+        const model = models.find((m) => m.id === row.modelId)!;
+        const cmp = breakevenForPlan(
+          model,
+          plan,
+          { preset: codingPreset, monthlyRuns, promptContextTokens: 200_000 },
+          row.costPerTask
+        );
+        assert.equal(cmp.breakevenRunsPerMonth, null, `${planId}/${row.modelId} must have null breakeven`);
+        assert.ok(cmp.capExhaustionRunsPerMonth !== null && cmp.capExhaustionRunsPerMonth > 0);
+        assert.equal(cmp.costVerdict, 'cost-parity');
+        assert.equal(cmp.subscriptionCheaper, false);
+      }
+    }
+  });
+
+  it('preserves positive breakeven counts and subscription-cheaper verdicts on subsidized Copilot credit plans', () => {
+    for (const planId of ['copilot-pro', 'copilot-pro-plus', 'copilot-max']) {
+      const plan = plans.find((p) => p.id === planId)!;
+      assert.ok(plan, `expected ${planId} in plans.json`);
+      assert.ok(
+        plan.monthlyCreditAllowanceUsd !== null && plan.monthlyCreditAllowanceUsd > plan.monthlyPriceUsd,
+        `${planId} should have credit allowance above base fee`
+      );
+      const includedModel = models.find(
+        (m) =>
+          m.status === 'active' &&
+          m.modality === 'text' &&
+          plan.includedModelIds.includes(m.id) &&
+          costPerTaskFromPreset(m, codingPreset) !== null
+      )!;
+      assert.ok(includedModel, `expected priced included model for ${planId}`);
+
+      const perTask = costPerTaskFromPreset(includedModel, codingPreset)!;
+      const expectedBreakeven = plan.monthlyPriceUsd / perTask;
+      const runsAboveCap = Math.ceil((plan.monthlyCreditAllowanceUsd! * 1.5) / perTask);
+      const cmp = breakevenForPlan(
+        includedModel,
+        plan,
+        { preset: codingPreset, monthlyRuns: runsAboveCap },
+        perTask
+      );
+
+      assert.ok(cmp.breakevenRunsPerMonth !== null);
+      assert.ok(Math.abs(cmp.breakevenRunsPerMonth - expectedBreakeven) < 1e-6);
+      assert.equal(cmp.costVerdict, 'subscription-cheaper');
+      assert.equal(cmp.subscriptionCheaper, true);
+    }
+  });
+
+  it('computes 1:1 overage and guards unreachable breakeven for payg-api and hard-cap credit plans', () => {
+    const paygPlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-payg-100',
+      monthlyPriceUsd: 100,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: 100,
+      overagePolicy: 'payg-api' as const,
+      overageCreditMultiplier: null,
+      includedModelIds: [templateModel.id],
+    };
+
+    const paygOverCap = breakevenForPlan(
+      templateModel,
+      paygPlan,
+      { preset: codingPreset, monthlyRuns: 1 },
+      150
+    );
+    assert.equal(paygOverCap.capExhausted, true);
+    assert.equal(paygOverCap.overageCostUsd, 50);
+    assert.equal(paygOverCap.effectiveMonthlyPlanUsd, 150);
+    assert.equal(paygOverCap.breakevenRunsPerMonth, null);
+    assert.equal(paygOverCap.costVerdict, 'cost-parity');
+    assert.equal(paygOverCap.subscriptionCheaper, false);
+
+    const hardCapPlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-hardcap-100',
+      monthlyPriceUsd: 100,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: 100,
+      overagePolicy: 'hard-cap' as const,
+      overageCreditMultiplier: null,
+      includedModelIds: [templateModel.id],
+    };
+
+    const hardCapCmp = breakevenForPlan(
+      templateModel,
+      hardCapPlan,
+      { preset: codingPreset, monthlyRuns: 1 },
+      80
+    );
+    assert.equal(hardCapCmp.breakevenRunsPerMonth, null);
+    assert.equal(hardCapCmp.costVerdict, 'api-cheaper');
+    assert.equal(hardCapCmp.subscriptionCheaper, false);
+  });
+
+  it('handles non-1:1 topup-credits multipliers (>1 unreachable, <1 exact post-cap breakeven) and $0.005 parity tolerance', () => {
+    const premiumOveragePlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-topup-1.5x',
+      monthlyPriceUsd: 100,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: 100,
+      overagePolicy: 'topup-credits' as const,
+      overageCreditMultiplier: 1.5,
+      includedModelIds: [templateModel.id],
+    };
+
+    const overCapPremium = breakevenForPlan(
+      templateModel,
+      premiumOveragePlan,
+      { preset: codingPreset, monthlyRuns: 1 },
+      140
+    );
+    assert.equal(overCapPremium.overageCostUsd, 60);
+    assert.equal(overCapPremium.effectiveMonthlyPlanUsd, 160);
+    assert.equal(overCapPremium.breakevenRunsPerMonth, null);
+    assert.equal(overCapPremium.costVerdict, 'api-cheaper');
+    assert.equal(overCapPremium.subscriptionCheaper, false);
+
+    // Base $100, allowance $80, discounted overage 0.5x -> breakeven at API spend = (100 - 80*0.5) / (1 - 0.5) = $120
+    const discountedOveragePlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-topup-0.5x',
+      monthlyPriceUsd: 100,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: 80,
+      overagePolicy: 'topup-credits' as const,
+      overageCreditMultiplier: 0.5,
+      includedModelIds: [templateModel.id],
+    };
+
+    // At $0.50/run, breakeven is $120 / $0.50 = 240 runs/month
+    const atBreakeven = breakevenForPlan(
+      templateModel,
+      discountedOveragePlan,
+      { preset: codingPreset, monthlyRuns: 240 },
+      0.5
+    );
+    assert.ok(atBreakeven.breakevenRunsPerMonth !== null);
+    assert.ok(Math.abs(atBreakeven.breakevenRunsPerMonth - 240) < 1e-9);
+    assert.equal(atBreakeven.effectiveMonthlyPlanUsd, 120);
+    assert.equal(atBreakeven.costVerdict, 'cost-parity');
+    assert.equal(atBreakeven.subscriptionCheaper, false);
+
+    // Above breakeven (260 runs -> $130 API vs $100 + $50*0.5 = $125 plan)
+    const aboveBreakeven = breakevenForPlan(
+      templateModel,
+      discountedOveragePlan,
+      { preset: codingPreset, monthlyRuns: 260 },
+      0.5
+    );
+    assert.equal(aboveBreakeven.effectiveMonthlyPlanUsd, 125);
+    assert.equal(aboveBreakeven.costVerdict, 'subscription-cheaper');
+    assert.equal(aboveBreakeven.subscriptionCheaper, true);
+
+    // Display-precision tolerance ($0.005): $100.004 API vs $100 plan -> cost-parity
+    const nearTie = breakevenForPlan(
+      templateModel,
+      {
+        ...structuredClone(templatePlan),
+        id: 'synth-flat-100',
+        monthlyPriceUsd: 100,
+        annualMonthlyPriceUsd: null,
+        monthlyCreditAllowanceUsd: null,
+        overagePolicy: 'slow-queue' as const,
+        overageCreditMultiplier: null,
+        includedModelIds: [templateModel.id],
+      },
+      { preset: codingPreset, monthlyRuns: 1 },
+      100.004
+    );
+    assert.equal(nearTie.costVerdict, 'cost-parity');
+    assert.equal(nearTie.subscriptionCheaper, false);
   });
 });

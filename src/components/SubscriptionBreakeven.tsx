@@ -155,12 +155,15 @@ export function SubscriptionBreakeven({
     const cheapestItem = priced[0] ?? null;
     let apiCheaperCount = 0;
     let subCheaperCount = 0;
+    let parityCount = 0;
     let capExhaustedCount = 0;
     let longContextUndisclosedCount = 0;
 
     for (const { cmp, row } of priced) {
-      if (cmp.subscriptionCheaper) {
+      if (cmp.costVerdict === 'subscription-cheaper') {
         subCheaperCount += 1;
+      } else if (cmp.costVerdict === 'cost-parity') {
+        parityCount += 1;
       } else {
         apiCheaperCount += 1;
       }
@@ -184,6 +187,7 @@ export function SubscriptionBreakeven({
       cheapestCmp: cheapestItem?.cmp ?? null,
       apiCheaperCount,
       subCheaperCount,
+      parityCount,
       capExhaustedCount,
       longContextUndisclosedCount,
       bestDiff,
@@ -204,7 +208,12 @@ export function SubscriptionBreakeven({
     ? rowsWithComparison.slice(0, 6)
     : rowsWithComparison.slice(0, visibleCount);
   const hasIncludedModels = rowsWithComparison.length > 0;
-  const apiFavoredOverall = verdict.bestDiff === null ? null : verdict.bestDiff >= 0;
+  const overallVerdict: 'api-cheaper' | 'subscription-cheaper' | 'cost-parity' | null =
+    verdict.cheapestCmp === null ||
+    verdict.bestDiff === null ||
+    verdict.cheapestCmp.costVerdict === 'undisclosed'
+      ? null
+      : verdict.cheapestCmp.costVerdict;
 
   const handlePromptPreset = (tokens: number | null) => {
     setPromptContextTokens(tokens);
@@ -234,10 +243,28 @@ export function SubscriptionBreakeven({
     }
     if (comparePlan.monthlyCreditAllowanceUsd !== null) {
       const creditText = `포함 크레딧 ${formatMonthlyUsd(comparePlan.monthlyCreditAllowanceUsd)}/월`;
-      if (verdict.capExhaustedCount > 0) {
-        return `${comparePlan.name}은 ${creditText} 한도 플랜이며, 현재 사용량에서 포함 모델 ${verdict.capExhaustedCount}개가 한도를 초과해 추가 충전(1:1) 비용이 실질 월 요금에 합산되었습니다.`;
+      if (comparePlan.overagePolicy === 'payg-api') {
+        if (verdict.capExhaustedCount > 0) {
+          return `${comparePlan.name}은 ${creditText} 한도 플랜이며, 현재 사용량에서 포함 모델 ${verdict.capExhaustedCount}개가 한도를 초과해 초과분 API 종량제(1:1) 비용이 실질 월 요금에 합산되었습니다.`;
+        }
+        return `${comparePlan.name}은 ${creditText} 한도 플랜입니다. 포함 크레딧 초과 시 API 종량제(1:1) 요금이 구독 총비용에 합산됩니다.`;
       }
-      return `${comparePlan.name}은 ${creditText} 한도 플랜입니다. 포함 크레딧 초과 시 추가 충전 비용이 구독 총비용에 합산됩니다.`;
+      if (comparePlan.overagePolicy === 'hard-cap') {
+        if (verdict.capExhaustedCount > 0) {
+          return `${comparePlan.name}은 ${creditText} 한도 플랜이며, 현재 사용량에서 포함 모델 ${verdict.capExhaustedCount}개가 한도를 초과해 추가 호출이 차단됩니다.`;
+        }
+        return `${comparePlan.name}은 ${creditText} 한도 플랜입니다. 포함 크레딧 소진 시 추가 호출이 차단됩니다.`;
+      }
+      const multiplier = comparePlan.overageCreditMultiplier ?? 1;
+      const multiplierLabel = Number.isInteger(multiplier)
+        ? `${multiplier}x`
+        : `${Number(multiplier.toFixed(2))}x`;
+      const topupText =
+        multiplier === 1 ? '추가 충전(1x · 1:1)' : `추가 충전(${multiplierLabel})`;
+      if (verdict.capExhaustedCount > 0) {
+        return `${comparePlan.name}은 ${creditText} 한도 플랜이며, 현재 사용량에서 포함 모델 ${verdict.capExhaustedCount}개가 한도를 초과해 ${topupText} 비용이 실질 월 요금에 합산되었습니다.`;
+      }
+      return `${comparePlan.name}은 ${creditText} 한도 플랜입니다. 포함 크레딧 초과 시 ${topupText} 비용이 구독 총비용에 합산됩니다.`;
     }
     if (comparePlan.quotaType === 'rolling-window') {
       return `기간 롤링 한도 주의: ${comparePlan.quotaSummary ?? '5시간/주간 사용량 제한이 적용됩니다'}. 정확한 초과 달러 단가가 미공개이므로 월정액 기준으로 비교하며 실제 사용 시 한도 제한을 받을 수 있습니다.`;
@@ -257,15 +284,19 @@ export function SubscriptionBreakeven({
   const presetModalityLabel = MODEL_MODALITY_LABELS[preset.modality] ?? preset.modality;
   const verdictHeadline = !hasIncludedModels
     ? `${comparePlan.name}에는 ${preset.label} 작업에 포함된 모델이 없습니다`
-    : verdict.cheapest === null || verdict.bestDiff === null
+    : overallVerdict === null || verdict.cheapest === null || verdict.bestDiff === null
       ? `${comparePlan.name} 포함 모델의 공식 단가가 확인되지 않아 손익분기를 산정할 수 없습니다`
-      : apiFavoredOverall
-        ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 API 종량제가 월 ${formatMonthlyUsd(verdict.bestDiff)} 더 유리합니다`
-        : `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 ${comparePlan.name} 구독이 월 ${formatMonthlyUsd(Math.abs(verdict.bestDiff))} 더 유리합니다`;
+      : overallVerdict === 'cost-parity'
+        ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 API 종량제와 ${comparePlan.name} 구독 비용이 동일합니다 ($0.00 차이)`
+        : overallVerdict === 'api-cheaper'
+          ? `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 API 종량제가 월 ${formatMonthlyUsd(verdict.bestDiff)} 더 유리합니다`
+          : `현재 사용량(월 ${monthlyRuns.toLocaleString()}회)에서는 ${comparePlan.name} 구독이 월 ${formatMonthlyUsd(Math.abs(verdict.bestDiff))} 더 유리합니다`;
 
   const verdictDetailText = !hasIncludedModels
     ? `${comparePlan.name}은 ${presetModalityLabel} 모달리티 모델을 포함하지 않습니다. 타사 API 최저가 리더보드나 다른 구독 플랜을 확인하세요.`
     : `${comparePlan.name} 포함 모델 ${verdict.pricedCount}개 중 ${verdict.apiCheaperCount}개 모델이 API 종량제 유리, ${verdict.subCheaperCount}개 모델이 구독 플랜 유리${
+        verdict.parityCount > 0 ? `, ${verdict.parityCount}개 모델이 비용 동일` : ''
+      }${
         verdict.undisclosedCount > 0 ? ` (미공개 ${verdict.undisclosedCount}개 제외)` : ''
       }`;
 
@@ -523,25 +554,33 @@ export function SubscriptionBreakeven({
       <section
         aria-label="손익분기 판정 요약"
         className={`rounded-card border p-5 sm:p-6 space-y-4 ${
-          apiFavoredOverall === false
+          overallVerdict === 'subscription-cheaper'
             ? 'bg-signal-tint border-caution-border'
-            : 'bg-accent-tint border-accent/30'
+            : overallVerdict === 'api-cheaper'
+              ? 'bg-accent-tint border-accent/30'
+              : 'bg-stone-low border-hairline'
         }`}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <div className="lg:col-span-8 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              {apiFavoredOverall === null ? (
+              {overallVerdict === null || overallVerdict === 'cost-parity' ? (
                 <Info className="h-4 w-4 text-ink-variant" aria-hidden="true" />
               ) : (
                 <CheckCircle2
-                  className={`h-4 w-4 ${apiFavoredOverall ? 'text-accent-ink' : 'text-primary'}`}
+                  className={`h-4 w-4 ${
+                    overallVerdict === 'api-cheaper' ? 'text-accent-ink' : 'text-primary'
+                  }`}
                   aria-hidden="true"
                 />
               )}
               <span
                 className={`tnum text-xs font-medium uppercase tracking-wider ${
-                  apiFavoredOverall === false ? 'text-primary' : 'text-accent-ink'
+                  overallVerdict === 'subscription-cheaper'
+                    ? 'text-primary'
+                    : overallVerdict === 'api-cheaper'
+                      ? 'text-accent-ink'
+                      : 'text-ink-variant'
                 }`}
               >
                 INSTANT VERDICT · 손익분기 판정
@@ -558,7 +597,7 @@ export function SubscriptionBreakeven({
 
             <h2
               className={`text-xl sm:text-2xl font-semibold tracking-[-0.02em] ${
-                apiFavoredOverall === false ? 'text-carbon' : 'text-accent-ink'
+                overallVerdict === 'api-cheaper' ? 'text-accent-ink' : 'text-carbon'
               }`}
             >
               {verdictHeadline}
@@ -566,7 +605,11 @@ export function SubscriptionBreakeven({
 
             <p
               className={`text-sm ${
-                apiFavoredOverall === false ? 'text-carbon/85' : 'text-accent-ink'
+                overallVerdict === 'api-cheaper'
+                  ? 'text-accent-ink'
+                  : overallVerdict === 'subscription-cheaper'
+                    ? 'text-carbon/85'
+                    : 'text-ink-variant'
               }`}
             >
               {!hasIncludedModels ? (
@@ -574,8 +617,13 @@ export function SubscriptionBreakeven({
               ) : (
                 <>
                   {comparePlan.name} 포함 모델 {verdict.pricedCount}개 중{' '}
-                  <strong className="font-semibold">{verdict.apiCheaperCount}개 모델</strong>이 API 종량제 유리,{' '}
-                  <strong className="font-semibold">{verdict.subCheaperCount}개 모델</strong>이 구독 플랜 유리
+                  <strong className="font-semibold text-carbon">{verdict.apiCheaperCount}개 모델</strong>이 API 종량제 유리,{' '}
+                  <strong className="font-semibold text-carbon">{verdict.subCheaperCount}개 모델</strong>이 구독 플랜 유리
+                  {verdict.parityCount > 0 && (
+                    <>
+                      , <strong className="font-semibold text-carbon">{verdict.parityCount}개 모델</strong>이 비용 동일
+                    </>
+                  )}
                   {verdict.undisclosedCount > 0 ? ` (미공개 ${verdict.undisclosedCount}개 별도 표기)` : ''}
                   {verdict.longContextUndisclosedCount > 0
                     ? ` · 장문 할증 미공개 ${verdict.longContextUndisclosedCount}개`
@@ -749,7 +797,9 @@ export function SubscriptionBreakeven({
                         <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
                           <div>
                             {cmp.breakevenRunsPerMonth === null
-                              ? '—'
+                              ? cmp.isIncluded && row.costPerTask !== null && row.costPerTask > 0
+                                ? '손익분기 불가'
+                                : '—'
                               : `${Math.round(cmp.breakevenRunsPerMonth).toLocaleString()}회/월`}
                           </div>
                           {cmp.capExhaustionRunsPerMonth !== null && (
@@ -765,16 +815,20 @@ export function SubscriptionBreakeven({
                         <td data-col="4" className="px-4 py-3.5 text-right tnum text-xs">
                           <div
                             className={`font-medium ${
-                              diff === null
+                              diff === null || cmp.costVerdict === 'undisclosed'
                                 ? 'text-ink-variant'
-                                : diff <= 0
-                                  ? 'text-accent'
-                                  : 'text-primary'
+                                : cmp.costVerdict === 'cost-parity'
+                                  ? 'text-carbon'
+                                  : cmp.costVerdict === 'subscription-cheaper'
+                                    ? 'text-primary'
+                                    : 'text-accent'
                             }`}
                           >
-                            {diff === null
+                            {diff === null || cmp.costVerdict === 'undisclosed'
                               ? '—'
-                              : `${diff <= 0 ? '-' : '+'}${formatMonthlyUsd(Math.abs(diff))}`}
+                              : cmp.costVerdict === 'cost-parity'
+                                ? '$0.00 (동일)'
+                                : `${cmp.costVerdict === 'api-cheaper' ? '-' : '+'}${formatMonthlyUsd(Math.abs(diff))}`}
                           </div>
                           {cmp.overageCostUsd > 0 && (
                             <div className="text-micro text-caution-ink">
@@ -785,13 +839,15 @@ export function SubscriptionBreakeven({
                         </td>
                         <td data-col="5" className="px-4 py-3.5 text-right text-xs whitespace-nowrap">
                           <div className="inline-flex flex-col items-end gap-1">
-                            {row.monthlyApiUsd === null ? (
+                            {row.monthlyApiUsd === null || cmp.costVerdict === 'undisclosed' ? (
                               <span className="vr-badge vr-badge--caution">미공개</span>
-                            ) : cmp.subscriptionCheaper ? (
+                            ) : cmp.costVerdict === 'subscription-cheaper' ? (
                               <PlanChip planId={comparePlan.id} variant="signal">
                                 구독 플랜 유리
                                 <SrOnlyContext>{`${row.modelName} · ${comparePlan.name}`}</SrOnlyContext>
                               </PlanChip>
+                            ) : cmp.costVerdict === 'cost-parity' ? (
+                              <span className="vr-badge vr-badge--soft font-semibold">비용 동일</span>
                             ) : (
                               <span className="vr-badge vr-badge--accent">API 종량제 유리</span>
                             )}

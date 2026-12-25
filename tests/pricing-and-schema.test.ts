@@ -1011,13 +1011,25 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
         const summary = summarizePlanBreakeven(models, plan, input);
         const includedPriced = summary.includedRows.filter((r) => r.monthlyApiUsd !== null);
         const expectedSub = includedPriced.filter(
-          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).subscriptionCheaper
+          (r) =>
+            breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).costVerdict ===
+            'subscription-cheaper'
+        ).length;
+        const expectedParity = includedPriced.filter(
+          (r) =>
+            breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).costVerdict ===
+            'cost-parity'
         ).length;
         const expectedCap = includedPriced.filter(
           (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).capExhausted
         ).length;
         assert.equal(summary.subCheaperCount, expectedSub, `${plan.id}@${monthlyRuns}`);
-        assert.equal(summary.apiCheaperCount, includedPriced.length - expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.parityCount, expectedParity, `${plan.id}@${monthlyRuns}`);
+        assert.equal(
+          summary.apiCheaperCount,
+          includedPriced.length - expectedSub - expectedParity,
+          `${plan.id}@${monthlyRuns}`
+        );
         assert.equal(summary.capExhaustedCount, expectedCap, `${plan.id}@${monthlyRuns}`);
       }
     }

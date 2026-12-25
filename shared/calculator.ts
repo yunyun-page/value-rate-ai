@@ -70,6 +70,15 @@ export type PlanQuotaWarningType =
   | 'undisclosed'
   | null;
 
+export type PlanCostVerdict =
+  | 'api-cheaper'
+  | 'subscription-cheaper'
+  | 'cost-parity'
+  | 'undisclosed';
+
+/** Display-precision tolerance ($0.005 -> rounds to $0.00) for treating API and plan costs as equal. */
+export const COST_PARITY_TOLERANCE_USD = 0.005;
+
 export interface PlanBasePriceResolution {
   baseMonthlyPriceUsd: number;
   usedAnnualRate: boolean;
@@ -108,6 +117,7 @@ export interface PlanBreakeven {
   overageCostUsd: number;
   breakevenRunsPerMonth: number | null;
   subscriptionCheaper: boolean;
+  costVerdict: PlanCostVerdict;
   quotaType: QuotaType;
   quotaSummary: string | null;
   overagePolicy: OveragePolicy;
@@ -126,6 +136,7 @@ export interface PlanBreakevenSummary {
   cheapest: ModelApiEstimate | null;
   apiCheaperCount: number;
   subCheaperCount: number;
+  parityCount: number;
   capExhaustedCount: number;
   bestDiff: number | null;
   effectiveMonthlyPriceUsd: number;
@@ -422,22 +433,47 @@ export function breakevenForPlan(
     allowance !== null && monthlyApiUsd !== null && monthlyApiUsd > allowance;
 
   let overageCostUsd = 0;
-  if (
-    capExhausted &&
-    monthlyApiUsd !== null &&
-    allowance !== null &&
-    plan.overagePolicy === 'topup-credits'
-  ) {
-    const multiplier = plan.overageCreditMultiplier ?? 1;
-    overageCostUsd = (monthlyApiUsd - allowance) * multiplier;
+  if (capExhausted && monthlyApiUsd !== null && allowance !== null) {
+    if (plan.overagePolicy === 'topup-credits') {
+      const multiplier = plan.overageCreditMultiplier ?? 1;
+      overageCostUsd = (monthlyApiUsd - allowance) * multiplier;
+    } else if (plan.overagePolicy === 'payg-api') {
+      overageCostUsd = monthlyApiUsd - allowance;
+    }
   }
 
   const effectiveMonthlyPlanUsd = baseMonthlyPriceUsd + overageCostUsd;
-  const breakeven =
-    isIncluded && perTask !== null && perTask > 0 ? baseMonthlyPriceUsd / perTask : null;
+  let breakeven: number | null = null;
+  if (isIncluded && perTask !== null && perTask > 0) {
+    if (allowance !== null && allowance <= baseMonthlyPriceUsd) {
+      if (plan.overagePolicy === 'topup-credits') {
+        const multiplier = plan.overageCreditMultiplier ?? 1;
+        if (multiplier < 1) {
+          const breakevenApiUsd = (baseMonthlyPriceUsd - allowance * multiplier) / (1 - multiplier);
+          breakeven = breakevenApiUsd / perTask;
+        }
+      } else if (plan.overagePolicy !== 'hard-cap' && plan.overagePolicy !== 'payg-api') {
+        breakeven = baseMonthlyPriceUsd / perTask;
+      }
+    } else {
+      breakeven = baseMonthlyPriceUsd / perTask;
+    }
+  }
 
-  const subscriptionCheaper =
-    isIncluded && monthlyApiUsd !== null && monthlyApiUsd > effectiveMonthlyPlanUsd;
+  let costVerdict: PlanCostVerdict;
+  if (monthlyApiUsd === null) {
+    costVerdict = 'undisclosed';
+  } else if (!isIncluded) {
+    costVerdict = 'api-cheaper';
+  } else if (Math.abs(effectiveMonthlyPlanUsd - monthlyApiUsd) < COST_PARITY_TOLERANCE_USD) {
+    costVerdict = 'cost-parity';
+  } else if (monthlyApiUsd > effectiveMonthlyPlanUsd) {
+    costVerdict = 'subscription-cheaper';
+  } else {
+    costVerdict = 'api-cheaper';
+  }
+
+  const subscriptionCheaper = costVerdict === 'subscription-cheaper';
 
   let quotaWarningType: PlanQuotaWarningType = null;
   if (capExhausted && plan.overagePolicy === 'unknown') {
@@ -483,6 +519,7 @@ export function breakevenForPlan(
     overageCostUsd,
     breakevenRunsPerMonth: breakeven,
     subscriptionCheaper,
+    costVerdict,
     quotaType: plan.quotaType,
     quotaSummary: plan.quotaSummary,
     overagePolicy: plan.overagePolicy,
@@ -513,6 +550,7 @@ export function summarizePlanBreakeven(
   let cheapestCmp: PlanBreakeven | null = null;
   let apiCheaperCount = 0;
   let subCheaperCount = 0;
+  let parityCount = 0;
   let capExhaustedCount = 0;
 
   for (const r of includedRows) {
@@ -523,8 +561,10 @@ export function summarizePlanBreakeven(
     if (cheapest && r.modelId === cheapest.modelId && cheapestCmp === null) {
       cheapestCmp = cmp;
     }
-    if (cmp.subscriptionCheaper) {
+    if (cmp.costVerdict === 'subscription-cheaper') {
       subCheaperCount += 1;
+    } else if (cmp.costVerdict === 'cost-parity') {
+      parityCount += 1;
     } else {
       apiCheaperCount += 1;
     }
@@ -548,6 +588,7 @@ export function summarizePlanBreakeven(
     cheapest,
     apiCheaperCount,
     subCheaperCount,
+    parityCount,
     capExhaustedCount,
     bestDiff,
     effectiveMonthlyPriceUsd: resolved.effectiveMonthlyPriceUsd,

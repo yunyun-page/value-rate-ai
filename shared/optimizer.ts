@@ -390,14 +390,18 @@ const EMPTY_PRICED_MODEL_PRICING = {
 export function compareAgainstPlans<P extends OptimizerPlanInput>(
   apiMonthlyUsd: number,
   plans: P[],
-  primaryModelId?: string,
+  requiredModelIds?: string | readonly string[],
   billingCycle: BillingCycle = 'monthly'
 ): PlanComparison<P>[] {
-  const modelRef = {
-    id: primaryModelId ?? '',
-    modality: 'text' as const,
-    officialPricing: EMPTY_PRICED_MODEL_PRICING,
-  };
+  const normalizedRequiredIds = Array.from(
+    new Set(
+      (typeof requiredModelIds === 'string'
+        ? [requiredModelIds]
+        : requiredModelIds ?? []
+      ).filter((id) => id.length > 0)
+    )
+  );
+  const hasRequiredModels = normalizedRequiredIds.length > 0;
 
   return plans
     .filter(
@@ -406,6 +410,14 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
         resolvePlanBaseMonthlyPrice(p, billingCycle).baseMonthlyPriceUsd > 0
     )
     .map((plan) => {
+      const includesAllRequired =
+        hasRequiredModels &&
+        normalizedRequiredIds.every((id) => plan.includedModelIds.includes(id));
+      const modelRef = {
+        id: includesAllRequired ? normalizedRequiredIds[0] : '',
+        modality: 'text' as const,
+        officialPricing: EMPTY_PRICED_MODEL_PRICING,
+      };
       const breakeven = breakevenForPlan(
         modelRef,
         plan,
@@ -419,8 +431,8 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
       const planMonthlyUsd = breakeven.effectiveMonthlyPlanUsd;
       const apiSavingsVsPlanUsd = planMonthlyUsd - apiMonthlyUsd;
       const subscriptionCheaper =
-        primaryModelId !== undefined
-          ? breakeven.subscriptionCheaper
+        requiredModelIds !== undefined
+          ? includesAllRequired && breakeven.subscriptionCheaper
           : apiMonthlyUsd > planMonthlyUsd;
 
       return {
@@ -435,7 +447,7 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
         usedAnnualRate: breakeven.usedAnnualRate,
         apiSavingsVsPlanUsd,
         subscriptionCheaper,
-        includesPrimaryModel: primaryModelId ? breakeven.isIncluded : false,
+        includesPrimaryModel: includesAllRequired,
       };
     })
     .sort((a, b) => a.planMonthlyUsd - b.planMonthlyUsd || a.plan.id.localeCompare(b.plan.id));
@@ -937,7 +949,7 @@ export function evaluateTwoTierRouting<
 
   const planComparisons =
     !hasLimitViolation && blendedMonthlyUsd !== null
-      ? compareAgainstPlans(blendedMonthlyUsd, plans, fallback.id)
+      ? compareAgainstPlans(blendedMonthlyUsd, plans, [primary.id, fallback.id])
       : [];
 
   return {
