@@ -1108,6 +1108,90 @@ export function buildRoutingPolicy(params: {
   return twoTierPolicy;
 }
 
+/**
+ * 동기식 게이트웨이(LiteLLM, OpenRouter, Portkey) 내보내기용 실시간 단가 정책을 생성한다.
+ * 옵티마이저에서 배치 할인(useBatchDiscount=true)이 켜져 있어도 선택된 동일 모델/페어에 대해
+ * 표준 실시간 API 단가(useBatchDiscount=false)로 재계산한 정책을 반환한다.
+ */
+export function buildRealtimeRoutingPolicy<
+  M extends OptimizerModelInput,
+  P extends OptimizerPlanInput,
+  T extends OptimizerPresetInput,
+>(params: {
+  models: M[];
+  plans: P[];
+  presets: T[];
+  query: OptimizerQuery;
+  mode: 'single' | 'two-tier';
+  singleCandidate?: EvaluatedModel<M> | null;
+  twoTierResult?: TwoTierRoutingResult<M, P> | null;
+  generatedAt?: string;
+}): RoutingPolicy | null {
+  const { models, plans, presets, query, mode, singleCandidate, twoTierResult, generatedAt } =
+    params;
+
+  if (!query.useBatchDiscount) {
+    return buildRoutingPolicy({
+      query,
+      mode,
+      singleCandidate,
+      twoTierResult,
+      generatedAt,
+    });
+  }
+
+  const realtimeQuery: OptimizerQuery = {
+    ...query,
+    useBatchDiscount: false,
+  };
+
+  if (mode === 'two-tier') {
+    if (!twoTierResult) return null;
+    const realtimeTwoTier = evaluateTwoTierRouting(models, plans, presets, {
+      workload: realtimeQuery,
+      primaryModelId: twoTierResult.primary.id,
+      fallbackModelId: twoTierResult.fallback.id,
+      primaryTrafficRatio: twoTierResult.primaryTrafficRatio,
+    });
+    return buildRoutingPolicy({
+      query: realtimeQuery,
+      mode: 'two-tier',
+      twoTierResult: realtimeTwoTier,
+      generatedAt,
+    });
+  }
+
+  if (!singleCandidate) return null;
+  const preset = presets.find((p) => p.id === realtimeQuery.presetId) ?? presets[0];
+  const task: TaskCostInput = {
+    inputTokens: Math.max(0, Math.floor(realtimeQuery.inputTokens)),
+    cachedInputTokens: Math.max(0, Math.floor(realtimeQuery.cachedInputTokens)),
+    outputTokens: Math.max(0, Math.floor(realtimeQuery.outputTokens)),
+  };
+  const presetCostInput = buildPresetCostInput(preset, realtimeQuery);
+  const monthlyRuns = Math.max(1, Math.floor(realtimeQuery.monthlyRuns));
+  const realtimeCost = effectiveCostPerTaskUsd(
+    singleCandidate.model,
+    task,
+    false,
+    presetCostInput
+  );
+  if (realtimeCost.effective === null) return null;
+
+  const realtimeSingleCandidate: EvaluatedModel<M> = {
+    ...singleCandidate,
+    costPerTaskUsd: realtimeCost.effective,
+    monthlyApiUsd: realtimeCost.effective * monthlyRuns,
+  };
+
+  return buildRoutingPolicy({
+    query: realtimeQuery,
+    mode: 'single',
+    singleCandidate: realtimeSingleCandidate,
+    generatedAt,
+  });
+}
+
 export interface OptimizerUrlState {
   query: OptimizerQuery;
   routingEnabled: boolean;

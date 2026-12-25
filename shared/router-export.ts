@@ -50,6 +50,15 @@ export interface RouterExportArtifact {
   content: string;
 }
 
+export interface RouterExportOptions {
+  /**
+   * True when the user enabled batch discounts in the optimizer, even if the
+   * policy passed to a synchronous gateway exporter was already recalculated at
+   * standard real-time rates.
+   */
+  batchDiscountRequested?: boolean;
+}
+
 const LITELLM_PROVIDER_PREFIX: Record<string, string> = {
   OpenAI: 'openai',
   Anthropic: 'anthropic',
@@ -65,11 +74,15 @@ const LITELLM_PROVIDER_PREFIX: Record<string, string> = {
   'Moonshot AI': 'moonshot',
 };
 
-const OPENROUTER_PROVIDER_SLUG: Record<string, string> = {
+/**
+ * OpenRouter model-slug prefixes (used only when an endpoint apiModelId has no
+ * leading "<prefix>/" namespace). Aligned with data/models.json (e.g. Meta AI -> "meta").
+ */
+const OPENROUTER_MODEL_PREFIX: Record<string, string> = {
   OpenAI: 'openai',
   Anthropic: 'anthropic',
   'Google DeepMind': 'google',
-  'Meta AI': 'meta-llama',
+  'Meta AI': 'meta',
   DeepSeek: 'deepseek',
   Qwen: 'qwen',
   'Z.ai': 'z-ai',
@@ -78,6 +91,20 @@ const OPENROUTER_PROVIDER_SLUG: Record<string, string> = {
   MiniMax: 'minimax',
   'Mistral AI': 'mistralai',
   'Moonshot AI': 'moonshotai',
+};
+
+/**
+ * Verified OpenRouter hosting-provider slugs safe for `provider.order`.
+ * Model-author namespaces (meta-llama, qwen, z-ai, x-ai, google, mistralai,
+ * moonshotai) are intentionally omitted so OpenRouter does not reject requests
+ * or fail routing when hosting-provider slugs differ from author namespaces.
+ */
+const OPENROUTER_HOSTING_PROVIDER_SLUG: Record<string, string> = {
+  OpenAI: 'openai',
+  Anthropic: 'anthropic',
+  DeepSeek: 'deepseek',
+  Cohere: 'cohere',
+  MiniMax: 'minimax',
 };
 
 const PORTKEY_PROVIDER_SLUG: Record<string, string> = {
@@ -96,11 +123,13 @@ const PORTKEY_PROVIDER_SLUG: Record<string, string> = {
 };
 
 function slugifyProvider(provider: string): string {
-  return provider
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'custom';
+  return (
+    provider
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'custom'
+  );
 }
 
 function stripProviderPrefix(apiModelId: string): string {
@@ -108,9 +137,28 @@ function stripProviderPrefix(apiModelId: string): string {
   return slashIndex >= 0 ? apiModelId.slice(slashIndex + 1) : apiModelId;
 }
 
+/**
+ * Normalizes an OpenRouter-style apiModelId into a direct upstream provider
+ * model identifier for LiteLLM and Portkey:
+ * 1. Strips leading "<provider>/" prefix.
+ * 2. Strips OpenRouter-only ":free" suffix.
+ * 3. Converts OpenRouter dot-versioned Anthropic slugs (e.g. claude-haiku-5.5)
+ *    into hyphenated Anthropic API IDs (claude-haiku-5-5).
+ */
+export function normalizeDirectProviderModelId(provider: string, apiModelId: string): string {
+  let bare = stripProviderPrefix(apiModelId).replace(/:free$/i, '');
+  if (
+    provider === 'Anthropic' ||
+    apiModelId.toLowerCase().startsWith('anthropic/')
+  ) {
+    bare = bare.replace(/(\d+)\.(\d+)/g, '$1-$2');
+  }
+  return bare;
+}
+
 function toLiteLlmModelString(endpoint: RoutingPolicyEndpoint): string {
   const prefix = LITELLM_PROVIDER_PREFIX[endpoint.provider] ?? slugifyProvider(endpoint.provider);
-  const bareModel = stripProviderPrefix(endpoint.apiModelId);
+  const bareModel = normalizeDirectProviderModelId(endpoint.provider, endpoint.apiModelId);
   return `${prefix}/${bareModel}`;
 }
 
@@ -118,29 +166,40 @@ function toOpenRouterModelString(endpoint: RoutingPolicyEndpoint): string {
   if (endpoint.apiModelId.includes('/')) {
     return endpoint.apiModelId;
   }
-  const slug = OPENROUTER_PROVIDER_SLUG[endpoint.provider] ?? slugifyProvider(endpoint.provider);
+  const slug = OPENROUTER_MODEL_PREFIX[endpoint.provider] ?? slugifyProvider(endpoint.provider);
   return `${slug}/${endpoint.apiModelId}`;
 }
 
-function toOpenRouterProviderSlug(provider: string): string {
-  return OPENROUTER_PROVIDER_SLUG[provider] ?? slugifyProvider(provider);
+function toVerifiedOpenRouterHostingProvider(provider: string): string | null {
+  return OPENROUTER_HOSTING_PROVIDER_SLUG[provider] ?? null;
 }
 
 function toPortkeyProviderSlug(provider: string): string {
   return PORTKEY_PROVIDER_SLUG[provider] ?? slugifyProvider(provider);
 }
 
+const YAML_CONTROL_OR_LINEBREAK_RE = /[\x00-\x1f\x7f\u0085\u2028\u2029]/;
+
 function yamlScalar(value: string): string {
   if (
     value.length === 0 ||
+    YAML_CONTROL_OR_LINEBREAK_RE.test(value) ||
     /[:#\[\]{}&*!|>'"%@`,?]/.test(value) ||
     /^\s|\s$/.test(value) ||
+    /^[-?](?:\s|$)/.test(value) ||
+    /^(---|\.\.\.)$/.test(value) ||
     /^(true|false|null|yes|no|on|off|~)$/i.test(value) ||
     /^-?\d+(\.\d+)?$/.test(value)
   ) {
     return JSON.stringify(value);
   }
   return value;
+}
+
+function sanitizeYamlComment(value: string): string {
+  return value
+    .replace(/[\r\n\u0085\u2028\u2029]+/g, ' ')
+    .replace(/[\x00-\x1f\x7f]/g, '');
 }
 
 function sanitizeFilenameSegment(value: string): string {
@@ -151,111 +210,175 @@ export function serializeValueRateJson(policy: RoutingPolicy): string {
   return `${JSON.stringify(policy, null, 2)}\n`;
 }
 
-export function serializeLiteLlmYaml(policy: RoutingPolicy): string {
+export function serializeLiteLlmYaml(
+  policy: RoutingPolicy,
+  options?: RouterExportOptions
+): string {
   const presetSlug = sanitizeFilenameSegment(policy.workload.presetId);
-  const primaryAlias = `${presetSlug}-primary`;
-  const fallbackAlias = `${presetSlug}-fallback`;
   const hasFallback = policy.mode === 'two-tier' && policy.fallback !== null;
+  const sharedAlias = hasFallback ? `${presetSlug}-routed` : `${presetSlug}-primary`;
+  const batchRequested = Boolean(options?.batchDiscountRequested || policy.workload.useBatchDiscount);
+  const unsupportedConstraints: string[] = [];
+  if (batchRequested) {
+    unsupportedConstraints.push('useBatchDiscount');
+  }
 
   const lines: string[] = [
     '# ValueRate AI — LiteLLM Proxy Router Configuration',
-    `# schemaVersion: ${policy.schemaVersion}`,
-    `# preset: ${policy.workload.presetId} | mode: ${policy.mode} | batch: ${policy.workload.useBatchDiscount}`,
-    `# generatedAt: ${policy.generatedAt}`,
-    'model_list:',
-    `  - model_name: ${yamlScalar(primaryAlias)}`,
-    '    litellm_params:',
-    `      model: ${yamlScalar(toLiteLlmModelString(policy.primary))}`,
-    '    model_info:',
-    `      id: ${yamlScalar(policy.primary.modelId)}`,
-    `      provider: ${yamlScalar(policy.primary.provider)}`,
-    `      traffic_ratio: ${policy.primary.trafficRatio}`,
+    `# schemaVersion: ${sanitizeYamlComment(policy.schemaVersion)}`,
+    `# preset: ${sanitizeYamlComment(policy.workload.presetId)} | mode: ${sanitizeYamlComment(policy.mode)} | billingMode: realtime`,
+    `# generatedAt: ${sanitizeYamlComment(policy.generatedAt)}`,
   ];
+
+  if (unsupportedConstraints.length > 0) {
+    lines.push(
+      `# unsupportedConstraints: ${unsupportedConstraints.join(', ')} (synchronous proxy bills at standard real-time rates)`
+    );
+  }
+
+  lines.push('model_list:');
 
   if (hasFallback && policy.fallback) {
     lines.push(
-      `  - model_name: ${yamlScalar(fallbackAlias)}`,
+      `  - model_name: ${yamlScalar(sharedAlias)}`,
+      '    litellm_params:',
+      `      model: ${yamlScalar(toLiteLlmModelString(policy.primary))}`,
+      `      weight: ${policy.primary.trafficRatio}`,
+      '    model_info:',
+      `      id: ${yamlScalar(policy.primary.modelId)}`,
+      `      provider: ${yamlScalar(policy.primary.provider)}`,
+      '      role: primary',
+      `  - model_name: ${yamlScalar(sharedAlias)}`,
       '    litellm_params:',
       `      model: ${yamlScalar(toLiteLlmModelString(policy.fallback))}`,
+      `      weight: ${policy.fallback.trafficRatio}`,
       '    model_info:',
       `      id: ${yamlScalar(policy.fallback.modelId)}`,
       `      provider: ${yamlScalar(policy.fallback.provider)}`,
-      `      traffic_ratio: ${policy.fallback.trafficRatio}`
+      '      role: fallback'
+    );
+  } else {
+    lines.push(
+      `  - model_name: ${yamlScalar(sharedAlias)}`,
+      '    litellm_params:',
+      `      model: ${yamlScalar(toLiteLlmModelString(policy.primary))}`,
+      '    model_info:',
+      `      id: ${yamlScalar(policy.primary.modelId)}`,
+      `      provider: ${yamlScalar(policy.primary.provider)}`
     );
   }
 
   lines.push('', 'router_settings:', '  routing_strategy: simple-shuffle');
-
   if (hasFallback) {
+    lines.push('  num_retries: 2');
+  }
+  lines.push('  fallbacks: []');
+
+  if (policy.constraints.maxMonthlyBudgetUsd !== null) {
     lines.push(
-      '  fallbacks:',
-      `    - ${yamlScalar(primaryAlias)}:`,
-      `        - ${yamlScalar(fallbackAlias)}`
+      '',
+      'litellm_settings:',
+      `  max_budget: ${policy.constraints.maxMonthlyBudgetUsd}`,
+      '  budget_duration: 30d'
     );
-  } else {
-    lines.push('  fallbacks: []');
   }
 
   return `${lines.join('\n')}\n`;
 }
 
-export function serializeOpenRouterJson(policy: RoutingPolicy): string {
+export function serializeOpenRouterJson(
+  policy: RoutingPolicy,
+  options?: RouterExportOptions
+): string {
   const primaryModel = toOpenRouterModelString(policy.primary);
   const hasFallback = policy.mode === 'two-tier' && policy.fallback !== null;
-  const models = hasFallback && policy.fallback
-    ? [primaryModel, toOpenRouterModelString(policy.fallback)]
-    : [primaryModel];
+  const models =
+    hasFallback && policy.fallback
+      ? [primaryModel, toOpenRouterModelString(policy.fallback)]
+      : [primaryModel];
 
-  const providerOrder = Array.from(
-    new Set(
-      hasFallback && policy.fallback
-        ? [
-            toOpenRouterProviderSlug(policy.primary.provider),
-            toOpenRouterProviderSlug(policy.fallback.provider),
-          ]
-        : [toOpenRouterProviderSlug(policy.primary.provider)]
-    )
-  );
+  const endpoints = hasFallback && policy.fallback
+    ? [policy.primary, policy.fallback]
+    : [policy.primary];
+
+  const hostingSlugs = endpoints.map((ep) => toVerifiedOpenRouterHostingProvider(ep.provider));
+  const verifiedProviderOrder = hostingSlugs.every((slug): slug is string => slug !== null)
+    ? Array.from(new Set(hostingSlugs))
+    : null;
+
+  const batchRequested = Boolean(options?.batchDiscountRequested || policy.workload.useBatchDiscount);
+  const unsupportedConstraints: string[] = [];
+  if (hasFallback) {
+    unsupportedConstraints.push('weightedTrafficSplit');
+  }
+  if (policy.constraints.maxMonthlyBudgetUsd !== null) {
+    unsupportedConstraints.push('maxMonthlyBudgetUsd');
+  }
+  if (batchRequested) {
+    unsupportedConstraints.push('useBatchDiscount');
+  }
+
+  const providerConfig: {
+    allow_fallbacks: boolean;
+    order?: string[];
+    sort: 'price' | 'throughput';
+  } = {
+    allow_fallbacks: true,
+    ...(verifiedProviderOrder && verifiedProviderOrder.length > 0
+      ? { order: verifiedProviderOrder }
+      : {}),
+    sort: policy.constraints.objective === 'min-cost' ? 'price' : 'throughput',
+  };
 
   const payload = {
     model: primaryModel,
     models,
     route: 'fallback' as const,
-    provider: {
-      allow_fallbacks: hasFallback,
-      order: providerOrder,
-      sort: policy.constraints.objective === 'min-cost' ? 'price' : 'throughput',
-    },
+    provider: providerConfig,
     metadata: {
       source: 'valuerate-ai',
       schemaVersion: policy.schemaVersion,
       generatedAt: policy.generatedAt,
       presetId: policy.workload.presetId,
       mode: policy.mode,
-      useBatchDiscount: policy.workload.useBatchDiscount,
-      primaryTrafficRatio: policy.primary.trafficRatio,
-      fallbackTrafficRatio: hasFallback && policy.fallback ? policy.fallback.trafficRatio : 0,
-      blendedCostPerTaskUsd: policy.summary.blendedCostPerTaskUsd,
+      routingBehavior: hasFallback ? ('failover-only' as const) : ('single' as const),
+      billingMode: 'realtime' as const,
+      useBatchDiscount: false,
+      primaryCostPerTaskUsd: policy.primary.costPerTaskUsd,
+      fallbackCostPerTaskUsd:
+        hasFallback && policy.fallback ? policy.fallback.costPerTaskUsd : null,
+      unsupportedConstraints,
     },
   };
 
   return `${JSON.stringify(payload, null, 2)}\n`;
 }
 
-export function serializePortkeyJson(policy: RoutingPolicy): string {
+export function serializePortkeyJson(
+  policy: RoutingPolicy,
+  options?: RouterExportOptions
+): string {
   const hasFallback = policy.mode === 'two-tier' && policy.fallback !== null;
+  const batchRequested = Boolean(options?.batchDiscountRequested || policy.workload.useBatchDiscount);
+  const unsupportedConstraints: string[] = [];
+  if (policy.constraints.maxMonthlyBudgetUsd !== null) {
+    unsupportedConstraints.push('maxMonthlyBudgetUsd');
+  }
+  if (batchRequested) {
+    unsupportedConstraints.push('useBatchDiscount');
+  }
 
   const targets: Array<{
     provider: string;
     override_params: { model: string };
-    weight: number;
+    weight?: number;
   }> = [
     {
       provider: toPortkeyProviderSlug(policy.primary.provider),
       override_params: {
-        model: stripProviderPrefix(policy.primary.apiModelId),
+        model: normalizeDirectProviderModelId(policy.primary.provider, policy.primary.apiModelId),
       },
-      weight: policy.primary.trafficRatio,
+      ...(hasFallback ? { weight: policy.primary.trafficRatio } : {}),
     },
   ];
 
@@ -263,7 +386,7 @@ export function serializePortkeyJson(policy: RoutingPolicy): string {
     targets.push({
       provider: toPortkeyProviderSlug(policy.fallback.provider),
       override_params: {
-        model: stripProviderPrefix(policy.fallback.apiModelId),
+        model: normalizeDirectProviderModelId(policy.fallback.provider, policy.fallback.apiModelId),
       },
       weight: policy.fallback.trafficRatio,
     });
@@ -271,7 +394,7 @@ export function serializePortkeyJson(policy: RoutingPolicy): string {
 
   const payload = {
     strategy: {
-      mode: 'fallback' as const,
+      mode: hasFallback ? ('loadbalance' as const) : ('single' as const),
     },
     targets,
     metadata: {
@@ -280,8 +403,10 @@ export function serializePortkeyJson(policy: RoutingPolicy): string {
       generatedAt: policy.generatedAt,
       presetId: policy.workload.presetId,
       mode: policy.mode,
-      useBatchDiscount: policy.workload.useBatchDiscount,
+      billingMode: 'realtime' as const,
+      useBatchDiscount: false,
       blendedCostPerTaskUsd: policy.summary.blendedCostPerTaskUsd,
+      unsupportedConstraints,
     },
   };
 
@@ -290,7 +415,8 @@ export function serializePortkeyJson(policy: RoutingPolicy): string {
 
 export function serializeRoutingPolicy(
   policy: RoutingPolicy,
-  format: RouterExportFormat
+  format: RouterExportFormat,
+  options?: RouterExportOptions
 ): RouterExportArtifact {
   const presetSlug = sanitizeFilenameSegment(policy.workload.presetId);
   const modeSlug = sanitizeFilenameSegment(policy.mode);
@@ -305,7 +431,7 @@ export function serializeRoutingPolicy(
         extension: meta.extension,
         mimeType: meta.mimeType,
         filename: `litellm-router-${presetSlug}-${modeSlug}.yaml`,
-        content: serializeLiteLlmYaml(policy),
+        content: serializeLiteLlmYaml(policy, options),
       };
     case 'openrouter':
       return {
@@ -314,7 +440,7 @@ export function serializeRoutingPolicy(
         extension: meta.extension,
         mimeType: meta.mimeType,
         filename: `openrouter-routing-${presetSlug}-${modeSlug}.json`,
-        content: serializeOpenRouterJson(policy),
+        content: serializeOpenRouterJson(policy, options),
       };
     case 'portkey':
       return {
@@ -323,7 +449,7 @@ export function serializeRoutingPolicy(
         extension: meta.extension,
         mimeType: meta.mimeType,
         filename: `portkey-config-${presetSlug}-${modeSlug}.json`,
-        content: serializePortkeyJson(policy),
+        content: serializePortkeyJson(policy, options),
       };
     case 'valuerate':
     default:
