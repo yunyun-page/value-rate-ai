@@ -41,6 +41,10 @@ export const DEFAULT_FL_MODELS: readonly GeminiModelSpec[] = [
   { id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000, minIntervalMs: 750 },
 ];
 
+export interface GeminiGenerateOptions {
+  systemInstruction?: string;
+}
+
 export interface GeminiClientOptions {
   apiKey?: string;
   midModels?: readonly GeminiModelSpec[];
@@ -53,7 +57,7 @@ export interface GeminiClientOptions {
   maxConcurrentCalls?: number;
   sleepFn?: (ms: number) => Promise<void>;
   nowFn?: () => number;
-  invokeFn?: (model: string, prompt: string) => Promise<string>;
+  invokeFn?: (model: string, prompt: string, options?: GeminiGenerateOptions) => Promise<string>;
 }
 
 export interface GeminiAttemptError {
@@ -353,7 +357,11 @@ export class GeminiClient {
   private readonly sleepFn: (ms: number) => Promise<void>;
   private readonly nowFn: () => number;
   private readonly callLimiter: ConcurrencyLimiter;
-  private readonly customInvokeFn?: (model: string, prompt: string) => Promise<string>;
+  private readonly customInvokeFn?: (
+    model: string,
+    prompt: string,
+    options?: GeminiGenerateOptions
+  ) => Promise<string>;
   private sdkClient: {
     models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
   } | null = null;
@@ -662,10 +670,14 @@ export class GeminiClient {
     return { selection: null, lastError, sawEligible };
   }
 
-  private async invoke(model: string, prompt: string): Promise<string> {
+  private async invoke(
+    model: string,
+    prompt: string,
+    options?: GeminiGenerateOptions
+  ): Promise<string> {
     return this.callLimiter.run(async () => {
       if (this.customInvokeFn) {
-        return this.customInvokeFn(model, prompt);
+        return this.customInvokeFn(model, prompt, options);
       }
       if (!this.apiKey) {
         throw new Error('GEMINI_API_KEY is not configured');
@@ -681,20 +693,30 @@ export class GeminiClient {
         ).GoogleGenAI;
         this.sdkClient = new Ctor({ apiKey: this.apiKey });
       }
+      const systemInstruction = options?.systemInstruction?.trim();
       const result = await this.sdkClient.models.generateContent({
         model,
         contents: prompt,
-        config: { responseMimeType: 'application/json' },
+        config: {
+          responseMimeType: 'application/json',
+          ...(systemInstruction ? { systemInstruction } : {}),
+        },
       });
       return result.text ?? '';
     });
   }
 
-  async generateText(tier: GeminiTier, prompt: string): Promise<GeminiTextResult> {
+  async generateText(
+    tier: GeminiTier,
+    prompt: string,
+    options?: GeminiGenerateOptions
+  ): Promise<GeminiTextResult> {
     const models = tier === 'mid' ? this.midModels : this.flModels;
     const maxChars = MAX_PROMPT_TOKENS * CHARS_PER_ESTIMATED_TOKEN;
     const safePrompt = prompt.length > maxChars ? prompt.slice(0, maxChars) : prompt;
-    const estTokens = estimateTokens(safePrompt);
+    const systemInstruction = options?.systemInstruction?.trim();
+    const estTokens =
+      estimateTokens(safePrompt) + (systemInstruction ? estimateTokens(systemInstruction) : 0);
 
     let lastError = 'No Gemini models available for tier';
     let allExhausted = true;
@@ -789,7 +811,7 @@ export class GeminiClient {
         }
 
         try {
-          const text = await this.invoke(spec.id, safePrompt);
+          const text = await this.invoke(spec.id, safePrompt, options);
           state.rpdInFlight = Math.max(0, state.rpdInFlight - 1);
           state.rpdUsed++;
           if (state.rpdUsed >= spec.rpd) {
@@ -894,9 +916,10 @@ export class GeminiClient {
   async generateJson<T>(
     tier: GeminiTier,
     prompt: string,
-    schema: z.ZodType<T>
+    schema: z.ZodType<T>,
+    options?: GeminiGenerateOptions
   ): Promise<GeminiJsonResult<T>> {
-    const res = await this.generateText(tier, prompt);
+    const res = await this.generateText(tier, prompt, options);
     if (!res.ok) return res;
     try {
       const parsedJson = JSON.parse(stripJsonFence(res.text));
