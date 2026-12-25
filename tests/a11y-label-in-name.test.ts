@@ -92,8 +92,10 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
       const badgeInsideLink = await homeLink.locator('text=1차 검증').count();
       assert.equal(badgeInsideLink, 0, 'provenance badge must be outside the home <a> link');
 
-      const badgeInLockup = await page.locator('header .brand-lockup > span', { hasText: '1차 검증' }).count();
-      assert.equal(badgeInLockup, 1, 'provenance badge must be a sibling inside .brand-lockup');
+      const disclosureInLockup = await page
+        .locator('header .brand-lockup > details[data-provenance-disclosure]', { hasText: '1차 검증' })
+        .count();
+      assert.equal(disclosureInLockup, 1, 'provenance disclosure must be a sibling inside .brand-lockup');
 
       const compareLinks = page.locator('a[href^="/compare?type=models&ids="]');
       await compareLinks.first().waitFor({ state: 'visible' });
