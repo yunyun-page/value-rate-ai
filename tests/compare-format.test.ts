@@ -124,42 +124,200 @@ describe('compare pricing rows and preset-aware scoring helpers', () => {
     assert.equal(formatOverageCreditMultiplier(null), null);
   });
 
-  it('matches reasoning preset scoring, long-context surcharge, batch cost, and plan credit pools on verified data', () => {
-    const compareModels = projectCompareModels(models);
-    const comparePlans = projectComparePlans(plans);
-    const comparePresets = projectTaskPresets(presets);
-
-    const reasoningPreset = comparePresets.find((p) => p.id === 'reasoning');
-    assert.ok(reasoningPreset, 'Expected reasoning preset');
-    assert.equal(reasoningPreset.label, '추론 · 분석');
+  it('computes reasoning preset scoring, long-context surcharge, batch cost, and plan credit pools on synthetic fixtures', () => {
+    const reasoningPreset = {
+      id: 'reasoning',
+      label: '추론 · 분석',
+      modality: 'text' as const,
+      inputTokens: 5_000,
+      cachedInputTokens: 2_000,
+      outputTokens: 3_000,
+      runsPerMonthLight: 30,
+      runsPerMonthHeavy: 300,
+    };
     assert.equal(formatPresetScenario(reasoningPreset), '입력 5,000 / 캐시 2,000 / 출력 3,000 tok');
 
-    const geminiNeon = compareModels.find((m) => m.id === 'google-gemini-4-neon');
-    assert.ok(geminiNeon, 'Expected google-gemini-4-neon');
-    const neonBreakdown = valueRateBreakdownForPreset(geminiNeon, reasoningPreset);
-    assert.equal(neonBreakdown.valueScore, 67.4);
-    assert.equal(formatTaskCostUsd(neonBreakdown.costPerTask), '$0.0603');
-    const neonBatchCost = batchCostPerTaskUsd(geminiNeon, {
+    const reasoningModel = {
+      modality: 'text' as const,
+      benchmarks: { general: 87, coding: 79, reasoning: 92.3 },
+      officialPricing: {
+        inputPer1M: 3,
+        cachedInputPer1M: 0.15,
+        outputPer1M: 15,
+        longContextThreshold: null,
+        longContextInputPer1M: null,
+        longContextCachedInputPer1M: null,
+        longContextOutputPer1M: null,
+        batchDiscountPercent: 50,
+      },
+    };
+    const breakdown = valueRateBreakdownForPreset(reasoningModel, reasoningPreset);
+    assert.equal(breakdown.valueScore, 67.4);
+    assert.equal(breakdown.usedGeneralFallback, false);
+    assert.equal(formatTaskCostUsd(breakdown.costPerTask), '$0.0603');
+    const batchCost = batchCostPerTaskUsd(reasoningModel, {
       inputTokens: reasoningPreset.inputTokens,
       cachedInputTokens: reasoningPreset.cachedInputTokens,
       outputTokens: reasoningPreset.outputTokens,
     });
-    assert.equal(formatTaskCostUsd(neonBatchCost), '$0.0302');
+    assert.equal(formatTaskCostUsd(batchCost), '$0.0302');
+    assert.equal(formatLongContextSurcharge(reasoningModel.officialPricing), null);
 
-    const gpt56Sol = compareModels.find((m) => m.id === 'openai-gpt-5-6-sol');
-    assert.ok(gpt56Sol, 'Expected openai-gpt-5-6-sol');
+    const longContextModel = {
+      officialPricing: {
+        inputPer1M: 5,
+        cachedInputPer1M: 0.5,
+        outputPer1M: 30,
+        longContextThreshold: 272_000,
+        longContextInputPer1M: 10,
+        longContextCachedInputPer1M: 1,
+        longContextOutputPer1M: 45,
+        batchDiscountPercent: 50,
+      },
+    };
     assert.equal(
-      formatLongContextSurcharge(gpt56Sol.officialPricing),
+      formatLongContextSurcharge(longContextModel.officialPricing),
       '>272K · $10.00 / $45.00'
     );
-    assert.equal(gpt56Sol.officialPricing.batchDiscountPercent, 50);
+    assert.equal(longContextModel.officialPricing.batchDiscountPercent, 50);
 
-    const claudeMax = comparePlans.find((p) => p.id === 'claude-max');
-    const copilotMax = comparePlans.find((p) => p.id === 'copilot-max');
-    assert.ok(claudeMax && copilotMax, 'Expected claude-max and copilot-max');
-    assert.equal(formatMonthlyUsd(claudeMax.monthlyCreditAllowanceUsd), '$100.00');
-    assert.equal(formatMonthlyUsd(copilotMax.monthlyCreditAllowanceUsd), '$200.00');
-    assert.equal(formatOverageCreditMultiplier(claudeMax.overageCreditMultiplier), '1x');
-    assert.equal(formatOverageCreditMultiplier(copilotMax.overageCreditMultiplier), '1x');
+    const planWith100Credits = {
+      monthlyCreditAllowanceUsd: 100,
+      overageCreditMultiplier: 1,
+    };
+    const planWith200Credits = {
+      monthlyCreditAllowanceUsd: 200,
+      overageCreditMultiplier: 1,
+    };
+    const planWithoutCredits = {
+      monthlyCreditAllowanceUsd: null,
+      overageCreditMultiplier: null,
+    };
+    assert.equal(formatMonthlyUsd(planWith100Credits.monthlyCreditAllowanceUsd), '$100.00');
+    assert.equal(formatMonthlyUsd(planWith200Credits.monthlyCreditAllowanceUsd), '$200.00');
+    assert.equal(formatMonthlyUsd(planWithoutCredits.monthlyCreditAllowanceUsd), '미공개');
+    assert.equal(formatOverageCreditMultiplier(planWith100Credits.overageCreditMultiplier), '1x');
+    assert.equal(formatOverageCreditMultiplier(planWith200Credits.overageCreditMultiplier), '1x');
+    assert.equal(formatOverageCreditMultiplier(planWithoutCredits.overageCreditMultiplier), null);
+  });
+
+  it('preserves formatting invariants and projection parity across live datasets', () => {
+    const compareModels = projectCompareModels(models);
+    const comparePlans = projectComparePlans(plans);
+    const comparePresets = projectTaskPresets(presets);
+
+    assert.ok(models.length > 0 && plans.length > 0 && presets.length > 0);
+    assert.equal(compareModels.length, models.length);
+    assert.equal(comparePlans.length, plans.length);
+    assert.equal(comparePresets.length, presets.length);
+
+    for (let i = 0; i < presets.length; i += 1) {
+      const fullPreset = presets[i]!;
+      const projectedPreset = comparePresets[i]!;
+      const fullScenario = formatPresetScenario(fullPreset);
+      const projectedScenario = formatPresetScenario(projectedPreset);
+      assert.equal(projectedScenario, fullScenario);
+      assert.ok(projectedScenario.length > 0, `empty scenario for preset ${fullPreset.id}`);
+      assert.ok(!projectedScenario.includes('NaN'), `NaN in scenario for preset ${fullPreset.id}`);
+    }
+
+    for (let i = 0; i < models.length; i += 1) {
+      const fullModel = models[i]!;
+      const projectedModel = compareModels[i]!;
+
+      const fullSurcharge = formatLongContextSurcharge(fullModel.officialPricing);
+      const projectedSurcharge = formatLongContextSurcharge(projectedModel.officialPricing);
+      assert.equal(projectedSurcharge, fullSurcharge);
+      if (projectedModel.officialPricing.longContextThreshold != null) {
+        assert.ok(
+          projectedSurcharge !== null &&
+            projectedSurcharge.startsWith('>') &&
+            !projectedSurcharge.includes('NaN'),
+          `invalid long-context surcharge for ${fullModel.id}: ${projectedSurcharge}`
+        );
+      }
+
+      assert.equal(
+        projectedModel.officialPricing.batchDiscountPercent,
+        fullModel.officialPricing.batchDiscountPercent
+      );
+
+      for (let j = 0; j < presets.length; j += 1) {
+        const fullPreset = presets[j]!;
+        const projectedPreset = comparePresets[j]!;
+
+        const fullBreakdown = valueRateBreakdownForPreset(fullModel, fullPreset);
+        const projectedBreakdown = valueRateBreakdownForPreset(projectedModel, projectedPreset);
+        assert.deepEqual(projectedBreakdown, fullBreakdown);
+
+        const formattedCost = formatTaskCostUsd(projectedBreakdown.costPerTask);
+        assert.ok(
+          !formattedCost.includes('NaN'),
+          `NaN task cost for ${fullModel.id} on ${fullPreset.id}`
+        );
+
+        if (fullPreset.modality === 'text') {
+          const task = {
+            inputTokens: projectedPreset.inputTokens,
+            cachedInputTokens: projectedPreset.cachedInputTokens,
+            outputTokens: projectedPreset.outputTokens,
+          };
+          const fullBatchCost = batchCostPerTaskUsd(fullModel, task);
+          const projectedBatchCost = batchCostPerTaskUsd(projectedModel, task);
+          assert.equal(projectedBatchCost, fullBatchCost);
+
+          const formattedBatchCost = formatTaskCostUsd(projectedBatchCost);
+          assert.ok(
+            !formattedBatchCost.includes('NaN'),
+            `NaN batch cost for ${fullModel.id} on ${fullPreset.id}`
+          );
+          if (
+            projectedModel.officialPricing.batchDiscountPercent != null &&
+            projectedModel.officialPricing.batchDiscountPercent > 0 &&
+            projectedBreakdown.costPerTask !== null
+          ) {
+            assert.ok(
+              projectedBatchCost !== null &&
+                projectedBatchCost <= projectedBreakdown.costPerTask &&
+                formattedBatchCost.startsWith('$'),
+              `invalid batch cost for ${fullModel.id} on ${fullPreset.id}: ${formattedBatchCost}`
+            );
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < plans.length; i += 1) {
+      const fullPlan = plans[i]!;
+      const projectedPlan = comparePlans[i]!;
+
+      assert.equal(projectedPlan.monthlyCreditAllowanceUsd, fullPlan.monthlyCreditAllowanceUsd);
+      assert.equal(projectedPlan.overageCreditMultiplier, fullPlan.overageCreditMultiplier);
+
+      const fullCreditLabel = formatMonthlyUsd(fullPlan.monthlyCreditAllowanceUsd);
+      const projectedCreditLabel = formatMonthlyUsd(projectedPlan.monthlyCreditAllowanceUsd);
+      assert.equal(projectedCreditLabel, fullCreditLabel);
+      assert.ok(!projectedCreditLabel.includes('NaN'), `NaN credit label for ${fullPlan.id}`);
+      if (projectedPlan.monthlyCreditAllowanceUsd != null) {
+        assert.ok(
+          projectedCreditLabel.startsWith('$'),
+          `expected USD credit label for ${fullPlan.id}: ${projectedCreditLabel}`
+        );
+      }
+
+      const fullMultiplierLabel = formatOverageCreditMultiplier(fullPlan.overageCreditMultiplier);
+      const projectedMultiplierLabel = formatOverageCreditMultiplier(
+        projectedPlan.overageCreditMultiplier
+      );
+      assert.equal(projectedMultiplierLabel, fullMultiplierLabel);
+      if (projectedPlan.overageCreditMultiplier != null) {
+        assert.ok(
+          projectedMultiplierLabel !== null &&
+            projectedMultiplierLabel.endsWith('x') &&
+            !projectedMultiplierLabel.includes('NaN'),
+          `invalid overage multiplier for ${fullPlan.id}: ${projectedMultiplierLabel}`
+        );
+      }
+    }
   });
 });
