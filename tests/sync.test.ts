@@ -2283,6 +2283,99 @@ describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () =>
     assert.deepEqual(report.updatedModelIds, ['model-pos']);
   });
 
+  it('applies positive integer contextWindow and ignores zero or negative values in Tier 1 without failing schema validation', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const sharedUrl = 'https://openai.com/api/pricing/context-window-test';
+    const testModels: Model[] = [
+      { ...clone(baseModel), id: 'ctx-pos', apiModelId: 'openai/ctx-pos', name: 'Ctx Pos', contextWindow: 128000, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'ctx-zero', apiModelId: 'openai/ctx-zero', name: 'Ctx Zero', contextWindow: 128000, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'ctx-neg', apiModelId: 'openai/ctx-neg', name: 'Ctx Neg', contextWindow: 128000, sourceUrls: [sharedUrl] },
+    ];
+
+    const quote = 'Official spec lists context window at 262144 tokens for flagship models';
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'ctx-pos',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: 262144,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'ctx-zero',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: 0,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'ctx-neg',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: -4096,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: testModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outModels.find((m) => m.id === 'ctx-pos')!.contextWindow, 262144);
+    assert.equal(outModels.find((m) => m.id === 'ctx-zero')!.contextWindow, 128000);
+    assert.equal(outModels.find((m) => m.id === 'ctx-neg')!.contextWindow, 128000);
+    assert.deepEqual(report.updatedModelIds, ['ctx-pos']);
+  });
+
   it('validates overagePolicy enum, falls back to Mid on invalid FL enum, and enforces evidenceQuote', async () => {
     assert.equal(
       PlanDocExtractionSchema.safeParse({
@@ -4076,6 +4169,77 @@ describe('binding all mutated numeric fields to verified quotes', () => {
     assert.equal(outMax.overageCreditMultiplier, origOverageMult);
     assert.deepEqual(report.updatedModelIds, []);
     assert.deepEqual(report.updatedPlanIds, []);
+  });
+
+  it('rejects fabricated spec-only contextWindow and maxOutputTokens when all price fields are null and quote has no numbers', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const specUrl = 'https://openai.com/api/pricing/spec-only-quote-test';
+    const testModel: Model = {
+      ...clone(baseModel),
+      id: 'spec-only-model',
+      apiModelId: 'openai/spec-only-model',
+      name: 'Spec Only Model',
+      contextWindow: 128000,
+      maxOutputTokens: 16384,
+      sourceUrls: [specUrl],
+    };
+
+    const numberFreeQuote =
+      'Official model documentation overview for developers without token limit numbers';
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === specUrl) {
+        return new Response(`<html><body>${numberFreeQuote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${specUrl}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: testModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: null,
+                nativePricingRateUsd: null,
+                contextWindow: 999999,
+                maxOutputTokens: 888888,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: numberFreeQuote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({ results: [] });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: [testModel],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const outModel = outModels.find((m) => m.id === testModel.id)!;
+    assert.equal(outModel.contextWindow, 128000);
+    assert.equal(outModel.maxOutputTokens, 16384);
+    assert.deepEqual(report.updatedModelIds, []);
   });
 
   it('accepts valid quotes with K/M token limits, native rate, credit allowance, and x multiplier, and exposes them to final QA review', async () => {
