@@ -134,4 +134,229 @@ describe('WCAG 2.2 SC 2.5.8 Target Size (Minimum) audit on /', () => {
       await context.close();
     }
   });
+
+  for (const viewport of VIEWPORTS) {
+    it(`enforces target-size minimums for .vr-plan-chip and .vr-btn-sm and localized tier badges on /models (${viewport.name} ${viewport.width}x${viewport.height})`, async () => {
+      assert.ok(browser, 'Browser must be launched');
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+      });
+      const page = await context.newPage();
+
+      try {
+        await page.goto(`${baseUrl}/models`, { waitUntil: 'networkidle' });
+        await page.locator('article .vr-btn-sm').first().waitFor({ state: 'visible' });
+        await page.locator('a.vr-plan-chip').first().waitFor({ state: 'visible' });
+
+        const axeResults = await new AxeBuilder({ page })
+          .withRules(['target-size'])
+          .analyze();
+
+        assert.equal(
+          axeResults.violations.length,
+          0,
+          `Expected 0 target-size violations on /models (${viewport.name}), found ${axeResults.violations.length}: ${JSON.stringify(
+            axeResults.violations.map((v) => ({
+              id: v.id,
+              nodes: v.nodes.map((n) => ({ html: n.html, failureSummary: n.failureSummary })),
+            })),
+            null,
+            2
+          )}`
+        );
+
+        const expectedChipHeight = viewport.name === 'mobile' ? 44 : 28;
+        const expectedBtnHeight = viewport.name === 'mobile' ? 44 : 32;
+
+        const planChipBoxes = await page.locator('a.vr-plan-chip').evaluateAll((elements) =>
+          elements
+            .map((el) => {
+              const style = window.getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                visible:
+                  style.display !== 'none' &&
+                  style.visibility !== 'hidden' &&
+                  rect.width > 0 &&
+                  rect.height > 0,
+                width: rect.width,
+                height: rect.height,
+                text: (el.textContent ?? '').trim(),
+              };
+            })
+            .filter((item) => item.visible)
+        );
+
+        assert.ok(planChipBoxes.length > 0, `Expected visible .vr-plan-chip links on /models (${viewport.name})`);
+        for (const box of planChipBoxes) {
+          assert.ok(
+            box.width >= MIN_TARGET_SIZE_PX && box.height >= expectedChipHeight,
+            `.vr-plan-chip "${box.text}" on /models (${viewport.name}) measured ${box.width.toFixed(2)}x${box.height.toFixed(2)}px, expected >= ${MIN_TARGET_SIZE_PX}x${expectedChipHeight}px`
+          );
+        }
+
+        const footerBtnBoxes = await page.locator('article .vr-btn-sm').evaluateAll((elements) =>
+          elements
+            .map((el) => {
+              const style = window.getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                visible:
+                  style.display !== 'none' &&
+                  style.visibility !== 'hidden' &&
+                  rect.width > 0 &&
+                  rect.height > 0,
+                width: rect.width,
+                height: rect.height,
+                text: (el.textContent ?? '').trim(),
+              };
+            })
+            .filter((item) => item.visible)
+        );
+
+        assert.ok(footerBtnBoxes.length > 0, `Expected visible .vr-btn-sm footer controls on /models (${viewport.name})`);
+        for (const box of footerBtnBoxes) {
+          assert.ok(
+            box.width >= MIN_TARGET_SIZE_PX && box.height >= expectedBtnHeight,
+            `.vr-btn-sm "${box.text}" on /models (${viewport.name}) measured ${box.width.toFixed(2)}x${box.height.toFixed(2)}px, expected >= ${MIN_TARGET_SIZE_PX}x${expectedBtnHeight}px`
+          );
+        }
+
+        const badgeTexts = await page.locator('article .vr-badge').evaluateAll((elements) =>
+          elements.map((el) => (el.textContent ?? '').trim())
+        );
+        const rawTiers = new Set(['frontier', 'balanced', 'economy']);
+        const localizedTiers = new Set(['프론티어', '균형형', '경제형']);
+        for (const text of badgeTexts) {
+          assert.ok(
+            !rawTiers.has(text.toLowerCase()),
+            `Found raw English performanceTier badge "${text}" on /models (${viewport.name})`
+          );
+        }
+        assert.ok(
+          badgeTexts.some((text) => localizedTiers.has(text)),
+          `Expected localized Korean performanceTier badges on /models (${viewport.name})`
+        );
+      } finally {
+        await context.close();
+      }
+    });
+
+    it(`enforces target-size minimums and matching 28px desktop chip heights on /briefings (${viewport.name} ${viewport.width}x${viewport.height})`, async () => {
+      assert.ok(browser, 'Browser must be launched');
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+      });
+      const page = await context.newPage();
+
+      try {
+        await page.goto(`${baseUrl}/briefings`, { waitUntil: 'networkidle' });
+        await page.locator('a.vr-plan-chip').first().waitFor({ state: 'visible' });
+
+        const axeResults = await new AxeBuilder({ page })
+          .withRules(['target-size'])
+          .analyze();
+
+        assert.equal(
+          axeResults.violations.length,
+          0,
+          `Expected 0 target-size violations on /briefings (${viewport.name}), found ${axeResults.violations.length}: ${JSON.stringify(
+            axeResults.violations.map((v) => ({
+              id: v.id,
+              nodes: v.nodes.map((n) => ({ html: n.html, failureSummary: n.failureSummary })),
+            })),
+            null,
+            2
+          )}`
+        );
+
+        const expectedChipHeight = viewport.name === 'mobile' ? 44 : 28;
+        const planChipBoxes = await page.locator('a.vr-plan-chip').evaluateAll((elements) =>
+          elements
+            .map((el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                width: rect.width,
+                height: rect.height,
+                text: (el.textContent ?? '').trim(),
+              };
+            })
+            .filter((item) => item.width > 0 && item.height > 0)
+        );
+
+        assert.ok(planChipBoxes.length > 0, `Expected visible .vr-plan-chip links on /briefings (${viewport.name})`);
+        for (const box of planChipBoxes) {
+          assert.ok(
+            box.width >= MIN_TARGET_SIZE_PX && box.height >= expectedChipHeight,
+            `.vr-plan-chip "${box.text}" on /briefings (${viewport.name}) measured ${box.width.toFixed(2)}x${box.height.toFixed(2)}px, expected >= ${MIN_TARGET_SIZE_PX}x${expectedChipHeight}px`
+          );
+        }
+
+        if (viewport.name === 'desktop') {
+          const relatedModelBoxes = await page
+            .locator('a[href^="/models?model="]')
+            .evaluateAll((elements) =>
+              elements
+                .map((el) => {
+                  const rect = el.getBoundingClientRect();
+                  return {
+                    width: rect.width,
+                    height: rect.height,
+                    text: (el.textContent ?? '').trim(),
+                  };
+                })
+                .filter((item) => item.width > 0 && item.height > 0)
+            );
+
+          assert.ok(relatedModelBoxes.length > 0, 'Expected visible relatedModelIds links on /briefings (desktop)');
+          for (const chip of planChipBoxes) {
+            assert.ok(
+              Math.abs(chip.height - 28) <= 0.5,
+              `Expected .vr-plan-chip "${chip.text}" on /briefings (desktop) to be 28px tall, got ${chip.height.toFixed(2)}px`
+            );
+          }
+          for (const modelLink of relatedModelBoxes) {
+            assert.ok(
+              Math.abs(modelLink.height - 28) <= 0.5,
+              `Expected relatedModelIds link "${modelLink.text}" on /briefings (desktop) to be 28px tall, got ${modelLink.height.toFixed(2)}px`
+            );
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('renders localized Korean performanceTier badges with zero raw enum keys on /calculator', async () => {
+    assert.ok(browser, 'Browser must be launched');
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
+    const page = await context.newPage();
+
+    try {
+      await page.goto(`${baseUrl}/calculator`, { waitUntil: 'networkidle' });
+      await page.locator('table tbody tr .vr-badge').first().waitFor({ state: 'visible' });
+
+      const badgeTexts = await page.locator('table tbody tr .vr-badge').evaluateAll((elements) =>
+        elements.map((el) => (el.textContent ?? '').trim())
+      );
+      const rawTiers = new Set(['frontier', 'balanced', 'economy']);
+      const localizedTiers = new Set(['프론티어', '균형형', '경제형']);
+
+      for (const text of badgeTexts) {
+        assert.ok(
+          !rawTiers.has(text.toLowerCase()),
+          `Found raw English performanceTier badge "${text}" on /calculator`
+        );
+      }
+      assert.ok(
+        badgeTexts.some((text) => localizedTiers.has(text)),
+        'Expected localized Korean performanceTier badges on /calculator'
+      );
+    } finally {
+      await context.close();
+    }
+  });
 });

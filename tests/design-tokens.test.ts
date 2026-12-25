@@ -28,12 +28,25 @@ describe('design token static audit', () => {
       fs.mkdirSync(path.join(tmpDir, 'src', 'styles'), { recursive: true });
 
       fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'EmptyState.tsx'),
+        [
+          'export function EmptyState() {',
+          '  return <div className="surface-frame p-10 text-center space-y-3">Empty</div>;',
+          '}',
+        ].join('\n')
+      );
+
+      fs.writeFileSync(
         path.join(tmpDir, 'src', 'components', 'Sample.tsx'),
         [
-          'export function Sample() {',
+          'const PERFORMANCE_TIER_LABELS = { frontier: "프론티어" };',
+          'export function Sample({ model }: { model: { performanceTier: "frontier" } }) {',
           '  return (',
           '    <div className="rounded-[6px] text-[11px] [scrollbar-width:none] border border-hairline" style={{ boxShadow: \'var(--shadow-overlay)\' }}>',
           '      <svg><path stroke="#944B00" /></svg>',
+          '      <span>{model.performanceTier}</span>',
+          '      <span>{PERFORMANCE_TIER_LABELS[model.performanceTier]}</span>',
+          '      <div className="surface-frame p-10 text-center space-y-3">Duplicate empty</div>',
           '      <input',
           '        type="number"',
           '        onChange={(e) => console.log(e.target.value)}',
@@ -48,6 +61,16 @@ describe('design token static audit', () => {
           '  );',
           '}',
         ].join('\n')
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'Sample.astro'),
+        '<span>{item.performanceTier}</span>\n'
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'types.ts'),
+        'export const rawAllowedInTs = (m: { performanceTier: string }) => ({ performanceTier: m.performanceTier });\n'
       );
 
       fs.writeFileSync(
@@ -75,6 +98,24 @@ describe('design token static audit', () => {
         hairlineControlHits.length,
         2,
         `should flag both multi-line <input> and <select> with border-hairline (and ignore <div> and .vr-input), got ${hairlineControlHits.length}`
+      );
+
+      const rawTierHits = result.violations.filter((v) => v.rule === 'raw-performance-tier');
+      assert.equal(
+        rawTierHits.length,
+        2,
+        `should flag raw {*.performanceTier} in .tsx and .astro (and ignore PERFORMANCE_TIER_LABELS[...] and .ts), got ${rawTierHits.length}`
+      );
+
+      const duplicateEmptyHits = result.violations.filter((v) => v.rule === 'duplicate-empty-state');
+      assert.equal(
+        duplicateEmptyHits.length,
+        1,
+        `should flag duplicated surface-frame empty-state outside EmptyState.tsx, got ${duplicateEmptyHits.length}`
+      );
+      assert.ok(
+        duplicateEmptyHits[0].file.endsWith('Sample.tsx'),
+        `expected duplicate-empty-state hit in Sample.tsx, got ${duplicateEmptyHits[0].file}`
       );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
