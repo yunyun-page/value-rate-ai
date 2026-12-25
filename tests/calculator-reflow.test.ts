@@ -143,4 +143,91 @@ describe('calculator 320px reflow layout', () => {
       await page.close();
     }
   });
+
+  it('frames excluded models disclosure with surface-frame, toggles cleanly, and avoids 320px overflow', async () => {
+    assert.ok(browser, 'browser must be initialized');
+    const page = await browser.newPage({ viewport: { width: 320, height: 640 } });
+    try {
+      await page.goto(`${baseUrl}/calculator`, { waitUntil: 'networkidle' });
+      const toggle = page.locator('section[aria-label="제약 충족 모델 순위"] button', {
+        hasText: '제외된 모델',
+      });
+      await toggle.waitFor({ state: 'visible' });
+
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+      const collapsedMetrics = await toggle.evaluate((button) => {
+        const wrapper = button.parentElement;
+        if (!wrapper) return null;
+        const style = getComputedStyle(wrapper);
+        return {
+          className: wrapper.className,
+          backgroundColor: style.backgroundColor,
+          borderTopWidth: style.borderTopWidth,
+          borderTopStyle: style.borderTopStyle,
+          borderTopLeftRadius: parseFloat(style.borderTopLeftRadius),
+          innerWidth: window.innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+
+      assert.ok(collapsedMetrics, 'excluded models disclosure wrapper should exist');
+      assert.ok(
+        collapsedMetrics.className.includes('surface-frame'),
+        `Expected wrapper to use surface-frame class, got "${collapsedMetrics.className}"`
+      );
+      assert.notEqual(
+        collapsedMetrics.backgroundColor,
+        'rgba(0, 0, 0, 0)',
+        'Expected non-transparent background color on excluded models disclosure wrapper'
+      );
+      assert.notEqual(
+        collapsedMetrics.backgroundColor,
+        'transparent',
+        'Expected non-transparent background color on excluded models disclosure wrapper'
+      );
+      assert.equal(collapsedMetrics.borderTopWidth, '1px');
+      assert.equal(collapsedMetrics.borderTopStyle, 'solid');
+      assert.ok(
+        collapsedMetrics.borderTopLeftRadius > 0,
+        `Expected positive border-radius, got ${collapsedMetrics.borderTopLeftRadius}`
+      );
+      assert.ok(
+        collapsedMetrics.scrollWidth <= collapsedMetrics.innerWidth,
+        `Expected no horizontal overflow at 320px (collapsed), got scrollWidth=${collapsedMetrics.scrollWidth} > innerWidth=${collapsedMetrics.innerWidth}`
+      );
+
+      // Expand disclosure and verify excluded model cards render without 320px overflow
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+
+      const expandedMetrics = await toggle.evaluate((button) => {
+        const wrapper = button.parentElement;
+        const grid = wrapper?.querySelector<HTMLElement>('.grid');
+        return {
+          hasGrid: Boolean(grid),
+          cardCount: grid ? grid.children.length : 0,
+          innerWidth: window.innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+
+      assert.equal(expandedMetrics.hasGrid, true, 'Expected excluded models grid to render when expanded');
+      assert.ok(expandedMetrics.cardCount > 0, 'Expected at least one excluded model card when expanded');
+      assert.ok(
+        expandedMetrics.scrollWidth <= expandedMetrics.innerWidth,
+        `Expected no horizontal overflow at 320px (expanded), got scrollWidth=${expandedMetrics.scrollWidth} > innerWidth=${expandedMetrics.innerWidth}`
+      );
+
+      // Collapse disclosure again
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      const gridCountAfterCollapse = await toggle.evaluate(
+        (button) => button.parentElement?.querySelectorAll('.grid').length ?? 0
+      );
+      assert.equal(gridCountAfterCollapse, 0, 'Expected excluded models grid to collapse on second click');
+    } finally {
+      await page.close();
+    }
+  });
 });
