@@ -657,7 +657,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
       ) : (
         <div tabIndex={0} role="region" aria-labelledby="models-ledger-caption" className="ledger-table-region">
           <table
-            className="ledger-table ledger-table-stacked"
+            className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
             style={
               {
                 '--label-1': '"종합 점수"',
@@ -732,10 +732,10 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         <span className="text-ink-variant">미집계</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 tnum text-xs text-carbon whitespace-nowrap">
+                    <td data-col="3" className="px-4 py-3.5 tnum text-xs text-carbon whitespace-nowrap">
                       {formatContextTokens(model.contextWindow)}
                     </td>
-                    <td data-col="4" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
+                    <td data-col="4" data-span="full" className="px-4 py-3.5 tnum text-xs font-semibold text-carbon">
                       <div className="space-y-1">
                         <div>
                           {hasAnyOfficialRate(model) ? (
@@ -805,7 +805,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         formatUsdRate(cost)
                       )}
                     </td>
-                    <td data-col="6" className="px-4 py-3.5 text-xs">
+                    <td data-col="6" data-span="full" className="px-4 py-3.5 text-xs">
                       <div className="flex flex-wrap gap-2 sm:gap-1.5 justify-end sm:justify-start">
                         {plansForModel.slice(0, 4).map((plan) => (
                           <PlanChip key={plan.id} planId={plan.id} label={plan.name} />

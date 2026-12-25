@@ -681,13 +681,13 @@ export function SubscriptionBreakeven({
           <>
             <div tabIndex={0} role="region" aria-labelledby="breakeven-caption" className="ledger-table-region">
               <table
-                className="ledger-table ledger-table-stacked"
+                className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
                 style={
                   {
                     '--label-1': '"1회당 비용"',
                     '--label-2': '"월 API 예상액"',
                     '--label-3': '"손익분기 · 한도"',
-                    '--label-4': '"구독 실질 비용 · 차액"',
+                    '--label-4': '"구독 실질 · 차액"',
                     '--label-5': '"판정"',
                   } as React.CSSProperties
                 }
@@ -736,17 +736,17 @@ export function SubscriptionBreakeven({
                             )}
                           </div>
                         </th>
-                        <td className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
+                        <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                           {row.costPerTask === null ? (
                             <span className="text-caution-ink">미공개</span>
                           ) : (
                             formatUsdRate(row.costPerTask)
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
+                        <td data-col="2" className="px-4 py-3.5 text-right tnum text-sm font-semibold text-carbon whitespace-nowrap">
                           {row.monthlyApiUsd === null ? '—' : formatMonthlyUsd(row.monthlyApiUsd)}
                         </td>
-                        <td data-col="3" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
+                        <td data-col="3" data-span="full" className="px-4 py-3.5 text-right tnum text-xs text-ink-variant">
                           <div>
                             {cmp.breakevenRunsPerMonth === null
                               ? '—'
@@ -762,7 +762,7 @@ export function SubscriptionBreakeven({
                             </div>
                           )}
                         </td>
-                        <td data-col="4" className="px-4 py-3.5 text-right tnum text-xs">
+                        <td data-col="4" data-span="full" className="px-4 py-3.5 text-right tnum text-xs">
                           <div
                             className={`font-medium ${
                               diff === null
