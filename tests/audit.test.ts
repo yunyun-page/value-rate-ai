@@ -1982,5 +1982,64 @@ describe('shared URL caching and error handling in runAudit', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('reconciles stale offPeakPricing during audit --fix when deepseek-deepseek-v4-flash peak rates drop to $0.28/$0.42', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-offpeak-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const dsFlash = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!)
+      ) as Model;
+      assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([dsFlash], null, 2));
+
+      const quote = 'DeepSeek V4 Flash input $0.28 output $0.42 per 1M tokens';
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://api-docs.deepseek.com/quick_start/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'deepseek-deepseek-v4-flash',
+                  inputPer1M: 0.28,
+                  outputPer1M: 0.42,
+                  cachedInputPer1M: null,
+                  evidenceQuote: quote,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [dsFlash],
+        plans: [],
+        geminiClient: mockGemini,
+        fetchFn: async (url) => {
+          if (url === 'https://api-docs.deepseek.com/quick_start/pricing') {
+            return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+          }
+          return new Response('<html><body>empty</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.fixApplied, true);
+      assert.equal(outModels[0].officialPricing.inputPer1M, 0.28);
+      assert.equal(outModels[0].officialPricing.outputPer1M, 0.42);
+      assert.equal(outModels[0].officialPricing.offPeakPricing, null);
+      const persisted = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      assert.equal(persisted[0].officialPricing.offPeakPricing, null);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
 

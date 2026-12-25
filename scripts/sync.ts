@@ -38,6 +38,7 @@ import {
   buildPlanExtractionPrompt,
   collectModelExpectedValues,
   collectPlanExpectedValues,
+  reconcileOffPeakPricing,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
 } from '../shared/doc-extraction';
@@ -2434,6 +2435,8 @@ async function runStructuredPricingCatalogs(
         if (inputChanged || outputChanged) {
           p.inputPer1M = mdHit.inputPer1M;
           p.outputPer1M = mdHit.outputPer1M;
+          const offPeakRec = reconcileOffPeakPricing(model);
+          if (offPeakRec.warning) notes.push(offPeakRec.warning);
           const built = buildCatalogProvenance(agreeingMdSources(), nowIso);
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
@@ -3584,6 +3587,19 @@ async function runTier1Models(
         if (entry.outputPer1M !== null && entry.outputPer1M !== p.outputPer1M) {
           p.outputPer1M = entry.outputPer1M;
           changed = true;
+        }
+        const offPeakRec = reconcileOffPeakPricing(target, {
+          inputPer1M: entry.offPeakInputPer1M ?? null,
+          outputPer1M: entry.offPeakOutputPer1M ?? null,
+          cachedInputPer1M: entry.offPeakCachedInputPer1M ?? null,
+          windowUtc: entry.offPeakWindowUtc ?? null,
+          discountPercent: entry.offPeakDiscountPercent ?? null,
+        });
+        if (offPeakRec.changed) {
+          changed = true;
+        }
+        if (offPeakRec.warning) {
+          notes.push(offPeakRec.warning);
         }
         // 1차 공식 문서 인용이 검증되면 기존 카탈로그 단가와 숫자가 같더라도 출처 티어를 first-party-doc로 승격한다
         if (hasVerifiedDocPrice) {
@@ -5010,6 +5026,12 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
   };
 
+  for (const model of models) {
+    const offPeakRec = reconcileOffPeakPricing(model);
+    if (offPeakRec.warning) {
+      tier2Notes.push(offPeakRec.warning);
+    }
+  }
   const finalBriefings = [...newBriefings, ...briefings];
   PlansDatasetSchema.parse(plans);
   ModelsDatasetSchema.parse(models);

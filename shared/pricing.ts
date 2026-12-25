@@ -3,6 +3,7 @@ import type {
   ModelBenchmarks,
   ModelModality,
   NativePricingUnit,
+  OffPeakScheduleWindow,
   OfficialPricing,
   TaskPreset,
 } from './schema';
@@ -18,6 +19,7 @@ export type PricedModel = {
         | 'longContextOutputPer1M'
         | 'batchDiscountPercent'
         | 'nativePricing'
+        | 'offPeakPricing'
       >
     >;
 };
@@ -55,6 +57,7 @@ export type ValueRatePreset = Pick<TaskPreset, 'id'> & PresetCostInput;
  */
 
 export type ExecutionMode = 'standard' | 'batch';
+export type PricingWindow = 'standard' | 'peak' | 'off-peak';
 export type BillingPeriod = 'monthly' | 'annual';
 
 export interface TaskCostInput {
@@ -65,6 +68,7 @@ export interface TaskCostInput {
 
 export interface TaskCostOptions {
   executionMode?: ExecutionMode;
+  pricingWindow?: PricingWindow;
   promptContextTokens?: number | null;
 }
 
@@ -73,6 +77,34 @@ export interface ResolvedTaskCost {
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
   appliedBatchDiscountPercent: number | null;
+  appliedOffPeak: boolean;
+  appliedOffPeakDiscountPercent: number | null;
+}
+
+/**
+ * 구조화된 UTC 스케줄 규칙(scheduleUtc)과 기준 시각(date)으로 현재 오프피크 할인 구간 여부를 판정한다.
+ * startMinuteUtc > endMinuteUtc인 경우 자정 넘김(wrap-around) 구간으로 처리한다.
+ */
+export function isOffPeakWindowActive(
+  scheduleUtc: readonly OffPeakScheduleWindow[] | null | undefined,
+  date: Date = new Date()
+): boolean {
+  if (!scheduleUtc || scheduleUtc.length === 0) return false;
+  const day = date.getUTCDay();
+  const minuteOfDay = date.getUTCHours() * 60 + date.getUTCMinutes();
+  for (const win of scheduleUtc) {
+    if (!win.daysOfWeek.includes(day)) continue;
+    if (win.startMinuteUtc < win.endMinuteUtc) {
+      if (minuteOfDay >= win.startMinuteUtc && minuteOfDay < win.endMinuteUtc) {
+        return true;
+      }
+    } else if (win.startMinuteUtc > win.endMinuteUtc) {
+      if (minuteOfDay >= win.startMinuteUtc || minuteOfDay < win.endMinuteUtc) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -139,6 +171,8 @@ export function resolveTaskCost(
   let outputRate: number | null = p.outputPer1M;
   let appliedLongContext = false;
   let longContextRatesUndisclosed = false;
+  let appliedOffPeak = false;
+  let appliedOffPeakDiscountPercent: number | null = null;
 
   if (exceedsThreshold) {
     if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
@@ -151,12 +185,38 @@ export function resolveTaskCost(
     }
   }
 
+  const offPeak = p.offPeakPricing ?? null;
+  const hasOffPeakRate =
+    offPeak !== null &&
+    (offPeak.inputPer1M !== null ||
+      offPeak.outputPer1M !== null ||
+      offPeak.cachedInputPer1M !== null);
+
+  if (!appliedLongContext && options.pricingWindow === 'off-peak' && hasOffPeakRate && offPeak) {
+    inputRate = offPeak.inputPer1M ?? p.inputPer1M;
+    outputRate = offPeak.outputPer1M ?? p.outputPer1M;
+    if (inputRate !== null) {
+      if (offPeak.cachedInputPer1M !== null) {
+        cachedRate = offPeak.cachedInputPer1M;
+      } else if (p.cachedInputPer1M !== null) {
+        cachedRate = Math.min(p.cachedInputPer1M, inputRate);
+      } else {
+        cachedRate = inputRate;
+      }
+    } else {
+      cachedRate = null;
+    }
+    appliedOffPeak = true;
+  }
+
   if (inputRate === null || outputRate === null || cachedRate === null) {
     return {
       costPerTask: null,
       appliedLongContext,
       longContextRatesUndisclosed,
       appliedBatchDiscountPercent: null,
+      appliedOffPeak: false,
+      appliedOffPeakDiscountPercent: null,
     };
   }
 
@@ -165,8 +225,25 @@ export function resolveTaskCost(
   const outputUsd = task.outputTokens * outputRate;
   let cost = (inputUsd + cachedUsd + outputUsd) / 1_000_000;
 
+  if (appliedOffPeak && offPeak) {
+    if (offPeak.discountPercent !== null) {
+      appliedOffPeakDiscountPercent = offPeak.discountPercent;
+    } else if (p.inputPer1M !== null && p.outputPer1M !== null) {
+      const peakCached = effectiveCachedInputRate(model) ?? p.inputPer1M;
+      const peakCost =
+        (task.inputTokens * p.inputPer1M +
+          task.cachedInputTokens * peakCached +
+          task.outputTokens * p.outputPer1M) /
+        1_000_000;
+      if (peakCost > 0) {
+        appliedOffPeakDiscountPercent = Math.round(((peakCost - cost) / peakCost) * 1000) / 10;
+      }
+    }
+  }
+
   let appliedBatchDiscountPercent: number | null = null;
-  if (options.executionMode === 'batch') {
+  // 배치 할인과 오프피크 할인은 제조사 공식 문서에서 중복 적용이 확인되지 않으므로 중첩하지 않는다
+  if (!appliedOffPeak && options.executionMode === 'batch') {
     const discount = p.batchDiscountPercent ?? null;
     if (discount !== null && discount > 0) {
       cost = cost * (1 - discount / 100);
@@ -179,6 +256,8 @@ export function resolveTaskCost(
     appliedLongContext,
     longContextRatesUndisclosed,
     appliedBatchDiscountPercent,
+    appliedOffPeak,
+    appliedOffPeakDiscountPercent,
   };
 }
 
@@ -245,6 +324,24 @@ export function batchCostPerTaskUsd(
     executionMode: 'batch',
   });
   if (resolved.appliedBatchDiscountPercent === null) {
+    return null;
+  }
+  return resolved.costPerTask;
+}
+
+/**
+ * 오프피크 할인(offPeakPricing) 적용 시 작업당 비용 (오프피크 단가가 미공개이면 null)
+ */
+export function offPeakCostPerTaskUsd(
+  model: PricedModel,
+  task: TaskCostInput,
+  options?: Omit<TaskCostOptions, 'pricingWindow'>
+): number | null {
+  const resolved = resolveTaskCost(model, task, {
+    ...options,
+    pricingWindow: 'off-peak',
+  });
+  if (!resolved.appliedOffPeak) {
     return null;
   }
   return resolved.costPerTask;
@@ -400,12 +497,13 @@ export function computeValueRateScore(
 export function valueRateScoreForPreset(
   model: ValueRateModel,
   preset: ValueRatePreset,
-  weights?: ValueRateWeights
+  weights?: ValueRateWeights,
+  options?: TaskCostOptions
 ): number | null {
   if (!isModalityCompatible(model, preset)) return null;
   if (preset.modality !== 'text') return null;
   const intelligence = intelligenceForPreset(model, preset.id);
-  const cost = costPerTaskFromPreset(model, preset);
+  const cost = costPerTaskFromPreset(model, preset, options);
   return computeValueRateScore(intelligence, cost, presetTotalTokens(preset), weights);
 }
 
@@ -417,12 +515,14 @@ export interface ValueRateBreakdown {
   effectiveRatePer1M: number | null;
   metric: 'coding' | 'reasoning' | 'general' | null;
   usedGeneralFallback: boolean;
+  appliedOffPeak: boolean;
 }
 
 export function valueRateBreakdownForPreset(
   model: ValueRateModel,
   preset: ValueRatePreset,
-  weights?: ValueRateWeights
+  weights?: ValueRateWeights,
+  options?: TaskCostOptions
 ): ValueRateBreakdown {
   if (!isModalityCompatible(model, preset)) {
     return {
@@ -433,12 +533,12 @@ export function valueRateBreakdownForPreset(
       effectiveRatePer1M: null,
       metric: null,
       usedGeneralFallback: false,
+      appliedOffPeak: false,
     };
   }
 
-  const costPerTask = costPerTaskFromPreset(model, preset);
-
   if (preset.modality !== 'text') {
+    const costPerTask = costPerTaskFromPreset(model, preset, options);
     return {
       valueScore: null,
       performanceScore: null,
@@ -447,8 +547,20 @@ export function valueRateBreakdownForPreset(
       effectiveRatePer1M: null,
       metric: null,
       usedGeneralFallback: false,
+      appliedOffPeak: false,
     };
   }
+
+  const resolved = resolveTaskCost(
+    model,
+    {
+      inputTokens: preset.inputTokens,
+      cachedInputTokens: preset.cachedInputTokens,
+      outputTokens: preset.outputTokens,
+    },
+    options
+  );
+  const costPerTask = resolved.costPerTask;
 
   const detail = intelligenceDetailForPreset(model, preset.id);
   const totalTokens = presetTotalTokens(preset);
@@ -468,6 +580,7 @@ export function valueRateBreakdownForPreset(
     effectiveRatePer1M,
     metric: detail?.metric ?? null,
     usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+    appliedOffPeak: resolved.appliedOffPeak,
   };
 }
 

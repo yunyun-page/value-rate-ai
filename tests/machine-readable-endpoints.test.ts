@@ -1418,4 +1418,60 @@ describe('built static artifacts in dist/ (when present)', () => {
       );
     }
   });
+
+  it('exposes offPeakCostPerTaskUsd, offPeakPricing, offPeakScheduleUtc, and offPeakPolicy in rankings, router-policy, and OpenAPI', async () => {
+    const rankings = buildRankingsPayload(rawModels, rawPresets);
+    const summarizeRankings = rankings.data.presets.find((p) => p.presetId === 'summarize')!;
+    const proRank = summarizeRankings.rankings.find((r) => r.modelId === 'deepseek-deepseek-v4-pro')!;
+    const flashRank = summarizeRankings.rankings.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
+    const sonnetRank = summarizeRankings.rankings.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;
+
+    assert.ok(proRank.offPeakCostPerTaskUsd !== null && proRank.offPeakCostPerTaskUsd < proRank.costPerTaskUsd!);
+    assert.ok(proRank.offPeakPricing?.scheduleUtc && proRank.offPeakPricing.scheduleUtc.length >= 2);
+    assert.ok(flashRank.offPeakCostPerTaskUsd !== null && Math.abs(flashRank.offPeakCostPerTaskUsd / flashRank.costPerTaskUsd! - 0.5) < 1e-9);
+    assert.equal(sonnetRank.offPeakCostPerTaskUsd, null);
+    assert.equal(sonnetRank.offPeakPricing, null);
+
+    const routerPolicy = buildRouterPolicyPayload(rawModels, rawPresets);
+    const summarizePolicy = routerPolicy.data.presets['summarize'];
+    assert.ok(summarizePolicy.offPeakPolicy, 'text preset should expose offPeakPolicy');
+    assert.ok(summarizePolicy.offPeakPolicy.bestValue);
+    assert.ok(summarizePolicy.offPeakPolicy.lowestCost);
+    assert.ok(summarizePolicy.offPeakPolicy.fallbackChain.length >= 1);
+
+    const anyDeepSeekCandidate = [
+      ...summarizePolicy.fallbackChain,
+      ...summarizePolicy.offPeakPolicy.fallbackChain,
+      ...summarizePolicy.paretoFrontier,
+    ].find((c) => c.modelId === 'deepseek-deepseek-v4-flash' || c.modelId === 'deepseek-deepseek-v4-pro');
+    assert.ok(anyDeepSeekCandidate, 'expected DeepSeek off-peak candidate in router-policy');
+    assert.ok(anyDeepSeekCandidate.offPeakCostPerTaskUsd !== null);
+    assert.ok(anyDeepSeekCandidate.offPeakPricing !== null);
+    assert.ok(Array.isArray(anyDeepSeekCandidate.offPeakScheduleUtc) && anyDeepSeekCandidate.offPeakScheduleUtc.length >= 2);
+
+    // Non-text presets must emit offPeakPolicy: null
+    const audioPolicy = routerPolicy.data.presets['audio-transcription'];
+    assert.equal(audioPolicy.offPeakPolicy, null);
+
+    // OpenAPI component schemas include OffPeakScheduleWindow and validate both payloads
+    const openApiDoc = buildOpenApiDocument();
+    const schemas = openApiDoc.components.schemas as Record<string, JsonSchema>;
+    assert.ok(schemas.OffPeakScheduleWindow, 'OpenAPI missing OffPeakScheduleWindow component schema');
+    assert.deepEqual(
+      validateAgainstOpenApiSchema(
+        JSON.parse(JSON.stringify(rankings)),
+        openApiDoc.paths['/api/v1/rankings.json'].get.responses['200'].content['application/json'].schema as JsonSchema,
+        schemas
+      ),
+      []
+    );
+    assert.deepEqual(
+      validateAgainstOpenApiSchema(
+        JSON.parse(JSON.stringify(routerPolicy)),
+        openApiDoc.paths['/api/v1/router-policy.json'].get.responses['200'].content['application/json'].schema as JsonSchema,
+        schemas
+      ),
+      []
+    );
+  });
 });

@@ -160,7 +160,7 @@ export function serializeLiteLlmYaml(policy: RoutingPolicy): string {
   const lines: string[] = [
     '# ValueRate AI — LiteLLM Proxy Router Configuration',
     `# schemaVersion: ${policy.schemaVersion}`,
-    `# preset: ${policy.workload.presetId} | mode: ${policy.mode} | batch: ${policy.workload.useBatchDiscount}`,
+    `# preset: ${policy.workload.presetId} | mode: ${policy.mode} | batch: ${policy.workload.useBatchDiscount} | offPeak: ${policy.workload.useOffPeakPricing ?? false}`,
     `# generatedAt: ${policy.generatedAt}`,
     'model_list:',
     `  - model_name: ${yamlScalar(primaryAlias)}`,
@@ -233,6 +233,7 @@ export function serializeOpenRouterJson(policy: RoutingPolicy): string {
       presetId: policy.workload.presetId,
       mode: policy.mode,
       useBatchDiscount: policy.workload.useBatchDiscount,
+      useOffPeakPricing: policy.workload.useOffPeakPricing ?? false,
       primaryTrafficRatio: policy.primary.trafficRatio,
       fallbackTrafficRatio: hasFallback && policy.fallback ? policy.fallback.trafficRatio : 0,
       blendedCostPerTaskUsd: policy.summary.blendedCostPerTaskUsd,
@@ -281,6 +282,7 @@ export function serializePortkeyJson(policy: RoutingPolicy): string {
       presetId: policy.workload.presetId,
       mode: policy.mode,
       useBatchDiscount: policy.workload.useBatchDiscount,
+      useOffPeakPricing: policy.workload.useOffPeakPricing ?? false,
       blendedCostPerTaskUsd: policy.summary.blendedCostPerTaskUsd,
     },
   };

@@ -32,7 +32,7 @@ export type LeaderboardModel = Pick<
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
     OfficialPricing,
-    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing'
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing' | 'offPeakPricing'
   >;
   pricingProvenance: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
 };
@@ -58,6 +58,7 @@ export type BreakevenModel = Pick<
     | 'longContextOutputPer1M'
     | 'batchDiscountPercent'
     | 'nativePricing'
+    | 'offPeakPricing'
   >;
 };
 
@@ -96,7 +97,7 @@ export type CompareModel = Pick<
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
     OfficialPricing,
-    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing'
+    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing' | 'offPeakPricing'
   >;
   pricingProvenance: PricingProvenance;
 };
@@ -198,6 +199,7 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
         outputPer1M: m.officialPricing.outputPer1M,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+        ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
       },
       pricingProvenance: {
         tier: m.pricingProvenance.tier,
@@ -228,6 +230,7 @@ export function projectBreakevenModels(models: Model[]): BreakevenModel[] {
         longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
         batchDiscountPercent: m.officialPricing.batchDiscountPercent,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+        ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
       },
     }));
 }
@@ -279,6 +282,7 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
         longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
         batchDiscountPercent: m.officialPricing.batchDiscountPercent,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+        ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
       },
       pricingProvenance: {
         tier: m.pricingProvenance.tier,
@@ -329,6 +333,7 @@ export function projectCompareModels(models: Model[]): CompareModel[] {
       cachedInputPer1M: m.officialPricing.cachedInputPer1M,
       outputPer1M: m.officialPricing.outputPer1M,
       ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+      ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
     },
     pricingProvenance: m.pricingProvenance,
   }));

@@ -11,6 +11,7 @@ import {
   intelligenceForPreset,
   markParetoOptimal,
   valueRateBreakdownForPreset,
+  type PricingWindow,
 } from '../../shared/pricing';
 import {
   formatNativePricing,
@@ -92,6 +93,7 @@ export function TaskCostLeaderboard({
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
   const [expanded, setExpanded] = useState<boolean>(false);
 
   const presetScrollerRef = useRef<HTMLDivElement>(null);
@@ -132,7 +134,7 @@ export function TaskCostLeaderboard({
       .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
       .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
       .map((m) => {
-        const breakdown = valueRateBreakdownForPreset(m, preset);
+        const breakdown = valueRateBreakdownForPreset(m, preset, undefined, { pricingWindow });
         return {
           model: m,
           cost: breakdown.costPerTask,
@@ -141,9 +143,10 @@ export function TaskCostLeaderboard({
           metric: breakdown.metric,
           usedGeneralFallback: breakdown.usedGeneralFallback,
           value: breakdown.valueScore,
+          appliedOffPeak: breakdown.appliedOffPeak,
         };
       });
-  }, [models, preset, tierFilter]);
+  }, [models, preset, tierFilter, pricingWindow]);
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
   const hasValue = rows.some((r) => r.value !== null);
@@ -157,10 +160,10 @@ export function TaskCostLeaderboard({
       markParetoOptimal(
         rows.map((r) => r.model),
         preset,
-        (m) => costPerTaskFromPreset(m, preset),
+        (m) => costPerTaskFromPreset(m, preset, { pricingWindow }),
         (m) => intelligenceForPreset(m, preset.id)
       ),
-    [rows, preset]
+    [rows, preset, pricingWindow]
   );
 
   const isComplete = (r: (typeof rows)[number]): boolean =>
@@ -400,6 +403,26 @@ export function TaskCostLeaderboard({
             </span>
             <button
               type="button"
+              disabled={preset.modality !== 'text'}
+              title={
+                preset.modality !== 'text'
+                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
+                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다'
+              }
+              aria-pressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
+              onClick={() =>
+                setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+              }
+              className={`vr-pill vr-pill--sm ${
+                preset.modality === 'text' && pricingWindow === 'off-peak'
+                  ? 'vr-pill--selected'
+                  : 'vr-pill--outline'
+              } ${preset.modality !== 'text' ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              Off-Peak {preset.modality === 'text' && pricingWindow === 'off-peak' ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
               disabled={completeCount === 0}
               title={
                 completeCount === 0
@@ -540,6 +563,14 @@ export function TaskCostLeaderboard({
                             {!hasOfficialRate && (
                               <span className="vr-badge vr-badge--caution shrink-0 text-xs py-0 px-1.5">
                                 단가 미공개
+                              </span>
+                            )}
+                            {row.appliedOffPeak && (
+                              <span
+                                className="vr-badge vr-badge--accent shrink-0 text-xs py-0 px-1.5"
+                                title={m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                              >
+                                Off-Peak
                               </span>
                             )}
                             {isPareto && (

@@ -1190,4 +1190,60 @@ describe('unified solver pricing, token limits, credit caps, and non-text cost-o
       assert.equal(reparsed.query.videoSeconds, query.videoSeconds);
     }
   });
+
+  it('applies useOffPeakPricing in solveWorkload, buildRoutingPolicy, and URL round-trip without stacking batch', () => {
+    const summarizePreset = presets.find((p) => p.id === 'summarize')!;
+    const baseQuery: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(summarizePreset),
+      monthlyRuns: summarizePreset.runsPerMonthHeavy,
+      useBatchDiscount: false,
+      useOffPeakPricing: false,
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    };
+    const offPeakQuery: OptimizerQuery = {
+      ...baseQuery,
+      useOffPeakPricing: true,
+    };
+
+    const peakRes = solveWorkload(models, plans, presets, baseQuery);
+    const offPeakRes = solveWorkload(models, plans, presets, offPeakQuery);
+
+    const proPeak = peakRes.feasible.find((f) => f.model.id === 'deepseek-deepseek-v4-pro')!;
+    const proOff = offPeakRes.feasible.find((f) => f.model.id === 'deepseek-deepseek-v4-pro')!;
+    assert.equal(Number(proPeak.monthlyApiUsd.toFixed(2)), 66.0);
+    assert.equal(Number(proOff.monthlyApiUsd.toFixed(2)), 33.66);
+    assert.equal(proOff.appliedOffPeak, true);
+    assert.equal(proOff.offPeakDiscountAppliedPercent, 50);
+
+    const flashPeak = peakRes.feasible.find((f) => f.model.id === 'deepseek-deepseek-v4-flash')!;
+    const flashOff = offPeakRes.feasible.find((f) => f.model.id === 'deepseek-deepseek-v4-flash')!;
+    assert.equal(Number(flashPeak.monthlyApiUsd.toFixed(2)), 24.6);
+    assert.equal(Number(flashOff.monthlyApiUsd.toFixed(2)), 12.3);
+    assert.equal(flashOff.appliedOffPeak, true);
+
+    // buildRoutingPolicy records useOffPeakPricing=true and validates against RoutingPolicySchema
+    const policy = buildRoutingPolicy({
+      query: offPeakQuery,
+      mode: 'single',
+      singleCandidate: proOff,
+      generatedAt: '2026-12-24T00:00:00Z',
+    });
+    assert.ok(policy);
+    assert.equal(policy.workload.useOffPeakPricing, true);
+    assert.equal(RoutingPolicySchema.safeParse(policy).success, true);
+
+    // URL query serialization round-trips offpeak=1
+    const qs = serializeOptimizerStateToQuery({
+      query: offPeakQuery,
+      routingEnabled: false,
+      primaryModelId: 'deepseek-deepseek-v4-flash',
+      fallbackModelId: 'deepseek-deepseek-v4-pro',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(qs.includes('offpeak=1'));
+    const parsed = parseOptimizerStateFromQuery(`?${qs}`, presets);
+    assert.equal(parsed.query.useOffPeakPricing, true);
+  });
 });

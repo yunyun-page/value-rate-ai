@@ -37,9 +37,11 @@ import {
   isTextEqual,
   normalizePositiveInt,
   parseOveragePolicy,
+  reconcileOffPeakPricing,
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
+  type ExtractedOffPeakPricing,
   type VerifiedNativePricing,
 } from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier } from '../shared/evidence';
@@ -154,6 +156,7 @@ export interface VerifiedDocPricing {
   contextWindow: number | null;
   maxOutputTokens: number | null;
   nativePricing?: VerifiedNativePricing | null;
+  offPeakPricing?: ExtractedOffPeakPricing | null;
 }
 
 export interface VerifiedPlanDoc {
@@ -398,6 +401,17 @@ export async function runDocAudit(
             cachedInputPer1M: doc.cachedInputPer1M,
             contextWindow: docContextWindow,
             maxOutputTokens: docMaxOutputTokens,
+            ...(doc.offPeakInputPer1M !== null || doc.offPeakOutputPer1M !== null
+              ? {
+                  offPeakPricing: {
+                    inputPer1M: doc.offPeakInputPer1M ?? null,
+                    outputPer1M: doc.offPeakOutputPer1M ?? null,
+                    cachedInputPer1M: doc.offPeakCachedInputPer1M ?? null,
+                    windowUtc: doc.offPeakWindowUtc ?? null,
+                    discountPercent: doc.offPeakDiscountPercent ?? null,
+                  },
+                }
+              : {}),
           },
         });
         const mismatch =
@@ -793,6 +807,14 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           }
         }
       }
+      if (fix && !offline) {
+        const extractedOffPeak = verifiedList.find((v) => v.offPeakPricing)?.offPeakPricing ?? null;
+        const offPeakRec = reconcileOffPeakPricing(model, extractedOffPeak);
+        if (offPeakRec.changed) {
+          modelChanged = true;
+          pricingChanged = true;
+        }
+      }
     }
     const specFields = ['contextWindow', 'maxOutputTokens'] as const;
     for (const field of specFields) {
@@ -1099,6 +1121,9 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   };
 
   if (fix && !offline && modelsModified) {
+    for (const model of models) {
+      reconcileOffPeakPricing(model);
+    }
     ModelsDatasetSchema.parse(models);
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');

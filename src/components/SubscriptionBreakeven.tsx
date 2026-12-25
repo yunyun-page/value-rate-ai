@@ -5,7 +5,7 @@ import type {
   BreakevenPlan,
   ProjectedTaskPreset,
 } from '../lib/island-props';
-import type { BillingPeriod, ExecutionMode } from '../../shared/pricing';
+import type { BillingPeriod, ExecutionMode, PricingWindow } from '../../shared/pricing';
 import {
   breakevenForPlan,
   computePresetModelCosts,
@@ -70,6 +70,7 @@ export function SubscriptionBreakeven({
   const [monthlyRuns, setMonthlyRuns] = useState<number>(300);
   const [comparePlanId, setComparePlanId] = useState<string>('');
   const [executionMode, setExecutionMode] = useState<ExecutionMode>('standard');
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
   const [promptContextTokens, setPromptContextTokens] = useState<number | null>(null);
   const [customContextInput, setCustomContextInput] = useState<string>('');
@@ -85,10 +86,11 @@ export function SubscriptionBreakeven({
       preset,
       monthlyRuns,
       executionMode,
+      pricingWindow,
       billingPeriod,
       promptContextTokens,
     }),
-    [preset, monthlyRuns, executionMode, billingPeriod, promptContextTokens]
+    [preset, monthlyRuns, executionMode, pricingWindow, billingPeriod, promptContextTokens]
   );
 
   const effectiveTask = useMemo(
@@ -100,9 +102,10 @@ export function SubscriptionBreakeven({
     () =>
       computePresetModelCosts(models, preset, {
         executionMode,
+        pricingWindow,
         promptContextTokens,
       }),
-    [models, preset, executionMode, promptContextTokens]
+    [models, preset, executionMode, pricingWindow, promptContextTokens]
   );
   const rows = useMemo(
     () => scalePresetModelCosts(baseRows, monthlyRuns),
@@ -436,6 +439,22 @@ export function SubscriptionBreakeven({
               >
                 배치 API 할인
               </button>
+              <button
+                type="button"
+                disabled={preset.modality !== 'text'}
+                onClick={() =>
+                  setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+                }
+                aria-pressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
+                title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                className={`vr-preset-tab ${
+                  preset.modality === 'text' && pricingWindow === 'off-peak'
+                    ? 'vr-preset-tab--active'
+                    : ''
+                } ${preset.modality !== 'text' ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                Off-Peak 할인
+              </button>
             </div>
           </div>
 
@@ -723,6 +742,20 @@ export function SubscriptionBreakeven({
                             {row.appliedBatchDiscountPercent !== null && (
                               <span className="vr-badge vr-badge--accent">
                                 배치 -{row.appliedBatchDiscountPercent}%
+                              </span>
+                            )}
+                            {row.appliedOffPeak && (
+                              <span
+                                className="vr-badge vr-badge--accent"
+                                title={
+                                  modelById.get(row.modelId)?.officialPricing.offPeakPricing
+                                    ?.windowUtc ?? 'Off-Peak UTC 할인 적용'
+                                }
+                              >
+                                Off-Peak
+                                {row.appliedOffPeakDiscountPercent !== null
+                                  ? ` -${row.appliedOffPeakDiscountPercent}%`
+                                  : ''}
                               </span>
                             )}
                             {row.appliedLongContext && (

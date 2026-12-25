@@ -5,6 +5,7 @@ import {
   PlanDocExtractionSchema,
   type Model,
   type NativePricingUnit,
+  type OffPeakPricing,
   type OveragePolicy,
   type Plan,
 } from './schema';
@@ -26,6 +27,11 @@ export const ModelDocExtractionItemSchema = z
     nativePricingUnit: NativePricingUnitSchema.nullable().optional().default(null),
     nativePricingRateUsd: z.number().min(0).nullable().optional().default(null),
     nativePricingTierQualifier: z.string().nullable().optional().default(null),
+    offPeakInputPer1M: z.number().min(0).nullable().optional().default(null),
+    offPeakOutputPer1M: z.number().min(0).nullable().optional().default(null),
+    offPeakCachedInputPer1M: z.number().min(0).nullable().optional().default(null),
+    offPeakWindowUtc: z.string().nullable().optional().default(null),
+    offPeakDiscountPercent: z.number().min(0).max(100).nullable().optional().default(null),
     isDeprecatedOrRetired: z.boolean().optional().default(false),
     evidenceQuote: z.string().nullable(),
   })
@@ -149,10 +155,11 @@ export function buildModelExtractionPrompt(options: BuildModelExtractionPromptOp
 
   return [
     'You extract per-1M-token USD pricing facts and token limits (for text models) or native unit pricing (for audio/image/video models) from an official provider pricing/specification document.',
-    'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"nativePricingUnit":"per_audio_minute"|"per_image"|"per_video_second"|null,"nativePricingRateUsd":number|null,"nativePricingTierQualifier":string|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
-    'Use null for any price, native rate, or token limit not explicitly stated for that model. Never guess or convert native units into token prices.',
+    'Return ONLY JSON matching: {"results":[{"modelId":"...","inputPer1M":number|null,"cachedInputPer1M":number|null,"outputPer1M":number|null,"contextWindow":number|null,"maxOutputTokens":number|null,"nativePricingUnit":"per_audio_minute"|"per_image"|"per_video_second"|null,"nativePricingRateUsd":number|null,"nativePricingTierQualifier":string|null,"offPeakInputPer1M":number|null,"offPeakCachedInputPer1M":number|null,"offPeakOutputPer1M":number|null,"offPeakWindowUtc":string|null,"offPeakDiscountPercent":number|null,"isDeprecatedOrRetired":boolean,"evidenceQuote":string|null}]}',
+    'When a document lists separate Peak (standard) and Off-Peak (discounted UTC window) pricing tables, put Peak/standard rates in inputPer1M/cachedInputPer1M/outputPer1M and Off-Peak rates in offPeakInputPer1M/offPeakCachedInputPer1M/offPeakOutputPer1M with offPeakWindowUtc and offPeakDiscountPercent.',
+    'Use null for any price, off-peak rate, native rate, or token limit not explicitly stated for that model. Never guess or convert native units into token prices.',
     'contextWindow and maxOutputTokens must be positive integers (exact token count, e.g. 128000 for 128K) or null.',
-    'evidenceQuote must be a verbatim short quote from the document supporting every extracted numeric value.',
+    'evidenceQuote must be a verbatim short quote from the document supporting every extracted numeric value (including any extracted off-peak rates).',
     `Document URL: ${url}`,
     'Target models for this document (use ONLY these exact modelId values):',
     list,
@@ -228,7 +235,13 @@ export function collectModelExpectedValues(
     | 'nativePricingRateUsd'
     | 'contextWindow'
     | 'maxOutputTokens'
-  >,
+  > &
+    Partial<
+      Pick<
+        ModelDocExtractionItem,
+        'offPeakInputPer1M' | 'offPeakCachedInputPer1M' | 'offPeakOutputPer1M'
+      >
+    >,
   target: Pick<Model, 'modality' | 'contextWindow' | 'maxOutputTokens'>,
   options: CollectModelExpectedValuesOptions = {}
 ): number[] {
@@ -247,6 +260,15 @@ export function collectModelExpectedValues(
     }
     if (entry.outputPer1M !== null) {
       expected.push(entry.outputPer1M);
+    }
+    if (entry.offPeakInputPer1M !== null && entry.offPeakInputPer1M !== undefined) {
+      expected.push(entry.offPeakInputPer1M);
+    }
+    if (entry.offPeakCachedInputPer1M !== null && entry.offPeakCachedInputPer1M !== undefined) {
+      expected.push(entry.offPeakCachedInputPer1M);
+    }
+    if (entry.offPeakOutputPer1M !== null && entry.offPeakOutputPer1M !== undefined) {
+      expected.push(entry.offPeakOutputPer1M);
     }
   }
 
@@ -315,4 +337,144 @@ export function resolveUpdatedUnitNote(
     return currentUnitNote;
   }
   return fallbackNote;
+}
+
+export interface ExtractedOffPeakPricing {
+  inputPer1M: number | null;
+  outputPer1M: number | null;
+  cachedInputPer1M: number | null;
+  windowUtc: string | null;
+  discountPercent: number | null;
+}
+
+export interface ReconcileOffPeakResult {
+  changed: boolean;
+  action: 'unchanged' | 'updated' | 'cleared';
+  warning: string | null;
+}
+
+/**
+ * 피크(기본) 단가 갱신 또는 1차 공식 문서의 오프피크 추출 결과를 바탕으로
+ * model.officialPricing.offPeakPricing의 스키마 불변조건을 결정적으로 정합화한다.
+ */
+export function reconcileOffPeakPricing(
+  model: Model,
+  extracted?: ExtractedOffPeakPricing | null
+): ReconcileOffPeakResult {
+  const p = model.officialPricing;
+  const existing = p.offPeakPricing ?? null;
+
+  const hasExtractedRates =
+    extracted != null &&
+    (extracted.inputPer1M !== null || extracted.outputPer1M !== null);
+
+  if (hasExtractedRates && extracted) {
+    const nextIn = extracted.inputPer1M;
+    const nextOut = extracted.outputPer1M;
+    const nextCached = extracted.cachedInputPer1M ?? null;
+    const exceedsPeak =
+      (nextIn !== null && p.inputPer1M !== null && nextIn > p.inputPer1M) ||
+      (nextOut !== null && p.outputPer1M !== null && nextOut > p.outputPer1M);
+
+    if (!exceedsPeak) {
+      const windowUtc =
+        extracted.windowUtc?.trim() || existing?.windowUtc || 'Off-Peak UTC';
+      let discountPercent = extracted.discountPercent ?? null;
+      const impliedRatios: number[] = [];
+      if (nextIn !== null && p.inputPer1M !== null && p.inputPer1M > 0) {
+        impliedRatios.push(((p.inputPer1M - nextIn) / p.inputPer1M) * 100);
+      }
+      if (nextOut !== null && p.outputPer1M !== null && p.outputPer1M > 0) {
+        impliedRatios.push(((p.outputPer1M - nextOut) / p.outputPer1M) * 100);
+      }
+      if (discountPercent !== null) {
+        const inconsistent = impliedRatios.some(
+          (ratio) => Math.abs(discountPercent! - ratio) > 1
+        );
+        if (inconsistent) {
+          discountPercent = null;
+        }
+      } else if (
+        impliedRatios.length > 0 &&
+        impliedRatios.every((r) => Math.abs(r - impliedRatios[0]) <= 1)
+      ) {
+        discountPercent = Math.round(impliedRatios[0]);
+      }
+
+      const nextOffPeak: OffPeakPricing = {
+        inputPer1M: nextIn,
+        outputPer1M: nextOut,
+        cachedInputPer1M: nextCached,
+        windowUtc,
+        discountPercent,
+        ...(existing?.scheduleUtc ? { scheduleUtc: existing.scheduleUtc } : {}),
+      };
+
+      const isSame =
+        existing !== null &&
+        existing.inputPer1M === nextOffPeak.inputPer1M &&
+        existing.outputPer1M === nextOffPeak.outputPer1M &&
+        existing.cachedInputPer1M === nextOffPeak.cachedInputPer1M &&
+        existing.windowUtc === nextOffPeak.windowUtc &&
+        existing.discountPercent === nextOffPeak.discountPercent;
+
+      if (!isSame) {
+        p.offPeakPricing = nextOffPeak;
+        return { changed: true, action: 'updated', warning: null };
+      }
+      return { changed: false, action: 'unchanged', warning: null };
+    }
+  }
+
+  if (!existing) {
+    return { changed: false, action: 'unchanged', warning: null };
+  }
+
+  const inputExceedsPeak =
+    existing.inputPer1M !== null &&
+    p.inputPer1M !== null &&
+    existing.inputPer1M > p.inputPer1M;
+  const outputExceedsPeak =
+    existing.outputPer1M !== null &&
+    p.outputPer1M !== null &&
+    existing.outputPer1M > p.outputPer1M;
+
+  if (inputExceedsPeak || outputExceedsPeak) {
+    p.offPeakPricing = null;
+    return {
+      changed: true,
+      action: 'cleared',
+      warning: `[offPeakPricing 정리] ${model.id}: 피크 단가($${p.inputPer1M}/$${p.outputPer1M})가 기존 오프피크 단가($${existing.inputPer1M}/$${existing.outputPer1M})보다 낮아져 stale offPeakPricing을 null로 초기화했습니다.`,
+    };
+  }
+
+  if (existing.discountPercent !== null) {
+    const impliedRatios: number[] = [];
+    if (existing.inputPer1M !== null && p.inputPer1M !== null && p.inputPer1M > 0) {
+      impliedRatios.push(((p.inputPer1M - existing.inputPer1M) / p.inputPer1M) * 100);
+    }
+    if (existing.outputPer1M !== null && p.outputPer1M !== null && p.outputPer1M > 0) {
+      impliedRatios.push(((p.outputPer1M - existing.outputPer1M) / p.outputPer1M) * 100);
+    }
+    const inconsistent = impliedRatios.some(
+      (ratio) => Math.abs(existing.discountPercent! - ratio) > 1
+    );
+    if (inconsistent) {
+      const uniform =
+        impliedRatios.length > 0 &&
+        impliedRatios.every((r) => Math.abs(r - impliedRatios[0]) <= 1);
+      const nextDiscount = uniform ? Math.round(impliedRatios[0]) : null;
+      p.offPeakPricing = {
+        ...existing,
+        discountPercent: nextDiscount,
+      };
+      return {
+        changed: true,
+        action: 'updated',
+        warning: `[offPeakPricing 할인율 정합화] ${model.id}: 피크 단가 변동에 따라 discountPercent를 ${existing.discountPercent}% → ${nextDiscount === null ? 'null' : `${nextDiscount}%`}로 갱신했습니다.`,
+      };
+    }
+  }
+
+  return { changed: false, action: 'unchanged', warning: null };
 }

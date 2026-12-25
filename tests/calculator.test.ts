@@ -560,3 +560,65 @@ describe('formatMonthlyUsd', () => {
     }
   });
 });
+
+describe('off-peak pricingWindow in calculator', () => {
+  it('propagates pricingWindow="off-peak" in computePresetModelCosts, estimateModelApi, and breakevenForPlan', () => {
+    const summarizePreset = presets.find((p) => p.id === 'summarize')!;
+    const stdRows = estimateModelApi(models, {
+      preset: summarizePreset,
+      monthlyRuns: summarizePreset.runsPerMonthHeavy,
+      pricingWindow: 'standard',
+    });
+    const offPeakRows = estimateModelApi(models, {
+      preset: summarizePreset,
+      monthlyRuns: summarizePreset.runsPerMonthHeavy,
+      pricingWindow: 'off-peak',
+    });
+
+    const proStd = stdRows.find((r) => r.modelId === 'deepseek-deepseek-v4-pro')!;
+    const proOff = offPeakRows.find((r) => r.modelId === 'deepseek-deepseek-v4-pro')!;
+    assert.equal(Number(proStd.monthlyApiUsd!.toFixed(2)), 66.0);
+    assert.equal(Number(proOff.monthlyApiUsd!.toFixed(2)), 33.66);
+    assert.equal(proOff.appliedOffPeak, true);
+    assert.equal(proOff.appliedOffPeakDiscountPercent, 50);
+
+    const flashStd = stdRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
+    const flashOff = offPeakRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
+    assert.equal(Number(flashStd.monthlyApiUsd!.toFixed(2)), 24.6);
+    assert.equal(Number(flashOff.monthlyApiUsd!.toFixed(2)), 12.3);
+    assert.equal(flashOff.appliedOffPeak, true);
+
+    // Peak-only model stays unchanged
+    const sonnetStd = stdRows.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;
+    const sonnetOff = offPeakRows.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;
+    assert.equal(sonnetOff.monthlyApiUsd, sonnetStd.monthlyApiUsd);
+    assert.equal(sonnetOff.appliedOffPeak, false);
+
+    // computePresetModelCosts + scalePresetModelCosts matches estimateModelApi for off-peak
+    const scaled = scalePresetModelCosts(
+      computePresetModelCosts(models, summarizePreset, { pricingWindow: 'off-peak' }),
+      summarizePreset.runsPerMonthHeavy
+    );
+    assert.deepEqual(scaled, offPeakRows);
+
+    // breakevenForPlan uses off-peak cost when pricingWindow is off-peak
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    const synthPlan = {
+      ...structuredClone(plans.find((p) => p.id === 'chatgpt-plus')!),
+      includedModelIds: ['deepseek-deepseek-v4-flash'],
+    };
+    const bePeak = breakevenForPlan(dsFlash, synthPlan, {
+      preset: summarizePreset,
+      monthlyRuns: summarizePreset.runsPerMonthHeavy,
+      pricingWindow: 'standard',
+    });
+    const beOff = breakevenForPlan(dsFlash, synthPlan, {
+      preset: summarizePreset,
+      monthlyRuns: summarizePreset.runsPerMonthHeavy,
+      pricingWindow: 'off-peak',
+    });
+    assert.equal(bePeak.subscriptionCheaper, true);
+    assert.equal(beOff.subscriptionCheaper, false);
+    assert.ok(beOff.breakevenRunsPerMonth! > bePeak.breakevenRunsPerMonth!);
+  });
+});

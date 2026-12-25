@@ -212,4 +212,23 @@ describe('shared/router-export.ts gateway serializers', () => {
     });
     assert.doesNotMatch(twoTierArtifact.content, /api_key|virtual_key/i);
   });
+
+  it('includes useOffPeakPricing metadata across LiteLLM, OpenRouter, and Portkey exports', () => {
+    const offPeakPolicy: RoutingPolicy = RoutingPolicySchema.parse({
+      ...singlePolicy,
+      workload: {
+        ...singlePolicy.workload,
+        useOffPeakPricing: true,
+      },
+    });
+
+    const litellm = serializeLiteLlmYaml(offPeakPolicy);
+    assert.match(litellm, /offPeak: true/);
+
+    const openrouter = JSON.parse(serializeOpenRouterJson(offPeakPolicy));
+    assert.equal(openrouter.metadata.useOffPeakPricing, true);
+
+    const portkey = JSON.parse(serializePortkeyJson(offPeakPolicy));
+    assert.equal(portkey.metadata.useOffPeakPricing, true);
+  });
 });

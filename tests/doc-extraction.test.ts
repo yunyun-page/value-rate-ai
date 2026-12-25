@@ -8,12 +8,13 @@ import {
   collectModelExpectedValues,
   collectPlanExpectedValues,
   isNativePricingEqual,
+  reconcileOffPeakPricing,
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
 } from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier } from '../shared/evidence';
-import { type Model, type Plan } from '../shared/schema';
+import { ModelSchema, type Model, type Plan } from '../shared/schema';
 
 const rootDir = process.cwd();
 const models: Model[] = JSON.parse(readFileSync(resolve(rootDir, 'data/models.json'), 'utf-8'));
@@ -166,5 +167,62 @@ describe('shared/doc-extraction', () => {
     assert.equal(resolveUpdatedUnitNote('audio', null, 'fallback'), 'fallback');
     assert.equal(resolveUpdatedUnitNote('image', '   ', 'fallback'), 'fallback');
     assert.equal(resolveUpdatedUnitNote('text', 'old text note', 'fallback'), 'fallback');
+  });
+
+  it('prompts for Peak vs Off-Peak rates, collects offPeak expected values, and reconciles stale offPeakPricing', () => {
+    const dsFlash = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!)
+    ) as Model;
+    const prompt = buildModelExtractionPrompt({
+      url: 'https://api-docs.deepseek.com/quick_start/pricing',
+      models: [dsFlash],
+      documentText: 'Standard $0.30 / $1.20; Off-Peak $0.15 / $0.60 UTC 10:00-01:00',
+      includeCurrentValues: true,
+    });
+    assert.ok(prompt.includes('offPeakInputPer1M'));
+    assert.ok(prompt.includes('offPeakOutputPer1M'));
+    assert.ok(prompt.includes('offPeakWindowUtc'));
+    assert.ok(prompt.includes('offPeakDiscountPercent'));
+
+    const expected = collectModelExpectedValues(
+      {
+        inputPer1M: 0.3,
+        cachedInputPer1M: null,
+        outputPer1M: 1.2,
+        offPeakInputPer1M: 0.15,
+        offPeakCachedInputPer1M: null,
+        offPeakOutputPer1M: 0.6,
+        nativePricingRateUsd: null,
+        contextWindow: null,
+        maxOutputTokens: null,
+      },
+      dsFlash
+    );
+    assert.ok(expected.includes(0.15));
+    assert.ok(expected.includes(0.6));
+
+    // When peak drops below stale offPeak output ($1.20 -> $0.42 while stale offPeak is $0.60),
+    // reconcileOffPeakPricing clears stale offPeakPricing so ModelSchema validation passes.
+    dsFlash.officialPricing.inputPer1M = 0.28;
+    dsFlash.officialPricing.outputPer1M = 0.42;
+    const res = reconcileOffPeakPricing(dsFlash);
+    assert.equal(res.action, 'cleared');
+    assert.equal(dsFlash.officialPricing.offPeakPricing, null);
+    assert.equal(ModelSchema.safeParse(dsFlash).success, true);
+
+    // When verified off-peak rates are extracted alongside new peak rates, reconcileOffPeakPricing updates cleanly.
+    const updated = reconcileOffPeakPricing(dsFlash, {
+      inputPer1M: 0.14,
+      outputPer1M: 0.21,
+      cachedInputPer1M: null,
+      windowUtc: 'UTC 10:00–01:00',
+      discountPercent: 50,
+    });
+    assert.equal(updated.action, 'updated');
+    const reconciled = dsFlash.officialPricing.offPeakPricing as unknown as NonNullable<Model['officialPricing']['offPeakPricing']>;
+    assert.equal(reconciled.inputPer1M, 0.14);
+    assert.equal(reconciled.outputPer1M, 0.21);
+    assert.equal(reconciled.discountPercent, 50);
+    assert.equal(ModelSchema.safeParse(dsFlash).success, true);
   });
 });
