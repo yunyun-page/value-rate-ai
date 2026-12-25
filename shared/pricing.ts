@@ -75,6 +75,36 @@ export interface ResolvedTaskCost {
   appliedBatchDiscountPercent: number | null;
 }
 
+export interface ModelTokenLimitCheck {
+  exceedsContextWindow: boolean;
+  exceedsMaxOutput: boolean;
+}
+
+export function checkModelTokenLimits(
+  model: Pick<ModelT, 'contextWindow' | 'maxOutputTokens'>,
+  task: TaskCostInput,
+  preset?: Pick<TaskPreset, 'modality'>
+): ModelTokenLimitCheck {
+  if (preset && preset.modality !== 'text') {
+    return { exceedsContextWindow: false, exceedsMaxOutput: false };
+  }
+  const totalTokens = task.inputTokens + task.cachedInputTokens + task.outputTokens;
+  const exceedsContextWindow =
+    model.contextWindow !== null && totalTokens > model.contextWindow;
+  const exceedsMaxOutput =
+    model.maxOutputTokens !== null && task.outputTokens > model.maxOutputTokens;
+  return { exceedsContextWindow, exceedsMaxOutput };
+}
+
+export function isModelFeasibleForTask(
+  model: Pick<ModelT, 'contextWindow' | 'maxOutputTokens'>,
+  task: TaskCostInput,
+  preset?: Pick<TaskPreset, 'modality'>
+): boolean {
+  const limits = checkModelTokenLimits(model, task, preset);
+  return !limits.exceedsContextWindow && !limits.exceedsMaxOutput;
+}
+
 /**
  * 프리셋이 대상으로 하는 모델 모달리티.
  * 모든 프리셋은 단일 명시 모달리티에만 매핑되며 서로 다른 모달리티를 혼합하지 않는다.

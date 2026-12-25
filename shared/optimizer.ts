@@ -12,14 +12,17 @@ import type {
 } from './schema';
 import {
   allowedModalitiesForPreset,
+  checkModelTokenLimits,
   computeCostEfficiencyScore,
   computeValueRateScore,
   costPerTaskFromPreset,
   DEFAULT_PERFORMANCE_WEIGHT,
   intelligenceDetailForPreset,
+  isModelFeasibleForTask,
   markParetoOptimal,
   normalizeValueRateWeights,
   resolveTaskCost,
+  type ModelTokenLimitCheck,
   type PresetCostInput,
   type TaskCostInput,
 } from './pricing';
@@ -249,26 +252,8 @@ export interface TwoTierRoutingResult<
   planComparisons: PlanComparison<P>[];
 }
 
-export interface ModelTokenLimitCheck {
-  exceedsContextWindow: boolean;
-  exceedsMaxOutput: boolean;
-}
-
-export function checkModelTokenLimits(
-  model: Pick<Model, 'contextWindow' | 'maxOutputTokens'>,
-  task: TaskCostInput,
-  preset?: Pick<TaskPreset, 'modality'>
-): ModelTokenLimitCheck {
-  if (preset && preset.modality !== 'text') {
-    return { exceedsContextWindow: false, exceedsMaxOutput: false };
-  }
-  const totalTokens = task.inputTokens + task.cachedInputTokens + task.outputTokens;
-  const exceedsContextWindow =
-    model.contextWindow !== null && totalTokens > model.contextWindow;
-  const exceedsMaxOutput =
-    model.maxOutputTokens !== null && task.outputTokens > model.maxOutputTokens;
-  return { exceedsContextWindow, exceedsMaxOutput };
-}
+export { checkModelTokenLimits, isModelFeasibleForTask };
+export type { ModelTokenLimitCheck };
 
 function roundTo(value: number, decimals: number): number {
   const factor = Math.pow(10, decimals);

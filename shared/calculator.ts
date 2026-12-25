@@ -1,6 +1,7 @@
 import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './schema';
 import {
   allowedModalitiesForPreset,
+  checkModelTokenLimits,
   costPerTaskFromPreset,
   resolveTaskCost,
   type BillingPeriod,
@@ -17,7 +18,14 @@ export type CalculatorPreset = Pick<TaskPreset, 'id'> & PresetCostInput;
 
 export type CalculatorModel = Pick<
   Model,
-  'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier' | 'contextWindow'
+  | 'id'
+  | 'name'
+  | 'provider'
+  | 'modality'
+  | 'status'
+  | 'performanceTier'
+  | 'contextWindow'
+  | 'maxOutputTokens'
 > &
   PresetPricedModel;
 
@@ -59,6 +67,8 @@ export interface ModelApiEstimate {
   longContextRatesUndisclosed: boolean;
   longContextThreshold: number | null;
   exceedsContextWindow: boolean;
+  exceedsMaxOutput: boolean;
+  isFeasible: boolean;
 }
 
 export type PlanQuotaWarningType =
@@ -123,6 +133,7 @@ export interface PlanBreakevenSummary {
   pricedCount: number;
   includedUndisclosedCount: number;
   undisclosedCount: number;
+  infeasibleCount: number;
   cheapest: ModelApiEstimate | null;
   apiCheaperCount: number;
   subCheaperCount: number;
@@ -231,12 +242,6 @@ export function computePresetModelCosts(
   const out: ModelPresetCost[] = [];
   const allowed = allowedModalitiesForPreset(preset);
   const task = taskInputForBreakeven(preset, options.promptContextTokens);
-  const effectivePrompt =
-    options.promptContextTokens !== undefined &&
-    options.promptContextTokens !== null &&
-    options.promptContextTokens > 0
-      ? options.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
@@ -258,6 +263,8 @@ export function computePresetModelCosts(
         longContextRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
+        isFeasible: true,
       });
       continue;
     }
@@ -266,6 +273,7 @@ export function computePresetModelCosts(
       executionMode: options.executionMode ?? 'standard',
       promptContextTokens: options.promptContextTokens,
     });
+    const limits = checkModelTokenLimits(m, task, preset);
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -276,7 +284,9 @@ export function computePresetModelCosts(
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: limits.exceedsContextWindow,
+      exceedsMaxOutput: limits.exceedsMaxOutput,
+      isFeasible: !limits.exceedsContextWindow && !limits.exceedsMaxOutput,
     });
   }
 
@@ -325,12 +335,6 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
   const out: ModelApiEstimate[] = [];
   const allowed = allowedModalitiesForPreset(input.preset);
   const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
-  const effectivePrompt =
-    input.promptContextTokens !== undefined &&
-    input.promptContextTokens !== null &&
-    input.promptContextTokens > 0
-      ? input.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
@@ -353,6 +357,8 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         longContextRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
+        isFeasible: true,
       });
       continue;
     }
@@ -361,6 +367,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       executionMode: input.executionMode ?? 'standard',
       promptContextTokens: input.promptContextTokens,
     });
+    const limits = checkModelTokenLimits(m, task, input.preset);
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -373,7 +380,9 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: limits.exceedsContextWindow,
+      exceedsMaxOutput: limits.exceedsMaxOutput,
+      isFeasible: !limits.exceedsContextWindow && !limits.exceedsMaxOutput,
     });
   }
   return out.sort((a, b) => {
@@ -505,8 +514,10 @@ export function summarizePlanBreakeven(
   const includedRows = allRows.filter((r) => includedSet.has(r.modelId));
   const modelById = new Map(models.map((m) => [m.id, m]));
 
-  const includedPriced = includedRows.filter((r) => r.monthlyApiUsd !== null);
-  const includedUndisclosedCount = includedRows.length - includedPriced.length;
+  const includedFeasible = includedRows.filter((r) => r.isFeasible);
+  const infeasibleCount = includedRows.length - includedFeasible.length;
+  const includedPriced = includedFeasible.filter((r) => r.monthlyApiUsd !== null);
+  const includedUndisclosedCount = includedFeasible.length - includedPriced.length;
   const undisclosedCount = allRows.filter((r) => r.monthlyApiUsd === null).length;
 
   const cheapest = includedPriced[0] ?? null;
@@ -515,11 +526,10 @@ export function summarizePlanBreakeven(
   let subCheaperCount = 0;
   let capExhaustedCount = 0;
 
-  for (const r of includedRows) {
+  for (const r of includedPriced) {
     const model = modelById.get(r.modelId);
     if (!model) continue;
     const cmp = breakevenForPlan(model, plan, input, r.costPerTask);
-    if (r.monthlyApiUsd === null) continue;
     if (cheapest && r.modelId === cheapest.modelId && cheapestCmp === null) {
       cheapestCmp = cmp;
     }
@@ -545,6 +555,7 @@ export function summarizePlanBreakeven(
     pricedCount: includedPriced.length,
     includedUndisclosedCount,
     undisclosedCount,
+    infeasibleCount,
     cheapest,
     apiCheaperCount,
     subCheaperCount,
