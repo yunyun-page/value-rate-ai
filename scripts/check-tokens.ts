@@ -11,7 +11,7 @@ export interface TokenViolation {
     | 'dead-css-primitive'
     | 'inline-scrollbar-hack'
     | 'inline-overlay-shadow'
-    | 'hairline-form-control';
+    | 'hairline-interactive-control';
   file: string;
   line: number;
   match: string;
@@ -44,20 +44,23 @@ function lineNumberAt(text: string, index: number): number {
   return line;
 }
 
+type InteractiveControlTag = 'input' | 'select' | 'button' | 'summary' | 'a';
+
 /**
- * Scans JSX / Astro markup for `<input ...>` and `<select ...>` opening tags,
+ * Scans JSX / Astro markup for interactive control opening tags
+ * (`<input>`, `<select>`, `<button>`, `<summary>`, and bordered `<a>`),
  * tracking `{...}` expression depth and quoted strings so multi-line attributes
  * and arrow functions (`=>`) inside handlers do not prematurely terminate a tag.
  */
-function findHairlineFormControls(
+function findHairlineInteractiveControls(
   content: string
-): Array<{ tag: 'input' | 'select'; index: number; match: string }> {
-  const results: Array<{ tag: 'input' | 'select'; index: number; match: string }> = [];
-  const tagStartRe = /<(input|select)(?=[\s/>])/g;
+): Array<{ tag: InteractiveControlTag; index: number; match: string }> {
+  const results: Array<{ tag: InteractiveControlTag; index: number; match: string }> = [];
+  const tagStartRe = /<(input|select|button|summary|a)(?=[\s/>])/g;
   let match: RegExpExecArray | null;
 
   while ((match = tagStartRe.exec(content)) !== null) {
-    const tag = match[1] as 'input' | 'select';
+    const tag = match[1] as InteractiveControlTag;
     const startIdx = match.index;
     let i = startIdx + match[0].length;
     let braceDepth = 0;
@@ -160,6 +163,97 @@ function maskTokenBlocks(css: string): string {
   return chars.join('');
 }
 
+const INTERACTIVE_VR_CLASS_RE =
+  /\.(vr-(?:preset-tab|tier-chip|sort-seg|btn(?:-[a-z0-9-]+)?|touch-link|card-title-btn|pill(?:--[a-z0-9-]+)?|badge-btn|badge--interactive|plan-chip|input|select|icon-btn|control-outline|chip-link))\b/;
+
+/**
+ * Scans CSS rules outside `@theme` / `:root` (descending into `@layer`,
+ * `@media`, `@supports`, and `@container` blocks) and flags interactive
+ * `.vr-*` control primitives that reference `--color-hairline`.
+ */
+function findHairlineInteractiveCssPrimitives(
+  css: string
+): Array<{ selector: string; index: number }> {
+  const results: Array<{ selector: string; index: number }> = [];
+  let preludeStart = 0;
+  let i = 0;
+
+  while (i < css.length) {
+    const ch = css[i];
+
+    if (ch === ';') {
+      preludeStart = i + 1;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '}') {
+      preludeStart = i + 1;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '{') {
+      const prelude = css.slice(preludeStart, i).trim();
+
+      if (prelude.startsWith('@')) {
+        if (/^@(?:keyframes|property)\b/i.test(prelude)) {
+          let depth = 1;
+          i += 1;
+          while (i < css.length && depth > 0) {
+            if (css[i] === '{') depth += 1;
+            else if (css[i] === '}') depth -= 1;
+            i += 1;
+          }
+          preludeStart = i;
+          continue;
+        }
+        // Container at-rule (@layer, @media, @supports, @container): descend inside
+        preludeStart = i + 1;
+        i += 1;
+        continue;
+      }
+
+      // Style rule block: find matching '}'
+      const bodyStart = i + 1;
+      let depth = 1;
+      let j = bodyStart;
+      while (j < css.length && depth > 0) {
+        if (css[j] === '{') depth += 1;
+        else if (css[j] === '}') depth -= 1;
+        j += 1;
+      }
+      const bodyEnd = j - 1;
+      const body = css.slice(bodyStart, bodyEnd);
+
+      const interactiveClassMatch = INTERACTIVE_VR_CLASS_RE.exec(prelude);
+      const anyVrClassMatch = !interactiveClassMatch ? /\.(vr-[a-z0-9-]+)\b/.exec(prelude) : null;
+      const isInteractivePrimitive =
+        Boolean(interactiveClassMatch) ||
+        (Boolean(anyVrClassMatch) && /\bcursor\s*:\s*pointer\b/.test(body));
+
+      if (isInteractivePrimitive) {
+        const selectorName = `.${(interactiveClassMatch ?? anyVrClassMatch)![1]}`;
+        const hairlineRe = /--color-hairline\b/g;
+        for (const m of body.matchAll(hairlineRe)) {
+          results.push({
+            selector: selectorName,
+            index: bodyStart + (m.index ?? 0),
+          });
+        }
+      }
+
+      i = j;
+      preludeStart = i;
+      continue;
+    }
+
+    i += 1;
+  }
+
+  return results;
+}
+
 export function auditDesignTokens(rootDir: string): TokenAuditResult {
   const srcDir = path.join(rootDir, 'src');
   const uiFiles = walkFiles(srcDir, new Set(['.astro', '.tsx', '.ts']));
@@ -234,14 +328,18 @@ export function auditDesignTokens(rootDir: string): TokenAuditResult {
         });
       }
 
-      // 8. Form controls (<input>, <select>) using low-contrast border-hairline instead of .vr-input / .vr-select
-      for (const hit of findHairlineFormControls(content)) {
+      // 8. Interactive controls (<input>, <select>, <button>, <summary>, bordered <a>) using low-contrast border-hairline
+      for (const hit of findHairlineInteractiveControls(content)) {
+        const suggestion =
+          hit.tag === 'input' || hit.tag === 'select'
+            ? `Use the shared .vr-${hit.tag} primitive (border-control-border) instead of border-hairline on <${hit.tag}> controls.`
+            : `Use a shared interactive control primitive (.vr-control-outline, .vr-plan-chip, .vr-icon-btn) with --color-control-border instead of border-hairline on <${hit.tag}> controls.`;
         violations.push({
-          rule: 'hairline-form-control',
+          rule: 'hairline-interactive-control',
           file: relPath,
           line: lineNumberAt(content, hit.index),
           match: hit.match,
-          message: `Use the shared .vr-${hit.tag} primitive (border-control-border) instead of border-hairline on <${hit.tag}> controls.`,
+          message: suggestion,
         });
       }
     }
@@ -266,7 +364,18 @@ export function auditDesignTokens(rootDir: string): TokenAuditResult {
       });
     }
 
-    // 5. Dead custom CSS primitives in global.css
+    // 5. Interactive .vr-* CSS primitives using low-contrast --color-hairline
+    for (const hit of findHairlineInteractiveCssPrimitives(outsideTokens)) {
+      violations.push({
+        rule: 'hairline-interactive-control',
+        file: relCssPath,
+        line: lineNumberAt(outsideTokens, hit.index),
+        match: `${hit.selector} (--color-hairline)`,
+        message: `Interactive CSS primitive ${hit.selector} must use var(--color-control-border) instead of var(--color-hairline).`,
+      });
+    }
+
+    // 6. Dead custom CSS primitives in global.css
     const allUiSource = allUiSourceParts.join('\n');
     const primitiveRe =
       /(?:^|[\s,{])\.((?:vr|surface|ledger|two-tone)-[a-z0-9-]+|pill-scroller|kpi-value|display-h1|subpage-header|tnum|brand-lockup|ramp-slider)\b/gm;

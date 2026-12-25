@@ -616,7 +616,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         target="_blank"
                         rel="noopener noreferrer"
                         title={`단가 출처 (${formatProvenanceSources(model.pricingProvenance)}) · ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
-                        className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                        className="vr-control-outline rounded-btn bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         {model.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서' : '단가 출처'}
                         <SrOnlyContext>{model.name}</SrOnlyContext>
@@ -628,7 +628,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         target="_blank"
                         rel="noopener noreferrer"
                         title={`제조사 공식 참고 페이지 · ${formatUtcDate(model.lastVerifiedAt)}`}
-                        className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                        className="vr-control-outline rounded-btn bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low"
                       >
                         제조사 참고
                         <SrOnlyContext>{model.name}</SrOnlyContext>

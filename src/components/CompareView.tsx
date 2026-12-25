@@ -307,7 +307,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               href={m.pricingProvenance.pricingSourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-tag border border-hairline bg-paper px-1.5 py-0.5 text-micro font-medium text-primary hover:bg-stone-low"
+              className="vr-control-outline rounded-tag bg-paper px-1.5 py-0.5 text-micro font-medium text-primary hover:bg-stone-low"
             >
               {m.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서 ↗' : '단가 출처 ↗'}
             </a>
@@ -317,7 +317,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               href={m.sourceUrls[0]}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-tag border border-hairline bg-stone-low px-1.5 py-0.5 text-micro text-ink-variant hover:text-carbon"
+              className="vr-control-outline rounded-tag bg-stone-low px-1.5 py-0.5 text-micro text-ink-variant hover:text-carbon"
             >
               제조사 참고 ↗
             </a>
@@ -475,7 +475,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               );
               setSelectionNoticeKey((k) => k + 1);
             }}
-            className="flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn border border-hairline bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer"
+            className="vr-control-outline flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low cursor-pointer"
           >
             <span>
               {pickerExpanded

@@ -635,7 +635,7 @@ export function TaskCostLeaderboard({
                     <td data-col={5} className="px-4 py-3 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        className="inline-flex items-center gap-1 rounded-btn border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
+                        className="vr-control-outline inline-flex items-center gap-1 rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper"
                       >
                         <span>비교</span>
                         <span className="sr-only">{` ${m.name} 모델`}</span>
