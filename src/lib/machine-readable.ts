@@ -618,6 +618,8 @@ function orderWithProviderDiversity(
   return ordered;
 }
 
+const MAX_FALLBACK_CHAIN_LENGTH = 10;
+
 function buildTextPresetPolicySection(
   models: Model[],
   presets: TaskPreset[],
@@ -670,9 +672,7 @@ function buildTextPresetPolicySection(
     if (!fullModel) {
       throw new Error(`Model not found for evaluated candidate: ${ev.model.id}`);
     }
-    const batchCost = useBatchDiscount
-      ? ev.costPerTaskUsd
-      : batchCostPerTaskUsd(fullModel, taskInput);
+    const batchCost = batchCostPerTaskUsd(fullModel, taskInput);
     return evaluatedToRouterCandidate(ev, fullModel, batchCost);
   };
 
@@ -682,10 +682,11 @@ function buildTextPresetPolicySection(
   );
 
   const paretoFrontier = compositeCandidates.filter((c) => c.isPareto);
+  const fallbackChainLimit = Math.max(MAX_FALLBACK_CHAIN_LENGTH, paretoFrontier.length);
   const fallbackChain = orderWithProviderDiversity([
     ...paretoFrontier,
     ...compositeCandidates,
-  ]);
+  ]).slice(0, fallbackChainLimit);
 
   const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null =>
     compositeCandidates.find((c) => c.performanceTier === tier) ?? null;
@@ -805,14 +806,22 @@ export function buildRouterPolicyPayload(
 ): ApiEnvelope<RouterPolicyData> {
   const policyByPreset: Record<string, PresetRouterPolicy> = {};
   const modelById = new Map<string, Model>(models.map((m) => [m.id, m]));
+  const batchEligibleModels = models.filter(
+    (m) =>
+      m.officialPricing.batchDiscountPercent !== null &&
+      m.officialPricing.batchDiscountPercent > 0
+  );
 
   for (const preset of presets) {
     const allowedModalities = allowedModalitiesForPreset(preset);
 
     if (preset.modality === 'text') {
       const standard = buildTextPresetPolicySection(models, presets, preset, false);
-      const batch = buildTextPresetPolicySection(models, presets, preset, true);
-      const hasBatchCandidates = batch.fallbackChain.length > 0;
+      const batch =
+        batchEligibleModels.length > 0
+          ? buildTextPresetPolicySection(batchEligibleModels, presets, preset, true)
+          : null;
+      const hasBatchCandidates = batch !== null && batch.fallbackChain.length > 0;
 
       const { rankings } = computePresetRankings(models, preset);
       const unbenchmarkedPriced = rankings
@@ -836,16 +845,17 @@ export function buildRouterPolicyPayload(
         paretoFrontier: standard.paretoFrontier,
         fallbackChain: standard.fallbackChain,
         byTier: standard.byTier,
-        batchPolicy: hasBatchCandidates
-          ? {
-              bestValue: batch.bestValue,
-              lowestCost: batch.lowestCost,
-              highestPerformance: batch.highestPerformance,
-              paretoFrontier: batch.paretoFrontier,
-              fallbackChain: batch.fallbackChain,
-              byTier: batch.byTier,
-            }
-          : null,
+        batchPolicy:
+          hasBatchCandidates && batch
+            ? {
+                bestValue: batch.bestValue,
+                lowestCost: batch.lowestCost,
+                highestPerformance: batch.highestPerformance,
+                paretoFrontier: batch.paretoFrontier,
+                fallbackChain: batch.fallbackChain,
+                byTier: batch.byTier,
+              }
+            : null,
         twoTierPolicies,
         unbenchmarkedPriced,
       };
@@ -878,11 +888,12 @@ export function buildRouterPolicyPayload(
       );
 
     const paretoFrontier = rankings.filter((r) => r.isPareto).map(toCandidate);
+    const fallbackChainLimit = Math.max(MAX_FALLBACK_CHAIN_LENGTH, paretoFrontier.length);
     const fallbackChain = orderWithProviderDiversity([
-      ...rankings.filter((r) => r.isPareto).map(toCandidate),
+      ...paretoFrontier,
       ...scored.map(toCandidate),
       ...priced.map(toCandidate),
-    ]);
+    ]).slice(0, fallbackChainLimit);
 
     const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null => {
       const match =

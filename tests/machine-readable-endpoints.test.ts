@@ -470,9 +470,20 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
         assertCandidateIntegrity(candidate, `${presetBlock.presetId}.fallbackChain:${candidate.modelId}`);
       }
 
-      // Fallback chain must have no duplicate model IDs
+      // Fallback chain must have no duplicate model IDs, respect the length cap, and retain all Pareto leaders
       const fallbackIds = policy.fallbackChain.map((c) => c.modelId);
       assert.equal(new Set(fallbackIds).size, fallbackIds.length);
+      assert.ok(
+        policy.fallbackChain.length <= Math.max(10, policy.paretoFrontier.length),
+        `${presetBlock.presetId} fallbackChain exceeds cap (${policy.fallbackChain.length})`
+      );
+      const fallbackIdSet = new Set(fallbackIds);
+      for (const paretoCandidate of policy.paretoFrontier) {
+        assert.ok(
+          fallbackIdSet.has(paretoCandidate.modelId),
+          `${presetBlock.presetId} fallbackChain missing Pareto leader ${paretoCandidate.modelId}`
+        );
+      }
 
       // Verify all 6 added candidate metadata fields match ModelSchema values exactly
       const allCandidates = [
@@ -515,6 +526,105 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
 
         // Batch policy matches solveWorkload(useBatchDiscount=true) and flips lowestCost to a batch-discounted winner
         assert.ok(policy.batchPolicy, `${preset.id} must include batchPolicy`);
+        assertCandidateIntegrity(policy.batchPolicy.bestValue, `${preset.id}.batchPolicy.bestValue`);
+        assertCandidateIntegrity(policy.batchPolicy.lowestCost, `${preset.id}.batchPolicy.lowestCost`);
+        assertCandidateIntegrity(
+          policy.batchPolicy.highestPerformance,
+          `${preset.id}.batchPolicy.highestPerformance`
+        );
+        assertCandidateIntegrity(
+          policy.batchPolicy.byTier.frontier,
+          `${preset.id}.batchPolicy.byTier.frontier`
+        );
+        assertCandidateIntegrity(
+          policy.batchPolicy.byTier.balanced,
+          `${preset.id}.batchPolicy.byTier.balanced`
+        );
+        assertCandidateIntegrity(
+          policy.batchPolicy.byTier.economy,
+          `${preset.id}.batchPolicy.byTier.economy`
+        );
+        for (const candidate of policy.batchPolicy.paretoFrontier) {
+          assert.equal(candidate.isPareto, true);
+          assertCandidateIntegrity(
+            candidate,
+            `${preset.id}.batchPolicy.paretoFrontier:${candidate.modelId}`
+          );
+        }
+
+        const taskInput = {
+          inputTokens: preset.inputTokens,
+          cachedInputTokens: preset.cachedInputTokens,
+          outputTokens: preset.outputTokens,
+        };
+        const standardById = new Map(policy.fallbackChain.map((c) => [c.modelId, c]));
+        const batchCandidates = [
+          policy.batchPolicy.bestValue,
+          policy.batchPolicy.lowestCost,
+          policy.batchPolicy.highestPerformance,
+          policy.batchPolicy.byTier.frontier,
+          policy.batchPolicy.byTier.balanced,
+          policy.batchPolicy.byTier.economy,
+          ...policy.batchPolicy.paretoFrontier,
+          ...policy.batchPolicy.fallbackChain,
+        ].filter((c): c is RouterPolicyCandidate => c !== null);
+
+        for (const candidate of batchCandidates) {
+          assertCandidateIntegrity(
+            candidate,
+            `${preset.id}.batchPolicy:${candidate.modelId}`
+          );
+          assert.ok(
+            candidate.batchDiscountPercent !== null && candidate.batchDiscountPercent > 0,
+            `${preset.id}.batchPolicy:${candidate.modelId} must have batchDiscountPercent > 0`
+          );
+          assert.notEqual(
+            candidate.batchCostPerTaskUsd,
+            null,
+            `${preset.id}.batchPolicy:${candidate.modelId} must have non-null batchCostPerTaskUsd`
+          );
+          const source = modelById.get(candidate.modelId)!;
+          assert.equal(
+            candidate.batchCostPerTaskUsd,
+            batchCostPerTaskUsd(source, taskInput),
+            `${preset.id}.batchPolicy:${candidate.modelId} batchCostPerTaskUsd must match shared/pricing`
+          );
+          const matchingStandard = standardById.get(candidate.modelId);
+          if (matchingStandard) {
+            assert.equal(
+              candidate.batchCostPerTaskUsd,
+              matchingStandard.batchCostPerTaskUsd,
+              `${preset.id}.batchPolicy:${candidate.modelId} batchCostPerTaskUsd must match standard fallbackChain`
+            );
+          }
+        }
+
+        // Batch fallback chain must be deduplicated, capped, retain Pareto leaders, and maintain provider diversity
+        const batchFallbackIds = policy.batchPolicy.fallbackChain.map((c) => c.modelId);
+        assert.equal(new Set(batchFallbackIds).size, batchFallbackIds.length);
+        assert.ok(
+          policy.batchPolicy.fallbackChain.length <=
+            Math.max(10, policy.batchPolicy.paretoFrontier.length),
+          `${preset.id} batchPolicy.fallbackChain exceeds cap (${policy.batchPolicy.fallbackChain.length})`
+        );
+        const batchFallbackIdSet = new Set(batchFallbackIds);
+        for (const paretoCandidate of policy.batchPolicy.paretoFrontier) {
+          assert.ok(
+            batchFallbackIdSet.has(paretoCandidate.modelId),
+            `${preset.id} batchPolicy.fallbackChain missing Pareto leader ${paretoCandidate.modelId}`
+          );
+        }
+        const uniqueBatchProviders = new Set(policy.batchPolicy.fallbackChain.map((c) => c.provider));
+        if (uniqueBatchProviders.size > 1) {
+          for (let i = 1; i < policy.batchPolicy.fallbackChain.length; i++) {
+            assert.notEqual(
+              policy.batchPolicy.fallbackChain[i].provider,
+              policy.batchPolicy.fallbackChain[i - 1].provider,
+              `${preset.id} batchPolicy.fallbackChain has consecutive duplicate provider at index ${i}`
+            );
+          }
+        }
+
         const expectedBatchMinCost = solveWorkload(rawModels, [], rawPresets, {
           presetId: preset.id,
           inputTokens: preset.inputTokens,
@@ -715,6 +825,38 @@ describe('null-preserving pricing and benchmark rules', () => {
     }
     assert.ok(discountedCount > 0, 'expected at least one batch-discounted model');
     assert.ok(undiscountedCount > 0, 'expected at least one undiscounted model');
+  });
+
+  it('sets batchPolicy to null when no active text models have a batch discount', () => {
+    const undiscountedModels = rawModels.filter(
+      (m) =>
+        m.officialPricing.batchDiscountPercent === null ||
+        m.officialPricing.batchDiscountPercent <= 0
+    );
+    assert.ok(undiscountedModels.length > 0, 'expected undiscounted models in catalog');
+
+    const policy = buildRouterPolicyPayload(undiscountedModels, rawPresets);
+    for (const preset of rawPresets) {
+      const presetPolicy = policy.data.presets[preset.id];
+      assert.ok(presetPolicy, preset.id);
+      assert.equal(presetPolicy.batchPolicy, null, `${preset.id} batchPolicy must be null`);
+      for (const candidate of presetPolicy.fallbackChain) {
+        assert.equal(
+          candidate.batchCostPerTaskUsd,
+          null,
+          `${preset.id}:${candidate.modelId} batchCostPerTaskUsd must be null`
+        );
+      }
+    }
+  });
+
+  it('keeps /api/v1/router-policy.json payload size bounded below the uncapped baseline', () => {
+    const rawJson = JSON.stringify(buildRouterPolicyPayload(rawModels, rawPresets));
+    const byteLength = Buffer.byteLength(rawJson, 'utf-8');
+    assert.ok(
+      byteLength < 200_000,
+      `expected router-policy.json raw size < 200,000 B after batch filtering and fallback cap, got ${byteLength} B`
+    );
   });
 });
 
