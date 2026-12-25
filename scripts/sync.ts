@@ -496,10 +496,12 @@ interface LiteLlmEnrichment {
   inputPer1M: number | null;
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
+  cacheWriteInputPer1M: number | null;
   batchDiscountPercent: number | null;
   longContextThreshold: number | null;
   longContextInputPer1M: number | null;
   longContextCachedInputPer1M: number | null;
+  longContextCacheWriteInputPer1M: number | null;
   longContextOutputPer1M: number | null;
   score: number;
 }
@@ -510,9 +512,11 @@ interface GenAiPricesEntry {
   inputPer1M: number | null;
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
+  cacheWriteInputPer1M: number | null;
   longContextThreshold: number | null;
   longContextInputPer1M: number | null;
   longContextCachedInputPer1M: number | null;
+  longContextCacheWriteInputPer1M: number | null;
   longContextOutputPer1M: number | null;
 }
 
@@ -664,6 +668,7 @@ export interface CatalogPricingEntry {
   key: string;
   inputPer1M: number | null;
   cachedInputPer1M: number | null;
+  cacheWriteInputPer1M: number | null;
   outputPer1M: number | null;
   contextWindow: number | null;
   maxOutputTokens: number | null;
@@ -1963,6 +1968,7 @@ async function runStructuredPricingCatalogs(
           const input = pickNumber(cost, ['input']);
           const output = pickNumber(cost, ['output']);
           const cached = pickNumber(cost, ['cache_read']);
+          const cacheWrite = pickNumber(cost, ['cache_write']);
           const contextWindow = pickNumber(limit, ['context']);
           const maxOutputTokens = pickNumber(limit, ['output']);
           const name = String(raw.name ?? mid);
@@ -1981,6 +1987,7 @@ async function runStructuredPricingCatalogs(
             key: normalizeBenchmarkKey(name),
             inputPer1M: input !== null ? roundPrice(input) : null,
             cachedInputPer1M: cached !== null ? roundPrice(cached) : null,
+            cacheWriteInputPer1M: cacheWrite !== null && cacheWrite >= 0 ? roundPrice(cacheWrite) : null,
             outputPer1M: output !== null ? roundPrice(output) : null,
             contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
             maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
@@ -2019,9 +2026,11 @@ async function runStructuredPricingCatalogs(
         const rawPrompt = pickNumber(pricing, ['prompt']);
         const rawCompletion = pickNumber(pricing, ['completion']);
         const rawCache = pickNumber(pricing, ['input_cache_read']);
+        const rawCacheWrite = pickNumber(pricing, ['input_cache_write']);
         const input = rawPrompt !== null && rawPrompt >= 0 ? roundPrice(rawPrompt * 1_000_000) : null;
         const output = rawCompletion !== null && rawCompletion >= 0 ? roundPrice(rawCompletion * 1_000_000) : null;
         const cached = rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null;
+        const cacheWrite = rawCacheWrite !== null && rawCacheWrite >= 0 ? roundPrice(rawCacheWrite * 1_000_000) : null;
         const contextWindow = pickNumber(raw, ['context_length']);
         const topProvider = (raw.top_provider ?? {}) as Record<string, unknown>;
         const maxOutputTokens = pickNumber(topProvider, ['max_completion_tokens']);
@@ -2047,6 +2056,7 @@ async function runStructuredPricingCatalogs(
           key,
           inputPer1M: input,
           cachedInputPer1M: cached,
+          cacheWriteInputPer1M: cacheWrite,
           outputPer1M: output,
           contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
           maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
@@ -2087,10 +2097,12 @@ async function runStructuredPricingCatalogs(
         const rawIn = pickNumber(raw, ['input_cost_per_token']);
         const rawOut = pickNumber(raw, ['output_cost_per_token']);
         const rawCache = pickNumber(raw, ['cache_read_input_token_cost']);
+        const rawCacheWrite = pickNumber(raw, ['cache_creation_input_token_cost']);
         const rawBatch = pickNumber(raw, ['input_cost_per_token_batches']);
         const rawAbove200k = pickNumber(raw, ['input_cost_per_token_above_200k_tokens']);
         const rawOutAbove200k = pickNumber(raw, ['output_cost_per_token_above_200k_tokens']);
         const rawCacheAbove200k = pickNumber(raw, ['cache_read_input_token_cost_above_200k_tokens']);
+        const rawCacheWriteAbove200k = pickNumber(raw, ['cache_creation_input_token_cost_above_200k_tokens']);
         let batchDiscountPercent: number | null = null;
         if (rawIn !== null && rawIn > 0 && rawBatch !== null && rawBatch > 0 && rawBatch < rawIn) {
           const pct = Math.round((1 - rawBatch / rawIn) * 100);
@@ -2109,6 +2121,10 @@ async function runStructuredPricingCatalogs(
           longContextThreshold !== null && rawCacheAbove200k !== null && rawCacheAbove200k >= 0
             ? roundPrice(rawCacheAbove200k * 1_000_000)
             : null;
+        const longContextCacheWriteInputPer1M =
+          longContextThreshold !== null && rawCacheWriteAbove200k !== null && rawCacheWriteAbove200k >= 0
+            ? roundPrice(rawCacheWriteAbove200k * 1_000_000)
+            : null;
         const canonicalId = `${prov}/${slug}`;
         const key = normalizeBenchmarkKey(slug);
         const directScore =
@@ -2121,10 +2137,12 @@ async function runStructuredPricingCatalogs(
           inputPer1M: rawIn !== null && rawIn >= 0 ? roundPrice(rawIn * 1_000_000) : null,
           outputPer1M: rawOut !== null && rawOut >= 0 ? roundPrice(rawOut * 1_000_000) : null,
           cachedInputPer1M: rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null,
+          cacheWriteInputPer1M: rawCacheWrite !== null && rawCacheWrite >= 0 ? roundPrice(rawCacheWrite * 1_000_000) : null,
           batchDiscountPercent,
           longContextThreshold,
           longContextInputPer1M,
           longContextCachedInputPer1M,
+          longContextCacheWriteInputPer1M,
           longContextOutputPer1M,
           score: directScore,
         };
@@ -2165,6 +2183,7 @@ async function runStructuredPricingCatalogs(
         const rawIn = pickNumber(pricing, ['input']);
         const rawOut = pickNumber(pricing, ['output']);
         const rawCache = pickNumber(pricing, ['input_cache_read']);
+        const rawCacheWrite = pickNumber(pricing, ['input_cache_write']);
         const contextWindow = pickNumber(raw, ['context_window']);
         const maxOutputTokens = pickNumber(raw, ['max_tokens']);
         const name = String(raw.name ?? slug);
@@ -2183,6 +2202,7 @@ async function runStructuredPricingCatalogs(
           key,
           inputPer1M: rawIn !== null && rawIn >= 0 ? roundPrice(rawIn * 1_000_000) : null,
           cachedInputPer1M: rawCache !== null && rawCache >= 0 ? roundPrice(rawCache * 1_000_000) : null,
+          cacheWriteInputPer1M: rawCacheWrite !== null && rawCacheWrite >= 0 ? roundPrice(rawCacheWrite * 1_000_000) : null,
           outputPer1M: rawOut !== null && rawOut >= 0 ? roundPrice(rawOut * 1_000_000) : null,
           contextWindow: contextWindow !== null && contextWindow > 0 ? Math.round(contextWindow) : null,
           maxOutputTokens: maxOutputTokens !== null && maxOutputTokens > 0 ? Math.round(maxOutputTokens) : null,
@@ -2243,6 +2263,7 @@ async function runStructuredPricingCatalogs(
             const inp = readMtok(prices.input_mtok);
             const out = readMtok(prices.output_mtok);
             const cache = readMtok(prices.cache_read_mtok);
+            const cacheWrite = readMtok(prices.cache_write_mtok);
             const canonicalId = `${canonicalProv}/${slug}`;
             const key = normalizeBenchmarkKey(String(raw.name ?? slug));
             const entry: GenAiPricesEntry = {
@@ -2251,9 +2272,11 @@ async function runStructuredPricingCatalogs(
               inputPer1M: inp.base !== null ? roundPrice(inp.base) : null,
               outputPer1M: out.base !== null ? roundPrice(out.base) : null,
               cachedInputPer1M: cache.base !== null ? roundPrice(cache.base) : null,
+              cacheWriteInputPer1M: cacheWrite.base !== null ? roundPrice(cacheWrite.base) : null,
               longContextThreshold: inp.tierStart,
               longContextInputPer1M: inp.tierStart !== null ? inp.tierPrice : null,
               longContextCachedInputPer1M: inp.tierStart !== null ? cache.tierPrice : null,
+              longContextCacheWriteInputPer1M: inp.tierStart !== null ? cacheWrite.tierPrice : null,
               longContextOutputPer1M: inp.tierStart !== null ? out.tierPrice : null,
             };
             gpById.set(canonicalId, entry);
@@ -2389,6 +2412,15 @@ async function runStructuredPricingCatalogs(
           if (p.cachedInputPer1M === null) {
             p.cachedInputPer1M = mdHit.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null;
           }
+          if (p.cacheWriteInputPer1M === null) {
+            p.cacheWriteInputPer1M =
+              mdHit.cacheWriteInputPer1M ??
+              vgHit?.cacheWriteInputPer1M ??
+              orHit?.cacheWriteInputPer1M ??
+              lmHit?.cacheWriteInputPer1M ??
+              gpHit?.cacheWriteInputPer1M ??
+              null;
+          }
           const built = buildCatalogProvenance(agreeingMdSources(), nowIso);
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
@@ -2399,6 +2431,14 @@ async function runStructuredPricingCatalogs(
           p.inputPer1M = vgHit.inputPer1M;
           p.outputPer1M = vgHit.outputPer1M;
           if (p.cachedInputPer1M === null) p.cachedInputPer1M = vgHit.cachedInputPer1M;
+          if (p.cacheWriteInputPer1M === null) {
+            p.cacheWriteInputPer1M =
+              vgHit.cacheWriteInputPer1M ??
+              orHit?.cacheWriteInputPer1M ??
+              lmHit?.cacheWriteInputPer1M ??
+              gpHit?.cacheWriteInputPer1M ??
+              null;
+          }
           const built = buildCatalogProvenance(['vercel-ai-gateway'], nowIso);
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
@@ -2409,6 +2449,13 @@ async function runStructuredPricingCatalogs(
           p.inputPer1M = orHit.inputPer1M;
           p.outputPer1M = orHit.outputPer1M;
           if (p.cachedInputPer1M === null) p.cachedInputPer1M = orHit.cachedInputPer1M;
+          if (p.cacheWriteInputPer1M === null) {
+            p.cacheWriteInputPer1M =
+              orHit.cacheWriteInputPer1M ??
+              lmHit?.cacheWriteInputPer1M ??
+              gpHit?.cacheWriteInputPer1M ??
+              null;
+          }
           const built = buildCatalogProvenance(['openrouter'], nowIso);
           p.unitNote = built.unitNote;
           model.pricingProvenance = built.provenance;
@@ -2466,9 +2513,41 @@ async function runStructuredPricingCatalogs(
             vgHit?.cachedInputPer1M ??
             orHit?.cachedInputPer1M ??
             lmHit?.cachedInputPer1M ??
+            gpHit?.cachedInputPer1M ??
             null;
           if (nextCache !== null) {
             p.cachedInputPer1M = nextCache;
+            changed = true;
+            if (!basePriceChanged) updatedPricingCount++;
+          }
+        }
+
+        // 캐시 쓰기 단가(cacheWriteInputPer1M) 독립 동기화 및 누락 보강
+        if (
+          mdHasPaid &&
+          mdHit &&
+          mdHit.cacheWriteInputPer1M !== null &&
+          model.status === 'active' &&
+          model.pricingProvenance.tier !== 'first-party-doc'
+        ) {
+          if (
+            p.cacheWriteInputPer1M === null ||
+            Math.abs(p.cacheWriteInputPer1M - mdHit.cacheWriteInputPer1M) > 0.001
+          ) {
+            p.cacheWriteInputPer1M = mdHit.cacheWriteInputPer1M;
+            changed = true;
+            if (!basePriceChanged) updatedPricingCount++;
+          }
+        } else if (p.cacheWriteInputPer1M === null) {
+          const nextCacheWrite =
+            mdHit?.cacheWriteInputPer1M ??
+            vgHit?.cacheWriteInputPer1M ??
+            orHit?.cacheWriteInputPer1M ??
+            lmHit?.cacheWriteInputPer1M ??
+            gpHit?.cacheWriteInputPer1M ??
+            null;
+          if (nextCacheWrite !== null) {
+            p.cacheWriteInputPer1M = nextCacheWrite;
             changed = true;
             if (!basePriceChanged) updatedPricingCount++;
           }
@@ -2525,6 +2604,7 @@ async function runStructuredPricingCatalogs(
     if (p.longContextThreshold !== null) {
       const candidateLcIn = lmHit?.longContextInputPer1M ?? gpHit?.longContextInputPer1M ?? null;
       const candidateLcCache = lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null;
+      const candidateLcCacheWrite = lmHit?.longContextCacheWriteInputPer1M ?? gpHit?.longContextCacheWriteInputPer1M ?? null;
       const candidateLcOut = lmHit?.longContextOutputPer1M ?? gpHit?.longContextOutputPer1M ?? null;
       if (p.longContextInputPer1M === null && candidateLcIn !== null) {
         p.longContextInputPer1M = candidateLcIn;
@@ -2533,6 +2613,11 @@ async function runStructuredPricingCatalogs(
       }
       if (p.longContextCachedInputPer1M === null && candidateLcCache !== null) {
         p.longContextCachedInputPer1M = candidateLcCache;
+        changed = true;
+        enrichedMetaCount++;
+      }
+      if (p.longContextCacheWriteInputPer1M === null && candidateLcCacheWrite !== null) {
+        p.longContextCacheWriteInputPer1M = candidateLcCacheWrite;
         changed = true;
         enrichedMetaCount++;
       }
@@ -2836,7 +2921,8 @@ async function runStructuredPricingCatalogs(
       officialPricing: {
         inputPer1M: pricing.inputPer1M,
         outputPer1M: pricing.outputPer1M,
-        cachedInputPer1M: mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? null,
+        cachedInputPer1M: mdHit?.cachedInputPer1M ?? vgHit?.cachedInputPer1M ?? orHit?.cachedInputPer1M ?? lmHit?.cachedInputPer1M ?? gpHit?.cachedInputPer1M ?? null,
+        cacheWriteInputPer1M: mdHit?.cacheWriteInputPer1M ?? vgHit?.cacheWriteInputPer1M ?? orHit?.cacheWriteInputPer1M ?? lmHit?.cacheWriteInputPer1M ?? gpHit?.cacheWriteInputPer1M ?? null,
         longContextThreshold,
         longContextInputPer1M:
           longContextThreshold !== null
@@ -2845,6 +2931,10 @@ async function runStructuredPricingCatalogs(
         longContextCachedInputPer1M:
           longContextThreshold !== null
             ? (lmHit?.longContextCachedInputPer1M ?? gpHit?.longContextCachedInputPer1M ?? null)
+            : null,
+        longContextCacheWriteInputPer1M:
+          longContextThreshold !== null
+            ? (lmHit?.longContextCacheWriteInputPer1M ?? gpHit?.longContextCacheWriteInputPer1M ?? null)
             : null,
         longContextOutputPer1M:
           longContextThreshold !== null
@@ -3085,9 +3175,11 @@ async function runArtificialAnalysis(
           inputPer1M: input,
           outputPer1M: output,
           cachedInputPer1M: cached,
+          cacheWriteInputPer1M: null,
           longContextThreshold: null,
           longContextInputPer1M: null,
           longContextCachedInputPer1M: null,
+          longContextCacheWriteInputPer1M: null,
           longContextOutputPer1M: null,
           batchDiscountPercent: null,
           unitNote: builtAa.unitNote,

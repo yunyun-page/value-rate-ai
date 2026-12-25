@@ -8,13 +8,16 @@ import type {
 } from './schema';
 
 export type PricedModel = {
+  isReasoning?: boolean;
   officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'> &
     Partial<
       Pick<
         OfficialPricing,
+        | 'cacheWriteInputPer1M'
         | 'longContextThreshold'
         | 'longContextInputPer1M'
         | 'longContextCachedInputPer1M'
+        | 'longContextCacheWriteInputPer1M'
         | 'longContextOutputPer1M'
         | 'batchDiscountPercent'
         | 'nativePricing'
@@ -32,6 +35,10 @@ export type PresetCostInput = Pick<
   | 'inputTokens'
   | 'cachedInputTokens'
   | 'outputTokens'
+  | 'turnsPerRun'
+  | 'contextGrowthPerTurn'
+  | 'cacheWriteTokens'
+  | 'reasoningTokenMultiplier'
   | 'audioMinutes'
   | 'imageCount'
   | 'videoSeconds'
@@ -61,6 +68,10 @@ export interface TaskCostInput {
   inputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
+  cacheWriteTokens?: number;
+  turnsPerRun?: number;
+  contextGrowthPerTurn?: number;
+  reasoningTokenMultiplier?: number;
 }
 
 export interface TaskCostOptions {
@@ -72,7 +83,32 @@ export interface ResolvedTaskCost {
   costPerTask: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   appliedBatchDiscountPercent: number | null;
+}
+
+/**
+ * 멀티턴 에이전트 루프의 총 명목 토큰 수(또는 추론 배수 반영 토큰 수)를 계산한다.
+ * 단일 턴 기본값(turnsPerRun=1, contextGrowthPerTurn=0, cacheWriteTokens=0, reasoningTokenMultiplier=1)에서는
+ * 기존 inputTokens + cachedInputTokens + outputTokens와 동일하다.
+ */
+export function effectiveTaskTotalTokens(
+  task: TaskCostInput,
+  isReasoning = false
+): number {
+  const turns = Math.max(1, Math.floor(task.turnsPerRun ?? 1));
+  const growth = Math.max(0, Math.floor(task.contextGrowthPerTurn ?? 0));
+  const cacheWrite = Math.max(0, Math.floor(task.cacheWriteTokens ?? 0));
+  const mult =
+    isReasoning &&
+    task.reasoningTokenMultiplier !== undefined &&
+    Number.isFinite(task.reasoningTokenMultiplier)
+      ? Math.max(1, task.reasoningTokenMultiplier)
+      : 1;
+  const effectiveOut = task.outputTokens * mult;
+  const baseTurn = task.inputTokens + task.cachedInputTokens + cacheWrite + effectiveOut;
+  const growthSum = growth * ((turns * (turns - 1)) / 2);
+  return turns * baseTurn + growthSum;
 }
 
 /**
@@ -116,9 +152,12 @@ export function effectiveCachedInputRate(
 }
 
 /**
- * 작업 1회당 비용을 실행 모드(표준/배치)와 프롬프트 컨텍스트 길이(장문 할증 구간)까지
- * 반영해 산출한다. 장문 할증 기준을 초과했으나 초과 단가가 미공개(null)이면
- * 추측하지 않고 기본 단가로 계산하되 longContextRatesUndisclosed=true로 표시한다.
+ * 작업 1회당 비용을 실행 모드(표준/배치), 멀티턴 컨텍스트 누적(turnsPerRun·contextGrowthPerTurn),
+ * 캐시 쓰기(cacheWriteTokens), 추론 토큰 배수(isReasoning && reasoningTokenMultiplier),
+ * 그리고 턴별 프롬프트 컨텍스트 길이(장문 할증 구간)까지 반영해 산출한다.
+ * - 장문 할증 기준을 초과했으나 초과 단가가 미공개(null)이면 기본 단가로 계산하고 longContextRatesUndisclosed=true로 표시한다.
+ * - cacheWriteTokens > 0이나 캐시 쓰기 단가가 미공개(null)이면 할증을 임의로 지어내지 않고
+ *   입력 단가(inputPer1M / longContextInputPer1M)로 하한 계산하되 cacheWriteRatesUndisclosed=true로 표시한다.
  */
 export function resolveTaskCost(
   model: PricedModel,
@@ -126,45 +165,85 @@ export function resolveTaskCost(
   options: TaskCostOptions = {}
 ): ResolvedTaskCost {
   const p = model.officialPricing;
-  const promptTokens =
+  const turns = Math.max(1, Math.floor(task.turnsPerRun ?? 1));
+  const growth = Math.max(0, Math.floor(task.contextGrowthPerTurn ?? 0));
+  const cacheWriteTokens = Math.max(0, Math.floor(task.cacheWriteTokens ?? 0));
+  const reasoningMult =
+    model.isReasoning &&
+    task.reasoningTokenMultiplier !== undefined &&
+    Number.isFinite(task.reasoningTokenMultiplier)
+      ? Math.max(1, task.reasoningTokenMultiplier)
+      : 1;
+  const effectiveOutputTokens = task.outputTokens * reasoningMult;
+
+  const basePromptTokens =
     options.promptContextTokens !== undefined && options.promptContextTokens !== null
       ? options.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
+      : task.inputTokens + task.cachedInputTokens + cacheWriteTokens;
 
-  const exceedsThreshold =
-    p.longContextThreshold != null && promptTokens > p.longContextThreshold;
+  const baseInputRate = p.inputPer1M;
+  const baseCachedRate = effectiveCachedInputRate(model);
+  const baseOutputRate = p.outputPer1M;
 
-  let inputRate: number | null = p.inputPer1M;
-  let cachedRate: number | null = effectiveCachedInputRate(model);
-  let outputRate: number | null = p.outputPer1M;
   let appliedLongContext = false;
   let longContextRatesUndisclosed = false;
+  let cacheWriteRatesUndisclosed = false;
+  let totalCost = 0;
 
-  if (exceedsThreshold) {
-    if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
-      inputRate = p.longContextInputPer1M;
-      cachedRate = p.longContextCachedInputPer1M ?? p.longContextInputPer1M;
-      outputRate = p.longContextOutputPer1M;
-      appliedLongContext = true;
-    } else {
-      longContextRatesUndisclosed = true;
+  for (let turn = 0; turn < turns; turn++) {
+    const turnGrowth = turn * growth;
+    const turnPromptTokens = basePromptTokens + turnGrowth;
+    const exceedsThreshold =
+      p.longContextThreshold != null && turnPromptTokens > p.longContextThreshold;
+
+    let inputRate: number | null = baseInputRate;
+    let cachedRate: number | null = baseCachedRate;
+    let cacheWriteRate: number | null = p.cacheWriteInputPer1M ?? baseInputRate;
+    let outputRate: number | null = baseOutputRate;
+
+    if (exceedsThreshold) {
+      if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
+        inputRate = p.longContextInputPer1M;
+        cachedRate = p.longContextCachedInputPer1M ?? p.longContextInputPer1M;
+        outputRate = p.longContextOutputPer1M;
+        appliedLongContext = true;
+        if (p.longContextCacheWriteInputPer1M != null) {
+          cacheWriteRate = p.longContextCacheWriteInputPer1M;
+        } else {
+          cacheWriteRate = p.longContextInputPer1M;
+          if (cacheWriteTokens > 0) {
+            cacheWriteRatesUndisclosed = true;
+          }
+        }
+      } else {
+        longContextRatesUndisclosed = true;
+        if (cacheWriteTokens > 0 && p.cacheWriteInputPer1M == null) {
+          cacheWriteRatesUndisclosed = true;
+        }
+      }
+    } else if (cacheWriteTokens > 0 && p.cacheWriteInputPer1M == null) {
+      cacheWriteRatesUndisclosed = true;
     }
+
+    if (inputRate === null || outputRate === null || cachedRate === null || cacheWriteRate === null) {
+      return {
+        costPerTask: null,
+        appliedLongContext,
+        longContextRatesUndisclosed,
+        cacheWriteRatesUndisclosed,
+        appliedBatchDiscountPercent: null,
+      };
+    }
+
+    const turnInputTokens = task.inputTokens + turnGrowth;
+    const inputUsd = turnInputTokens * inputRate;
+    const cachedUsd = task.cachedInputTokens * cachedRate;
+    const cacheWriteUsd = cacheWriteTokens * cacheWriteRate;
+    const outputUsd = effectiveOutputTokens * outputRate;
+    totalCost += (inputUsd + cachedUsd + cacheWriteUsd + outputUsd) / 1_000_000;
   }
 
-  if (inputRate === null || outputRate === null || cachedRate === null) {
-    return {
-      costPerTask: null,
-      appliedLongContext,
-      longContextRatesUndisclosed,
-      appliedBatchDiscountPercent: null,
-    };
-  }
-
-  const inputUsd = task.inputTokens * inputRate;
-  const cachedUsd = task.cachedInputTokens * cachedRate;
-  const outputUsd = task.outputTokens * outputRate;
-  let cost = (inputUsd + cachedUsd + outputUsd) / 1_000_000;
-
+  let cost = totalCost;
   let appliedBatchDiscountPercent: number | null = null;
   if (options.executionMode === 'batch') {
     const discount = p.batchDiscountPercent ?? null;
@@ -178,6 +257,7 @@ export function resolveTaskCost(
     costPerTask: cost,
     appliedLongContext,
     longContextRatesUndisclosed,
+    cacheWriteRatesUndisclosed,
     appliedBatchDiscountPercent,
   };
 }
@@ -204,6 +284,12 @@ export function costPerTaskFromPreset(
         inputTokens: preset.inputTokens,
         cachedInputTokens: preset.cachedInputTokens,
         outputTokens: preset.outputTokens,
+        ...(preset.cacheWriteTokens !== undefined ? { cacheWriteTokens: preset.cacheWriteTokens } : {}),
+        ...(preset.turnsPerRun !== undefined ? { turnsPerRun: preset.turnsPerRun } : {}),
+        ...(preset.contextGrowthPerTurn !== undefined ? { contextGrowthPerTurn: preset.contextGrowthPerTurn } : {}),
+        ...(preset.reasoningTokenMultiplier !== undefined
+          ? { reasoningTokenMultiplier: preset.reasoningTokenMultiplier }
+          : {}),
       },
       options
     );

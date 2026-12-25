@@ -19,6 +19,7 @@ export type CalculatorModel = Pick<
   Model,
   'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier' | 'contextWindow'
 > &
+  Partial<Pick<Model, 'isReasoning' | 'maxOutputTokens'>> &
   PresetPricedModel;
 
 export type CalculatorPlanPrice = Pick<Plan, 'monthlyPriceUsd' | 'annualMonthlyPriceUsd'>;
@@ -57,8 +58,10 @@ export interface ModelApiEstimate {
   appliedBatchDiscountPercent: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   longContextThreshold: number | null;
   exceedsContextWindow: boolean;
+  exceedsMaxOutput: boolean;
 }
 
 export type PlanQuotaWarningType =
@@ -142,13 +145,30 @@ export interface PlanBreakevenSummary {
 }
 
 /**
- * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중 비율을 유지하며
- * 입력/캐시 입력 토큰 수를 비례 조정한다.
+ * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중·쓰기 비율을 유지하며
+ * 입력/캐시 입력/캐시 쓰기 토큰 수를 비례 조정한다.
+ * 멀티턴 에이전트 필드(turnsPerRun, contextGrowthPerTurn, cacheWriteTokens, reasoningTokenMultiplier)도 함께 보존한다.
  */
 export function taskInputForBreakeven(
-  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'>,
+  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'> &
+    Partial<
+      Pick<
+        TaskPreset,
+        'cacheWriteTokens' | 'turnsPerRun' | 'contextGrowthPerTurn' | 'reasoningTokenMultiplier'
+      >
+    >,
   promptContextTokens?: number | null
 ): TaskCostInput {
+  const agenticFields: Partial<TaskCostInput> = {
+    ...(preset.turnsPerRun !== undefined ? { turnsPerRun: preset.turnsPerRun } : {}),
+    ...(preset.contextGrowthPerTurn !== undefined
+      ? { contextGrowthPerTurn: preset.contextGrowthPerTurn }
+      : {}),
+    ...(preset.reasoningTokenMultiplier !== undefined
+      ? { reasoningTokenMultiplier: preset.reasoningTokenMultiplier }
+      : {}),
+  };
+
   if (
     promptContextTokens === undefined ||
     promptContextTokens === null ||
@@ -158,17 +178,27 @@ export function taskInputForBreakeven(
       inputTokens: preset.inputTokens,
       cachedInputTokens: preset.cachedInputTokens,
       outputTokens: preset.outputTokens,
+      ...(preset.cacheWriteTokens !== undefined
+        ? { cacheWriteTokens: preset.cacheWriteTokens }
+        : {}),
+      ...agenticFields,
     };
   }
-  const basePrompt = preset.inputTokens + preset.cachedInputTokens;
+  const baseCacheWrite = Math.max(0, Math.floor(preset.cacheWriteTokens ?? 0));
+  const basePrompt = preset.inputTokens + preset.cachedInputTokens + baseCacheWrite;
   const cacheRatio = basePrompt > 0 ? preset.cachedInputTokens / basePrompt : 0;
+  const cacheWriteRatio = basePrompt > 0 ? baseCacheWrite / basePrompt : 0;
   const totalPrompt = Math.round(promptContextTokens);
   const cachedInputTokens = Math.round(totalPrompt * cacheRatio);
-  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens);
+  const cacheWriteTokens =
+    preset.cacheWriteTokens !== undefined ? Math.round(totalPrompt * cacheWriteRatio) : undefined;
+  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens - (cacheWriteTokens ?? 0));
   return {
     inputTokens,
     cachedInputTokens,
     outputTokens: preset.outputTokens,
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
+    ...agenticFields,
   };
 }
 
@@ -231,12 +261,16 @@ export function computePresetModelCosts(
   const out: ModelPresetCost[] = [];
   const allowed = allowedModalitiesForPreset(preset);
   const task = taskInputForBreakeven(preset, options.promptContextTokens);
-  const effectivePrompt =
+  const turns = Math.max(1, Math.floor(task.turnsPerRun ?? 1));
+  const growth = Math.max(0, Math.floor(task.contextGrowthPerTurn ?? 0));
+  const cacheWriteTokens = Math.max(0, Math.floor(task.cacheWriteTokens ?? 0));
+  const basePrompt =
     options.promptContextTokens !== undefined &&
     options.promptContextTokens !== null &&
     options.promptContextTokens > 0
       ? options.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
+      : task.inputTokens + task.cachedInputTokens + cacheWriteTokens;
+  const peakPrompt = basePrompt + (turns - 1) * growth;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
@@ -256,8 +290,10 @@ export function computePresetModelCosts(
         appliedBatchDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
       });
       continue;
     }
@@ -266,6 +302,13 @@ export function computePresetModelCosts(
       executionMode: options.executionMode ?? 'standard',
       promptContextTokens: options.promptContextTokens,
     });
+    const reasoningMult =
+      m.isReasoning &&
+      task.reasoningTokenMultiplier !== undefined &&
+      Number.isFinite(task.reasoningTokenMultiplier)
+        ? Math.max(1, task.reasoningTokenMultiplier)
+        : 1;
+    const effectiveOutput = task.outputTokens * reasoningMult;
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -275,8 +318,10 @@ export function computePresetModelCosts(
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: m.contextWindow !== null && peakPrompt > m.contextWindow,
+      exceedsMaxOutput: m.maxOutputTokens != null && effectiveOutput > m.maxOutputTokens,
     });
   }
 
@@ -325,12 +370,16 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
   const out: ModelApiEstimate[] = [];
   const allowed = allowedModalitiesForPreset(input.preset);
   const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
-  const effectivePrompt =
+  const turns = Math.max(1, Math.floor(task.turnsPerRun ?? 1));
+  const growth = Math.max(0, Math.floor(task.contextGrowthPerTurn ?? 0));
+  const cacheWriteTokens = Math.max(0, Math.floor(task.cacheWriteTokens ?? 0));
+  const basePrompt =
     input.promptContextTokens !== undefined &&
     input.promptContextTokens !== null &&
     input.promptContextTokens > 0
       ? input.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
+      : task.inputTokens + task.cachedInputTokens + cacheWriteTokens;
+  const peakPrompt = basePrompt + (turns - 1) * growth;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
@@ -351,8 +400,10 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         appliedBatchDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
       });
       continue;
     }
@@ -361,6 +412,13 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       executionMode: input.executionMode ?? 'standard',
       promptContextTokens: input.promptContextTokens,
     });
+    const reasoningMult =
+      m.isReasoning &&
+      task.reasoningTokenMultiplier !== undefined &&
+      Number.isFinite(task.reasoningTokenMultiplier)
+        ? Math.max(1, task.reasoningTokenMultiplier)
+        : 1;
+    const effectiveOutput = task.outputTokens * reasoningMult;
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -372,8 +430,10 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: m.contextWindow !== null && peakPrompt > m.contextWindow,
+      exceedsMaxOutput: m.maxOutputTokens != null && effectiveOutput > m.maxOutputTokens,
     });
   }
   return out.sort((a, b) => {

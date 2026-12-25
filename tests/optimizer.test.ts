@@ -1191,3 +1191,113 @@ describe('unified solver pricing, token limits, credit caps, and non-text cost-o
     }
   });
 });
+
+describe('multi-turn agentic optimization, reasoning limits, URL round-trip, and cache-write disclosures', () => {
+  it('excludes models in solveWorkload and evaluateTwoTierRouting when peak multi-turn prompt exceeds contextWindow or scaled reasoning output exceeds maxOutputTokens', () => {
+    const query: OptimizerQuery = {
+      presetId: 'reasoning',
+      inputTokens: 100_000,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 20_000,
+      outputTokens: 50_000,
+      turnsPerRun: 6,
+      contextGrowthPerTurn: 100_000,
+      reasoningTokenMultiplier: 3,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    };
+
+    const res = solveWorkload(models, plans, presets, query);
+
+    // Peak prompt = 100k + 20k + 5 * 100k = 620k; x-ai-grok-4-7 (ctx=500k) must be excluded for exceeds-context-window
+    const grokExcluded = res.excluded.find((e) => e.model.id === 'x-ai-grok-4-7');
+    assert.ok(grokExcluded, 'expected x-ai-grok-4-7 to be excluded');
+    assert.ok(grokExcluded.reasons.includes('exceeds-context-window'));
+
+    // anthropic-claude-sonnet-5-5 (isReasoning=true, maxOutputTokens=128k): 50k * 3 = 150k > 128k -> exceeds-max-output
+    const sonnetExcluded = res.excluded.find((e) => e.model.id === 'anthropic-claude-sonnet-5-5');
+    assert.ok(sonnetExcluded, 'expected anthropic-claude-sonnet-5-5 to be excluded');
+    assert.ok(sonnetExcluded.reasons.includes('exceeds-max-output'));
+    assert.equal(sonnetExcluded.cacheWriteRatesUndisclosed, true);
+
+    // anthropic-claude-haiku-5-5 (isReasoning=false, ctx=1M, maxOut=128k): peak total = 620k + 50k = 670k <= 1M, out = 50k <= 128k -> feasible!
+    const haikuFeasible = res.feasible.find((f) => f.model.id === 'anthropic-claude-haiku-5-5');
+    assert.ok(haikuFeasible, 'expected non-reasoning anthropic-claude-haiku-5-5 to remain feasible');
+    assert.equal(haikuFeasible.cacheWriteRatesUndisclosed, true);
+
+    // evaluateTwoTierRouting must flag limit violations on reasoning fallback exceeding maxOutputTokens
+    const twoTier = evaluateTwoTierRouting(models, plans, presets, {
+      workload: query,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(twoTier);
+    assert.equal(twoTier.primaryExceedsContextWindow, false);
+    assert.equal(twoTier.primaryExceedsMaxOutput, false);
+    assert.equal(twoTier.fallbackExceedsMaxOutput, true);
+    assert.equal(twoTier.hasLimitViolation, true);
+    assert.equal(twoTier.blendedMonthlyUsd, null);
+    assert.equal(twoTier.primaryCacheWriteRatesUndisclosed, true);
+    assert.equal(twoTier.fallbackCacheWriteRatesUndisclosed, true);
+  });
+
+  it('round-trips agentic parameters through shareable URLs and exported RoutingPolicy JSON', () => {
+    const query: OptimizerQuery = {
+      presetId: 'coding',
+      inputTokens: 8000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 4000,
+      outputTokens: 1200,
+      turnsPerRun: 10,
+      contextGrowthPerTurn: 2000,
+      reasoningTokenMultiplier: 3,
+      monthlyRuns: 500,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: 75,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+      performanceWeight: 0.65,
+    };
+
+    const qs = serializeOptimizerStateToQuery({
+      query,
+      routingEnabled: false,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(qs.includes('turns=10'));
+    assert.ok(qs.includes('cw=4000'));
+    assert.ok(qs.includes('growth=2000'));
+    assert.ok(qs.includes('rm=3'));
+
+    const parsed = parseOptimizerStateFromQuery(`?${qs}`, presets);
+    assert.equal(parsed.query.turnsPerRun, 10);
+    assert.equal(parsed.query.cacheWriteTokens, 4000);
+    assert.equal(parsed.query.contextGrowthPerTurn, 2000);
+    assert.equal(parsed.query.reasoningTokenMultiplier, 3);
+
+    const solved = solveWorkload(models, plans, presets, parsed.query);
+    assert.ok(solved.recommended);
+    const policy = buildRoutingPolicy({
+      query: parsed.query,
+      mode: 'single',
+      singleCandidate: solved.recommended,
+      generatedAt: '2026-12-24T00:00:00Z',
+    });
+    assert.ok(policy);
+    const validated = RoutingPolicySchema.safeParse(JSON.parse(JSON.stringify(policy)));
+    assert.equal(validated.success, true);
+    assert.equal(policy.workload.turnsPerRun, 10);
+    assert.equal(policy.workload.cacheWriteTokens, 4000);
+    assert.equal(policy.workload.contextGrowthPerTurn, 2000);
+    assert.equal(policy.workload.reasoningTokenMultiplier, 3);
+  });
+});
+

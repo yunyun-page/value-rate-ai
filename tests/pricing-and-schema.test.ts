@@ -1232,3 +1232,152 @@ describe('off-peak dual pricing schema invariants and #106 model resolutions', (
     assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
   });
 });
+
+describe('cache-write pricing & multi-turn agentic cost model', () => {
+  it('defaults cacheWriteInputPer1M and longContextCacheWriteInputPer1M to null and enforces :free and longContext guards', () => {
+    const baseModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+    );
+    delete baseModel.officialPricing.cacheWriteInputPer1M;
+    delete baseModel.officialPricing.longContextCacheWriteInputPer1M;
+    const parsed = ModelSchema.parse(baseModel);
+    assert.equal(parsed.officialPricing.cacheWriteInputPer1M, null);
+    assert.equal(parsed.officialPricing.longContextCacheWriteInputPer1M, null);
+
+    // :free models reject positive cacheWriteInputPer1M
+    const freeModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'meta-muse-ember-1.1')!)
+    );
+    freeModel.officialPricing.cacheWriteInputPer1M = 0.25;
+    assert.equal(ModelSchema.safeParse(freeModel).success, false);
+
+    // longContextCacheWriteInputPer1M requires longContextThreshold
+    const noThreshold = JSON.parse(JSON.stringify(baseModel));
+    noThreshold.officialPricing.longContextThreshold = null;
+    noThreshold.officialPricing.longContextCacheWriteInputPer1M = 3.75;
+    assert.equal(ModelSchema.safeParse(noThreshold).success, false);
+  });
+
+  it('prices Anthropic cache-write surcharges when disclosed and flags cacheWriteRatesUndisclosed when null without fabricating surcharges', () => {
+    const sonnetBase = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+    );
+    // Suppose Anthropic 1.25x cache-write rate: inputPer1M = 2.0, cacheWriteInputPer1M = 2.5
+    const sonnetWithCw = JSON.parse(JSON.stringify(sonnetBase));
+    sonnetWithCw.officialPricing.cacheWriteInputPer1M = 2.5;
+
+    const task = {
+      inputTokens: 2000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 6000,
+      outputTokens: 1200,
+    };
+
+    const withRate = resolveTaskCost(sonnetWithCw, task);
+    const expectedWithRate =
+      (2000 * 2 + 6000 * 0.1 + 6000 * 2.5 + 1200 * 10) / 1_000_000;
+    assert.ok(withRate.costPerTask !== null);
+    assert.ok(Math.abs(withRate.costPerTask - expectedWithRate) < 1e-12);
+    assert.equal(withRate.cacheWriteRatesUndisclosed, false);
+
+    // Undisclosed cacheWriteInputPer1M falls back to inputPer1M (never fabricates surcharge) and sets disclosure flag
+    const sonnetUndisclosed = JSON.parse(JSON.stringify(sonnetBase));
+    sonnetUndisclosed.officialPricing.cacheWriteInputPer1M = null;
+    const fallback = resolveTaskCost(sonnetUndisclosed, task);
+    const expectedFallback =
+      (2000 * 2 + 6000 * 0.1 + 6000 * 2 + 1200 * 10) / 1_000_000;
+    assert.ok(fallback.costPerTask !== null);
+    assert.ok(Math.abs(fallback.costPerTask - expectedFallback) < 1e-12);
+    assert.equal(fallback.cacheWriteRatesUndisclosed, true);
+
+    // Zero cacheWriteTokens never triggers cacheWriteRatesUndisclosed
+    const zeroCw = resolveTaskCost(sonnetUndisclosed, {
+      inputTokens: 8000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 0,
+      outputTokens: 1200,
+    });
+    assert.equal(zeroCw.cacheWriteRatesUndisclosed, false);
+  });
+
+  it('applies 3x reasoningTokenMultiplier strictly to isReasoning: true models and ignores it on non-reasoning models', () => {
+    const reasoningModel = models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!;
+    const nonReasoningModel = models.find((m) => m.id === 'anthropic-claude-haiku-5-5')!;
+    assert.equal(reasoningModel.isReasoning, true);
+    assert.equal(nonReasoningModel.isReasoning, false);
+
+    const baseTask = { inputTokens: 5000, cachedInputTokens: 2000, outputTokens: 3000 };
+    const reasoningTask = { ...baseTask, reasoningTokenMultiplier: 3 };
+
+    const rBase = resolveTaskCost(reasoningModel, baseTask).costPerTask!;
+    const r3x = resolveTaskCost(reasoningModel, reasoningTask).costPerTask!;
+    const expectedDelta = (3000 * 2 * reasoningModel.officialPricing.outputPer1M!) / 1_000_000;
+    assert.ok(Math.abs(r3x - rBase - expectedDelta) < 1e-12);
+
+    const nrBase = resolveTaskCost(nonReasoningModel, baseTask).costPerTask!;
+    const nr3x = resolveTaskCost(nonReasoningModel, reasoningTask).costPerTask!;
+    assert.equal(nr3x, nrBase);
+  });
+
+  it('checks longContextThreshold per turn for openai-gpt-5-6-sol, x-ai-grok-4-7, and meta-muse-ember-1.0', () => {
+    const targets = [
+      { id: 'openai-gpt-5-6-sol', threshold: 272_000, startIn: 250_000, growth: 15_000, turns: 4 },
+      { id: 'x-ai-grok-4-7', threshold: 200_000, startIn: 180_000, growth: 15_000, turns: 4 },
+      { id: 'meta-muse-ember-1.0', threshold: 200_000, startIn: 180_000, growth: 15_000, turns: 4 },
+    ];
+
+    for (const t of targets) {
+      const model = models.find((m) => m.id === t.id)!;
+      assert.equal(model.officialPricing.longContextThreshold, t.threshold);
+
+      const resolved = resolveTaskCost(model, {
+        inputTokens: t.startIn,
+        cachedInputTokens: 0,
+        outputTokens: 1000,
+        turnsPerRun: t.turns,
+        contextGrowthPerTurn: t.growth,
+      });
+
+      // Manually compute per-turn cost checking threshold on each turn
+      let manual = 0;
+      const p = model.officialPricing;
+      for (let turn = 0; turn < t.turns; turn++) {
+        const turnIn = t.startIn + turn * t.growth;
+        const isLong = turnIn > t.threshold;
+        const inRate = isLong ? p.longContextInputPer1M! : p.inputPer1M!;
+        const outRate = isLong ? p.longContextOutputPer1M! : p.outputPer1M!;
+        manual += (turnIn * inRate + 1000 * outRate) / 1_000_000;
+      }
+
+      assert.equal(resolved.appliedLongContext, true, `${t.id} should cross threshold on later turns`);
+      assert.ok(
+        resolved.costPerTask !== null && Math.abs(resolved.costPerTask - manual) < 1e-12,
+        `${t.id} multi-turn cost mismatch: got ${resolved.costPerTask}, expected ${manual}`
+      );
+    }
+  });
+
+  it('keeps non-text modalities on native unit pricing regardless of text agentic fields', () => {
+    const audioModel = models.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    const baseAudio = costPerTaskFromPreset(audioModel, {
+      modality: 'audio',
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      audioMinutes: 10,
+    });
+    const agenticAudio = costPerTaskFromPreset(audioModel, {
+      modality: 'audio',
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      turnsPerRun: 5,
+      contextGrowthPerTurn: 10_000,
+      cacheWriteTokens: 5_000,
+      reasoningTokenMultiplier: 3,
+      audioMinutes: 10,
+    });
+    assert.equal(agenticAudio, baseAudio);
+  });
+});
+
