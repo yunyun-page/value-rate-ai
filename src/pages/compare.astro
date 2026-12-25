@@ -3,11 +3,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { CompareView } from '../components/CompareView';
-import { projectCompareModels, projectComparePlans } from '../lib/island-props';
+import {
+  projectCompareModels,
+  projectComparePlans,
+  projectTaskPresets,
+} from '../lib/island-props';
 
 const plans = projectComparePlans(getVerifiedPlans());
 const models = projectCompareModels(getVerifiedModels());
-const presets = getTaskPresets();
+const presets = projectTaskPresets(getTaskPresets());
 ---
 
 <BaseLayout
@@ -15,7 +19,7 @@ const presets = getTaskPresets();
   description="최대 4개 구독 플랜·모델을 요금·한도·단가 항목별로 나란히 비교"
   currentPath="/compare"
 >
-  <div class="space-y-6">
+  <div class="space-y-4 sm:space-y-6">
     <SubpageHeader
       eyebrow="SIDE-BY-SIDE LEDGER COMPARISON"
       title="나란히 비교"

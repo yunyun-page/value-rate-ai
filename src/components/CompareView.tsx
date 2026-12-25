@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronUp, Minus, Scale, X } from 'lucide-react';
 import type { CompareModel, ComparePlan, ProjectedTaskPreset } from '../lib/island-props';
-import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
+import {
+  batchCostPerTaskUsd,
+  costPerTaskFromPreset,
+  isModalityCompatible,
+  valueRateBreakdownForPreset,
+  type ValueRateBreakdown,
+} from '../../shared/pricing';
 import {
   buildCompareSearchParams,
   parseCompareSearch,
@@ -11,9 +17,13 @@ import {
 import {
   formatBestForTask,
   formatContextTokens,
+  formatLongContextSurcharge,
   formatMonthlyUsd,
   formatNativePricing,
+  formatOverageCreditMultiplier,
+  formatPresetScenario,
   formatProvenanceSources,
+  formatTaskCostUsd,
   formatUsdRate,
   formatUtcDate,
   MODEL_MODALITY_LABELS,
@@ -159,9 +169,21 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     setSelectionNoticeKey((k) => k + 1);
   };
 
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === presetId) ?? presets[0],
+    [presets, presetId]
+  );
+
   const cheapestPlanMonthly = useMemo(() => {
     const vals = selectedPlans.map((p) => p.monthlyPriceUsd);
     return vals.length ? Math.min(...vals) : null;
+  }, [selectedPlans]);
+
+  const highestPlanCredit = useMemo(() => {
+    const vals = selectedPlans
+      .map((p) => p.monthlyCreditAllowanceUsd)
+      .filter((v): v is number => v !== null);
+    return vals.length > 1 ? Math.max(...vals) : null;
   }, [selectedPlans]);
 
   const allSelectedModelsText = useMemo(
@@ -177,19 +199,43 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     return vals.length ? Math.min(...vals) : null;
   }, [selectedModels, allSelectedModelsText]);
 
-  const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
-  const CODING_COMPARE_TOTAL = 15200;
-  const codingScoreOf = (m: CompareModel): number | null => {
-    if (m.modality !== 'text') return null;
-    const perf = intelligenceForPreset(m, 'coding');
-    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
-    return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
-  };
-  const bestCodingValue = useMemo(() => {
-    if (!allSelectedModelsText) return null;
-    const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
+  const breakdownsByModelId = useMemo(() => {
+    const map = new Map<string, ValueRateBreakdown>();
+    if (!activePreset) return map;
+    for (const m of selectedModels) {
+      map.set(m.id, valueRateBreakdownForPreset(m, activePreset));
+    }
+    return map;
+  }, [selectedModels, activePreset]);
+
+  const showPresetCostRow = useMemo(
+    () =>
+      Boolean(
+        activePreset && selectedModels.some((m) => isModalityCompatible(m, activePreset))
+      ),
+    [activePreset, selectedModels]
+  );
+
+  const showPresetValueRow = useMemo(
+    () => Boolean(activePreset && activePreset.modality === 'text' && allSelectedModelsText),
+    [activePreset, allSelectedModelsText]
+  );
+
+  const cheapestPresetCost = useMemo(() => {
+    if (!showPresetCostRow) return null;
+    const vals = selectedModels
+      .map((m) => breakdownsByModelId.get(m.id)?.costPerTask ?? null)
+      .filter((v): v is number => v !== null);
+    return vals.length ? Math.min(...vals) : null;
+  }, [selectedModels, breakdownsByModelId, showPresetCostRow]);
+
+  const bestPresetValue = useMemo(() => {
+    if (!showPresetValueRow) return null;
+    const vals = selectedModels
+      .map((m) => breakdownsByModelId.get(m.id)?.valueScore ?? null)
+      .filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
-  }, [selectedModels, allSelectedModelsText]);
+  }, [selectedModels, breakdownsByModelId, showPresetValueRow]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -234,6 +280,40 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     },
     { label: '한도 유형', render: (p) => QUOTA_TYPE_LABELS[p.quotaType] },
     { label: '공식 한도 요약', render: (p) => p.quotaSummary ?? '미공개' },
+    {
+      label: '월간 API 크레딧 한도',
+      render: (p) => {
+        if (p.monthlyCreditAllowanceUsd === null) {
+          return p.quotaType === 'credits' ? (
+            <span className="text-caution-ink">미공개</span>
+          ) : (
+            <span className="text-ink-variant">해당 없음</span>
+          );
+        }
+        const isHighest =
+          highestPlanCredit !== null && p.monthlyCreditAllowanceUsd === highestPlanCredit;
+        return (
+          <span className={isHighest ? 'vr-badge vr-badge--accent tnum' : ''}>
+            {formatMonthlyUsd(p.monthlyCreditAllowanceUsd)}
+            {isHighest ? ' · 최대' : ''}
+          </span>
+        );
+      },
+    },
+    {
+      label: '초과 크레딧 배율',
+      render: (p) => {
+        const formatted = formatOverageCreditMultiplier(p.overageCreditMultiplier);
+        if (formatted === null) {
+          return p.monthlyCreditAllowanceUsd !== null || p.quotaType === 'credits' ? (
+            <span className="text-caution-ink">미공개</span>
+          ) : (
+            <span className="text-ink-variant">해당 없음</span>
+          );
+        }
+        return formatted;
+      },
+    },
     { label: '초과 과금 정책', render: (p) => OVERAGE_POLICY_LABELS[p.overagePolicy] },
     {
       label: '포함 모델 수',
@@ -283,6 +363,50 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       },
     },
     {
+      label: '장문 컨텍스트 할증',
+      render: (m) => {
+        const surcharge = formatLongContextSurcharge(m.officialPricing);
+        if (surcharge === null) {
+          return <span className="text-ink-variant">해당 없음</span>;
+        }
+        return surcharge;
+      },
+    },
+    {
+      label: '배치 API 할인',
+      render: (m) => {
+        const discount = m.officialPricing.batchDiscountPercent;
+        if (discount === null) {
+          return <span className="text-caution-ink">미공개</span>;
+        }
+        if (discount <= 0) {
+          return <span className="text-ink-variant">해당 없음</span>;
+        }
+        let batchCost: number | null = null;
+        if (activePreset && isModalityCompatible(m, activePreset)) {
+          if (activePreset.modality === 'text' && m.modality === 'text') {
+            batchCost = batchCostPerTaskUsd(m, {
+              inputTokens: activePreset.inputTokens,
+              cachedInputTokens: activePreset.cachedInputTokens,
+              outputTokens: activePreset.outputTokens,
+            });
+          } else {
+            batchCost = costPerTaskFromPreset(m, activePreset, { executionMode: 'batch' });
+          }
+        }
+        return (
+          <span className="inline-flex flex-wrap items-center justify-end sm:justify-start gap-1.5">
+            <span className="vr-badge vr-badge--soft font-semibold text-carbon">
+              -{discount}%
+            </span>
+            {batchCost !== null && (
+              <span className="tnum text-ink-variant">{formatTaskCostUsd(batchCost)}/회</span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
       label: '단가 출처 티어',
       render: (m) => (
         <div className="space-y-1">
@@ -327,18 +451,52 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     },
     { label: '성능 티어', render: (m) => PERFORMANCE_TIER_LABELS[m.performanceTier] },
     { label: '추론 모델', render: (m) => <BoolCell value={m.isReasoning} /> },
-    ...(allSelectedModelsText
+    ...(showPresetCostRow && activePreset
       ? [
           {
-            label: '에이전트 코딩 가성비 점수 (0–100)',
+            label: `${activePreset.label} 1회 작업 비용`,
             render: (m: CompareModel) => {
-              const score = codingScoreOf(m);
+              if (!isModalityCompatible(m, activePreset)) {
+                return <span className="text-ink-variant">해당 없음</span>;
+              }
+              const cost = breakdownsByModelId.get(m.id)?.costPerTask ?? null;
+              if (cost === null) return <span className="text-caution-ink">미공개</span>;
+              const isCheapest =
+                cheapestPresetCost !== null &&
+                cost === cheapestPresetCost &&
+                selectedModels.length > 1;
+              return (
+                <span className={isCheapest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'}>
+                  {formatTaskCostUsd(cost)}
+                  {isCheapest ? ' · 최저' : ''}
+                </span>
+              );
+            },
+          },
+        ]
+      : []),
+    ...(showPresetValueRow && activePreset
+      ? [
+          {
+            label: `${activePreset.label} 가성비 점수 (0–100)`,
+            render: (m: CompareModel) => {
+              const breakdown = breakdownsByModelId.get(m.id);
+              const score = breakdown?.valueScore ?? null;
               if (score === null) return <span className="text-ink-variant">미집계</span>;
               const isBest =
-                bestCodingValue !== null && score === bestCodingValue && selectedModels.length > 1;
+                bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
               return (
-                <span className={isBest ? 'font-semibold text-accent-ink' : 'font-semibold text-carbon'}>
-                  {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+                <span className="inline-flex flex-wrap items-center justify-end sm:justify-start gap-1">
+                  <span
+                    className={
+                      isBest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'
+                    }
+                  >
+                    {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+                  </span>
+                  {breakdown?.usedGeneralFallback && (
+                    <span className="text-xs text-ink-variant">(종합 대체)</span>
+                  )}
                 </span>
               );
             },
@@ -396,8 +554,8 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       : `전체 ${allItems.length}개 중 ${filteredPickerItems.length}개 표시 중.`;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <section aria-label="비교 대상 선택" className="surface-frame p-3.5 sm:p-5 space-y-2.5 sm:space-y-4">
+    <div className="space-y-2 sm:space-y-6">
+      <section aria-label="비교 대상 선택" className="surface-frame p-3 sm:p-5 space-y-2 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <ToggleGroup className="pill-scroller" aria-label="비교 유형 선택">
             <button
@@ -439,7 +597,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
         </div>
 
         {activeItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2.5 sm:pt-3 border-t border-hairline">
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-3 border-t border-hairline">
             <span className="ledger-label mr-1">선택됨:</span>
             {activeItems.map((item) => (
               <span
@@ -460,7 +618,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
           </div>
         )}
 
-        <div className="pt-2.5 border-t border-hairline sm:hidden">
+        <div className="pt-2 border-t border-hairline sm:hidden">
           <button
             type="button"
             aria-expanded={pickerExpanded}
@@ -554,6 +712,20 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
         visuallyHidden
         announceOnMount={false}
       />
+
+      {type === 'models' && activePreset && (
+        <div
+          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5"
+          data-testid="compare-active-preset"
+        >
+          <span className="vr-badge vr-badge--soft font-semibold text-carbon">
+            기준 작업: {activePreset.label}
+          </span>
+          <span className="tnum text-micro sm:text-xs text-ink-variant">
+            {formatPresetScenario(activePreset)}
+          </span>
+        </div>
+      )}
 
       {activeItems.length === 0 ? (
         <EmptyState
