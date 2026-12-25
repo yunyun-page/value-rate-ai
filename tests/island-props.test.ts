@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
@@ -40,6 +43,16 @@ import {
   projectOptimizerPlans,
   projectTaskPresets,
 } from '../src/lib/island-props.ts';
+import {
+  CALCULATOR_CATALOG_SCRIPT_ID,
+  readCalculatorCatalog,
+  resetCalculatorCatalogCache,
+  serializeCalculatorCatalog,
+  setServerCalculatorCatalog,
+  type CalculatorCatalog,
+} from '../src/lib/calculator-catalog.ts';
+import { WorkloadOptimizer } from '../src/components/WorkloadOptimizer.tsx';
+import { SubscriptionBreakeven } from '../src/components/SubscriptionBreakeven.tsx';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -595,6 +608,263 @@ describe('island prop projections — field stripping & status filtering regress
     assert.deepEqual(
       projectComparePlans(mixedPlans).map((p) => p.id),
       [paidPlan.id, freePlan.id, cautionPlan.id]
+    );
+  });
+});
+
+describe('shared calculator JSON catalog helper & built HTML regressions', () => {
+  it('escapes < as \\u003c during serialization and round-trips cleanly', () => {
+    const projectedModels = projectOptimizerModels(models).slice(0, 1);
+    const projectedPlans = projectOptimizerPlans(plans).slice(0, 1);
+    const projectedPresets = projectTaskPresets(presets).slice(0, 1);
+    const catalog: CalculatorCatalog = {
+      models: [
+        {
+          ...projectedModels[0],
+          name: `${projectedModels[0].name} </script><script>alert(1)</script>`,
+        },
+      ],
+      plans: projectedPlans,
+      presets: projectedPresets,
+    };
+
+    const serialized = serializeCalculatorCatalog(catalog);
+    assert.equal(serialized.includes('<'), false, 'serialized JSON must not contain raw <');
+    assert.equal(
+      serialized.includes('\\u003c/script>'),
+      true,
+      'serialized JSON must escape < as \\u003c'
+    );
+    assert.deepEqual(JSON.parse(serialized), catalog);
+  });
+
+  it('returns SSR catalog on the server and empty arrays when unset', () => {
+    resetCalculatorCatalogCache();
+    assert.deepEqual(readCalculatorCatalog(), { models: [], plans: [], presets: [] });
+
+    const catalog: CalculatorCatalog = {
+      models: projectOptimizerModels(models),
+      plans: projectOptimizerPlans(plans),
+      presets: projectTaskPresets(presets),
+    };
+    setServerCalculatorCatalog(catalog);
+    assert.equal(readCalculatorCatalog(), catalog);
+    resetCalculatorCatalogCache();
+  });
+
+  it('parses #calculator-catalog once in browser environments and caches the payload', () => {
+    resetCalculatorCatalogCache();
+    const catalog: CalculatorCatalog = {
+      models: projectOptimizerModels(models).slice(0, 2),
+      plans: projectOptimizerPlans(plans).slice(0, 2),
+      presets: projectTaskPresets(presets).slice(0, 2),
+    };
+    const serialized = serializeCalculatorCatalog(catalog);
+
+    let getElementByIdCalls = 0;
+    let jsonParseCalls = 0;
+    const originalDocument = (globalThis as { document?: unknown }).document;
+    const originalJsonParse = JSON.parse;
+
+    try {
+      (globalThis as { document?: unknown }).document = {
+        getElementById(id: string) {
+          getElementByIdCalls += 1;
+          if (id === CALCULATOR_CATALOG_SCRIPT_ID) {
+            return { textContent: serialized };
+          }
+          return null;
+        },
+      };
+      JSON.parse = ((...args: Parameters<typeof JSON.parse>) => {
+        jsonParseCalls += 1;
+        return originalJsonParse(...args);
+      }) as typeof JSON.parse;
+
+      const first = readCalculatorCatalog();
+      const second = readCalculatorCatalog();
+
+      assert.equal(getElementByIdCalls, 1, 'should query #calculator-catalog only once');
+      assert.equal(jsonParseCalls, 1, 'should parse JSON payload only once');
+      assert.equal(first, second, 'should return cached catalog reference');
+      assert.deepEqual(first, catalog);
+    } finally {
+      JSON.parse = originalJsonParse;
+      if (originalDocument === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = originalDocument;
+      }
+      resetCalculatorCatalogCache();
+    }
+  });
+
+  it('fails safely with empty arrays when #calculator-catalog is missing or invalid in browser', () => {
+    const originalDocument = (globalThis as { document?: unknown }).document;
+    const cases: Array<{ label: string; textContent: string | null | undefined; missing?: boolean }> = [
+      { label: 'missing element', textContent: null, missing: true },
+      { label: 'empty textContent', textContent: '   ' },
+      { label: 'invalid JSON', textContent: '{not valid json' },
+      { label: 'null JSON', textContent: 'null' },
+      { label: 'malformed shape', textContent: JSON.stringify({ models: 'bad', plans: [], presets: [] }) },
+    ];
+
+    try {
+      for (const testCase of cases) {
+        resetCalculatorCatalogCache();
+        (globalThis as { document?: unknown }).document = {
+          getElementById() {
+            return testCase.missing ? null : { textContent: testCase.textContent };
+          },
+        };
+        assert.deepEqual(
+          readCalculatorCatalog(),
+          { models: [], plans: [], presets: [] },
+          `expected safe empty fallback for ${testCase.label}`
+        );
+      }
+    } finally {
+      if (originalDocument === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = originalDocument;
+      }
+      resetCalculatorCatalogCache();
+    }
+  });
+
+  it('allows explicit props on WorkloadOptimizer and SubscriptionBreakeven to override shared catalog fallback', () => {
+    const sharedCatalog: CalculatorCatalog = {
+      models: projectOptimizerModels(models),
+      plans: projectOptimizerPlans(plans),
+      presets: projectTaskPresets(presets),
+    };
+    const customPreset = {
+      ...sharedCatalog.presets[0],
+      id: 'coding',
+      label: 'CUSTOM_OVERRIDE_PRESET_LABEL',
+    };
+
+    try {
+      setServerCalculatorCatalog(sharedCatalog);
+
+      const fallbackOptimizerHtml = renderToStaticMarkup(React.createElement(WorkloadOptimizer));
+      assert.ok(
+        fallbackOptimizerHtml.includes(sharedCatalog.presets[0].label),
+        'WorkloadOptimizer should render from shared catalog when props are omitted'
+      );
+
+      const overrideOptimizerHtml = renderToStaticMarkup(
+        React.createElement(WorkloadOptimizer, {
+          models: sharedCatalog.models,
+          plans: sharedCatalog.plans,
+          presets: [customPreset],
+        })
+      );
+      assert.ok(
+        overrideOptimizerHtml.includes('CUSTOM_OVERRIDE_PRESET_LABEL'),
+        'WorkloadOptimizer explicit presets prop should override shared catalog'
+      );
+
+      const fallbackBreakevenHtml = renderToStaticMarkup(React.createElement(SubscriptionBreakeven));
+      assert.ok(
+        fallbackBreakevenHtml.includes(sharedCatalog.presets[0].label),
+        'SubscriptionBreakeven should render from shared catalog when props are omitted'
+      );
+
+      const overrideBreakevenHtml = renderToStaticMarkup(
+        React.createElement(SubscriptionBreakeven, {
+          models: sharedCatalog.models,
+          plans: sharedCatalog.plans,
+          presets: [customPreset],
+        })
+      );
+      assert.ok(
+        overrideBreakevenHtml.includes('CUSTOM_OVERRIDE_PRESET_LABEL'),
+        'SubscriptionBreakeven explicit presets prop should override shared catalog'
+      );
+    } finally {
+      resetCalculatorCatalogCache();
+    }
+  });
+
+  it('emits one shared JSON catalog script, empty island props, preserved SSR, and reduced dist/calculator/index.html size (when dist/ is present)', (t) => {
+    const calculatorHtmlPath = resolve(process.cwd(), 'dist/calculator/index.html');
+    if (!existsSync(calculatorHtmlPath)) {
+      t.skip('dist/calculator/index.html has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const htmlBuf = readFileSync(calculatorHtmlPath);
+    const html = htmlBuf.toString('utf-8');
+
+    const catalogScripts = [
+      ...html.matchAll(
+        /<script\s+type="application\/json"\s+id="calculator-catalog"[^>]*>([\s\S]*?)<\/script>/g
+      ),
+    ];
+    assert.equal(
+      catalogScripts.length,
+      1,
+      'dist/calculator/index.html must contain exactly one #calculator-catalog JSON script block'
+    );
+
+    const parsedCatalog = JSON.parse(catalogScripts[0][1]) as CalculatorCatalog;
+    assert.deepEqual(parsedCatalog, {
+      models: projectOptimizerModels(models),
+      plans: projectOptimizerPlans(plans),
+      presets: projectTaskPresets(presets),
+    });
+
+    const islands = [...html.matchAll(/<astro-island\b([^>]*)>([\s\S]*?)<\/astro-island>/g)];
+    assert.equal(islands.length, 2, 'expected 2 astro-island blocks on /calculator');
+
+    const optimizerIsland = islands.find((m) =>
+      m[1].includes('component-export="WorkloadOptimizer"')
+    );
+    const breakevenIsland = islands.find((m) =>
+      m[1].includes('component-export="SubscriptionBreakeven"')
+    );
+    assert.ok(optimizerIsland, 'missing WorkloadOptimizer island');
+    assert.ok(breakevenIsland, 'missing SubscriptionBreakeven island');
+
+    assert.ok(
+      optimizerIsland[1].includes('client="load"'),
+      'WorkloadOptimizer must keep client:load'
+    );
+    assert.ok(
+      breakevenIsland[1].includes('client="visible"'),
+      'SubscriptionBreakeven must keep client:visible'
+    );
+    assert.ok(
+      optimizerIsland[1].includes('props="{}"'),
+      'WorkloadOptimizer island props must be empty'
+    );
+    assert.ok(
+      breakevenIsland[1].includes('props="{}"'),
+      'SubscriptionBreakeven island props must be empty'
+    );
+
+    // Static SSR output must remain populated inside both islands
+    assert.ok(
+      optimizerIsland[2].length > 1000 && optimizerIsland[2].includes(presets[0].label),
+      'WorkloadOptimizer SSR HTML must be preserved'
+    );
+    assert.ok(
+      breakevenIsland[2].length > 1000 && breakevenIsland[2].includes(presets[0].label),
+      'SubscriptionBreakeven SSR HTML must be preserved'
+    );
+
+    // Size regression guard vs 196,490 B raw / 26,157 B gzipped baseline
+    const rawBytes = htmlBuf.length;
+    const gzipBytes = gzipSync(htmlBuf).length;
+    assert.ok(
+      rawBytes < 150_000,
+      `expected dist/calculator/index.html raw size < 150,000 B (vs 196,490 B baseline), got ${rawBytes} B`
+    );
+    assert.ok(
+      gzipBytes < 24_000,
+      `expected dist/calculator/index.html gzipped size < 24,000 B (vs 26,157 B baseline), got ${gzipBytes} B`
     );
   });
 });

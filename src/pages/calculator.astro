@@ -5,22 +5,28 @@ import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data
 import { SubscriptionBreakeven } from '../components/SubscriptionBreakeven';
 import { WorkloadOptimizer } from '../components/WorkloadOptimizer';
 import {
-  projectBreakevenModels,
-  projectBreakevenPlans,
   projectOptimizerModels,
   projectOptimizerPlans,
   projectTaskPresets,
 } from '../lib/island-props';
+import {
+  CALCULATOR_CATALOG_SCRIPT_ID,
+  serializeCalculatorCatalog,
+  setServerCalculatorCatalog,
+} from '../lib/calculator-catalog';
 
 const rawPlans = getVerifiedPlans();
 const rawModels = getVerifiedModels();
 const rawPresets = getTaskPresets();
 
-const plans = projectBreakevenPlans(rawPlans);
-const models = projectBreakevenModels(rawModels);
-const presets = projectTaskPresets(rawPresets);
-const optimizerModels = projectOptimizerModels(rawModels);
-const optimizerPlans = projectOptimizerPlans(rawPlans);
+const calculatorCatalog = {
+  models: projectOptimizerModels(rawModels),
+  plans: projectOptimizerPlans(rawPlans),
+  presets: projectTaskPresets(rawPresets),
+};
+
+setServerCalculatorCatalog(calculatorCatalog);
+const calculatorCatalogJson = serializeCalculatorCatalog(calculatorCatalog);
 ---
 
 <BaseLayout
@@ -28,6 +34,11 @@ const optimizerPlans = projectOptimizerPlans(rawPlans);
   description="커스텀 토큰 비율·품질 하한·월 예산 상한 제약 솔버, 2-티어 트래픽 라우팅 절감 시뮬레이터 및 구독 vs API 손익분기 계산기"
   currentPath="/calculator"
 >
+  <script
+    type="application/json"
+    id={CALCULATOR_CATALOG_SCRIPT_ID}
+    set:html={calculatorCatalogJson}
+  />
   <div class="space-y-12">
     <section id="optimizer" aria-labelledby="optimizer-title" class="space-y-6 scroll-mt-20">
       <SubpageHeader
@@ -36,12 +47,7 @@ const optimizerPlans = projectOptimizerPlans(rawPlans);
         titleId="optimizer-title"
         description="토큰 비율·품질 하한·월 예산 상한을 직접 설정해 최적 모델을 탐색하고, 경량+프론티어 2-티어 라우팅 절감액과 JSON 정책을 즉시 산출합니다."
       />
-      <WorkloadOptimizer
-        client:load
-        models={optimizerModels}
-        plans={optimizerPlans}
-        presets={presets}
-      />
+      <WorkloadOptimizer client:load />
     </section>
 
     <section id="breakeven" aria-labelledby="calc-title" class="space-y-6 pt-8 border-t border-hairline scroll-mt-20">
@@ -58,7 +64,7 @@ const optimizerPlans = projectOptimizerPlans(rawPlans);
           </p>
         </div>
       </div>
-      <SubscriptionBreakeven client:visible models={models} plans={plans} presets={presets} />
+      <SubscriptionBreakeven client:visible />
     </section>
   </div>
 </BaseLayout>

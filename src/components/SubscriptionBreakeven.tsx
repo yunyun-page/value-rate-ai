@@ -22,11 +22,12 @@ import { LiveStatus } from './LiveStatus';
 import { PaginationControls } from './PaginationControls';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { readCalculatorCatalog } from '../lib/calculator-catalog';
 
 interface SubscriptionBreakevenProps {
-  models: BreakevenModel[];
-  plans: BreakevenPlan[];
-  presets: ProjectedTaskPreset[];
+  models?: BreakevenModel[];
+  plans?: BreakevenPlan[];
+  presets?: ProjectedTaskPreset[];
   compactPreview?: boolean;
 }
 
@@ -61,11 +62,19 @@ interface RowWithComparison {
 }
 
 export function SubscriptionBreakeven({
-  models,
-  plans,
-  presets,
+  models: modelsProp,
+  plans: plansProp,
+  presets: presetsProp,
   compactPreview = false,
 }: SubscriptionBreakevenProps) {
+  const catalog =
+    modelsProp === undefined || plansProp === undefined || presetsProp === undefined
+      ? readCalculatorCatalog()
+      : null;
+  const models = modelsProp ?? catalog!.models;
+  const plans = plansProp ?? catalog!.plans;
+  const presets = presetsProp ?? catalog!.presets;
+
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [monthlyRuns, setMonthlyRuns] = useState<number>(300);
   const [comparePlanId, setComparePlanId] = useState<string>('');
