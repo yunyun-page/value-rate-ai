@@ -510,12 +510,25 @@ export class GeminiClient {
   }
 
   private async reserveWindowSlotForModel(
+    tier: GeminiTier,
     spec: GeminiModelSpec,
     state: ModelRuntimeState,
     estTokens: number,
     enforceStagger: boolean
-  ): Promise<() => void> {
-    for (let guard = 0; guard < 5; guard++) {
+  ): Promise<{ ok: true; rollback: () => void } | { ok: false; error: string }> {
+    type GuardStep =
+      | { status: 'reserved'; rollback: () => void }
+      | { status: 'wait'; waitMs: number }
+      | { status: 'exhausted'; error: string };
+
+    const tryAcquireLocked = (allowForced: boolean): GuardStep => {
+      if (state.exhausted || state.rpdUsed >= spec.rpd) {
+        state.exhausted = true;
+        return { status: 'exhausted', error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+      }
+      if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
+        return { status: 'exhausted', error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+      }
       const now = this.nowFn();
       const reservation = this.tryReserveWindowSlot(
         spec,
@@ -525,22 +538,45 @@ export class GeminiClient {
         enforceStagger
       );
       if (reservation.reserved) {
-        return reservation.rollback;
+        state.rpdInFlight++;
+        if (tier === 'mid') this.midCalls++;
+        else this.flCalls++;
+        this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
+        return { status: 'reserved', rollback: reservation.rollback };
       }
-      await this.sleepFn(reservation.waitMs);
+      if (allowForced) {
+        const rollback = this.pushForcedWindowEntry(spec, state, estTokens, now, enforceStagger);
+        state.rpdInFlight++;
+        if (tier === 'mid') this.midCalls++;
+        else this.flCalls++;
+        this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
+        return { status: 'reserved', rollback };
+      }
+      return { status: 'wait', waitMs: reservation.waitMs };
+    };
+
+    for (let guard = 0; guard < 5; guard++) {
+      const step = await this.withModelLock(spec.id, async () => tryAcquireLocked(false));
+      if (step.status === 'reserved') {
+        return { ok: true, rollback: step.rollback };
+      }
+      if (step.status === 'exhausted') {
+        return { ok: false, error: step.error };
+      }
+      await this.sleepFn(step.waitMs);
     }
-    const now = this.nowFn();
-    const reservation = this.tryReserveWindowSlot(
-      spec,
-      state,
-      estTokens,
-      now,
-      enforceStagger
-    );
-    if (reservation.reserved) {
-      return reservation.rollback;
+
+    const finalStep = await this.withModelLock(spec.id, async () => tryAcquireLocked(true));
+    if (finalStep.status === 'reserved') {
+      return { ok: true, rollback: finalStep.rollback };
     }
-    return this.pushForcedWindowEntry(spec, state, estTokens, now, enforceStagger);
+    return {
+      ok: false,
+      error:
+        finalStep.status === 'exhausted'
+          ? finalStep.error
+          : `${spec.id}: RPD limit reached (${spec.rpd})`,
+    };
   }
 
   private trySelectAndReserveReadyModel(
@@ -756,30 +792,19 @@ export class GeminiClient {
             reservation = { ok: true };
           }
         } else {
-          reservation = await this.withModelLock(spec.id, async () => {
-            if (state.exhausted || state.rpdUsed >= spec.rpd) {
-              state.exhausted = true;
-              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
-            }
-            if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
-              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
-            }
-            rollback = await this.reserveWindowSlotForModel(spec, state, estTokens, false);
-            if (state.exhausted || state.rpdUsed >= spec.rpd) {
-              rollback();
-              state.exhausted = true;
-              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
-            }
-            if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
-              rollback();
-              return { ok: false as const, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
-            }
-            state.rpdInFlight++;
-            if (tier === 'mid') this.midCalls++;
-            else this.flCalls++;
-            this.callsByModel[spec.id] = (this.callsByModel[spec.id] ?? 0) + 1;
-            return { ok: true as const };
-          });
+          const retryReservation = await this.reserveWindowSlotForModel(
+            tier,
+            spec,
+            state,
+            estTokens,
+            false
+          );
+          if (retryReservation.ok) {
+            rollback = retryReservation.rollback;
+            reservation = { ok: true };
+          } else {
+            reservation = retryReservation;
+          }
         }
 
         if (!reservation.ok) {
