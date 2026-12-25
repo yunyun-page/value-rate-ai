@@ -36,10 +36,12 @@ import {
   PlanDocExtractionBatchSchema,
   buildModelExtractionPrompt,
   buildPlanExtractionPrompt,
-  collectModelExpectedValues,
-  collectPlanExpectedValues,
+  collectModelEvidenceRequirements,
+  collectPlanEvidenceRequirements,
   resolveUpdatedUnitNote,
+  verifyDeprecationQuote,
   verifyExtractedQuote,
+  verifyTierQualifierQuote,
 } from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../shared/evidence';
 import { normalizeHtmlToText, readBoundedResponseText } from '../shared/html';
@@ -3525,8 +3527,24 @@ async function runTier1Models(
         notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
         continue;
       }
-      const expectedPrices = collectModelExpectedValues(entry, target);
-      if (!verifyExtractedQuote(verifyQuote, entry.evidenceQuote, expectedPrices)) continue;
+      const hasModelPayload =
+        entry.inputPer1M !== null ||
+        entry.cachedInputPer1M !== null ||
+        entry.outputPer1M !== null ||
+        (entry.nativePricingRateUsd !== null && entry.nativePricingRateUsd !== undefined) ||
+        (entry.contextWindow !== null && entry.contextWindow !== target.contextWindow) ||
+        (entry.maxOutputTokens !== null && entry.maxOutputTokens !== target.maxOutputTokens) ||
+        entry.isDeprecatedOrRetired;
+      if (!hasModelPayload) {
+        if (verifyQuote(entry.evidenceQuote)) {
+          anyVerified = true;
+        }
+        continue;
+      }
+      const expectedRequirements = collectModelEvidenceRequirements(entry, target, {
+        includeChangedSpecs: true,
+      });
+      if (!verifyExtractedQuote(verifyQuote, entry.evidenceQuote, expectedRequirements)) continue;
       anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
@@ -3539,7 +3557,14 @@ async function runTier1Models(
           entry.nativePricingRateUsd !== undefined
         ) {
           const curNp = p.nativePricing ?? null;
-          const nextQualifier = entry.nativePricingTierQualifier?.trim() || curNp?.tierQualifier || null;
+          const rawQualifier = entry.nativePricingTierQualifier?.trim() || null;
+          const verifiedQualifier =
+            rawQualifier &&
+            (rawQualifier === curNp?.tierQualifier ||
+              verifyTierQualifierQuote(verifyQuote, entry.evidenceQuote, rawQualifier))
+              ? rawQualifier
+              : null;
+          const nextQualifier = verifiedQualifier ?? curNp?.tierQualifier ?? null;
           const nativeChanged =
             !curNp ||
             curNp.unit !== expectedUnit ||
@@ -3613,7 +3638,11 @@ async function runTier1Models(
         target.maxOutputTokens = entry.maxOutputTokens;
         changed = true;
       }
-      if (entry.isDeprecatedOrRetired && target.status !== 'retired') {
+      if (
+        entry.isDeprecatedOrRetired &&
+        target.status !== 'retired' &&
+        verifyDeprecationQuote(verifyQuote, entry.evidenceQuote)
+      ) {
         target.status = 'retired';
         target.cautionReason = target.cautionReason ?? '공식 문서 단종 확인 (Tier 1)';
         changed = true;
@@ -3781,17 +3810,23 @@ async function runTier2Plans(
       const targetPlan = targetPlans.find((pl) => pl.id === item.planId);
       if (!targetPlan) continue;
       seen = true;
-      const expectedValues = collectPlanExpectedValues(item);
-      const quoteVerified = verifyExtractedQuote(verifyQuote, item.evidenceQuote, expectedValues);
-      if (quoteVerified) verifiedCount++;
+      const trimmedQuota =
+        item.quotaSummary !== null && item.quotaSummary.trim().length > 0
+          ? item.quotaSummary.trim()
+          : null;
       const hasAnyValue =
         item.monthlyPriceUsd !== null ||
         item.annualMonthlyPriceUsd !== null ||
-        item.quotaSummary !== null ||
+        trimmedQuota !== null ||
         (item.overagePolicy !== null && item.overagePolicy !== 'unknown') ||
         item.monthlyCreditAllowanceUsd !== null ||
         item.overageCreditMultiplier !== null ||
         item.isDeprecatedOrRetired;
+      const expectedRequirements = collectPlanEvidenceRequirements(item, targetPlan);
+      const quoteVerified = hasAnyValue
+        ? verifyExtractedQuote(verifyQuote, item.evidenceQuote, expectedRequirements)
+        : verifyQuote(item.evidenceQuote);
+      if (quoteVerified) verifiedCount++;
       if (hasAnyValue && !quoteVerified) {
         hasInvalid = true;
       } else {
@@ -4215,6 +4250,7 @@ async function runMidTierFinalReview(
               annualMonthlyPriceUsd: prev.annualMonthlyPriceUsd,
               quotaType: prev.quotaType,
               quotaSummary: prev.quotaSummary,
+              overagePolicy: prev.overagePolicy,
               monthlyCreditAllowanceUsd: prev.monthlyCreditAllowanceUsd ?? null,
               overageCreditMultiplier: prev.overageCreditMultiplier ?? null,
               status: prev.status,
@@ -4226,6 +4262,7 @@ async function runMidTierFinalReview(
               annualMonthlyPriceUsd: cur.annualMonthlyPriceUsd,
               quotaType: cur.quotaType,
               quotaSummary: cur.quotaSummary,
+              overagePolicy: cur.overagePolicy,
               monthlyCreditAllowanceUsd: cur.monthlyCreditAllowanceUsd ?? null,
               overageCreditMultiplier: cur.overageCreditMultiplier ?? null,
               status: cur.status,
@@ -4455,12 +4492,42 @@ export function detectRetiredTransitions(before: Model[], after: Model[]): strin
     .map((m) => m.id);
 }
 
+export function detectTierQualifierChanges(before: Model[], after: Model[]): string[] {
+  const beforeMap = new Map(before.map((m) => [m.id, m]));
+  const changed: string[] = [];
+  for (const model of after) {
+    const prev = beforeMap.get(model.id);
+    if (!prev) continue;
+    const prevQual = prev.officialPricing.nativePricing?.tierQualifier ?? null;
+    const nextQual = model.officialPricing.nativePricing?.tierQualifier ?? null;
+    if (prevQual !== nextQual) {
+      changed.push(`${model.id} (${prevQual ?? 'null'}→${nextQual ?? 'null'})`);
+    }
+  }
+  return changed;
+}
+
+export function detectOveragePolicyChanges(before: Plan[], after: Plan[]): string[] {
+  const beforeMap = new Map(before.map((p) => [p.id, p]));
+  const changed: string[] = [];
+  for (const plan of after) {
+    const prev = beforeMap.get(plan.id);
+    if (!prev) continue;
+    if (prev.overagePolicy !== plan.overagePolicy) {
+      changed.push(`${plan.id} (${prev.overagePolicy}→${plan.overagePolicy})`);
+    }
+  }
+  return changed;
+}
+
 export function evaluateReviewGate(params: {
   priceJumps: PriceJump[];
   planPriceJumps: PlanPriceJump[];
   quotaChanges: string[];
   retiredTransitions: string[];
   priceConflicts?: PriceConflict[];
+  tierQualifierChanges?: string[];
+  overagePolicyChanges?: string[];
   changedCount: number;
   totalCount: number;
 }): { requiresReview: boolean; reasons: string[] } {
@@ -4506,6 +4573,14 @@ export function evaluateReviewGate(params: {
   }
   if (params.retiredTransitions.length > 0) {
     reasons.push(`retired 전환 발생: ${params.retiredTransitions.join(', ')}`);
+  }
+  if (params.tierQualifierChanges && params.tierQualifierChanges.length > 0) {
+    reasons.push(
+      `네이티브 가격 티어 한정어 변경 감지: ${params.tierQualifierChanges.join(', ')}`
+    );
+  }
+  if (params.overagePolicyChanges && params.overagePolicyChanges.length > 0) {
+    reasons.push(`초과 과금 정책 변경 감지: ${params.overagePolicyChanges.join(', ')}`);
   }
   return { requiresReview: reasons.length > 0, reasons };
 }
@@ -4917,6 +4992,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       .filter((p) => p.status === 'retired' && beforePlans.find((x) => x.id === p.id)?.status !== 'retired')
       .map((p) => `plan:${p.id}`),
   ];
+  const tierQualifierChanges = detectTierQualifierChanges(beforeModels, models);
+  const overagePolicyChanges = detectOveragePolicyChanges(beforePlans, plans);
   const changedTotal = new Set([...addedModelIds, ...updatedModelIds, ...updatedPlanIds]).size;
   const totalCount = beforeModels.length + beforePlans.length;
   const gate = evaluateReviewGate({
@@ -4925,6 +5002,8 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     quotaChanges,
     retiredTransitions,
     priceConflicts,
+    tierQualifierChanges,
+    overagePolicyChanges,
     changedCount: changedTotal,
     totalCount,
   });

@@ -8,7 +8,11 @@ import {
   type OveragePolicy,
   type Plan,
 } from './schema';
-import { type EvidenceQuoteVerifier } from './evidence';
+import {
+  type EvidenceExpectation,
+  type EvidenceQuoteVerifier,
+  type EvidenceRequirements,
+} from './evidence';
 import { expectedNativeUnitForModality } from './pricing';
 
 /**
@@ -291,15 +295,325 @@ export function collectPlanExpectedValues(
 }
 
 /**
- * 페이지당 1회 생성된 verifier를 사용하여 인용문 및 기대 수치를 검증한다.
+ * 단종/폐지(isDeprecatedOrRetired) 주장을 뒷받침하는 명시적 키워드 신호 (영문·한글).
+ */
+export const DEPRECATION_SIGNAL_KEYWORDS: readonly string[] = [
+  'deprecated',
+  'deprecation',
+  'retired',
+  'retirement',
+  'discontinued',
+  'sunset',
+  'sunsetting',
+  'end of life',
+  'eol',
+  'no longer available',
+  'no longer offered',
+  'no longer supported',
+  'shut down',
+  'shutdown',
+  'shutting down',
+  'decommissioned',
+  'phased out',
+  'phase out',
+  '단종',
+  '지원 종료',
+  '서비스 종료',
+  '제공 종료',
+  '판매 종료',
+  '종료 예정',
+  '폐지',
+  '더 이상 제공하지',
+  '더 이상 지원하지',
+  '사용 중단',
+];
+
+export type ConcreteOveragePolicy = Exclude<OveragePolicy, 'unknown'>;
+
+/**
+ * 초과 과금 정책(overagePolicy) enum별 명시적 근거 키워드 신호 (영문·한글).
+ */
+export const OVERAGE_POLICY_KEYWORDS: Record<ConcreteOveragePolicy, readonly string[]> = {
+  'hard-cap': [
+    'hard cap',
+    'hard limit',
+    'usage limit',
+    'rate limit',
+    'message limit',
+    'request limit',
+    'daily limit',
+    'weekly limit',
+    'monthly limit',
+    'limit reached',
+    'capped',
+    'resets every',
+    'until reset',
+    'no overage',
+    'cannot exceed',
+    'blocked',
+    '한도 도달',
+    '사용 제한',
+    '초과 불가',
+    '차단',
+    '초기화까지',
+    '상한',
+  ],
+  'slow-queue': [
+    'slow',
+    'slow queue',
+    'slow requests',
+    'slow pool',
+    'slower',
+    'throttled',
+    'throttling',
+    'deprioritized',
+    'lower priority',
+    'fallback',
+    'fallback model',
+    'queue',
+    'queued',
+    'downgrade',
+    'downgraded',
+    'reduced speed',
+    '느린',
+    '저속',
+    '대기열',
+    '속도 제한',
+    '우선순위 하락',
+    '하위 모델',
+    '폴백',
+  ],
+  'payg-api': [
+    'pay as you go',
+    'payg',
+    'pay per use',
+    'pay per token',
+    'usage based',
+    'metered',
+    'overage billing',
+    'billed per',
+    'api rates',
+    'api pricing',
+    'api usage',
+    'extra usage',
+    'on demand',
+    'per request',
+    'per token',
+    '종량',
+    '사용량 기반',
+    '초과 과금',
+    'api 요금',
+    'api 단가',
+    '추가 사용료',
+  ],
+  'topup-credits': [
+    'top up',
+    'topup',
+    'credit',
+    'credits',
+    'add on',
+    'addon',
+    'extra credits',
+    'additional credits',
+    'buy more',
+    'purchase more',
+    'recharge',
+    'prepaid',
+    'usage credits',
+    'ai credits',
+    'credit pack',
+    '크레딧',
+    '충전',
+    '추가 구매',
+    '선불',
+  ],
+};
+
+export const MAX_TIER_QUALIFIER_LENGTH = 120;
+export const MAX_QUOTA_SUMMARY_LENGTH = 280;
+
+/**
+ * 단종/폐지(isDeprecatedOrRetired: true) 근거 인용을 검증한다.
+ */
+export function verifyDeprecationQuote(
+  verifier: EvidenceQuoteVerifier,
+  quote: string | null
+): boolean {
+  if (!quote) return false;
+  return verifier(quote, {
+    requiredKeywordGroups: [DEPRECATION_SIGNAL_KEYWORDS],
+  });
+}
+
+/**
+ * 구체적인 초과 과금 정책(overagePolicy) enum 변경의 근거 인용을 검증한다.
+ */
+export function verifyOveragePolicyQuote(
+  verifier: EvidenceQuoteVerifier,
+  quote: string | null,
+  policy: ConcreteOveragePolicy
+): boolean {
+  if (!quote) return false;
+  return verifier(quote, {
+    requiredKeywordGroups: [OVERAGE_POLICY_KEYWORDS[policy]],
+  });
+}
+
+/**
+ * nativePricingTierQualifier 문자열이 검증된 인용문에 근거하는지 검증한다.
+ */
+export function verifyTierQualifierQuote(
+  verifier: EvidenceQuoteVerifier,
+  quote: string | null,
+  qualifier: string | null | undefined
+): boolean {
+  if (!quote || !qualifier) return false;
+  const trimmed = qualifier.trim();
+  if (!trimmed || trimmed.length > MAX_TIER_QUALIFIER_LENGTH) return false;
+  return verifier(quote, {
+    groundedTexts: [{ text: trimmed, maxLength: MAX_TIER_QUALIFIER_LENGTH }],
+  });
+}
+
+/**
+ * quotaSummary 문자열이 검증된 인용문에 근거하는지 검증한다.
+ */
+export function verifyQuotaSummaryQuote(
+  verifier: EvidenceQuoteVerifier,
+  quote: string | null,
+  quotaSummary: string | null | undefined
+): boolean {
+  if (!quote || !quotaSummary) return false;
+  const trimmed = quotaSummary.trim();
+  if (!trimmed || trimmed.length > MAX_QUOTA_SUMMARY_LENGTH) return false;
+  return verifier(quote, {
+    groundedTexts: [{ text: trimmed, maxLength: MAX_QUOTA_SUMMARY_LENGTH }],
+  });
+}
+
+export interface CollectModelEvidenceRequirementsOptions extends CollectModelExpectedValuesOptions {
+  /** true이면 추출된 non-empty nativePricingTierQualifier를 근거 요구사항에 포함한다 */
+  includeTierQualifier?: boolean;
+}
+
+/**
+ * 모델 추출 결과에 대한 수치 및 비수치(단종 신호·티어 한정어) 인용 검증 요구사항을 수집한다.
+ */
+export function collectModelEvidenceRequirements(
+  entry: Pick<
+    ModelDocExtractionItem,
+    | 'inputPer1M'
+    | 'cachedInputPer1M'
+    | 'outputPer1M'
+    | 'nativePricingRateUsd'
+    | 'nativePricingTierQualifier'
+    | 'contextWindow'
+    | 'maxOutputTokens'
+    | 'isDeprecatedOrRetired'
+  >,
+  target: Pick<Model, 'modality' | 'contextWindow' | 'maxOutputTokens'>,
+  options: CollectModelEvidenceRequirementsOptions = {}
+): EvidenceRequirements {
+  const numericValues = collectModelExpectedValues(entry, target, options);
+
+  const requiredKeywordGroups: Array<readonly string[]> = [];
+  if (entry.isDeprecatedOrRetired) {
+    requiredKeywordGroups.push(DEPRECATION_SIGNAL_KEYWORDS);
+  }
+
+  const groundedTexts: Array<{ text: string; maxLength: number }> = [];
+  const trimmedQualifier = entry.nativePricingTierQualifier?.trim() ?? '';
+  if (options.includeTierQualifier && trimmedQualifier.length > 0) {
+    groundedTexts.push({ text: trimmedQualifier, maxLength: MAX_TIER_QUALIFIER_LENGTH });
+  }
+
+  return {
+    ...(numericValues.length > 0 ? { numericValues } : {}),
+    ...(requiredKeywordGroups.length > 0 ? { requiredKeywordGroups } : {}),
+    ...(groundedTexts.length > 0 ? { groundedTexts } : {}),
+  };
+}
+
+/**
+ * 구독 요금제 추출 결과에 대한 수치 및 비수치(단종 신호·초과 과금 정책·한도 요약) 인용 검증 요구사항을 수집한다.
+ * targetPlan이 전달되면 기존 값과 동일한 overagePolicy/quotaSummary는 다른 근거 요구가 있을 때 중복 검증을 피하되,
+ * 변경되는 필드나 단독 추출 필드는 반드시 인용문 근거를 강제한다.
+ */
+export function collectPlanEvidenceRequirements(
+  entry: Pick<
+    PlanDocExtractionItem,
+    | 'monthlyPriceUsd'
+    | 'annualMonthlyPriceUsd'
+    | 'monthlyCreditAllowanceUsd'
+    | 'overageCreditMultiplier'
+    | 'overagePolicy'
+    | 'quotaSummary'
+    | 'isDeprecatedOrRetired'
+  >,
+  targetPlan?: Pick<Plan, 'overagePolicy' | 'quotaSummary'>
+): EvidenceRequirements {
+  const numericValues = collectPlanExpectedValues(entry);
+  const requiredKeywordGroups: Array<readonly string[]> = [];
+  const groundedTexts: Array<{ text: string; maxLength: number }> = [];
+
+  if (entry.isDeprecatedOrRetired) {
+    requiredKeywordGroups.push(DEPRECATION_SIGNAL_KEYWORDS);
+  }
+
+  const parsedOverage = parseOveragePolicy(entry.overagePolicy);
+  const concreteOverage: ConcreteOveragePolicy | null =
+    parsedOverage !== null && parsedOverage !== 'unknown' ? parsedOverage : null;
+  const overageChanged =
+    concreteOverage !== null &&
+    (!targetPlan || targetPlan.overagePolicy !== concreteOverage);
+  if (overageChanged && concreteOverage !== null) {
+    requiredKeywordGroups.push(OVERAGE_POLICY_KEYWORDS[concreteOverage]);
+  }
+
+  const trimmedQuota =
+    entry.quotaSummary !== null && entry.quotaSummary !== undefined && entry.quotaSummary.trim().length > 0
+      ? entry.quotaSummary.trim()
+      : null;
+  const quotaChanged =
+    trimmedQuota !== null &&
+    (!targetPlan ||
+      targetPlan.quotaSummary === null ||
+      !isTextEqual(targetPlan.quotaSummary, trimmedQuota));
+  if (quotaChanged && trimmedQuota !== null) {
+    groundedTexts.push({ text: trimmedQuota, maxLength: MAX_QUOTA_SUMMARY_LENGTH });
+  }
+
+  // 기존 값과 동일한 비수치 필드만 단독으로 추출된 경우에도 빈 요구사항이 통과되지 않도록 근거를 요구한다
+  if (
+    numericValues.length === 0 &&
+    requiredKeywordGroups.length === 0 &&
+    groundedTexts.length === 0
+  ) {
+    if (concreteOverage !== null) {
+      requiredKeywordGroups.push(OVERAGE_POLICY_KEYWORDS[concreteOverage]);
+    }
+    if (trimmedQuota !== null) {
+      groundedTexts.push({ text: trimmedQuota, maxLength: MAX_QUOTA_SUMMARY_LENGTH });
+    }
+  }
+
+  return {
+    ...(numericValues.length > 0 ? { numericValues } : {}),
+    ...(requiredKeywordGroups.length > 0 ? { requiredKeywordGroups } : {}),
+    ...(groundedTexts.length > 0 ? { groundedTexts } : {}),
+  };
+}
+
+/**
+ * 페이지당 1회 생성된 verifier를 사용하여 인용문 및 기대 수치·비수치 근거를 검증한다.
  */
 export function verifyExtractedQuote(
   verifier: EvidenceQuoteVerifier,
   quote: string | null,
-  expectedValues: readonly number[]
+  expected: EvidenceExpectation
 ): boolean {
   if (!quote) return false;
-  return verifier(quote, expectedValues);
+  return verifier(quote, expected);
 }
 
 /**

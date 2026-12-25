@@ -13,8 +13,10 @@ import {
   type Plan,
 } from '../shared/schema.ts';
 import {
+  detectOveragePolicyChanges,
   detectPriceJumps,
   detectPlanPriceJumps,
+  detectTierQualifierChanges,
   evaluateReviewGate,
   extractZipFiles,
   generateModelBriefings,
@@ -5022,5 +5024,287 @@ describe('Gemini quota exhaustion fallback guard and unverified quote retry cap'
       rmSync(tempDir, { recursive: true, force: true });
       if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
     }
+  });
+});
+
+describe('non-numeric evidence verification and review visibility in sync', () => {
+  const emptyCatalogResponse = (url: string): Response | null => {
+    if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+    return null;
+  };
+
+  it('blocks unverified isDeprecatedOrRetired, nativePricingTierQualifier, overagePolicy, and quotaSummary mutations on benign pages', async () => {
+    const activeTextModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    const origQualifier = audioModel.officialPricing.nativePricing?.tierQualifier ?? null;
+    const targetPlan = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    const origOveragePolicy = targetPlan.overagePolicy;
+    const origQuotaSummary = targetPlan.quotaSummary;
+
+    const benignPage =
+      'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${activeTextModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: activeTextModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: true,
+                evidenceQuote: 'Official pricing page overview for standard plans.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.006,
+                nativePricingTierQualifier: 'UNVERIFIED_QUALIFIER_MARKER',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Standard rate is $0.006 per unit.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: targetPlan.sourceUrls[0],
+                planId: targetPlan.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'UNVERIFIED_QUOTA_MARKER',
+                overagePolicy: 'hard-cap',
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Official pricing page overview for standard plans.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response(`<html><body>${benignPage}</body></html>`, { status: 200 });
+    };
+
+    const { models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(targetPlan)],
+      models: [clone(activeTextModel), clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-22T00:00:00Z'),
+    });
+
+    const outText = outModels.find((m) => m.id === activeTextModel.id)!;
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+    assert.notEqual(outText.status, 'retired');
+    assert.notEqual(outAudio.officialPricing.nativePricing?.tierQualifier, 'UNVERIFIED_QUALIFIER_MARKER');
+    assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier ?? null, origQualifier);
+    assert.equal(outPlan.overagePolicy, origOveragePolicy);
+    assert.equal(outPlan.quotaSummary, origQuotaSummary);
+  });
+
+  it('accepts grounded non-numeric mutations and exposes nativePricing.tierQualifier and overagePolicy to review gate and final QA', async () => {
+    const activeTextModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    audioModel.officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Legacy STT',
+      sourceUrl: audioModel.sourceUrls[0],
+    };
+    const targetPlan = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    targetPlan.overagePolicy = 'unknown';
+
+    const textPage = 'Gemini 3.5 Flash Lite has been deprecated and retired from the API.';
+    const audioPage = 'Cohere Transcribe 2.0 Standard Audio Tier costs $0.006 per audio minute.';
+    const planPage =
+      'Grok Plus costs $8 per month with pay-as-you-go API rates for extra usage beyond included tier.';
+
+    let finalQaPrompt = '';
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${activeTextModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: activeTextModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: true,
+                evidenceQuote: textPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.006,
+                nativePricingTierQualifier: 'Standard Audio Tier',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: audioPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: targetPlan.sourceUrls[0],
+                planId: targetPlan.id,
+                monthlyPriceUsd: 8,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'Pay-as-you-go API rates for extra usage beyond included tier',
+                overagePolicy: 'payg-api',
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: planPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          finalQaPrompt = prompt;
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === activeTextModel.sourceUrls[0]) {
+        return new Response(`<html><body>${textPage}</body></html>`, { status: 200 });
+      }
+      if (url === audioModel.sourceUrls[0]) {
+        return new Response(`<html><body>${audioPage}</body></html>`, { status: 200 });
+      }
+      if (url === targetPlan.sourceUrls[0]) {
+        return new Response(`<html><body>${planPage}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(targetPlan)],
+      models: [clone(activeTextModel), clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-22T00:00:00Z'),
+    });
+
+    const outText = outModels.find((m) => m.id === activeTextModel.id)!;
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+    assert.equal(outText.status, 'retired');
+    assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier, 'Standard Audio Tier');
+    assert.equal(outPlan.overagePolicy, 'payg-api');
+    assert.equal(outPlan.quotaSummary, 'Pay-as-you-go API rates for extra usage beyond included tier');
+
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('네이티브 가격 티어 한정어 변경 감지')),
+      `Expected tierQualifier review reason, got: ${report.reviewReasons.join(' | ')}`
+    );
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('초과 과금 정책 변경 감지')),
+      `Expected overagePolicy review reason, got: ${report.reviewReasons.join(' | ')}`
+    );
+    assert.ok(finalQaPrompt.includes('"overagePolicy":"unknown"'));
+    assert.ok(finalQaPrompt.includes('"overagePolicy":"payg-api"'));
+    assert.ok(finalQaPrompt.includes('"tierQualifier":"Standard Audio Tier"'));
+  });
+
+  it('detectTierQualifierChanges and detectOveragePolicyChanges trigger evaluateReviewGate', () => {
+    const beforeModels = clone([models.find((m: Model) => m.id === 'cohere-transcribe-2.0')!]) as Model[];
+    beforeModels[0].officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Standard',
+      sourceUrl: 'https://cohere.com/pricing',
+    };
+    const afterModels = clone(beforeModels) as Model[];
+    afterModels[0].officialPricing.nativePricing!.tierQualifier = 'HD Batch';
+
+    const tierChanges = detectTierQualifierChanges(beforeModels, afterModels);
+    assert.equal(tierChanges.length, 1);
+    assert.ok(tierChanges[0].includes('cohere-transcribe-2.0'));
+
+    const beforePlans = clone([plans.find((p: Plan) => p.id === 'grok-plus')!]) as Plan[];
+    const afterPlans = clone(beforePlans) as Plan[];
+    afterPlans[0].overagePolicy = 'hard-cap';
+
+    const overageChanges = detectOveragePolicyChanges(beforePlans, afterPlans);
+    assert.equal(overageChanges.length, 1);
+    assert.ok(overageChanges[0].includes('grok-plus'));
+
+    const gate = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      tierQualifierChanges: tierChanges,
+      overagePolicyChanges: overageChanges,
+      changedCount: 1,
+      totalCount: 100,
+    });
+    assert.equal(gate.requiresReview, true);
+    assert.ok(gate.reasons.some((r) => r.includes('네이티브 가격 티어 한정어 변경 감지')));
+    assert.ok(gate.reasons.some((r) => r.includes('초과 과금 정책 변경 감지')));
   });
 });
