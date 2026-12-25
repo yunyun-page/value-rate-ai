@@ -257,11 +257,9 @@ export interface RunSyncOptions {
 const AA_URL = 'https://artificialanalysis.ai/api/v2/language/models';
 const EPOCH_ZIP_URL = 'https://epoch.ai/data/benchmark_data.zip';
 const EPOCH_SOURCE_URL = 'https://epoch.ai/data/eci';
-const SWEBENCH_LEADERBOARD_URL = 'https://www.swebench.com/leaderboards.json';
+const SWEBENCH_LEADERBOARD_URL = 'https://www.swebench.com/';
 const SWEBENCH_SOURCE_URL = 'https://www.swebench.com/';
-const LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
 const LIVEBENCH_SOURCE_URL = 'https://livebench.ai/';
-const ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
 const ARENA_SOURCE_URL = 'https://lmarena.ai/';
 const MODELS_DEV_URL = 'https://models.dev/api.json';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';
@@ -1174,6 +1172,102 @@ async function prefetchEpochZip(
   return { ok: true, buffer: res.data };
 }
 
+type PrefetchedFallbackFeedResult =
+  | { ok: true; data: string }
+  | { ok: false; failure: SourceFailure };
+
+type PrefetchedPublicFallbackBenchmarksResult = {
+  sweUrl: string;
+  liveUrl: string | null;
+  arenaUrl: string | null;
+  sweRes: PrefetchedFallbackFeedResult;
+  liveRes: PrefetchedFallbackFeedResult | null;
+  arenaRes: PrefetchedFallbackFeedResult | null;
+};
+
+type FallbackBenchmarkPrefetchHandle = {
+  promise: Promise<PrefetchedPublicFallbackBenchmarksResult>;
+  abort: () => void;
+};
+
+export function hasActiveTextModelMissingBenchmarks(models: Model[]): boolean {
+  return models.some(
+    (m) =>
+      m.status === 'active' &&
+      m.modality === 'text' &&
+      (m.benchmarks.general === null ||
+        m.benchmarks.coding === null ||
+        m.benchmarks.reasoning === null)
+  );
+}
+
+function getConfiguredFallbackFeedUrls(): {
+  sweUrl: string;
+  liveUrl: string | null;
+  arenaUrl: string | null;
+} {
+  const sweUrl = (process.env.SWEBENCH_LEADERBOARD_URL ?? '').trim() || SWEBENCH_LEADERBOARD_URL;
+  const liveUrl = (process.env.LIVEBENCH_TABLE_URL ?? '').trim() || null;
+  const arenaUrl = (process.env.ARENA_LEADERBOARD_URL ?? '').trim() || null;
+  return { sweUrl, liveUrl, arenaUrl };
+}
+
+function prefetchPublicFallbackBenchmarks(
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<PrefetchedPublicFallbackBenchmarksResult> {
+  const { sweUrl, liveUrl, arenaUrl } = getConfiguredFallbackFeedUrls();
+
+  const fetchFeedText = (
+    sourceId: string,
+    url: string,
+    hostPolicy: HostPolicy,
+    headers: Record<string, string>
+  ): Promise<PrefetchedFallbackFeedResult> =>
+    fetchIsolatedWithReader(
+      sourceId,
+      url,
+      fetchFn,
+      timeoutMs,
+      async (response, readSignal) => {
+        const buf = await readResponseBufferWithLimit(
+          response,
+          MAX_CATALOG_JSON_BYTES,
+          readSignal,
+          'Benchmark feed'
+        );
+        return new TextDecoder('utf-8').decode(buf);
+      },
+      hostPolicy,
+      headers,
+      signal
+    );
+
+  return Promise.all([
+    fetchFeedText('tier1-swebench', sweUrl, SWEBENCH_HOST_POLICY, {
+      Accept: 'text/html,application/json',
+    }),
+    liveUrl
+      ? fetchFeedText('tier1-livebench', liveUrl, LIVEBENCH_HOST_POLICY, {
+          Accept: 'text/csv,application/json',
+        })
+      : Promise.resolve(null),
+    arenaUrl
+      ? fetchFeedText('tier1-arena', arenaUrl, ARENA_HOST_POLICY, {
+          Accept: 'application/json,text/csv',
+        })
+      : Promise.resolve(null),
+  ]).then(([sweRes, liveRes, arenaRes]) => ({
+    sweUrl,
+    liveUrl,
+    arenaUrl,
+    sweRes,
+    liveRes,
+    arenaRes,
+  }));
+}
+
 function prefetchStructuredCatalogs(
   fetchFn: FetchFn,
   timeoutMs: number
@@ -1346,55 +1440,101 @@ export function lookupFallbackBenchmarkEntry(
 }
 
 /**
- * SWE-bench 공식 리더보드 JSON 파서 (coding 전용)
+ * SWE-bench 공식 리더보드 JSON / HTML 임베디드 데이터 파서 (coding 전용)
  */
 export function parseSweBenchData(payload: unknown): Map<string, FallbackBenchmarkEntry> {
   const index = new Map<string, FallbackBenchmarkEntry>();
-  if (!payload || typeof payload !== 'object') return index;
+  if (payload === null || payload === undefined) return index;
+
+  let resolvedPayload: unknown = payload;
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (!trimmed) return index;
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      resolvedPayload = JSON.parse(trimmed);
+    } else {
+      const scriptMatch = trimmed.match(
+        /<script\b[^>]*\bid=["']leaderboard-data["'][^>]*>([\s\S]*?)<\/script>/i
+      );
+      if (!scriptMatch) return index;
+      const embeddedJson = scriptMatch[1].trim();
+      if (!embeddedJson) return index;
+      resolvedPayload = JSON.parse(embeddedJson);
+    }
+  }
+
+  if (!resolvedPayload || typeof resolvedPayload !== 'object') return index;
+
+  const verifiedKeys = new Set<string>();
+
+  const extractCandidateNames = (obj: Record<string, unknown>): string[] => {
+    const rawNames: string[] = [];
+    const pushIfNonEmpty = (val: unknown): void => {
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed) rawNames.push(trimmed);
+      }
+    };
+    pushIfNonEmpty(obj.model_display);
+    if (Array.isArray(obj.model)) {
+      for (const m of obj.model) pushIfNonEmpty(m);
+    } else {
+      pushIfNonEmpty(obj.model);
+    }
+    pushIfNonEmpty(obj.model_name);
+    pushIfNonEmpty(obj.name);
+    return Array.from(new Set(rawNames));
+  };
 
   const extractList = (
     list: unknown[],
-    preferOverride: boolean
+    isVerified: boolean
   ): void => {
     for (const item of list) {
       if (!item || typeof item !== 'object') continue;
       const obj = item as Record<string, unknown>;
-      const nameRaw = String(obj.model ?? obj.model_name ?? obj.name ?? '').trim();
-      if (!nameRaw) continue;
-      const key = normalizeBenchmarkKey(nameRaw);
-      if (!key) continue;
+      const candidateNames = extractCandidateNames(obj);
+      if (candidateNames.length === 0) continue;
       const coding = calibratePercentageScore(
         obj.resolved ?? obj.resolved_rate ?? obj.percent_resolved ?? obj.score,
         true
       );
       if (coding === null) continue;
-      registerFallbackEntry(
-        index,
-        {
-          displayName: nameRaw,
-          key,
-          general: null,
-          coding,
-          reasoning: null,
-          source: 'swebench',
-          sourceUrl: SWEBENCH_SOURCE_URL,
-        },
-        preferOverride
-      );
+      for (const nameRaw of candidateNames) {
+        const key = normalizeBenchmarkKey(nameRaw);
+        if (!key) continue;
+        let preferOverride = false;
+        if (isVerified) {
+          const prev = index.get(key);
+          if (!verifiedKeys.has(key)) {
+            preferOverride = true;
+            verifiedKeys.add(key);
+          } else if (prev && (prev.coding === null || coding > prev.coding)) {
+            preferOverride = true;
+          }
+        }
+        registerFallbackEntry(
+          index,
+          {
+            displayName: nameRaw,
+            key,
+            general: null,
+            coding,
+            reasoning: null,
+            source: 'swebench',
+            sourceUrl: SWEBENCH_SOURCE_URL,
+          },
+          preferOverride
+        );
+      }
     }
   };
 
-  if (Array.isArray(payload)) {
-    extractList(payload, false);
-    return index;
-  }
-
-  const root = payload as Record<string, unknown>;
-  if (Array.isArray(root.leaderboards)) {
+  const extractLeaderboards = (leaderboards: unknown[]): void => {
     // Non-verified splits first, then Verified split overrides for highest fidelity
     const nonVerified: unknown[] = [];
     const verified: unknown[] = [];
-    for (const lb of root.leaderboards) {
+    for (const lb of leaderboards) {
       if (!lb || typeof lb !== 'object') continue;
       const lbObj = lb as Record<string, unknown>;
       const lbName = String(lbObj.name ?? '').toLowerCase();
@@ -1407,6 +1547,23 @@ export function parseSweBenchData(payload: unknown): Map<string, FallbackBenchma
     }
     extractList(nonVerified, false);
     extractList(verified, true);
+  };
+
+  if (Array.isArray(resolvedPayload)) {
+    const isLeaderboardArray = resolvedPayload.some(
+      (item) => item && typeof item === 'object' && Array.isArray((item as Record<string, unknown>).results)
+    );
+    if (isLeaderboardArray) {
+      extractLeaderboards(resolvedPayload);
+    } else {
+      extractList(resolvedPayload, false);
+    }
+    return index;
+  }
+
+  const root = resolvedPayload as Record<string, unknown>;
+  if (Array.isArray(root.leaderboards)) {
+    extractLeaderboards(root.leaderboards);
     return index;
   }
 
@@ -1720,66 +1877,35 @@ async function runPublicFallbackBenchmarks(
   models: Model[],
   fetchFn: FetchFn,
   timeoutMs: number,
-  failures: SourceFailure[],
+  warnings: string[],
   notes: string[],
   nowIso: string,
-  updatedModelIds: string[]
+  updatedModelIds: string[],
+  prefetchedFeeds?: FallbackBenchmarkPrefetchHandle | null
 ): Promise<void> {
-  const needsFallback = models.some(
-    (m) =>
-      m.status === 'active' &&
-      m.modality === 'text' &&
-      (m.benchmarks.general === null ||
-        m.benchmarks.coding === null ||
-        m.benchmarks.reasoning === null)
+  if (!hasActiveTextModelMissingBenchmarks(models)) {
+    prefetchedFeeds?.abort();
+    return;
+  }
+
+  const { sweUrl, liveUrl, arenaUrl, sweRes, liveRes, arenaRes } = await (
+    prefetchedFeeds?.promise ?? prefetchPublicFallbackBenchmarks(fetchFn, timeoutMs)
   );
-  if (!needsFallback) return;
-
-  const fetchFeedText = (
-    sourceId: string,
-    url: string,
-    hostPolicy: HostPolicy,
-    headers: Record<string, string>
-  ) =>
-    fetchIsolatedWithReader(
-      sourceId,
-      url,
-      fetchFn,
-      timeoutMs,
-      async (response, signal) => {
-        const buf = await readResponseBufferWithLimit(
-          response,
-          MAX_CATALOG_JSON_BYTES,
-          signal,
-          'Benchmark feed'
-        );
-        return new TextDecoder('utf-8').decode(buf);
-      },
-      hostPolicy,
-      headers
-    );
-
-  const [sweRes, liveRes, arenaRes] = await Promise.all([
-    fetchFeedText('tier1-swebench', SWEBENCH_LEADERBOARD_URL, SWEBENCH_HOST_POLICY, {
-      Accept: 'application/json',
-    }),
-    fetchFeedText('tier1-livebench', LIVEBENCH_TABLE_URL, LIVEBENCH_HOST_POLICY, {
-      Accept: 'text/csv,application/json',
-    }),
-    fetchFeedText('tier1-arena', ARENA_LEADERBOARD_URL, ARENA_HOST_POLICY, {
-      Accept: 'application/json,text/csv',
-    }),
-  ]);
 
   const parseFeed = async (
     label: string,
     sourceId: string,
-    url: string,
-    res: { ok: true; data: string } | { ok: false; failure: SourceFailure },
+    url: string | null,
+    res: PrefetchedFallbackFeedResult | null,
     parser: (data: string | unknown) => Map<string, FallbackBenchmarkEntry>
   ): Promise<Map<string, FallbackBenchmarkEntry>> => {
+    if (!url || !res) {
+      return new Map();
+    }
     if (!res.ok) {
-      failures.push(res.failure);
+      warnings.push(
+        `${label} 폴백 벤치마크 수집 실패 (${sourceId}, ${res.failure.url}): ${res.failure.error}`
+      );
       return new Map();
     }
     try {
@@ -1793,11 +1919,8 @@ async function runPublicFallbackBenchmarks(
       notes.push(`${label} 폴백 벤치마크 수집 완료 (항목 ${index.size}개)`);
       return index;
     } catch (err) {
-      failures.push({
-        source: sourceId,
-        url,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      warnings.push(`${label} 폴백 벤치마크 파싱 실패 (${sourceId}, ${url}): ${errorMessage}`);
       return new Map();
     }
   };
@@ -1805,21 +1928,21 @@ async function runPublicFallbackBenchmarks(
   const sweIndex = await parseFeed(
     'SWE-bench',
     'tier1-swebench',
-    SWEBENCH_LEADERBOARD_URL,
+    sweUrl,
     sweRes,
     parseSweBenchData
   );
   const liveIndex = await parseFeed(
     'LiveBench',
     'tier1-livebench',
-    LIVEBENCH_TABLE_URL,
+    liveUrl,
     liveRes,
     parseLiveBenchData
   );
   const arenaIndex = await parseFeed(
     'LMArena',
     'tier1-arena',
-    ARENA_LEADERBOARD_URL,
+    arenaUrl,
     arenaRes,
     parseArenaLeaderboardData
   );
@@ -4263,11 +4386,22 @@ async function fetchIsolatedWithReader<T>(
   timeoutMs: number,
   readBody: (response: Response, signal: AbortSignal) => Promise<T>,
   hostPolicy: HostPolicy = firstPartyHostPolicy,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  externalSignal?: AbortSignal
 ): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort(externalSignal.reason);
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+    const timer = controller.signal.aborted
+      ? null
+      : setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await safeFetch(url, {
         fetchFn,
@@ -4285,7 +4419,10 @@ async function fetchIsolatedWithReader<T>(
       const data = await readBody(response, controller.signal);
       return { ok: true, data };
     } finally {
-      clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   } catch (err) {
     return {
@@ -4578,6 +4715,16 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       : null;
     const epochPrefetchPromise = prefetchEpochZip(fetchFn, timeoutMs);
     const catalogsPrefetchPromise = prefetchStructuredCatalogs(fetchFn, timeoutMs);
+    const fallbackPrefetchHandle: FallbackBenchmarkPrefetchHandle | null =
+      hasActiveTextModelMissingBenchmarks(models)
+        ? (() => {
+            const controller = new AbortController();
+            return {
+              promise: prefetchPublicFallbackBenchmarks(fetchFn, timeoutMs, controller.signal),
+              abort: () => controller.abort(),
+            };
+          })()
+        : null;
     const tier1DocPrefetchPromise = docCache.prefetch(initialModelUrls, concurrency);
 
     // ---------- Tier 2 (독립 스테이지)와 모델 스테이지 병렬 실행 ----------
@@ -4647,10 +4794,11 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         models,
         fetchFn,
         timeoutMs,
-        failures,
+        warnings,
         tier2Notes,
         nowIso,
-        updatedModelIds
+        updatedModelIds,
+        fallbackPrefetchHandle
       );
 
       // ---------- Tier 1-E: 제조사 공식 모델 문서 (1차 모델 카드 폴백 벤치마크 + 해시 변경분 가격 추출) ----------

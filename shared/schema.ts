@@ -30,6 +30,7 @@ export const FIRST_PARTY_DOMAINS = [
   'claude.com',
   'ai.meta.com',
   'developer.meta.com',
+  'dev.meta.ai',
   'llama.com',
   'cohere.com',
   'docs.cohere.com',
