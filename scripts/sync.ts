@@ -159,7 +159,7 @@ function getUnverifiedQuoteRetryStatus(
   contentHash: string,
   cap: number
 ): { attempts: number; capped: boolean } {
-  const rec = tracker.state[url];
+  const rec = Object.hasOwn(tracker.state, url) ? tracker.state[url] : undefined;
   if (!rec || rec.contentHash !== contentHash) {
     return { attempts: 0, capped: false };
   }
@@ -172,7 +172,7 @@ function recordUnverifiedQuoteAttempt(
   contentHash: string,
   nowIso: string
 ): number {
-  const prev = tracker.state[url];
+  const prev = Object.hasOwn(tracker.state, url) ? tracker.state[url] : undefined;
   const attempts = prev && prev.contentHash === contentHash ? prev.attempts + 1 : 1;
   tracker.state[url] = { contentHash, attempts, lastAttemptAt: nowIso };
   tracker.changed = true;
@@ -486,7 +486,7 @@ function normalizeVercelProvider(raw: string): string | null {
   if (p === 'zai' || p === 'z-ai') return 'z-ai';
   if (p === 'mistral' || p === 'mistralai') return 'mistralai';
   if (p === 'moonshot' || p === 'moonshotai') return 'moonshotai';
-  if (OWN_FAMILY_SLUG_PATTERNS[p]) return p;
+  if (OWN_FAMILY_SLUG_PATTERNS.has(p)) return p;
   return null;
 }
 
@@ -576,74 +576,74 @@ const FIRST_PARTY_MODEL_DEV_PROVIDERS = [
   'moonshotai',
 ] as const;
 
-const PROVIDER_OFFICIAL_SOURCE_URLS: Record<string, string> = {
-  openai: 'https://platform.openai.com/docs/pricing',
-  anthropic: 'https://www.anthropic.com/pricing',
-  google: 'https://ai.google.dev/gemini-api/docs/pricing',
-  'google deepmind': 'https://ai.google.dev/gemini-api/docs/pricing',
-  deepseek: 'https://api-docs.deepseek.com/quick_start/pricing',
-  xai: 'https://docs.x.ai/docs/models',
-  'x-ai': 'https://docs.x.ai/docs/models',
-  zai: 'https://docs.z.ai/guides/overview/pricing',
-  'z-ai': 'https://docs.z.ai/guides/overview/pricing',
-  'z.ai': 'https://docs.z.ai/guides/overview/pricing',
-  alibaba: 'https://www.alibabacloud.com/help/en/model-studio/models',
-  qwen: 'https://www.alibabacloud.com/help/en/model-studio/models',
-  minimax: 'https://platform.minimax.io/docs/pricing/overview',
-  cohere: 'https://cohere.com/pricing',
-  meta: 'https://www.llama.com/models/',
-  'meta ai': 'https://www.llama.com/models/',
-  mistral: 'https://mistral.ai/pricing',
-  mistralai: 'https://mistral.ai/pricing',
-  'mistral ai': 'https://mistral.ai/pricing',
-  moonshotai: 'https://platform.moonshot.ai/docs/pricing/chat',
-  moonshot: 'https://platform.moonshot.ai/docs/pricing/chat',
-  'moonshot ai': 'https://platform.moonshot.ai/docs/pricing/chat',
-};
+const PROVIDER_OFFICIAL_SOURCE_URLS: ReadonlyMap<string, string> = new Map([
+  ['openai', 'https://platform.openai.com/docs/pricing'],
+  ['anthropic', 'https://www.anthropic.com/pricing'],
+  ['google', 'https://ai.google.dev/gemini-api/docs/pricing'],
+  ['google deepmind', 'https://ai.google.dev/gemini-api/docs/pricing'],
+  ['deepseek', 'https://api-docs.deepseek.com/quick_start/pricing'],
+  ['xai', 'https://docs.x.ai/docs/models'],
+  ['x-ai', 'https://docs.x.ai/docs/models'],
+  ['zai', 'https://docs.z.ai/guides/overview/pricing'],
+  ['z-ai', 'https://docs.z.ai/guides/overview/pricing'],
+  ['z.ai', 'https://docs.z.ai/guides/overview/pricing'],
+  ['alibaba', 'https://www.alibabacloud.com/help/en/model-studio/models'],
+  ['qwen', 'https://www.alibabacloud.com/help/en/model-studio/models'],
+  ['minimax', 'https://platform.minimax.io/docs/pricing/overview'],
+  ['cohere', 'https://cohere.com/pricing'],
+  ['meta', 'https://www.llama.com/models/'],
+  ['meta ai', 'https://www.llama.com/models/'],
+  ['mistral', 'https://mistral.ai/pricing'],
+  ['mistralai', 'https://mistral.ai/pricing'],
+  ['mistral ai', 'https://mistral.ai/pricing'],
+  ['moonshotai', 'https://platform.moonshot.ai/docs/pricing/chat'],
+  ['moonshot', 'https://platform.moonshot.ai/docs/pricing/chat'],
+  ['moonshot ai', 'https://platform.moonshot.ai/docs/pricing/chat'],
+]);
 
-const MODEL_DEV_TO_OPENROUTER_PROVIDER: Record<string, string> = {
-  openai: 'openai',
-  anthropic: 'anthropic',
-  google: 'google',
-  deepseek: 'deepseek',
-  xai: 'x-ai',
-  zai: 'z-ai',
-  alibaba: 'qwen',
-  minimax: 'minimax',
-  cohere: 'cohere',
-  meta: 'meta',
-  mistral: 'mistralai',
-  moonshotai: 'moonshotai',
-};
+const MODEL_DEV_TO_OPENROUTER_PROVIDER: ReadonlyMap<string, string> = new Map([
+  ['openai', 'openai'],
+  ['anthropic', 'anthropic'],
+  ['google', 'google'],
+  ['deepseek', 'deepseek'],
+  ['xai', 'x-ai'],
+  ['zai', 'z-ai'],
+  ['alibaba', 'qwen'],
+  ['minimax', 'minimax'],
+  ['cohere', 'cohere'],
+  ['meta', 'meta'],
+  ['mistral', 'mistralai'],
+  ['moonshotai', 'moonshotai'],
+]);
 
-const OWN_FAMILY_SLUG_PATTERNS: Record<string, RegExp> = {
-  openai: /^(gpt-|o[13456]|codex)/i,
-  anthropic: /^claude-/i,
-  google: /^(gemini-|gemma-|nano-banana)/i,
-  deepseek: /^deepseek-/i,
-  'x-ai': /^grok-/i,
-  'z-ai': /^glm-/i,
-  qwen: /^qwen/i,
-  minimax: /^minimax-/i,
-  cohere: /^(command|transcribe)/i,
-  meta: /^(llama|muse)/i,
-  mistralai: /^(mistral|mixtral|codestral|devstral|magistral|pixtral|ministral)/i,
-  moonshotai: /^kimi-/i,
-};
+const OWN_FAMILY_SLUG_PATTERNS: ReadonlyMap<string, RegExp> = new Map([
+  ['openai', /^(gpt-|o[13456]|codex)/i],
+  ['anthropic', /^claude-/i],
+  ['google', /^(gemini-|gemma-|nano-banana)/i],
+  ['deepseek', /^deepseek-/i],
+  ['x-ai', /^grok-/i],
+  ['z-ai', /^glm-/i],
+  ['qwen', /^qwen/i],
+  ['minimax', /^minimax-/i],
+  ['cohere', /^(command|transcribe)/i],
+  ['meta', /^(llama|muse)/i],
+  ['mistralai', /^(mistral|mixtral|codestral|devstral|magistral|pixtral|ministral)/i],
+  ['moonshotai', /^kimi-/i],
+]);
 
 export function isOwnFamilyModelSlug(canonicalProvider: string, slug: string): boolean {
-  const re = OWN_FAMILY_SLUG_PATTERNS[canonicalProvider.toLowerCase()];
+  const re = OWN_FAMILY_SLUG_PATTERNS.get(canonicalProvider.toLowerCase());
   return re ? re.test(slug) : false;
 }
 
-const BENCHMARK_ALIASES: Record<string, string> = {
-  'nano banana 3': 'gemini nano banana 3',
-  'gemini nano banana 3': 'nano banana 3',
-  'glm 5 3 flash': 'glm 5 3 flash',
-  'muse ember 1 1': 'muse ember 1 1',
-  'qwen3 8 max': 'qwen 3 8 max',
-  'qwen 3 8 max': 'qwen3 8 max',
-};
+const BENCHMARK_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['nano banana 3', 'gemini nano banana 3'],
+  ['gemini nano banana 3', 'nano banana 3'],
+  ['glm 5 3 flash', 'glm 5 3 flash'],
+  ['muse ember 1 1', 'muse ember 1 1'],
+  ['qwen3 8 max', 'qwen 3 8 max'],
+  ['qwen 3 8 max', 'qwen3 8 max'],
+]);
 
 export interface EpochBenchmarkEntry {
   displayName: string;
@@ -1009,7 +1009,7 @@ export function lookupBenchmarkEntry(
     if (!c) continue;
     const direct = index.get(c);
     if (direct) return direct;
-    const alias = BENCHMARK_ALIASES[c];
+    const alias = BENCHMARK_ALIASES.get(c);
     if (alias && index.has(alias)) return index.get(alias)!;
     const stripped = stripDateStampSuffix(c);
     if (stripped !== c && index.has(stripped)) return index.get(stripped)!;
@@ -1295,7 +1295,7 @@ function registerFallbackEntry(
   preferOverride = false
 ): void {
   const keys = [entry.key, stripDateStampSuffix(entry.key)];
-  const alias = BENCHMARK_ALIASES[entry.key];
+  const alias = BENCHMARK_ALIASES.get(entry.key);
   if (alias) keys.push(alias);
   for (const k of keys) {
     if (!k) continue;
@@ -1337,7 +1337,7 @@ export function lookupFallbackBenchmarkEntry(
     if (!c) continue;
     const direct = index.get(c);
     if (direct) return direct;
-    const alias = BENCHMARK_ALIASES[c];
+    const alias = BENCHMARK_ALIASES.get(c);
     if (alias && index.has(alias)) return index.get(alias)!;
     const stripped = stripDateStampSuffix(c);
     if (stripped !== c && index.has(stripped)) return index.get(stripped)!;
@@ -1903,7 +1903,7 @@ function isWithinTolerance(a: number, b: number, pct = 0.1): boolean {
 
 function officialSourceForProvider(provider: string): string | null {
   const key = provider.trim().toLowerCase();
-  return PROVIDER_OFFICIAL_SOURCE_URLS[key] ?? null;
+  return PROVIDER_OFFICIAL_SOURCE_URLS.get(key) ?? null;
 }
 
 function inferTier(general: number | null, inputPer1M: number | null): Model['performanceTier'] {
@@ -1954,7 +1954,7 @@ async function runStructuredPricingCatalogs(
       for (const provId of FIRST_PARTY_MODEL_DEV_PROVIDERS) {
         const prov = payload?.[provId];
         if (!prov?.models) continue;
-        const canonicalProv = MODEL_DEV_TO_OPENROUTER_PROVIDER[provId] ?? provId;
+        const canonicalProv = MODEL_DEV_TO_OPENROUTER_PROVIDER.get(provId) ?? provId;
         for (const [mid, raw] of Object.entries(prov.models)) {
           if (!isOwnFamilyModelSlug(canonicalProv, mid)) continue;
           if (isDerivativeModelSlug(mid)) continue;
@@ -2282,7 +2282,7 @@ async function runStructuredPricingCatalogs(
     if (byId.has(altDash)) return byId.get(altDash)!;
     const nameKey = normalizeBenchmarkKey(model.name);
     if (nameKey && byKey.has(nameKey)) return byKey.get(nameKey)!;
-    const alias = BENCHMARK_ALIASES[nameKey];
+    const alias = BENCHMARK_ALIASES.get(nameKey);
     if (alias && byKey.has(alias)) return byKey.get(alias)!;
     const slugKey = normalizeBenchmarkKey(cleanApi.split('/').pop() ?? cleanApi);
     if (slugKey && byKey.has(slugKey)) return byKey.get(slugKey)!;
@@ -2614,7 +2614,7 @@ async function runStructuredPricingCatalogs(
       existingKeys.add(norm);
       const stripped = stripDateStampSuffix(norm);
       if (stripped) existingKeys.add(stripped);
-      const alias = BENCHMARK_ALIASES[norm];
+      const alias = BENCHMARK_ALIASES.get(norm);
       if (alias) existingKeys.add(alias);
     }
   };
@@ -2888,6 +2888,7 @@ async function runStructuredPricingCatalogs(
 
 function pickNumber(entry: Record<string, unknown>, keys: string[]): number | null {
   for (const k of keys) {
+    if (!Object.hasOwn(entry, k)) continue;
     const v = entry[k];
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
     if (typeof v === 'string') {
@@ -3099,9 +3100,15 @@ async function runArtificialAnalysis(
         sourceUrls: [AA_URL],
         lastVerifiedAt: nowIso,
       };
-      const validated = ModelsDatasetSchema.parse([newModel]);
-      models.push(validated[0]);
-      if (!addedModelIds.includes(slug)) addedModelIds.push(slug);
+      try {
+        const validated = ModelsDatasetSchema.parse([newModel]);
+        models.push(validated[0]);
+        if (!addedModelIds.includes(slug)) addedModelIds.push(slug);
+      } catch (err) {
+        warnings.push(
+          `Artificial Analysis 신규 모델 스키마 검증 실패 (${slug}): ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
     }
   }
   notes.push(`Artificial Analysis Data API 수집 완료 (항목 ${list.length}개)`);
@@ -3336,6 +3343,7 @@ async function runTier1Models(
       const wantsUnchangedText = Boolean(
         geminiClient &&
           hasUnverifiedActiveModel &&
+          Object.hasOwn(fingerprints, url) &&
           fingerprints[url] &&
           maxUnchangedRetries > 0 &&
           unchangedRetriesUsed < maxUnchangedRetries
@@ -3966,9 +3974,9 @@ function extractSummaryEntriesByModelId(raw: unknown, targets: Model[]): Map<str
   }
   if (
     targets.length === 1 &&
-    'summary' in obj &&
-    'highlights' in obj &&
-    !(targets[0].id in obj)
+    Object.hasOwn(obj, 'summary') &&
+    Object.hasOwn(obj, 'highlights') &&
+    !Object.hasOwn(obj, targets[0].id)
   ) {
     entries.set(targets[0].id, obj);
     return entries;
