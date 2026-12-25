@@ -36,6 +36,7 @@ import {
   type SourceFingerprintMap,
 } from '../scripts/sync.ts';
 import { normalizeHtmlToText } from '../shared/html.ts';
+import { getModelAuditUrlsForProvider } from '../shared/audit-registry.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -4830,6 +4831,290 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
     assert.equal(outModels.find((m) => m.id === modelA.id)!.pricingProvenance.tier, 'first-party-doc');
     assert.equal(outModels.find((m) => m.id === modelB.id)!.pricingProvenance.tier, 'single-catalog');
     assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
+  });
+
+  it('reuses prefetched Tier 1 text and strictly enforces maxTier1UnchangedRetries under concurrency=6 (with and without ETag)', async () => {
+    const preferredProviders = ['DeepSeek', 'Z.ai', 'MiniMax', 'xAI', 'Mistral AI', 'Moonshot AI'];
+    const selectedModels: Model[] = [];
+    const usedProviders = new Set<string>();
+    for (const provider of preferredProviders) {
+      const found = clone(models).find((m: Model) => m.status === 'active' && m.provider === provider);
+      if (found) {
+        selectedModels.push(found);
+        usedProviders.add(provider);
+      }
+    }
+    for (const candidate of clone(models) as Model[]) {
+      if (selectedModels.length >= 6) break;
+      if (candidate.status === 'active' && !usedProviders.has(candidate.provider)) {
+        selectedModels.push(candidate);
+        usedProviders.add(candidate.provider);
+      }
+    }
+    assert.equal(selectedModels.length, 6, 'Expected 6 active models from distinct providers');
+
+    const htmlByUrl = new Map<string, string>();
+    const etagByUrl = new Map<string, string>();
+    const orderedTier1Urls: string[] = [];
+    for (const m of selectedModels) {
+      m.pricingProvenance.tier = 'static-seed';
+      const firstPartyUrl =
+        getModelAuditUrlsForProvider(m.provider)[0] ??
+        m.sourceUrls.find(
+          (u) => !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
+        )!;
+      m.sourceUrls = [firstPartyUrl];
+      for (const u of [...getModelAuditUrlsForProvider(m.provider), ...m.sourceUrls]) {
+        if (!orderedTier1Urls.includes(u)) {
+          orderedTier1Urls.push(u);
+          htmlByUrl.set(
+            u,
+            `<html><body>${m.name} input $${m.officialPricing.inputPer1M} output $${m.officialPricing.outputPer1M} per 1M tokens (${u})</body></html>`
+          );
+          etagByUrl.set(u, `"tier1-etag-${orderedTier1Urls.length}"`);
+        }
+      }
+    }
+
+    const tier1Urls = new Set(orderedTier1Urls);
+    assert.ok(tier1Urls.size >= 6, `Expected at least 6 unique Tier 1 URLs, got ${tier1Urls.size}`);
+    const singlePlan = [clone(plans)[0]];
+    const planUrls = new Set(singlePlan.flatMap((p: Plan) => p.sourceUrls));
+
+    for (const withEtag of [false, true]) {
+      const fp: SourceFingerprintMap = {};
+      for (const [url, html] of htmlByUrl.entries()) {
+        fp[url] = {
+          etag: withEtag ? etagByUrl.get(url)! : null,
+          lastModified: null,
+          contentHash: hashNormalizedContent(normalizeHtmlToText(html, 60000)),
+          lastCheckedAt: '2026-12-20T00:00:00Z',
+        };
+      }
+      for (const pUrl of planUrls) {
+        if (!fp[pUrl]) {
+          const planHtml = '<html><body>plan unchanged</body></html>';
+          fp[pUrl] = {
+            etag: null,
+            lastModified: null,
+            contentHash: hashNormalizedContent(normalizeHtmlToText(planHtml, 60000)),
+            lastCheckedAt: '2026-12-20T00:00:00Z',
+          };
+        }
+      }
+
+      const fetchCounts = new Map<string, number>();
+      const conditionalRequests = new Set<string>();
+      const extractedUrls: string[] = [];
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          const match = prompt.match(/Document URL: (\S+)/);
+          if (match && prompt.includes('Target models for this document')) {
+            extractedUrls.push(match[1]);
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url, init) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url.includes('epoch.ai')) return new Response('not found', { status: 404 });
+
+        // Small async delay so concurrency=6 workers overlap in flight
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const headers = new Headers(init?.headers);
+        const ifNoneMatch = headers.get('if-none-match');
+        if (tier1Urls.has(url)) {
+          fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+          if (ifNoneMatch) {
+            conditionalRequests.add(url);
+            if (withEtag && ifNoneMatch === etagByUrl.get(url)) {
+              return new Response(null, { status: 304 });
+            }
+          }
+          return new Response(htmlByUrl.get(url)!, {
+            status: 200,
+            headers: withEtag ? { etag: etagByUrl.get(url)! } : undefined,
+          });
+        }
+        return new Response('<html><body>plan unchanged</body></html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        models: clone(selectedModels),
+        plans: clone(singlePlan),
+        briefings: clone(briefings),
+        fingerprints: fp,
+        geminiClient: mockGemini,
+        concurrency: 6,
+        maxTier1UnchangedRetries: 2,
+        now: new Date('2026-12-21T12:00:00Z'),
+      });
+
+      // Every unique Tier 1 URL must be fetched at most once (no duplicate GETs, no 304+200 round-trip)
+      for (const url of tier1Urls) {
+        assert.equal(
+          fetchCounts.get(url),
+          1,
+          `Expected exactly 1 fetch for ${url} (withEtag=${withEtag}), got ${fetchCounts.get(url)}`
+        );
+      }
+      // Strictly enforces maxTier1UnchangedRetries: 2 even under concurrency=6
+      assert.equal(
+        extractedUrls.length,
+        2,
+        `Expected exactly 2 unchanged retries (withEtag=${withEtag}), got ${extractedUrls.length}`
+      );
+      if (withEtag) {
+        for (const retriedUrl of extractedUrls) {
+          assert.equal(
+            conditionalRequests.has(retriedUrl),
+            false,
+            `Expected pre-selected ETag retry URL ${retriedUrl} to skip conditional 304 round-trip`
+          );
+        }
+        assert.equal(
+          conditionalRequests.size,
+          tier1Urls.size - 2,
+          'Expected non-retried ETag URLs to use conditional If-None-Match requests'
+        );
+      }
+      assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
+    }
+  });
+
+  it('releases reserved Tier 1 retry slots when a pre-selected URL changes or fails, letting a later ETag URL retry', async () => {
+    const preferredProviders = ['DeepSeek', 'Z.ai', 'MiniMax', 'xAI'];
+    const selectedModels: Model[] = [];
+    for (const provider of preferredProviders) {
+      const found = clone(models).find((m: Model) => m.status === 'active' && m.provider === provider);
+      if (found) selectedModels.push(found);
+    }
+    assert.equal(selectedModels.length, 4, 'Expected 4 active models from distinct providers');
+
+    const htmlByUrl = new Map<string, string>();
+    const etagByUrl = new Map<string, string>();
+    const fp: SourceFingerprintMap = {};
+
+    for (const m of selectedModels) {
+      m.pricingProvenance.tier = 'static-seed';
+      const firstPartyUrl =
+        getModelAuditUrlsForProvider(m.provider)[0] ??
+        m.sourceUrls.find(
+          (u) => !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
+        )!;
+      m.sourceUrls = [firstPartyUrl];
+    }
+    const orderedUrls = [
+      ...new Set([
+        ...selectedModels.flatMap((m) => getModelAuditUrlsForProvider(m.provider)),
+        ...selectedModels.flatMap((m) => m.sourceUrls),
+      ]),
+    ];
+    for (let i = 0; i < orderedUrls.length; i++) {
+      const u = orderedUrls[i];
+      const baseHtml = `<html><body>Model ${i + 1} pricing input $1.00 output $2.00 per 1M tokens (${u})</body></html>`;
+      htmlByUrl.set(u, baseHtml);
+      const etag = `"release-etag-${i + 1}"`;
+      etagByUrl.set(u, etag);
+      fp[u] = {
+        etag,
+        lastModified: null,
+        contentHash: hashNormalizedContent(normalizeHtmlToText(baseHtml, 60000)),
+        lastCheckedAt: '2026-12-20T00:00:00Z',
+      };
+    }
+    assert.ok(orderedUrls.length >= 4, `Expected at least 4 unique Tier 1 URLs, got ${orderedUrls.length}`);
+
+    const [changedUrl, failingUrl, fallbackUrlA, fallbackUrlB] = orderedUrls;
+    const fetchCounts = new Map<string, number>();
+    const extractedUrls: string[] = [];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        const match = prompt.match(/Document URL: (\S+)/);
+        if (match && prompt.includes('Target models for this document')) {
+          extractedUrls.push(match[1]);
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url, init) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url.includes('epoch.ai')) return new Response('not found', { status: 404 });
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      if (htmlByUrl.has(url)) {
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+        if (url === failingUrl) {
+          return new Response('Internal Server Error', { status: 500, statusText: 'Internal Server Error' });
+        }
+        if (url === changedUrl) {
+          return new Response(`${htmlByUrl.get(url)!}<!-- updated --> updated pricing`, {
+            status: 200,
+            headers: { etag: '"changed-etag-new"' },
+          });
+        }
+        const headers = new Headers(init?.headers);
+        if (headers.get('if-none-match') === etagByUrl.get(url)) {
+          return new Response(null, { status: 304 });
+        }
+        return new Response(htmlByUrl.get(url)!, {
+          status: 200,
+          headers: { etag: etagByUrl.get(url)! },
+        });
+      }
+      return new Response('<html><body>other</body></html>', { status: 200 });
+    };
+
+    await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: clone(selectedModels),
+      plans: [clone(plans)[0]],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      geminiClient: mockGemini,
+      concurrency: 6,
+      maxTier1UnchangedRetries: 2,
+      now: new Date('2026-12-21T12:00:00Z'),
+    });
+
+    // changedUrl and failingUrl each fetched once and released their reserved slots
+    assert.equal(fetchCounts.get(changedUrl), 1);
+    assert.equal(fetchCounts.get(failingUrl), 1);
+    // fallbackUrlA and fallbackUrlB received 304 during prefetch and performed 1 fallback unconditional fetch each
+    assert.equal(fetchCounts.get(fallbackUrlA), 2);
+    assert.equal(fetchCounts.get(fallbackUrlB), 2);
+    // changedUrl (changed) + fallbackUrlA + fallbackUrlB (2 unchanged retries) were extracted
+    assert.ok(extractedUrls.includes(changedUrl));
+    assert.ok(extractedUrls.includes(fallbackUrlA));
+    assert.ok(extractedUrls.includes(fallbackUrlB));
+    assert.equal(extractedUrls.length, 3);
   });
 });
 
