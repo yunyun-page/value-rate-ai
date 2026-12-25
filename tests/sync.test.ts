@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -13,6 +13,7 @@ import {
   type Plan,
 } from '../shared/schema.ts';
 import {
+  applyQuarantineOverlay,
   detectPriceJumps,
   detectPlanPriceJumps,
   evaluateReviewGate,
@@ -27,6 +28,8 @@ import {
   meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
   parseEpochBenchmarkData,
+  partitionSyncDatasets,
+  QUARANTINE_OVERLAY_REL_PATH,
   readResponseBufferWithLimit,
   runSync,
   createEvidenceQuoteVerifier,
@@ -5024,3 +5027,404 @@ describe('Gemini quota exhaustion fallback guard and unverified quote retry cap'
     }
   });
 });
+
+describe('entity-scoped anomaly quarantine and additive cache discount exemption', () => {
+  it('exempts valid additive cachedInputPer1M discounts below inputPer1M while still flagging invalid cache prices', () => {
+    const base = clone(models).slice(0, 4) as Model[];
+    const next = clone(base) as Model[];
+
+    // 1. Valid null -> 0.003 with inputPer1M: 0.3 => 0 jumps
+    base[0].officialPricing.inputPer1M = 0.3;
+    base[0].officialPricing.cachedInputPer1M = null;
+    next[0].officialPricing.inputPer1M = 0.3;
+    next[0].officialPricing.cachedInputPer1M = 0.003;
+
+    // 2. Valid 0 -> 0.05 with inputPer1M: 0.3 => 0 jumps
+    base[1].officialPricing.inputPer1M = 0.3;
+    base[1].officialPricing.cachedInputPer1M = 0;
+    next[1].officialPricing.inputPer1M = 0.3;
+    next[1].officialPricing.cachedInputPer1M = 0.05;
+
+    // 3. Invalid null -> 999 (cachedInputPer1M >= inputPer1M) => flagged
+    base[2].officialPricing.inputPer1M = 0.3;
+    base[2].officialPricing.cachedInputPer1M = null;
+    next[2].officialPricing.inputPer1M = 0.3;
+    next[2].officialPricing.cachedInputPer1M = 999;
+
+    // 4. Invalid null -> 0.003 when inputPer1M is null => flagged
+    base[3].officialPricing.inputPer1M = null;
+    base[3].officialPricing.cachedInputPer1M = null;
+    next[3].officialPricing.inputPer1M = null;
+    next[3].officialPricing.cachedInputPer1M = 0.003;
+
+    const jumps = detectPriceJumps(base, next);
+    assert.equal(
+      jumps.some((j) => j.modelId === base[0].id && j.field === 'cachedInputPer1M'),
+      false,
+      'null -> 0.003 below inputPer1M 0.3 must be exempt'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[1].id && j.field === 'cachedInputPer1M'),
+      false,
+      '0 -> 0.05 below inputPer1M 0.3 must be exempt'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[2].id && j.field === 'cachedInputPer1M' && j.after === 999),
+      true,
+      'null -> 999 must still trigger detectPriceJumps'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[3].id && j.field === 'cachedInputPer1M' && j.after === 0.003),
+      true,
+      'null -> positive cachedInputPer1M with missing inputPer1M must still trigger'
+    );
+
+    // 5. cachedInputPer1M == inputPer1M (not strictly below) and positive -> null must still flag
+    const eqBefore = clone([base[0]]);
+    const eqAfter = clone([base[0]]);
+    eqBefore[0].officialPricing.inputPer1M = 0.3;
+    eqBefore[0].officialPricing.cachedInputPer1M = null;
+    eqAfter[0].officialPricing.inputPer1M = 0.3;
+    eqAfter[0].officialPricing.cachedInputPer1M = 0.3;
+    assert.equal(detectPriceJumps(eqBefore, eqAfter).length, 1);
+
+    const dropBefore = clone([base[0]]);
+    const dropAfter = clone([base[0]]);
+    dropBefore[0].officialPricing.cachedInputPer1M = 0.05;
+    dropAfter[0].officialPricing.cachedInputPer1M = null;
+    assert.equal(detectPriceJumps(dropBefore, dropAfter).length, 1);
+  });
+
+  it('partitions evaluateReviewGate into global gates and entity-scoped gates with quarantined IDs', () => {
+    const entityOnly = evaluateReviewGate({
+      priceJumps: [
+        { modelId: 'deepseek-deepseek-v4-flash', field: 'inputPer1M', before: 0.1, after: 10, changePercent: 9900 },
+      ],
+      planPriceJumps: [
+        { planId: 'claude-pro', field: 'monthlyPriceUsd', before: 20, after: 60, changePercent: 200 },
+      ],
+      quotaChanges: ['chatgpt-plus'],
+      retiredTransitions: ['model-old', 'plan:gemini-pro'],
+      priceConflicts: [
+        {
+          modelId: 'conflict-model',
+          name: 'Conflict Model',
+          modelsDevPrice: { inputPer1M: 1, outputPer1M: 2 },
+          altSource: 'openrouter',
+          altPrice: { inputPer1M: 2, outputPer1M: 4 },
+          blocking: true,
+        },
+      ],
+      changedCount: 5,
+      totalCount: 100,
+    });
+    assert.equal(entityOnly.requiresReview, true);
+    assert.equal(entityOnly.globalBlocked, false);
+    assert.equal(entityOnly.globalReasons.length, 0);
+    assert.ok(entityOnly.entityReasons.length >= 5);
+    assert.deepEqual(
+      entityOnly.quarantinedModelIds.sort(),
+      ['conflict-model', 'deepseek-deepseek-v4-flash', 'model-old'].sort()
+    );
+    assert.deepEqual(
+      entityOnly.quarantinedPlanIds.sort(),
+      ['chatgpt-plus', 'claude-pro', 'gemini-pro'].sort()
+    );
+
+    const globalMassChange = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      changedCount: 31,
+      totalCount: 100,
+    });
+    assert.equal(globalMassChange.requiresReview, true);
+    assert.equal(globalMassChange.globalBlocked, true);
+    assert.equal(globalMassChange.globalReasons.length, 1);
+    assert.equal(globalMassChange.quarantinedModelIds.length, 0);
+  });
+
+  it('splits clean vs quarantined datasets, filters briefings, holds back quarantined-only URL fingerprints, and applies overlay cleanly', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-quarantine-split-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const cleanSeed = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+      const quarantinedSeed = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+      const others = (clone(models) as Model[])
+        .filter((m) => m.id !== cleanSeed.id && m.id !== quarantinedSeed.id)
+        .slice(0, 3);
+      const beforeModels = [cleanSeed, quarantinedSeed, ...others];
+      const beforePlans = clone(plans).slice(0, 3) as Plan[];
+      const beforeBriefings = clone(briefings).slice(0, 2);
+
+      const cleanModelId = beforeModels[0].id;
+      const quarantinedModelId = beforeModels[1].id;
+      const cleanUrl = beforeModels[0].sourceUrls[0];
+      const quarantinedUrl = beforeModels[1].sourceUrls[0];
+
+      const afterModels = clone(beforeModels) as Model[];
+      afterModels[0].officialPricing.inputPer1M = (afterModels[0].officialPricing.inputPer1M ?? 1) * 1.1;
+      afterModels[1].officialPricing.inputPer1M = 999; // anomaly jump
+
+      const cleanBriefing = {
+        ...clone(beforeBriefings[0]),
+        id: 'brief-2026-12-24-clean',
+        relatedModelIds: [cleanModelId],
+        relatedPlanIds: [],
+      };
+      const quarantinedBriefing = {
+        ...clone(beforeBriefings[0]),
+        id: 'brief-2026-12-24-quarantined',
+        relatedModelIds: [quarantinedModelId],
+        relatedPlanIds: [],
+      };
+
+      const initialFingerprints: SourceFingerprintMap = {
+        [cleanUrl]: { contentHash: 'old-clean', lastCheckedAt: '2026-12-23T00:00:00Z' },
+        [quarantinedUrl]: { contentHash: 'old-q', lastCheckedAt: '2026-12-23T00:00:00Z' },
+      };
+      const afterFingerprints: SourceFingerprintMap = {
+        [cleanUrl]: { contentHash: 'new-clean', lastCheckedAt: '2026-12-24T00:00:00Z' },
+        [quarantinedUrl]: { contentHash: 'new-q', lastCheckedAt: '2026-12-24T00:00:00Z' },
+      };
+
+      const split = partitionSyncDatasets({
+        beforeModels,
+        afterModels,
+        beforePlans,
+        afterPlans: clone(beforePlans),
+        beforeBriefings,
+        newBriefings: [cleanBriefing, quarantinedBriefing],
+        addedModelIds: [],
+        updatedModelIds: [cleanModelId, quarantinedModelId],
+        enrichedSummaryModelIds: [],
+        verifiedModelIds: [cleanModelId, quarantinedModelId],
+        updatedPlanIds: [],
+        verifiedPlanIds: [],
+        priceConflicts: [],
+        initialFingerprints,
+        afterFingerprints,
+        quarantinedModelIds: [quarantinedModelId],
+        quarantinedPlanIds: [],
+      });
+
+      // Clean dataset keeps clean model update and reverts quarantined model to baseline
+      assert.equal(
+        split.cleanModels.find((m) => m.id === cleanModelId)?.officialPricing.inputPer1M,
+        afterModels[0].officialPricing.inputPer1M
+      );
+      assert.equal(
+        split.cleanModels.find((m) => m.id === quarantinedModelId)?.officialPricing.inputPer1M,
+        beforeModels[1].officialPricing.inputPer1M
+      );
+
+      // Briefings are mutually consistent with clean vs quarantine
+      assert.deepEqual(split.cleanNewBriefings.map((b) => b.id), ['brief-2026-12-24-clean']);
+      assert.deepEqual(split.quarantinedNewBriefings.map((b) => b.id), ['brief-2026-12-24-quarantined']);
+
+      // Fingerprints: clean URL advances, quarantined-only URL is held back
+      assert.equal(split.cleanFingerprints[cleanUrl].contentHash, 'new-clean');
+      assert.equal(split.cleanFingerprints[quarantinedUrl].contentHash, 'old-q');
+      assert.equal(split.quarantinedFingerprints[quarantinedUrl].contentHash, 'new-q');
+      assert.equal(split.quarantinedFingerprints[cleanUrl], undefined);
+
+      // Write clean state + overlay and verify applyQuarantineOverlay
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(split.cleanModels, null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(split.cleanPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(split.cleanBriefings, null, 2));
+      writeFileSync(
+        join(tempDir, 'data/source-fingerprints.json'),
+        JSON.stringify(split.cleanFingerprints, null, 2)
+      );
+      mkdirSync(join(tempDir, '.sync-state'), { recursive: true });
+      writeFileSync(
+        join(tempDir, QUARANTINE_OVERLAY_REL_PATH),
+        JSON.stringify(
+          {
+            generatedAt: '2026-12-24T00:00:00Z',
+            globalBlocked: false,
+            reviewReasons: ['test jump'],
+            quarantinedModelIds: [quarantinedModelId],
+            quarantinedPlanIds: [],
+            models: split.quarantinedModels,
+            plans: split.quarantinedPlans,
+            briefings: split.quarantinedNewBriefings,
+            fingerprints: split.quarantinedFingerprints,
+          },
+          null,
+          2
+        )
+      );
+
+      applyQuarantineOverlay(tempDir);
+
+      const overlaidModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      const overlaidBriefings = BriefingsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/briefings.json'), 'utf-8'))
+      );
+      const overlaidFp = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as SourceFingerprintMap;
+
+      assert.equal(
+        overlaidModels.find((m) => m.id === cleanModelId)?.officialPricing.inputPer1M,
+        afterModels[0].officialPricing.inputPer1M
+      );
+      assert.equal(
+        overlaidModels.find((m) => m.id === quarantinedModelId)?.officialPricing.inputPer1M,
+        999
+      );
+      assert.ok(overlaidBriefings.some((b) => b.id === 'brief-2026-12-24-clean'));
+      assert.ok(overlaidBriefings.some((b) => b.id === 'brief-2026-12-24-quarantined'));
+      assert.equal(overlaidFp[quarantinedUrl].contentHash, 'new-q');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('runSync isolates single-model price jump into quarantine overlay while persisting clean model update to data/', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-runsync-quarantine-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const seedModels = clone(models).slice(0, 12) as Model[];
+      const qwen = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+      const glm = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+      const filteredSeed = seedModels.filter((m) => m.id !== qwen.id && m.id !== glm.id);
+      const cleanModel = qwen;
+      const anomalyModel = glm;
+
+      // Make both eligible for structured catalog updates
+      cleanModel.officialPricing.inputPer1M = 0.2;
+      cleanModel.officialPricing.outputPer1M = 0.6;
+      cleanModel.officialPricing.cachedInputPer1M = null;
+      cleanModel.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-10T00:00:00Z',
+      };
+      anomalyModel.officialPricing.inputPer1M = 0.2;
+      anomalyModel.officialPricing.outputPer1M = 0.6;
+      anomalyModel.officialPricing.cachedInputPer1M = null;
+      anomalyModel.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-10T00:00:00Z',
+      };
+
+      const finalSeedModels = [cleanModel, anomalyModel, ...filteredSeed];
+      const seedPlans = clone(plans).slice(0, 2);
+      const seedBriefings = clone(briefings).slice(0, 2);
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(finalSeedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(seedPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(seedBriefings, null, 2));
+
+      const modelsDevPayload = {
+        alibaba: {
+          models: {
+            'qwen3.8-flash': {
+              name: cleanModel.name,
+              cost: { input: 0.18, output: 0.55 }, // clean -10% update
+            },
+          },
+        },
+        zai: {
+          models: {
+            'glm-5.3-flash': {
+              name: anomalyModel.name,
+              cost: { input: 0.5, output: 1.5 }, // +150% price jump (>= 50%)
+            },
+          },
+        },
+      };
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://models.dev/api.json') {
+          return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+        }
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>ok</body></html>', { status: 200 });
+      };
+
+      let qaPromptSeen = '';
+      const approvingGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            qaPromptSeen = prompt;
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: cleanOutModels, quarantine } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: approvingGemini,
+        now: new Date('2026-12-24T10:00:00Z'),
+      });
+
+      assert.equal(report.requiresReview, true);
+      assert.equal(report.globalBlocked, false);
+      assert.deepEqual(report.quarantinedModelIds, [anomalyModel.id]);
+      assert.ok(quarantine !== null);
+      assert.deepEqual(quarantine.quarantinedModelIds, [anomalyModel.id]);
+      assert.equal(quarantine.models.length, 1);
+      assert.equal(quarantine.models[0].id, anomalyModel.id);
+      assert.equal(quarantine.models[0].officialPricing.inputPer1M, 0.5);
+
+      // Final QA reviewed only the clean diff (not the quarantined anomaly)
+      assert.ok(qaPromptSeen.includes(cleanModel.id));
+      assert.equal(qaPromptSeen.includes(anomalyModel.id), false);
+
+      // Persisted clean data/models.json has clean update and baseline for anomaly model
+      const savedCleanModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      assert.equal(savedCleanModels.find((m) => m.id === cleanModel.id)?.officialPricing.inputPer1M, 0.18);
+      assert.equal(savedCleanModels.find((m) => m.id === anomalyModel.id)?.officialPricing.inputPer1M, 0.2);
+      assert.equal(cleanOutModels.find((m) => m.id === anomalyModel.id)?.officialPricing.inputPer1M, 0.2);
+
+      // Quarantine overlay file was written
+      assert.equal(existsSync(join(tempDir, QUARANTINE_OVERLAY_REL_PATH)), true);
+
+      // Case 2: Global-gate fallback when mid-tier QA rejects clean diff
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(finalSeedModels, null, 2));
+      const rejectingGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: false, issues: ['suspicious clean diff'] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const rejectedRes = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: rejectingGemini,
+        now: new Date('2026-12-24T11:00:00Z'),
+      });
+      assert.equal(rejectedRes.report.requiresReview, true);
+      assert.equal(rejectedRes.report.globalBlocked, true);
+      assert.equal(rejectedRes.quarantine, null);
+      assert.equal(existsSync(join(tempDir, QUARANTINE_OVERLAY_REL_PATH)), false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
