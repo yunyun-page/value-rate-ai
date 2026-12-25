@@ -541,6 +541,70 @@ describe('breakevenForPlan precomputedCostPerTask', () => {
     };
     assert.deepEqual(breakevenForPlan(zeroModel, paidPlan, input), zeroRes);
   });
+
+  it('populates appliedBatchDiscountPercent for discounted non-text presets in batch mode', () => {
+    const videoPreset = presets.find((p) => p.id === 'video-generation')!;
+    const omni = models.find((m) => m.id === 'gemini-omni-1.2-flash')!;
+    const undiscountedVideo: Model = {
+      ...structuredClone(omni),
+      id: 'synthetic-video-zero-discount',
+      name: 'Synthetic Video Zero Discount',
+      officialPricing: {
+        ...omni.officialPricing,
+        batchDiscountPercent: 0,
+      },
+    };
+    const nullDiscountVideo: Model = {
+      ...structuredClone(omni),
+      id: 'synthetic-video-null-discount',
+      name: 'Synthetic Video Null Discount',
+      officialPricing: {
+        ...omni.officialPricing,
+        batchDiscountPercent: null,
+      },
+    };
+    const testModels = [omni, undiscountedVideo, nullDiscountVideo];
+
+    // Standard mode: no batch discount applied
+    const standardCosts = computePresetModelCosts(testModels, videoPreset, {
+      executionMode: 'standard',
+    });
+    const omniStandard = standardCosts.find((r) => r.modelId === omni.id)!;
+    assert.equal(omniStandard.costPerTask, 1.5);
+    assert.equal(omniStandard.appliedBatchDiscountPercent, null);
+
+    // Batch mode via computePresetModelCosts
+    const batchCosts = computePresetModelCosts(testModels, videoPreset, {
+      executionMode: 'batch',
+    });
+    const omniBatch = batchCosts.find((r) => r.modelId === omni.id)!;
+    assert.equal(omniBatch.costPerTask, 0.75);
+    assert.equal(omniBatch.appliedBatchDiscountPercent, 50);
+
+    const zeroBatch = batchCosts.find((r) => r.modelId === undiscountedVideo.id)!;
+    assert.equal(zeroBatch.costPerTask, 1.5);
+    assert.equal(zeroBatch.appliedBatchDiscountPercent, null);
+
+    const nullBatch = batchCosts.find((r) => r.modelId === nullDiscountVideo.id)!;
+    assert.equal(nullBatch.costPerTask, 1.5);
+    assert.equal(nullBatch.appliedBatchDiscountPercent, null);
+
+    // Batch mode via estimateModelApi (both positive monthlyRuns and 0 monthlyRuns branches)
+    for (const monthlyRuns of [20, 0]) {
+      const estimates = estimateModelApi(testModels, {
+        preset: videoPreset,
+        monthlyRuns,
+        executionMode: 'batch',
+      });
+      const omniEst = estimates.find((r) => r.modelId === omni.id)!;
+      assert.equal(omniEst.costPerTask, 0.75);
+      assert.equal(omniEst.monthlyApiUsd, 0.75 * monthlyRuns);
+      assert.equal(omniEst.appliedBatchDiscountPercent, 50);
+
+      const zeroEst = estimates.find((r) => r.modelId === undiscountedVideo.id)!;
+      assert.equal(zeroEst.appliedBatchDiscountPercent, null);
+    }
+  });
 });
 
 describe('formatMonthlyUsd', () => {

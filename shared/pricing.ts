@@ -190,15 +190,22 @@ export function costPerTaskUsd(
   return resolveTaskCost(model, task, options).costPerTask;
 }
 
-export function costPerTaskFromPreset(
+export function resolvePresetTaskCost(
   model: PresetPricedModel,
   preset: PresetCostInput,
-  options?: TaskCostOptions
-): number | null {
-  if (!isModalityCompatible(model, preset)) return null;
+  options: TaskCostOptions = {}
+): ResolvedTaskCost {
+  if (!isModalityCompatible(model, preset)) {
+    return {
+      costPerTask: null,
+      appliedLongContext: false,
+      longContextRatesUndisclosed: false,
+      appliedBatchDiscountPercent: null,
+    };
+  }
 
   if (preset.modality === 'text') {
-    return costPerTaskUsd(
+    return resolveTaskCost(
       model,
       {
         inputTokens: preset.inputTokens,
@@ -211,8 +218,14 @@ export function costPerTaskFromPreset(
 
   // 비텍스트 모달리티는 네이티브 과금 단위로만 계산하며 cachedInputPer1M 폴백을 적용하지 않는다.
   const np = model.officialPricing.nativePricing;
-  if (!np || np.rateUsd === null) return null;
-  if (np.unit !== expectedNativeUnitForModality(preset.modality)) return null;
+  if (!np || np.rateUsd === null || np.unit !== expectedNativeUnitForModality(preset.modality)) {
+    return {
+      costPerTask: null,
+      appliedLongContext: false,
+      longContextRatesUndisclosed: false,
+      appliedBatchDiscountPercent: null,
+    };
+  }
 
   let quantity: number | null | undefined = null;
   if (preset.modality === 'audio') {
@@ -223,13 +236,57 @@ export function costPerTaskFromPreset(
     quantity = preset.videoSeconds;
   }
 
-  if (quantity == null || quantity <= 0) return null;
-  let cost = np.rateUsd * quantity;
-  if (options?.executionMode === 'batch') {
-    const discount = model.officialPricing.batchDiscountPercent ?? null;
-    if (discount !== null && discount > 0) cost = cost * (1 - discount / 100);
+  if (quantity == null || quantity <= 0) {
+    return {
+      costPerTask: null,
+      appliedLongContext: false,
+      longContextRatesUndisclosed: false,
+      appliedBatchDiscountPercent: null,
+    };
   }
-  return cost;
+
+  let cost = np.rateUsd * quantity;
+  let appliedBatchDiscountPercent: number | null = null;
+  if (options.executionMode === 'batch') {
+    const discount = model.officialPricing.batchDiscountPercent ?? null;
+    if (discount !== null && discount > 0) {
+      cost = cost * (1 - discount / 100);
+      appliedBatchDiscountPercent = discount;
+    }
+  }
+
+  return {
+    costPerTask: cost,
+    appliedLongContext: false,
+    longContextRatesUndisclosed: false,
+    appliedBatchDiscountPercent,
+  };
+}
+
+export function costPerTaskFromPreset(
+  model: PresetPricedModel,
+  preset: PresetCostInput,
+  options?: TaskCostOptions
+): number | null {
+  return resolvePresetTaskCost(model, preset, options).costPerTask;
+}
+
+/**
+ * 프리셋 기준 배치 API 할인(batchDiscountPercent) 적용 시 작업당 비용 (배치 할인이 미공개이면 null)
+ */
+export function batchCostPerTaskFromPreset(
+  model: PresetPricedModel,
+  preset: PresetCostInput,
+  options?: Omit<TaskCostOptions, 'executionMode'>
+): number | null {
+  const resolved = resolvePresetTaskCost(model, preset, {
+    ...options,
+    executionMode: 'batch',
+  });
+  if (resolved.appliedBatchDiscountPercent === null) {
+    return null;
+  }
+  return resolved.costPerTask;
 }
 
 /**

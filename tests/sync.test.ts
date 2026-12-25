@@ -2093,6 +2093,93 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     assert.equal(dropBriefings[0].severity, 'signal');
     BriefingsDatasetSchema.parse(dropBriefings);
   });
+
+  it('generateModelBriefings formats native pricing on new non-text models and emits >=10% native rate changes', () => {
+    const baseVideo = clone(models.find((m) => m.id === 'gemini-omni-1.2-flash')!) as Model;
+    const undiscountedUndisclosed = clone(baseVideo) as Model;
+    undiscountedUndisclosed.id = 'synthetic-video-undisclosed';
+    undiscountedUndisclosed.name = 'Synthetic Video Undisclosed';
+    undiscountedUndisclosed.officialPricing.nativePricing = {
+      unit: 'per_video_second',
+      rateUsd: null,
+      tierQualifier: null,
+      sourceUrl: null,
+    };
+
+    // 1. New non-text models: emit native rate + unit, and keep '단가 미공개' when rateUsd is null
+    const newBriefings = generateModelBriefings(
+      [],
+      [baseVideo, undiscountedUndisclosed],
+      [baseVideo.id, undiscountedUndisclosed.id],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(newBriefings.length, 2);
+    const pricedNew = newBriefings.find((b) => b.relatedModelIds.includes(baseVideo.id))!;
+    assert.equal(pricedNew.type, 'new-model');
+    assert.ok(pricedNew.metricsDelta?.after?.includes('$0.15'));
+    assert.ok(pricedNew.metricsDelta?.after?.includes('per_video_second'));
+    assert.notEqual(pricedNew.metricsDelta?.after, '단가 미공개');
+
+    const undisclosedNew = newBriefings.find((b) =>
+      b.relatedModelIds.includes(undiscountedUndisclosed.id)
+    )!;
+    assert.equal(undisclosedNew.metricsDelta?.after, '단가 미공개');
+    BriefingsDatasetSchema.parse(newBriefings);
+
+    // 2. Native price drop (>= 10%) emits price-drop with signal severity
+    const droppedVideo = clone(baseVideo) as Model;
+    droppedVideo.officialPricing.nativePricing!.rateUsd = 0.12; // -20%
+    const nativeDrop = generateModelBriefings(
+      [baseVideo],
+      [droppedVideo],
+      [],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(nativeDrop.length, 1);
+    assert.equal(nativeDrop[0].type, 'price-drop');
+    assert.equal(nativeDrop[0].severity, 'signal');
+    assert.ok(nativeDrop[0].metricsDelta?.before?.includes('$0.15'));
+    assert.ok(nativeDrop[0].metricsDelta?.after?.includes('$0.12'));
+    assert.ok(nativeDrop[0].metricsDelta?.after?.includes('per_video_second'));
+    BriefingsDatasetSchema.parse(nativeDrop);
+
+    // 3. Native price hike (>= 10%) emits price-increase with caution severity
+    const hikedVideo = clone(baseVideo) as Model;
+    hikedVideo.officialPricing.nativePricing!.rateUsd = 0.18; // +20%
+    const nativeHike = generateModelBriefings(
+      [baseVideo],
+      [hikedVideo],
+      [],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(nativeHike.length, 1);
+    assert.equal(nativeHike[0].type, 'price-increase');
+    assert.equal(nativeHike[0].severity, 'caution');
+    assert.ok(nativeHike[0].title.includes('인상'));
+    BriefingsDatasetSchema.parse(nativeHike);
+
+    // 4. Changes < 10% or unit mismatches do not emit briefings
+    const smallChange = clone(baseVideo) as Model;
+    smallChange.officialPricing.nativePricing!.rateUsd = 0.155; // +3.3%
+    assert.equal(
+      generateModelBriefings([baseVideo], [smallChange], [], [], '2026-12-24', '2026-12-24T00:00:00Z').length,
+      0
+    );
+
+    const unitMismatch = clone(baseVideo) as Model;
+    unitMismatch.officialPricing.nativePricing!.unit = 'per_image';
+    unitMismatch.officialPricing.nativePricing!.rateUsd = 0.05;
+    assert.equal(
+      generateModelBriefings([baseVideo], [unitMismatch], [], [], '2026-12-24', '2026-12-24T00:00:00Z').length,
+      0
+    );
+  });
 });
 
 describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () => {

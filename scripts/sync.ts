@@ -4061,6 +4061,36 @@ function slugifyBriefingId(raw: string): string {
     .slice(0, 60);
 }
 
+function formatNativeUnitSuffix(
+  unit: NonNullable<Model['officialPricing']['nativePricing']>['unit']
+): string {
+  switch (unit) {
+    case 'per_audio_minute':
+      return '분 (per_audio_minute)';
+    case 'per_image':
+      return '장 (per_image)';
+    case 'per_video_second':
+      return '초 (per_video_second)';
+    case 'per_1m_tokens':
+      return '1M 토큰 (per_1m_tokens)';
+  }
+}
+
+function formatNativeUnitLabel(
+  unit: NonNullable<Model['officialPricing']['nativePricing']>['unit']
+): string {
+  switch (unit) {
+    case 'per_audio_minute':
+      return '분당 단가 (per_audio_minute)';
+    case 'per_image':
+      return '장당 단가 (per_image)';
+    case 'per_video_second':
+      return '초당 단가 (per_video_second)';
+    case 'per_1m_tokens':
+      return '1M 토큰 단가 (per_1m_tokens)';
+  }
+}
+
 export function generateModelBriefings(
   beforeModels: Model[],
   afterModels: Model[],
@@ -4078,9 +4108,19 @@ export function generateModelBriefings(
     const bId = `brief-${nowDate}-new-${slugifyBriefingId(model.id)}`;
     if (existingIds.has(bId)) continue;
     existingIds.add(bId);
-    const priceLabel =
-      model.officialPricing.inputPer1M !== null && model.officialPricing.outputPer1M !== null
-        ? `$${model.officialPricing.inputPer1M} / $${model.officialPricing.outputPer1M} per 1M`
+    const hasTokenPrice =
+      model.officialPricing.inputPer1M !== null && model.officialPricing.outputPer1M !== null;
+    const np = model.officialPricing.nativePricing ?? null;
+    const hasNativePrice = np !== null && np.rateUsd !== null;
+    const deltaLabel = hasTokenPrice
+      ? 'Input / Output 1M 단가'
+      : hasNativePrice
+        ? formatNativeUnitLabel(np.unit)
+        : 'Input / Output 1M 단가';
+    const priceLabel = hasTokenPrice
+      ? `$${model.officialPricing.inputPer1M} / $${model.officialPricing.outputPer1M} per 1M`
+      : hasNativePrice
+        ? `$${np.rateUsd} / ${formatNativeUnitSuffix(np.unit)}`
         : '단가 미공개';
     out.push({
       id: bId,
@@ -4093,7 +4133,7 @@ export function generateModelBriefings(
       relatedPlanIds: [],
       relatedModelIds: [model.id],
       metricsDelta: {
-        label: 'Input / Output 1M 단가',
+        label: deltaLabel,
         before: null,
         after: priceLabel,
       },
@@ -4110,17 +4150,64 @@ export function generateModelBriefings(
     const aIn = model.officialPricing.inputPer1M;
     const bOut = prev.officialPricing.outputPer1M;
     const aOut = model.officialPricing.outputPer1M;
-    if (bIn === null || aIn === null || bOut === null || aOut === null) continue;
-    if (bIn === aIn && bOut === aOut) continue;
-    const inPct = bIn === 0 ? (aIn > 0 ? 100 : 0) : Math.abs(((aIn - bIn) / bIn) * 100);
-    const outPct = bOut === 0 ? (aOut > 0 ? 100 : 0) : Math.abs(((aOut - bOut) / bOut) * 100);
-    if (inPct < 10 && outPct < 10) continue;
+    if (bIn !== null && aIn !== null && bOut !== null && aOut !== null) {
+      if (bIn === aIn && bOut === aOut) continue;
+      const inPct = bIn === 0 ? (aIn > 0 ? 100 : 0) : Math.abs(((aIn - bIn) / bIn) * 100);
+      const outPct = bOut === 0 ? (aOut > 0 ? 100 : 0) : Math.abs(((aOut - bOut) / bOut) * 100);
+      if (inPct < 10 && outPct < 10) continue;
+      const bId = `brief-${nowDate}-price-${slugifyBriefingId(model.id)}`;
+      if (existingIds.has(bId)) continue;
+      existingIds.add(bId);
+      const isDrop = aIn <= bIn && aOut <= bOut && (aIn < bIn || aOut < bOut);
+      const isIncrease = aIn >= bIn && aOut >= bOut && (aIn > bIn || aOut > bOut);
+      const actionLabel = isDrop ? '인하' : isIncrease ? '인상' : '변동';
+      out.push({
+        id: bId,
+        date: nowDate,
+        detectedAt: nowIso,
+        type: isDrop ? 'price-drop' : 'price-increase',
+        severity: isDrop ? 'signal' : 'caution',
+        title: `${model.name} API 단가 ${actionLabel} 감지`,
+        summary: `카탈로그/문서 동기화에서 ${model.name}의 입력/출력 1M 단가 ${actionLabel}이 감지되었습니다.`,
+        relatedPlanIds: [],
+        relatedModelIds: [model.id],
+        metricsDelta: {
+          label: 'Input / Output 1M 단가',
+          before: `$${bIn} / $${bOut}`,
+          after: `$${aIn} / $${aOut}`,
+        },
+        verifiedBy: 'tier1-api',
+        sourceUrls: model.sourceUrls.slice(0, 2),
+      });
+      continue;
+    }
+
+    const prevNp = prev.officialPricing.nativePricing ?? null;
+    const nextNp = model.officialPricing.nativePricing ?? null;
+    if (
+      !prevNp ||
+      !nextNp ||
+      prevNp.unit !== nextNp.unit ||
+      prevNp.rateUsd === null ||
+      nextNp.rateUsd === null
+    ) {
+      continue;
+    }
+    if (prevNp.rateUsd === nextNp.rateUsd) continue;
+    const nativePct =
+      prevNp.rateUsd === 0
+        ? nextNp.rateUsd > 0
+          ? 100
+          : 0
+        : Math.abs(((nextNp.rateUsd - prevNp.rateUsd) / prevNp.rateUsd) * 100);
+    if (nativePct < 10) continue;
     const bId = `brief-${nowDate}-price-${slugifyBriefingId(model.id)}`;
     if (existingIds.has(bId)) continue;
     existingIds.add(bId);
-    const isDrop = aIn <= bIn && aOut <= bOut && (aIn < bIn || aOut < bOut);
-    const isIncrease = aIn >= bIn && aOut >= bOut && (aIn > bIn || aOut > bOut);
-    const actionLabel = isDrop ? '인하' : isIncrease ? '인상' : '변동';
+    const isDrop = nextNp.rateUsd < prevNp.rateUsd;
+    const actionLabel = isDrop ? '인하' : '인상';
+    const unitLabel = formatNativeUnitLabel(nextNp.unit);
+    const unitSuffix = formatNativeUnitSuffix(nextNp.unit);
     out.push({
       id: bId,
       date: nowDate,
@@ -4128,13 +4215,13 @@ export function generateModelBriefings(
       type: isDrop ? 'price-drop' : 'price-increase',
       severity: isDrop ? 'signal' : 'caution',
       title: `${model.name} API 단가 ${actionLabel} 감지`,
-      summary: `카탈로그/문서 동기화에서 ${model.name}의 입력/출력 1M 단가 ${actionLabel}이 감지되었습니다.`,
+      summary: `카탈로그/문서 동기화에서 ${model.name}의 ${unitLabel} ${actionLabel}이 감지되었습니다.`,
       relatedPlanIds: [],
       relatedModelIds: [model.id],
       metricsDelta: {
-        label: 'Input / Output 1M 단가',
-        before: `$${bIn} / $${bOut}`,
-        after: `$${aIn} / $${aOut}`,
+        label: unitLabel,
+        before: `$${prevNp.rateUsd} / ${unitSuffix}`,
+        after: `$${nextNp.rateUsd} / ${unitSuffix}`,
       },
       verifiedBy: 'tier1-api',
       sourceUrls: model.sourceUrls.slice(0, 2),

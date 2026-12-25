@@ -20,6 +20,7 @@ import {
   parseCompareSearch,
   parseModelsSearch,
 } from '../src/lib/url-state';
+import { parseOptimizerStateFromQuery } from '../shared/optimizer';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(new URL('../data/plans.json', import.meta.url), 'utf8'))
@@ -185,6 +186,26 @@ describe('url-state helpers', () => {
     assert.equal(
       buildModelUrl('claude-sonnet-4'),
       '/models?model=claude-sonnet-4'
+    );
+  });
+
+  it('hydrates standalone ?batch=1 optimizer URLs and guards batch in WorkloadOptimizer', () => {
+    const parsed = parseOptimizerStateFromQuery('?batch=1', presets);
+    assert.equal(parsed.query.useBatchDiscount, true);
+    assert.equal(parsed.query.presetId, presets[0].id);
+
+    const parsedOff = parseOptimizerStateFromQuery('?batch=0', presets);
+    assert.equal(parsedOff.query.useBatchDiscount, false);
+
+    const optimizerSrc = readFileSync(
+      new URL('../src/components/WorkloadOptimizer.tsx', import.meta.url),
+      'utf8'
+    );
+    const guardMatch = optimizerSrc.match(/const hasOptimizerParam\s*=\s*\[([\s\S]*?)\]\.some/);
+    assert.ok(guardMatch, 'WorkloadOptimizer must define hasOptimizerParam key list');
+    assert.ok(
+      /'batch'/.test(guardMatch[1]),
+      "WorkloadOptimizer hasOptimizerParam must include 'batch' for standalone ?batch=1 hydration"
     );
   });
 });

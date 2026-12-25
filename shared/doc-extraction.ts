@@ -72,13 +72,15 @@ export const PRICING_CONFLICT_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 export const isPriceEqual = (a: number, b: number): boolean => Math.abs(a - b) <= 0.001;
+export const isNativeRateEqual = (a: number, b: number): boolean =>
+  Math.abs(a - b) <= Math.max(1e-9, Math.max(Math.abs(a), Math.abs(b)) * 0.001);
 export const isIntEqual = (a: number, b: number): boolean => a === b;
 export const isTextEqual = (a: string, b: string): boolean => a.trim() === b.trim();
 export const isBoolEqual = (a: boolean, b: boolean): boolean => a === b;
 export const isNativePricingEqual = (
   a: VerifiedNativePricing,
   b: VerifiedNativePricing
-): boolean => a.unit === b.unit && isPriceEqual(a.rateUsd, b.rateUsd);
+): boolean => a.unit === b.unit && isNativeRateEqual(a.rateUsd, b.rateUsd);
 
 export function parseOveragePolicy(raw: string | null | undefined): OveragePolicy | null {
   if (!raw) return null;

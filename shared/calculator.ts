@@ -2,6 +2,7 @@ import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './schema
 import {
   allowedModalitiesForPreset,
   costPerTaskFromPreset,
+  resolvePresetTaskCost,
   resolveTaskCost,
   type BillingPeriod,
   type ExecutionMode,
@@ -243,7 +244,7 @@ export function computePresetModelCosts(
     if (!allowed.includes(m.modality)) continue;
 
     if (preset.modality !== 'text') {
-      const nativeCost = costPerTaskFromPreset(m, preset, {
+      const resolved = resolvePresetTaskCost(m, preset, {
         executionMode: options.executionMode ?? 'standard',
         promptContextTokens: options.promptContextTokens,
       });
@@ -252,8 +253,8 @@ export function computePresetModelCosts(
         modelName: m.name,
         provider: m.provider,
         performanceTier: m.performanceTier,
-        costPerTask: nativeCost,
-        appliedBatchDiscountPercent: null,
+        costPerTask: resolved.costPerTask,
+        appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
@@ -337,7 +338,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
     if (!allowed.includes(m.modality)) continue;
 
     if (input.preset.modality !== 'text') {
-      const nativeCost = costPerTaskFromPreset(m, input.preset, {
+      const resolved = resolvePresetTaskCost(m, input.preset, {
         executionMode: input.executionMode ?? 'standard',
         promptContextTokens: input.promptContextTokens,
       });
@@ -346,9 +347,10 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         modelName: m.name,
         provider: m.provider,
         performanceTier: m.performanceTier,
-        costPerTask: nativeCost,
-        monthlyApiUsd: nativeCost === null ? null : nativeCost * input.monthlyRuns,
-        appliedBatchDiscountPercent: null,
+        costPerTask: resolved.costPerTask,
+        monthlyApiUsd:
+          resolved.costPerTask === null ? null : resolved.costPerTask * input.monthlyRuns,
+        appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
