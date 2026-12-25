@@ -1,9 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import {
+  BriefingSchema,
+  BriefingsDatasetSchema,
   PlanSchema,
   PlansDatasetSchema,
   ModelSchema,
@@ -12,6 +14,7 @@ import {
   PricingProvenanceSchema,
   TaskPresetSchema,
   TaskPresetsDatasetSchema,
+  findMalformedCurrencyTokens,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
   normalizeProviderName,
@@ -1232,3 +1235,187 @@ describe('off-peak dual pricing schema invariants and #106 model resolutions', (
     assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
   });
 });
+
+describe('currency syntax validation & repaired production prose', () => {
+  it('verifies production datasets contain zero orphaned leading-decimal fragments and complete repaired amounts', () => {
+    const dataDir = resolve(process.cwd(), 'data');
+    const jsonFiles = readdirSync(dataDir).filter((f) => f.endsWith('.json'));
+    for (const file of jsonFiles) {
+      const content = readFileSync(join(dataDir, file), 'utf-8');
+      const tokens = findMalformedCurrencyTokens(content);
+      assert.deepEqual(tokens, [], `Expected zero malformed currency tokens in data/${file}`);
+    }
+
+    const briefings = BriefingsDatasetSchema.parse(
+      JSON.parse(readFileSync(join(dataDir, 'briefings.json'), 'utf-8'))
+    );
+    const geminiBrief = briefings.find(
+      (b) => b.id === 'brief-2026-12-23-gemini-3-8-flash-price-increase-notice'
+    )!;
+    assert.ok(geminiBrief.summary.includes('$0.75/$3.75'));
+    assert.ok(geminiBrief.summary.includes('$0.075'));
+    assert.ok(geminiBrief.summary.includes('$1.50/$7.50'));
+    assert.ok(geminiBrief.summary.includes('$0.15'));
+    assert.equal(geminiBrief.metricsDelta?.before, '$0.75 / $3.75 per 1M');
+    assert.equal(geminiBrief.metricsDelta?.after, '$1.50 / $7.50 per 1M');
+
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    assert.ok(dsPro.officialPricing.unitNote?.includes('$0.66/$1.98'));
+
+    const gemini = models.find((m) => m.id === 'google-gemini-3.8-flash')!;
+    assert.ok(gemini.officialPricing.unitNote?.includes('$0.75/$3.75'));
+    assert.ok(gemini.officialPricing.unitNote?.includes('$1.50/$7.50'));
+    assert.ok(gemini.officialPricing.unitNote?.includes('$0.15'));
+
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    assert.ok(dsFlash.officialPricing.unitNote?.includes('$0.15/$0.60'));
+
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
+    assert.doesNotThrow(() => loadAndValidateDatasets(process.cwd(), referenceNowMs));
+  });
+
+  it('rejects orphaned leading-decimal fragments in ModelSchema and BriefingSchema while allowing valid non-currency tokens', () => {
+    const baseModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-pro'))
+    );
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const baseBriefing = JSON.parse(JSON.stringify(briefingsRaw[0]));
+
+    for (const badText of ['.75 / .75 per 1M', '.50 / .50 per 1M', '할인 .66/.98', '할인 .15/.60', '캐시 .075']) {
+      const badModel = JSON.parse(JSON.stringify(baseModel));
+      badModel.officialPricing.unitNote = badText;
+      assert.equal(
+        ModelSchema.safeParse(badModel).success,
+        false,
+        `Expected ModelSchema to reject unitNote="${badText}"`
+      );
+
+      const badSummaryBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badSummaryBrief.summary = `단가 변경: ${badText}`;
+      assert.equal(
+        BriefingSchema.safeParse(badSummaryBrief).success,
+        false,
+        `Expected BriefingSchema to reject summary containing "${badText}"`
+      );
+
+      const badBeforeBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badBeforeBrief.metricsDelta.before = badText;
+      assert.equal(
+        BriefingSchema.safeParse(badBeforeBrief).success,
+        false,
+        `Expected BriefingSchema to reject metricsDelta.before="${badText}"`
+      );
+
+      const badAfterBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badAfterBrief.metricsDelta.after = badText;
+      assert.equal(
+        BriefingSchema.safeParse(badAfterBrief).success,
+        false,
+        `Expected BriefingSchema to reject metricsDelta.after="${badText}"`
+      );
+    }
+
+    for (const validText of [
+      '$0.75 / $3.75 per 1M',
+      'Gemini 3.8 Flash 공식 문서 (ai.google.dev)',
+      'data/models.json 기준 업데이트...',
+      'Off-Peak 50% 할인 $0.66/$1.98 별도 제공',
+    ]) {
+      const goodModel = JSON.parse(JSON.stringify(baseModel));
+      goodModel.officialPricing.unitNote = validText;
+      assert.equal(
+        ModelSchema.safeParse(goodModel).success,
+        true,
+        `Expected ModelSchema to accept unitNote="${validText}"`
+      );
+
+      const goodBrief = JSON.parse(JSON.stringify(baseBriefing));
+      goodBrief.summary = validText;
+      goodBrief.metricsDelta.before = validText;
+      goodBrief.metricsDelta.after = validText;
+      assert.equal(
+        BriefingSchema.safeParse(goodBrief).success,
+        true,
+        `Expected BriefingSchema to accept valid text="${validText}"`
+      );
+    }
+  });
+
+  it('loadAndValidateDatasets throws a descriptive error with record ID, field, and token on malformed currency fixtures', () => {
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const presetsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-currency-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(plans, null, 2));
+      writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
+
+      // 1. Malformed unitNote in data/models.json
+      const badModels = JSON.parse(JSON.stringify(models));
+      const dsPro = badModels.find((m: { id: string }) => m.id === 'deepseek-deepseek-v4-pro');
+      dsPro.officialPricing.unitNote = 'Off-Peak 50% 할인 .66/.98 별도 제공';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(badModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /deepseek-deepseek-v4-pro.*officialPricing\.unitNote.*\.66, \.98/
+      );
+
+      // Restore valid models.json for briefing fixture checks
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(models, null, 2));
+
+      // 2. Malformed summary in data/briefings.json
+      const badSummaryBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badSummaryBriefings[0].summary = '현행 단가(.75/.75, 캐시 .075)';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badSummaryBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*summary.*\.75/
+      );
+
+      // 3. Malformed metricsDelta.before in data/briefings.json
+      const badBeforeBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badBeforeBriefings[0].metricsDelta.before = '.75 / .75 per 1M';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badBeforeBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*metricsDelta\.before.*\.75/
+      );
+
+      // 4. Malformed metricsDelta.after in data/briefings.json
+      const badAfterBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badAfterBriefings[0].metricsDelta.after = '.50 / .50 per 1M';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badAfterBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*metricsDelta\.after.*\.50/
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+

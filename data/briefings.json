@@ -6,15 +6,15 @@
     "type": "price-increase",
     "severity": "caution",
     "title": "Google Gemini 3.8 Flash 2027-01-01 공식 API 단가 인상 예정",
-    "summary": "Google 공식 가격표 기준 Gemini 3.8 Flash는 2026-12-31까지 현행 단가(.75/.75, 캐시 .075)가 유지되며 2027-01-01부터 .50/.50(캐시 .15)로 2배 인상 예정입니다.",
+    "summary": "Google 공식 가격표 기준 Gemini 3.8 Flash는 2026-12-31까지 현행 단가($0.75/$3.75, 캐시 $0.075)가 유지되며 2027-01-01부터 $1.50/$7.50(캐시 $0.15)로 2배 인상 예정입니다.",
     "relatedPlanIds": [],
     "relatedModelIds": [
       "google-gemini-3.8-flash"
     ],
     "metricsDelta": {
       "label": "Input / Output 1M 단가 (2027-01-01 적용)",
-      "before": ".75 / .75 per 1M",
-      "after": ".50 / .50 per 1M"
+      "before": "$0.75 / $3.75 per 1M",
+      "after": "$1.50 / $7.50 per 1M"
     },
     "verifiedBy": "seed-audit",
     "sourceUrls": [

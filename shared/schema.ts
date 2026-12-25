@@ -129,6 +129,30 @@ export const IsoDateTimeSchema = z
   .string()
   .datetime({ offset: true, message: 'ISO-8601 UTC 타임스탬프 형식이어야 합니다.' });
 
+/**
+ * 셸 변수 확장($0, $1, $3 등)으로 정수부와 '$' 기호가 유실된 잘린 통화 표기(.75, .50, .98, .075 등)를 탐지한다.
+ * 모델 버전(3.8), 도메인(ai.google.dev), 확장자(.json), 말줄임표(...), 정상 통화($0.75)는 허용한다.
+ */
+export const ORPHANED_DECIMAL_CURRENCY_RE = /(?<![\w$.])\.\d+/g;
+
+export function findMalformedCurrencyTokens(text: string): string[] {
+  return text.match(ORPHANED_DECIMAL_CURRENCY_RE) ?? [];
+}
+
+export function hasMalformedCurrencyText(text: string): boolean {
+  return findMalformedCurrencyTokens(text).length > 0;
+}
+
+function validateCurrencyProse(value: string, ctx: z.RefinementCtx): void {
+  const tokens = findMalformedCurrencyTokens(value);
+  if (tokens.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `잘린 통화 표기(${tokens.join(', ')})가 포함되어 있습니다. '$' 기호와 정수부를 함께 표기해야 합니다.`,
+    });
+  }
+}
+
 export const RecordStatusSchema = z.enum(['active', 'caution', 'retired']);
 export type RecordStatus = z.infer<typeof RecordStatusSchema>;
 
@@ -344,7 +368,7 @@ export const OfficialPricingSchema = z.object({
   longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
   longContextOutputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
-  unitNote: z.string().nullable(),
+  unitNote: z.string().superRefine(validateCurrencyProse).nullable(),
   nativePricing: NativePricingSchema.nullable().optional(),
   offPeakPricing: OffPeakPricingSchema.nullable().optional(),
 });
@@ -552,8 +576,8 @@ export type BriefingSeverity = z.infer<typeof BriefingSeveritySchema>;
 
 export const BriefingDeltaSchema = z.object({
   label: z.string().min(1),
-  before: z.string().nullable(),
-  after: z.string().min(1),
+  before: z.string().superRefine(validateCurrencyProse).nullable(),
+  after: z.string().min(1).superRefine(validateCurrencyProse),
 });
 
 export const BriefingSchema = z.object({
@@ -563,7 +587,7 @@ export const BriefingSchema = z.object({
   type: BriefingTypeSchema,
   severity: BriefingSeveritySchema,
   title: z.string().min(1),
-  summary: z.string().min(1),
+  summary: z.string().min(1).superRefine(validateCurrencyProse),
   relatedPlanIds: z.array(z.string()),
   relatedModelIds: z.array(z.string()),
   metricsDelta: BriefingDeltaSchema.nullable(),
