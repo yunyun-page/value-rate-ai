@@ -262,6 +262,7 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
       modality: m.modality,
       status: m.status,
       performanceTier: m.performanceTier,
+      isReasoning: m.isReasoning,
       contextWindow: m.contextWindow,
       maxOutputTokens: m.maxOutputTokens,
       benchmarks: {

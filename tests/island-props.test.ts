@@ -495,7 +495,6 @@ describe('island prop projections — field stripping & status filtering regress
       'sourceUrls',
       'lastVerifiedAt',
       'cautionReason',
-      'isReasoning',
     ];
     const forbiddenOptimizerPricingKeys = ['unitNote'];
     const forbiddenOptimizerPlanKeys = [

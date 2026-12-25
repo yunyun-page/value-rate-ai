@@ -620,6 +620,20 @@ export const RoutingPolicyEndpointSchema = z.object({
 });
 export type RoutingPolicyEndpoint = z.infer<typeof RoutingPolicyEndpointSchema>;
 
+export const RoutingPolicyPortfolioAllocationSchema = z.object({
+  workloadId: z.string().min(1),
+  presetId: z.string().min(1),
+  label: z.string().min(1),
+  monthlyRuns: z.number().int().positive(),
+  minScore: z.number().min(0).max(100).nullable(),
+  weight: z.number().positive(),
+  useBatchDiscount: z.boolean(),
+  endpoint: RoutingPolicyEndpointSchema,
+});
+export type RoutingPolicyPortfolioAllocation = z.infer<
+  typeof RoutingPolicyPortfolioAllocationSchema
+>;
+
 export const RoutingPolicySchema = z
   .object({
     schemaVersion: z.literal('1.0.0'),
@@ -642,10 +656,22 @@ export const RoutingPolicySchema = z
       directBenchmarkOnly: z.boolean(),
       performanceWeight: z.number().min(0).max(1),
       costWeight: z.number().min(0).max(1),
+      allowedProviders: z.array(z.string().min(1)).optional(),
+      blockedProviders: z.array(z.string().min(1)).optional(),
+      minProvenanceTier: PricingProvenanceTierSchema.nullable().optional(),
+      excludeReasoningModels: z.boolean().optional(),
+      requireDistinctFallbackProvider: z.boolean().optional(),
     }),
-    mode: z.enum(['single', 'two-tier']),
+    mode: z.enum(['single', 'two-tier', 'portfolio']),
     primary: RoutingPolicyEndpointSchema,
     fallback: RoutingPolicyEndpointSchema.nullable(),
+    portfolio: z
+      .object({
+        sharedMonthlyBudgetUsd: z.number().min(0).nullable(),
+        totalMonthlyApiUsd: z.number().min(0),
+        workloads: z.array(RoutingPolicyPortfolioAllocationSchema).min(1),
+      })
+      .optional(),
     summary: z.object({
       blendedCostPerTaskUsd: z.number().min(0),
       blendedMonthlyUsd: z.number().min(0),
@@ -670,7 +696,7 @@ export const RoutingPolicySchema = z
       if (Math.abs(policy.primary.trafficRatio - 1) > 1e-4) {
         issue(['primary', 'trafficRatio'], 'primary.trafficRatio must equal 1 when mode is single.');
       }
-    } else {
+    } else if (policy.mode === 'two-tier') {
       if (policy.fallback === null) {
         issue(['fallback'], 'fallback is required when mode is two-tier.');
       } else {
@@ -678,6 +704,22 @@ export const RoutingPolicySchema = z
         if (Math.abs(ratioSum - 1) > 1e-4) {
           issue(['primary', 'trafficRatio'], 'primary and fallback trafficRatio must sum to 1.');
         }
+        if (
+          policy.constraints.requireDistinctFallbackProvider === true &&
+          policy.primary.provider === policy.fallback.provider
+        ) {
+          issue(
+            ['fallback', 'provider'],
+            'fallback.provider must differ from primary.provider when requireDistinctFallbackProvider is true.'
+          );
+        }
+      }
+    } else if (policy.mode === 'portfolio') {
+      if (policy.fallback !== null) {
+        issue(['fallback'], 'fallback must be null when mode is portfolio.');
+      }
+      if (!policy.portfolio || policy.portfolio.workloads.length === 0) {
+        issue(['portfolio', 'workloads'], 'portfolio.workloads is required when mode is portfolio.');
       }
     }
   });
