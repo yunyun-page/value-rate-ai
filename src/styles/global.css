@@ -944,6 +944,11 @@ input[type="range"].ramp-slider {
   margin: 0;
 }
 
+input[type="range"].ramp-slider:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 input[type="range"].ramp-slider::-webkit-slider-runnable-track {
   width: 100%;
   height: 6px;
@@ -964,7 +969,7 @@ input[type="range"].ramp-slider::-webkit-slider-thumb {
   transition: transform 120ms ease-out;
 }
 
-input[type="range"].ramp-slider::-webkit-slider-thumb:hover {
+input[type="range"].ramp-slider:not(:disabled)::-webkit-slider-thumb:hover {
   transform: scale(1.08);
 }
 
