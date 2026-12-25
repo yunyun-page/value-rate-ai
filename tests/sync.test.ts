@@ -938,7 +938,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: null,
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go ($8/mo) includes expanded message credits',
+                evidenceQuote: 'ChatGPT Free ($99/mo misattributed)',
               },
               {
                 url: 'https://chatgpt.com/pricing',
@@ -963,7 +963,10 @@ describe('dynamic 1st-party model ingestion rules', () => {
       if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
-      return new Response('<html><body>ChatGPT Go ($8/mo) includes expanded message credits</body></html>', { status: 200 });
+      return new Response(
+        '<html><body>ChatGPT Free ($99/mo misattributed). ChatGPT Go ($8/mo) includes expanded message credits</body></html>',
+        { status: 200 }
+      );
     };
 
     const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
@@ -5024,3 +5027,395 @@ describe('Gemini quota exhaustion fallback guard and unverified quote retry cap'
     }
   });
 });
+
+describe('Tier 2 plan sync guards, multi-URL conflicts, atomic page commit, and unchanged fingerprint persistence', () => {
+  it('ignores non-zero annualMonthlyPriceUsd on free plans and records a warning in tier2Notes', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const chatgptFree = clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!;
+      chatgptFree.monthlyPriceUsd = 0;
+      chatgptFree.annualMonthlyPriceUsd = null;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      const pageUrl = chatgptFree.sourceUrls[0];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response(
+          '<html><body>ChatGPT Free $0/mo; Plus $20/mo or $17/mo billed annually</body></html>',
+          { status: 200 }
+        );
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: pageUrl,
+                  planId: 'chatgpt-free',
+                  monthlyPriceUsd: 0,
+                  annualMonthlyPriceUsd: 17,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Free $0/mo; Plus $20/mo or $17/mo billed annually',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [chatgptFree],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outFree = outPlans.find((p) => p.id === 'chatgpt-free')!;
+      assert.equal(outFree.monthlyPriceUsd, 0);
+      assert.equal(outFree.annualMonthlyPriceUsd, null);
+      assert.equal(report.updatedPlanIds.includes('chatgpt-free'), false);
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('무료 플랜 유료 연간 가격 무시') && n.includes('chatgpt-free')
+        ),
+        `Expected free-plan annual price guard note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('preserves conflicting monthlyPriceUsd and annualMonthlyPriceUsd across multi-URL extractions while applying non-conflicting fields', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      assert.ok(chatgptPlus.sourceUrls.length >= 2, 'Expected chatgpt-plus to track 2+ first-party URLs');
+      const [urlA, urlB] = chatgptPlus.sourceUrls;
+      chatgptPlus.monthlyPriceUsd = 20;
+      chatgptPlus.annualMonthlyPriceUsd = null;
+      chatgptPlus.overagePolicy = 'hard-cap';
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === urlA) {
+          return new Response(
+            '<html><body>ChatGPT Plus $20/mo or $16/mo annual with slow queue fallback</body></html>',
+            { status: 200 }
+          );
+        }
+        if (url === urlB) {
+          return new Response(
+            '<html><body>ChatGPT Plus $25/mo or $18/mo annual with slow queue fallback</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`--- URL: ${urlA} ---`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: urlA,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: 16,
+                  quotaSummary: null,
+                  overagePolicy: 'slow-queue',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $20/mo or $16/mo annual with slow queue fallback',
+                },
+              ],
+            });
+          }
+          if (prompt.includes(`--- URL: ${urlB} ---`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: urlB,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 25,
+                  annualMonthlyPriceUsd: 18,
+                  quotaSummary: null,
+                  overagePolicy: 'slow-queue',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $25/mo or $18/mo annual with slow queue fallback',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [chatgptPlus],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outPlus = outPlans.find((p) => p.id === 'chatgpt-plus')!;
+      assert.equal(outPlus.monthlyPriceUsd, 20, 'Conflicting monthlyPriceUsd must remain unchanged');
+      assert.equal(outPlus.annualMonthlyPriceUsd, null, 'Conflicting annualMonthlyPriceUsd must remain unchanged');
+      assert.equal(outPlus.overagePolicy, 'slow-queue', 'Non-conflicting agreed field should still apply');
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('다중 URL 충돌') && n.includes('chatgpt-plus.monthlyPriceUsd')
+        ),
+        `Expected monthlyPriceUsd conflict note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('다중 URL 충돌') && n.includes('chatgpt-plus.annualMonthlyPriceUsd')
+        ),
+        `Expected annualMonthlyPriceUsd conflict note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('discards partial Flash-Lite entries and skips fingerprint when FL fails quote verification and mid retry throws', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-atomic-t2-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const chatgptFree = clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!;
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      const sharedUrl = chatgptFree.sourceUrls[0];
+      chatgptPlus.sourceUrls = [sharedUrl];
+      chatgptPlus.monthlyPriceUsd = 20;
+      const beforeFreeQuota = chatgptFree.quotaSummary;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([chatgptFree, chatgptPlus], null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === sharedUrl) {
+          return new Response(
+            '<html><body>ChatGPT Free $0/mo; ChatGPT Plus $25/mo</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const partialFlFailingMidGemini = new GeminiClient({
+        apiKey: 'test',
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 5, rpd: 20, tpm: 250_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (model, prompt) => {
+          if (prompt.includes(`--- URL: ${sharedUrl} ---`)) {
+            if (model === 'gemini-3.5-flash-lite') {
+              // chatgpt-plus has a valid quote, but chatgpt-free has an unverified quote -> flEval.valid=false
+              return JSON.stringify({
+                results: [
+                  {
+                    url: sharedUrl,
+                    planId: 'chatgpt-plus',
+                    monthlyPriceUsd: 25,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'ChatGPT Plus $25/mo',
+                  },
+                  {
+                    url: sharedUrl,
+                    planId: 'chatgpt-free',
+                    monthlyPriceUsd: null,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: '999 fabricated messages per day',
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'quote that does not exist on the page',
+                  },
+                ],
+              });
+            }
+            throw new Error('mid fallback unavailable');
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: partialFlFailingMidGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outPlus = outPlans.find((p) => p.id === 'chatgpt-plus')!;
+      const outFree = outPlans.find((p) => p.id === 'chatgpt-free')!;
+      assert.equal(outPlus.monthlyPriceUsd, 20, 'Partial FL entry must not leak onto chatgpt-plus');
+      assert.equal(outFree.quotaSummary, beforeFreeQuota, 'Unverified FL entry must not mutate chatgpt-free');
+      assert.deepEqual(report.updatedPlanIds, []);
+      assert.ok(
+        report.failures.some((f) => f.source === 'tier2-llm' && f.url === sharedUrl),
+        'Expected tier2-llm failure for mid retry error'
+      );
+
+      let savedFp: Record<string, unknown> = {};
+      try {
+        savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+      } catch {
+        savedFp = {};
+      }
+      assert.equal(savedFp[sharedUrl], undefined, 'Failed page fingerprint must not be persisted');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('persists refreshed lastCheckedAt for unchanged Tier 2 URLs (both 304 and matching hash) into data/source-fingerprints.json', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-t2-unchanged-fp-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      assert.ok(chatgptPlus.sourceUrls.length >= 2);
+      const [url304, urlHash] = chatgptPlus.sourceUrls;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([chatgptPlus], null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const unchangedBody = '<html><body>ChatGPT Plus $20/mo official pricing</body></html>';
+      const firstRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === url304 || url === urlHash) {
+          return new Response(unchangedBody, { status: 200, headers: { etag: `"etag-${url.length}"` } });
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const seedGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            const urlMatch = prompt.match(/--- URL: (https?:\/\/[^\s]+) ---/);
+            const pageUrl = urlMatch?.[1] ?? '';
+            return JSON.stringify({
+              results: [
+                {
+                  url: pageUrl,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $20/mo official pricing',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: firstRunFetch,
+        geminiClient: seedGemini,
+        now: new Date('2026-12-20T00:00:00.000Z'),
+      });
+
+      const secondRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === url304) {
+          return new Response(null, { status: 304 });
+        }
+        if (url === urlHash) {
+          return new Response(unchangedBody, { status: 200 });
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const targetIso = '2026-12-23T05:07:05Z';
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: secondRunFetch,
+        now: new Date(targetIso),
+      });
+
+      const savedFp = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as Record<string, { contentHash: string; lastCheckedAt: string }>;
+      assert.ok(savedFp[url304], 'Expected unchanged 304 Tier 2 URL fingerprint to exist');
+      assert.equal(savedFp[url304].lastCheckedAt, targetIso);
+      assert.ok(savedFp[urlHash], 'Expected unchanged matching-hash Tier 2 URL fingerprint to exist');
+      assert.equal(savedFp[urlHash].lastCheckedAt, targetIso);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+});
+
