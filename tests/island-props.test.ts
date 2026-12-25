@@ -452,6 +452,7 @@ describe('island prop projections — field stripping & status filtering regress
       for (const key of forbiddenModelKeys) {
         assert.equal(key in m, false, `LeaderboardModel leaked "${key}"`);
       }
+      assert.equal('status' in m, false, 'LeaderboardModel leaked "status"');
       assert.equal('sourceUrl' in m.benchmarks, false, 'LeaderboardModel leaked benchmarks.sourceUrl');
       assert.equal('unitNote' in m.officialPricing, false, 'LeaderboardModel leaked officialPricing.unitNote');
       assert.equal(

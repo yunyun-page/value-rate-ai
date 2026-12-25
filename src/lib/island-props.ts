@@ -27,7 +27,7 @@ export type ActivePlanRef = Pick<Plan, 'id' | 'name' | 'status' | 'includedModel
 
 export type LeaderboardModel = Pick<
   Model,
-  'id' | 'apiModelId' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier'
+  'id' | 'apiModelId' | 'name' | 'provider' | 'modality' | 'performanceTier'
 > & {
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
@@ -186,7 +186,6 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
       name: m.name,
       provider: m.provider,
       modality: m.modality,
-      status: m.status,
       performanceTier: m.performanceTier,
       benchmarks: {
         general: m.benchmarks.general,
