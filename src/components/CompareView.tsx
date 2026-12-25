@@ -1,10 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronUp, Minus, Scale, X } from 'lucide-react';
-import type { CompareModel, ComparePlan, ProjectedTaskPreset } from '../lib/island-props';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Minus,
+  RefreshCw,
+  Scale,
+  X,
+} from 'lucide-react';
+import type {
+  CompareModel,
+  CompareModelIndexItem,
+  ComparePlan,
+  ComparePlanIndexItem,
+} from '../lib/island-props';
+import { loadCompareModels, loadComparePlans } from '../lib/compare-loader';
 import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
 import {
   buildCompareSearchParams,
-  parseCompareSearch,
+  parseCompareSearchFromIndex,
   replaceUrlSearch,
   type CompareType,
 } from '../lib/url-state';
@@ -34,14 +51,13 @@ import { LiveStatus } from './LiveStatus';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 
 interface CompareViewProps {
-  plans: ComparePlan[];
-  models: CompareModel[];
-  presets?: ProjectedTaskPreset[];
-}
-
-function parseIds(raw: string | null): string[] {
-  if (!raw) return [];
-  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 4);
+  initialPlans: ComparePlan[];
+  initialModels: CompareModel[];
+  planIndex: ComparePlanIndexItem[];
+  modelIndex: CompareModelIndexItem[];
+  defaultPlanIds: string[];
+  defaultModelIdsByPreset: Record<string, string[]>;
+  presetIds: string[];
 }
 
 function BoolCell({ value }: { value: boolean | null }) {
@@ -63,24 +79,60 @@ function BoolCell({ value }: { value: boolean | null }) {
   );
 }
 
-export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
+export function CompareView({
+  initialPlans,
+  initialModels,
+  planIndex,
+  modelIndex,
+  defaultPlanIds,
+  defaultModelIdsByPreset,
+  presetIds,
+}: CompareViewProps) {
   const [type, setType] = useState<CompareType>('plans');
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
-  const [presetId, setPresetId] = useState<string | undefined>(presets[0]?.id);
+  const [presetId, setPresetId] = useState<string | undefined>(presetIds[0]);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [pickerExpanded, setPickerExpanded] = useState<boolean>(false);
   const [selectionNotice, setSelectionNotice] = useState<string>('');
   const [selectionNoticeKey, setSelectionNoticeKey] = useState<number>(0);
 
+  const [plansById, setPlansById] = useState<Record<string, ComparePlan>>(() =>
+    Object.fromEntries(initialPlans.map((p) => [p.id, p]))
+  );
+  const [modelsById, setModelsById] = useState<Record<string, CompareModel>>(() =>
+    Object.fromEntries(initialModels.map((m) => [m.id, m]))
+  );
+  const [loadingByType, setLoadingByType] = useState<{ plans: boolean; models: boolean }>({
+    plans: false,
+    models: false,
+  });
+  const [errorByType, setErrorByType] = useState<{ plans: string | null; models: string | null }>({
+    plans: null,
+    models: null,
+  });
+  const [retryNonce, setRetryNonce] = useState<{ plans: number; models: number }>({
+    plans: 0,
+    models: 0,
+  });
+  const isMountedRef = useRef<boolean>(true);
+
   useEffect(() => {
-    const initial = parseCompareSearch(
-      window.location.search,
-      plans as unknown as Parameters<typeof parseCompareSearch>[1],
-      models as unknown as Parameters<typeof parseCompareSearch>[2],
-      presets as unknown as Parameters<typeof parseCompareSearch>[3]
-    );
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const initial = parseCompareSearchFromIndex(window.location.search, {
+      planIndex,
+      modelIndex,
+      defaultPlanIds,
+      defaultModelIdsByPreset,
+      presetIds,
+    });
     setType(initial.type);
     setPlanIds(initial.planIds);
     setModelIds(initial.modelIds);
@@ -88,7 +140,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     setPickerExpanded(initialActiveIds.length === 0);
     if (initial.presetId) setPresetId(initial.presetId);
     setHydrated(true);
-  }, [plans, models, presets]);
+  }, [planIndex, modelIndex, defaultPlanIds, defaultModelIdsByPreset, presetIds]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -100,17 +152,116 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     replaceUrlSearch(params);
   }, [hydrated, type, planIds, modelIds, presetId]);
 
+  const missingPlanIds = useMemo(
+    () => planIds.filter((id) => !(id in plansById)),
+    [planIds, plansById]
+  );
+  const missingModelIds = useMemo(
+    () => modelIds.filter((id) => !(id in modelsById)),
+    [modelIds, modelsById]
+  );
+
+  useEffect(() => {
+    if (!hydrated) return;
+
+    if (type === 'plans') {
+      if (missingPlanIds.length === 0) {
+        if (errorByType.plans) {
+          setErrorByType((prev) => (prev.plans ? { ...prev, plans: null } : prev));
+        }
+        return;
+      }
+      if (loadingByType.plans || errorByType.plans) return;
+
+      setLoadingByType((prev) => ({ ...prev, plans: true }));
+      loadComparePlans()
+        .then((catalog) => {
+          if (!isMountedRef.current) return;
+          setPlansById((prev) => {
+            const next = { ...prev };
+            for (const plan of catalog) next[plan.id] = plan;
+            return next;
+          });
+          setErrorByType((prev) => (prev.plans ? { ...prev, plans: null } : prev));
+        })
+        .catch(() => {
+          if (!isMountedRef.current) return;
+          setErrorByType((prev) => ({
+            ...prev,
+            plans:
+              '비교할 구독 플랜 상세 데이터를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
+          }));
+        })
+        .finally(() => {
+          if (!isMountedRef.current) return;
+          setLoadingByType((prev) => ({ ...prev, plans: false }));
+        });
+    } else {
+      if (missingModelIds.length === 0) {
+        if (errorByType.models) {
+          setErrorByType((prev) => (prev.models ? { ...prev, models: null } : prev));
+        }
+        return;
+      }
+      if (loadingByType.models || errorByType.models) return;
+
+      setLoadingByType((prev) => ({ ...prev, models: true }));
+      loadCompareModels()
+        .then((catalog) => {
+          if (!isMountedRef.current) return;
+          setModelsById((prev) => {
+            const next = { ...prev };
+            for (const model of catalog) next[model.id] = model;
+            return next;
+          });
+          setErrorByType((prev) => (prev.models ? { ...prev, models: null } : prev));
+        })
+        .catch(() => {
+          if (!isMountedRef.current) return;
+          setErrorByType((prev) => ({
+            ...prev,
+            models:
+              '비교할 AI 모델 상세 데이터를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
+          }));
+        })
+        .finally(() => {
+          if (!isMountedRef.current) return;
+          setLoadingByType((prev) => ({ ...prev, models: false }));
+        });
+    }
+  }, [
+    hydrated,
+    type,
+    missingPlanIds,
+    missingModelIds,
+    loadingByType.plans,
+    loadingByType.models,
+    errorByType.plans,
+    errorByType.models,
+    retryNonce.plans,
+    retryNonce.models,
+  ]);
+
+  const planIndexById = useMemo(
+    () => Object.fromEntries(planIndex.map((p) => [p.id, p])),
+    [planIndex]
+  );
+  const modelIndexById = useMemo(
+    () => Object.fromEntries(modelIndex.map((m) => [m.id, m])),
+    [modelIndex]
+  );
+
   const selectedPlans = useMemo(
-    () => planIds.map((id) => plans.find((p) => p.id === id)).filter(Boolean) as ComparePlan[],
-    [planIds, plans]
+    () => planIds.map((id) => plansById[id]).filter((p): p is ComparePlan => Boolean(p)),
+    [planIds, plansById]
   );
   const selectedModels = useMemo(
-    () => modelIds.map((id) => models.find((m) => m.id === id)).filter(Boolean) as CompareModel[],
-    [modelIds, models]
+    () => modelIds.map((id) => modelsById[id]).filter((m): m is CompareModel => Boolean(m)),
+    [modelIds, modelsById]
   );
 
   const togglePlan = (id: string) => {
-    const name = plans.find((p) => p.id === id)?.name ?? '플랜';
+    const name = planIndexById[id]?.name ?? '플랜';
     if (planIds.includes(id)) {
       const next = planIds.filter((x) => x !== id);
       setPlanIds(next);
@@ -128,6 +279,9 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       setSelectionNoticeKey((k) => k + 1);
       return;
     }
+    if (!(id in plansById)) {
+      setErrorByType((prev) => (prev.plans ? { ...prev, plans: null } : prev));
+    }
     const next = [...planIds, id];
     setPlanIds(next);
     setSelectionNotice(`${name} 비교에 추가됨. 현재 ${next.length} / 4개 선택됨.`);
@@ -135,7 +289,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   };
 
   const toggleModel = (id: string) => {
-    const name = models.find((m) => m.id === id)?.name ?? '모델';
+    const name = modelIndexById[id]?.name ?? '모델';
     if (modelIds.includes(id)) {
       const next = modelIds.filter((x) => x !== id);
       setModelIds(next);
@@ -153,9 +307,19 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       setSelectionNoticeKey((k) => k + 1);
       return;
     }
+    if (!(id in modelsById)) {
+      setErrorByType((prev) => (prev.models ? { ...prev, models: null } : prev));
+    }
     const next = [...modelIds, id];
     setModelIds(next);
     setSelectionNotice(`${name} 비교에 추가됨. 현재 ${next.length} / 4개 선택됨.`);
+    setSelectionNoticeKey((k) => k + 1);
+  };
+
+  const retryActiveFetch = () => {
+    setErrorByType((prev) => ({ ...prev, [type]: null }));
+    setRetryNonce((prev) => ({ ...prev, [type]: prev[type] + 1 }));
+    setSelectionNotice('비교 항목 데이터를 다시 불러오는 중입니다.');
     setSelectionNoticeKey((k) => k + 1);
   };
 
@@ -375,11 +539,22 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   ];
 
   const activeIds = type === 'plans' ? planIds : modelIds;
+  const activeMissingIds = type === 'plans' ? missingPlanIds : missingModelIds;
+  const isLoadingActive = loadingByType[type];
+  const activeError = activeMissingIds.length > 0 ? errorByType[type] : null;
+  const activeSelectedRefs = useMemo(
+    () =>
+      (type === 'plans'
+        ? planIds.map((id) => planIndexById[id])
+        : modelIds.map((id) => modelIndexById[id])
+      ).filter((item): item is ComparePlanIndexItem | CompareModelIndexItem => Boolean(item)),
+    [type, planIds, modelIds, planIndexById, modelIndexById]
+  );
   const activeItems = (type === 'plans' ? selectedPlans : selectedModels) as {
     id: string;
     name: string;
   }[];
-  const allItems = type === 'plans' ? plans : models;
+  const allItems = type === 'plans' ? planIndex : modelIndex;
   const filteredPickerItems = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
     if (!q) return allItems;
@@ -438,10 +613,10 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
           </span>
         </div>
 
-        {activeItems.length > 0 && (
+        {activeSelectedRefs.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2.5 sm:pt-3 border-t border-hairline">
             <span className="ledger-label mr-1">선택됨:</span>
-            {activeItems.map((item) => (
+            {activeSelectedRefs.map((item) => (
               <span
                 key={item.id}
                 className="inline-flex items-center rounded-full bg-accent pl-3 pr-1 py-0.5 text-xs font-semibold text-paper"
@@ -555,7 +730,46 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
         announceOnMount={false}
       />
 
-      {activeItems.length === 0 ? (
+      {isLoadingActive && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="surface-frame px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2 text-xs text-ink-variant"
+        >
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin text-accent-ink shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            선택한 {type === 'plans' ? '구독 플랜' : 'AI 모델'} 상세 데이터를 불러오는 중입니다...
+          </span>
+        </div>
+      )}
+
+      {activeError && (
+        <div
+          role="alert"
+          className="rounded-card border border-caution-border bg-caution-bg p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-caution-ink"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertCircle
+              className="h-4 w-4 shrink-0 mt-0.5 text-caution-ink"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">{activeError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={retryActiveFetch}
+            className="inline-flex items-center gap-1.5 rounded-btn border border-caution-border bg-paper px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>다시 시도</span>
+          </button>
+        </div>
+      )}
+
+      {activeIds.length === 0 ? (
         <EmptyState
           icon={<Scale className="h-6 w-6" />}
           title={
@@ -570,7 +784,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
             icon: <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />,
           }}
         />
-      ) : (
+      ) : activeItems.length === 0 ? null : (
         <>
           <section
             aria-label={type === 'plans' ? '구독 플랜 항목별 비교 카드' : 'AI 모델 항목별 비교 카드'}
@@ -633,7 +847,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
                 </header>
                 <dl className="divide-y divide-hairline px-3.5">
                   {selectedModels.map((m) => {
-                    const holder = plans.filter((p) => p.includedModelIds.includes(m.id));
+                    const holder = planIndex.filter((p) => p.includedModelIds.includes(m.id));
                     return (
                       <div
                         key={m.id}
@@ -728,7 +942,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
                       제공 구독 플랜
                     </th>
                     {selectedModels.map((m) => {
-                      const holder = plans.filter((p) => p.includedModelIds.includes(m.id));
+                      const holder = planIndex.filter((p) => p.includedModelIds.includes(m.id));
                       return (
                         <td key={m.id} className="px-4 py-3">
                           <div className="flex flex-wrap gap-1">

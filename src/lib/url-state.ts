@@ -139,6 +139,77 @@ export interface HydratedCompareState {
   presetId: string;
 }
 
+export interface CompareSearchIndexInput {
+  planIndex: Pick<Plan, 'id' | 'status'>[];
+  modelIndex: Pick<Model, 'id' | 'status'>[];
+  defaultPlanIds: string[];
+  defaultModelIdsByPreset: Record<string, string[]>;
+  presetIds: string[];
+}
+
+export function parseCompareSearchFromIndex(
+  search: string,
+  input: CompareSearchIndexInput
+): HydratedCompareState {
+  const params = new URLSearchParams(search);
+  const rawType = params.get('type');
+  const rawPreset = params.get('preset')?.trim() ?? '';
+  const defaultPresetId = input.presetIds[0] ?? 'coding';
+  const presetId = input.presetIds.includes(rawPreset) ? rawPreset : defaultPresetId;
+
+  const nonRetiredPlanIds = new Set(
+    input.planIndex.filter((p) => p.status !== 'retired').map((p) => p.id)
+  );
+  const nonRetiredModelIds = new Set(
+    input.modelIndex.filter((m) => m.status !== 'retired').map((m) => m.id)
+  );
+
+  const ids = parseCompareIds(params.get('ids'));
+  const validPlanIdsFromIds = ids.filter((id) => nonRetiredPlanIds.has(id));
+  const validModelIdsFromIds = ids.filter((id) => nonRetiredModelIds.has(id));
+  const legacyModelIds = parseCompareIds(params.get('modelIds')).filter((id) =>
+    nonRetiredModelIds.has(id)
+  );
+
+  const type: CompareType =
+    rawType === 'models' ||
+    (rawType !== 'plans' && validPlanIdsFromIds.length === 0 && legacyModelIds.length > 0)
+      ? 'models'
+      : 'plans';
+
+  const defaultPlanIds = input.defaultPlanIds.filter((id) => nonRetiredPlanIds.has(id));
+  const rawDefaultModelIds =
+    input.defaultModelIdsByPreset[presetId] ??
+    input.defaultModelIdsByPreset[defaultPresetId] ??
+    [];
+  const defaultModelIds = rawDefaultModelIds.filter((id) => nonRetiredModelIds.has(id));
+
+  const planIds =
+    type === 'plans'
+      ? validPlanIdsFromIds.length > 0
+        ? validPlanIdsFromIds
+        : defaultPlanIds
+      : defaultPlanIds;
+
+  const modelIds =
+    type === 'models'
+      ? validModelIdsFromIds.length > 0
+        ? validModelIdsFromIds
+        : legacyModelIds.length > 0
+          ? legacyModelIds
+          : defaultModelIds
+      : legacyModelIds.length > 0
+        ? legacyModelIds
+        : defaultModelIds;
+
+  return {
+    type,
+    planIds,
+    modelIds,
+    presetId,
+  };
+}
+
 export function parseCompareSearch(
   search: string,
   plans: Plan[],

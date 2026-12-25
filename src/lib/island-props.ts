@@ -120,6 +120,13 @@ export type ComparePlan = Pick<
   sourceCount: number;
 };
 
+export type ComparePlanIndexItem = Pick<
+  Plan,
+  'id' | 'name' | 'vendor' | 'status' | 'includedModelIds'
+>;
+
+export type CompareModelIndexItem = Pick<Model, 'id' | 'name' | 'provider' | 'status'>;
+
 export type CatalogModel = Pick<
   Model,
   | 'id'
@@ -350,6 +357,25 @@ export function projectComparePlans(plans: Plan[]): ComparePlan[] {
     bestForTasks: p.bestForTasks,
     status: p.status,
     sourceCount: p.sourceUrls.length,
+  }));
+}
+
+export function projectComparePlanIndex(plans: Plan[]): ComparePlanIndexItem[] {
+  return plans.map((p) => ({
+    id: p.id,
+    name: p.name,
+    vendor: p.vendor,
+    status: p.status,
+    includedModelIds: p.includedModelIds,
+  }));
+}
+
+export function projectCompareModelIndex(models: Model[]): CompareModelIndexItem[] {
+  return models.map((m) => ({
+    id: m.id,
+    name: m.name,
+    provider: m.provider,
+    status: m.status,
   }));
 }
 

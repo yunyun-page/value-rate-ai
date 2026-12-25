@@ -3,11 +3,41 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
 import { CompareView } from '../components/CompareView';
-import { projectCompareModels, projectComparePlans } from '../lib/island-props';
+import {
+  projectCompareModelIndex,
+  projectCompareModels,
+  projectComparePlanIndex,
+  projectComparePlans,
+} from '../lib/island-props';
+import { getDefaultCompareModelIds, getDefaultComparePlanIds } from '../lib/url-state';
 
-const plans = projectComparePlans(getVerifiedPlans());
-const models = projectCompareModels(getVerifiedModels());
-const presets = getTaskPresets();
+const allPlans = getVerifiedPlans();
+const allModels = getVerifiedModels();
+const allPresets = getTaskPresets();
+
+const defaultPlanIds = getDefaultComparePlanIds(allPlans, 3);
+const presetIds = allPresets.map((p) => p.id);
+const defaultModelIdsByPreset = Object.fromEntries(
+  allPresets.map((preset) => [preset.id, getDefaultCompareModelIds(allModels, preset, 3)])
+);
+const defaultPresetId = presetIds[0] ?? 'coding';
+const defaultModelIds = defaultModelIdsByPreset[defaultPresetId] ?? [];
+
+const plansById = new Map(allPlans.map((p) => [p.id, p]));
+const modelsById = new Map(allModels.map((m) => [m.id, m]));
+
+const initialPlans = projectComparePlans(
+  defaultPlanIds
+    .map((id) => plansById.get(id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+);
+const initialModels = projectCompareModels(
+  defaultModelIds
+    .map((id) => modelsById.get(id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m))
+);
+const planIndex = projectComparePlanIndex(allPlans);
+const modelIndex = projectCompareModelIndex(allModels);
 ---
 
 <BaseLayout
@@ -22,6 +52,15 @@ const presets = getTaskPresets();
       titleId="compare-title"
       description="최대 4개의 구독 플랜 또는 모델을 선택해 월 요금·한도 구조·초과 과금·공식 단가를 항목별로 비교합니다."
     />
-    <CompareView client:load plans={plans} models={models} presets={presets} />
+    <CompareView
+      client:load
+      initialPlans={initialPlans}
+      initialModels={initialModels}
+      planIndex={planIndex}
+      modelIndex={modelIndex}
+      defaultPlanIds={defaultPlanIds}
+      defaultModelIdsByPreset={defaultModelIdsByPreset}
+      presetIds={presetIds}
+    />
   </div>
 </BaseLayout>
