@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -37,9 +37,9 @@ import {
 } from '../../shared/optimizer';
 import {
   ROUTER_EXPORT_FORMATS,
-  serializeRoutingPolicy,
   type RouterExportFormat,
-} from '../../shared/router-export';
+} from '../../shared/router-export-formats';
+import type { serializeRoutingPolicy as SerializeRoutingPolicyFn } from '../../shared/router-export';
 import {
   formatMonthlyUsd,
   formatProvenanceSources,
@@ -158,6 +158,19 @@ function defaultRoutingPair(
 
 const DEFAULT_VISIBLE_ROWS = 8;
 
+type RouterExportModule = typeof import('../../shared/router-export');
+let routerExportModulePromise: Promise<RouterExportModule> | null = null;
+
+function loadRouterExportModule(): Promise<RouterExportModule> {
+  if (!routerExportModulePromise) {
+    routerExportModulePromise = import('../../shared/router-export').catch((error) => {
+      routerExportModulePromise = null;
+      throw error;
+    });
+  }
+  return routerExportModulePromise;
+}
+
 export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerProps) {
   const initialPreset = presets[0];
   const initialPair = useMemo(
@@ -177,7 +190,18 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   const [showPolicyPreview, setShowPolicyPreview] = useState<boolean>(false);
   const [exportFormat, setExportFormat] = useState<RouterExportFormat>('valuerate');
   const [policyTimestamp, setPolicyTimestamp] = useState<string | null>(null);
+  const [serializePolicyFn, setSerializePolicyFn] = useState<
+    typeof SerializeRoutingPolicyFn | null
+  >(null);
   const [copiedKey, setCopiedKey] = useState<'policy' | 'url' | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setShowAllFeasible(false);
@@ -310,8 +334,26 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       : 'single';
 
   useEffect(() => {
+    if (!showPolicyPreview) return;
     setPolicyTimestamp(new Date().toISOString());
-  }, [query, exportMode, primaryModelId, fallbackModelId, primaryTrafficRatio]);
+  }, [showPolicyPreview, query, exportMode, primaryModelId, fallbackModelId, primaryTrafficRatio]);
+
+  useEffect(() => {
+    if (!showPolicyPreview || serializePolicyFn) return;
+    let cancelled = false;
+    loadRouterExportModule()
+      .then((mod) => {
+        if (!cancelled) {
+          setSerializePolicyFn(() => mod.serializeRoutingPolicy);
+        }
+      })
+      .catch(() => {
+        // Ignore transient chunk load failures so preview remains safe
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPolicyPreview, serializePolicyFn]);
 
   const canExportPolicy =
     exportMode === 'two-tier'
@@ -333,7 +375,9 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   );
 
   const exportArtifact = useMemo(() => {
-    if (!showPolicyPreview || !canExportPolicy || !policyTimestamp) return null;
+    if (!showPolicyPreview || !canExportPolicy || !policyTimestamp || !serializePolicyFn) {
+      return null;
+    }
     const policy = buildRoutingPolicy({
       query,
       mode: exportMode,
@@ -341,7 +385,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
       generatedAt: policyTimestamp,
     });
-    return policy ? serializeRoutingPolicy(policy, exportFormat) : null;
+    return policy ? serializePolicyFn(policy, exportFormat) : null;
   }, [
     showPolicyPreview,
     canExportPolicy,
@@ -351,6 +395,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     routingResult,
     policyTimestamp,
     exportFormat,
+    serializePolicyFn,
   ]);
 
   function handleSelectPreset(preset: OptimizerPresetInput) {
@@ -419,17 +464,35 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
     });
     if (!freshPolicy) return;
-    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
+    let serialize = serializePolicyFn;
+    if (!serialize) {
+      try {
+        const mod = await loadRouterExportModule();
+        serialize = mod.serializeRoutingPolicy;
+        if (isMountedRef.current) {
+          setSerializePolicyFn(() => mod.serializeRoutingPolicy);
+        }
+      } catch {
+        return;
+      }
+    }
+    const artifact = serialize(freshPolicy, exportFormat);
     try {
       await navigator.clipboard.writeText(artifact.content);
-      setCopiedKey('policy');
-      window.setTimeout(() => setCopiedKey(null), 2000);
+      if (isMountedRef.current) {
+        setCopiedKey('policy');
+        window.setTimeout(() => {
+          if (isMountedRef.current) setCopiedKey(null);
+        }, 2000);
+      }
     } catch {
-      setShowPolicyPreview(true);
+      if (isMountedRef.current) {
+        setShowPolicyPreview(true);
+      }
     }
   }
 
-  function handleDownloadPolicy() {
+  async function handleDownloadPolicy() {
     if (!canExportPolicy) return;
     const freshPolicy = buildRoutingPolicy({
       query,
@@ -438,7 +501,19 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       twoTierResult: routingResult,
     });
     if (!freshPolicy) return;
-    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
+    let serialize = serializePolicyFn;
+    if (!serialize) {
+      try {
+        const mod = await loadRouterExportModule();
+        serialize = mod.serializeRoutingPolicy;
+        if (isMountedRef.current) {
+          setSerializePolicyFn(() => mod.serializeRoutingPolicy);
+        }
+      } catch {
+        return;
+      }
+    }
+    const artifact = serialize(freshPolicy, exportFormat);
     const blob = new Blob([artifact.content], { type: artifact.mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

@@ -890,6 +890,93 @@ describe('optimizer bundle & import hygiene', () => {
       }
     }
   });
+
+  it('keeps WorkloadOptimizer.tsx free of static runtime imports from shared/router-export.ts', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/components/WorkloadOptimizer.tsx'),
+      'utf-8'
+    );
+
+    assert.match(
+      source,
+      /from\s+['"]\.\.\/\.\.\/shared\/router-export-formats(?:\.ts)?['"]/,
+      'WorkloadOptimizer.tsx should import format metadata from shared/router-export-formats'
+    );
+    assert.match(
+      source,
+      /import\(\s*['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]\s*\)/,
+      'WorkloadOptimizer.tsx should dynamically import shared/router-export'
+    );
+
+    const staticRouterExportImports = [
+      ...source.matchAll(
+        /import\s+([^;]*?)\s+from\s+['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]/g
+      ),
+    ];
+    for (const match of staticRouterExportImports) {
+      assert.match(
+        match[0],
+        /^import\s+type\s+\{/,
+        `WorkloadOptimizer.tsx must only use type-only static imports from shared/router-export, found: ${match[0]}`
+      );
+    }
+  });
+
+  it('excludes router export serializers from built WorkloadOptimizer chunk and emits them in a lazy chunk (when dist/ is present)', (t) => {
+    const astroAssetsDir = resolve(process.cwd(), 'dist/_astro');
+    if (!existsSync(astroAssetsDir)) {
+      t.skip('dist/_astro has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const jsFiles = readdirSync(astroAssetsDir).filter((file) => file.endsWith('.js'));
+    const optimizerChunk = jsFiles.find((file) => /^WorkloadOptimizer\..+\.js$/.test(file));
+    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js chunk');
+
+    const optimizerPath = resolve(astroAssetsDir, optimizerChunk);
+    const optimizerSize = statSync(optimizerPath).size;
+    const optimizerContent = readFileSync(optimizerPath, 'utf-8');
+
+    assert.ok(
+      optimizerSize < 65_000,
+      `expected ${optimizerChunk} to stay below 65 KB after lazy-loading router-export, got ${optimizerSize} bytes`
+    );
+
+    const routerSerializerMarkers = [
+      'LiteLLM Proxy Router Configuration',
+      'simple-shuffle',
+      'override_params',
+      'litellm-router-',
+      'openrouter-routing-',
+      'portkey-config-',
+    ];
+
+    for (const marker of routerSerializerMarkers) {
+      assert.equal(
+        optimizerContent.includes(marker),
+        false,
+        `initial island bundle dist/_astro/${optimizerChunk} unexpectedly contains router serializer marker "${marker}"`
+      );
+    }
+
+    const lazyRouterChunk = jsFiles.find((file) => /^router-export\..+\.js$/.test(file));
+    assert.ok(lazyRouterChunk, 'expected lazy-loaded dist/_astro/router-export.*.js chunk');
+    const lazyRouterPath = resolve(astroAssetsDir, lazyRouterChunk);
+    const lazyRouterSize = statSync(lazyRouterPath).size;
+    const lazyRouterContent = readFileSync(lazyRouterPath, 'utf-8');
+
+    assert.ok(
+      lazyRouterSize >= 4_000,
+      `expected lazy ${lazyRouterChunk} to hold the extracted router serializers (~4.7 KB), got ${lazyRouterSize} bytes`
+    );
+    for (const marker of routerSerializerMarkers) {
+      assert.equal(
+        lazyRouterContent.includes(marker),
+        true,
+        `expected lazy chunk dist/_astro/${lazyRouterChunk} to contain "${marker}"`
+      );
+    }
+  });
 });
 
 describe('scoped plan comparisons and breakeven pricing reuse', () => {
