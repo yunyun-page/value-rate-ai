@@ -595,11 +595,47 @@ export type BriefingType = z.infer<typeof BriefingTypeSchema>;
 export const BriefingSeveritySchema = z.enum(['signal', 'info', 'caution']);
 export type BriefingSeverity = z.infer<typeof BriefingSeveritySchema>;
 
+export const StructuredPriceRatesSchema = z.object({
+  inputPer1M: z.number().min(0).nullable(),
+  cachedInputPer1M: z.number().min(0).nullable(),
+  outputPer1M: z.number().min(0).nullable(),
+});
+export type StructuredPriceRates = z.infer<typeof StructuredPriceRatesSchema>;
+
+export const StructuredPriceDeltaPercentSchema = z.object({
+  input: z.number().nullable(),
+  cachedInput: z.number().nullable(),
+  output: z.number().nullable(),
+});
+export type StructuredPriceDeltaPercent = z.infer<typeof StructuredPriceDeltaPercentSchema>;
+
+export const StructuredPriceChangeSchema = z.object({
+  modelId: z.string().min(1),
+  currency: z.literal('USD').default('USD'),
+  unit: NativePricingUnitSchema.default('per_1m_tokens'),
+  before: StructuredPriceRatesSchema,
+  after: StructuredPriceRatesSchema,
+  deltaPercent: StructuredPriceDeltaPercentSchema,
+});
+export type StructuredPriceChange = z.infer<typeof StructuredPriceChangeSchema>;
+
+export const PresetImpactSchema = z.object({
+  presetId: z.string().min(1),
+  costDeltaPercent: z.number().nullable(),
+  previousParetoLeader: z.string().min(1).nullable(),
+  newParetoLeader: z.string().min(1).nullable(),
+  paretoLeaderChanged: z.boolean(),
+});
+export type PresetImpact = z.infer<typeof PresetImpactSchema>;
+
 export const BriefingDeltaSchema = z.object({
   label: z.string().min(1),
   before: z.string().superRefine(validateCurrencyProse).nullable(),
   after: z.string().min(1).superRefine(validateCurrencyProse),
+  priceChanges: z.array(StructuredPriceChangeSchema).optional(),
+  presetImpacts: z.array(PresetImpactSchema).optional(),
 });
+export type BriefingDelta = z.infer<typeof BriefingDeltaSchema>;
 
 export const BriefingSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -616,6 +652,28 @@ export const BriefingSchema = z.object({
   sourceUrls: z.array(FirstPartyUrlSchema).min(1),
 });
 export type Briefing = z.infer<typeof BriefingSchema>;
+
+export const ChangeEventSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  detectedAt: IsoDateTimeSchema,
+  type: BriefingTypeSchema,
+  severity: BriefingSeveritySchema,
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  relatedModelIds: z.array(z.string()),
+  relatedPlanIds: z.array(z.string()),
+  verifiedBy: z.enum(['tier1-api', 'tier2-llm-doc', 'seed-audit']),
+  sourceUrls: z.array(FirstPartyUrlSchema).min(1),
+  priceChanges: z.array(StructuredPriceChangeSchema),
+  presetImpacts: z.array(PresetImpactSchema),
+});
+export type ChangeEvent = z.infer<typeof ChangeEventSchema>;
+
+export const ChangesDataSchema = z.object({
+  changes: z.array(ChangeEventSchema),
+});
+export type ChangesData = z.infer<typeof ChangesDataSchema>;
 
 export const PlansDatasetSchema = z.array(PlanSchema).min(1);
 export const ModelsDatasetSchema = z.array(ModelSchema).min(1);

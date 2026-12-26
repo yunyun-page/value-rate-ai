@@ -1,9 +1,9 @@
-import type { RoutingPolicy, RoutingPolicyEndpoint } from './schema';
+import type { RoutingPolicy, RoutingPolicyEndpoint } from './types.js';
 import {
   ROUTER_EXPORT_FORMATS,
   type RouterExportFormat,
   type RouterExportFormatMeta,
-} from './router-export-formats';
+} from './router-export-formats.js';
 
 export { ROUTER_EXPORT_FORMATS, type RouterExportFormat, type RouterExportFormatMeta };
 

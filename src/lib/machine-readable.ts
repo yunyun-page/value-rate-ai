@@ -4,6 +4,8 @@ import {
   BriefingDeltaSchema,
   BriefingSchema,
   BriefingsDatasetSchema,
+  ChangeEventSchema,
+  ChangesDataSchema,
   IsoDateTimeSchema,
   ModelBenchmarksSchema,
   ModelModalitySchema,
@@ -15,10 +17,16 @@ import {
   OfficialPricingSchema,
   PlanSchema,
   PlansDatasetSchema,
+  PresetImpactSchema,
   PricingProvenanceSchema,
+  StructuredPriceChangeSchema,
+  StructuredPriceDeltaPercentSchema,
+  StructuredPriceRatesSchema,
   TaskPresetSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
+  type ChangeEvent,
+  type ChangesData,
   type Model,
   type ModelPerformanceTier,
   type Plan,
@@ -373,6 +381,7 @@ export const ModelsApiResponseSchema = createApiEnvelopeSchema(ModelsDatasetSche
 export const PlansApiResponseSchema = createApiEnvelopeSchema(PlansDatasetSchema);
 export const PresetsApiResponseSchema = createApiEnvelopeSchema(TaskPresetsDatasetSchema);
 export const BriefingsApiResponseSchema = createApiEnvelopeSchema(BriefingsDatasetSchema);
+export const ChangesApiResponseSchema = createApiEnvelopeSchema(ChangesDataSchema);
 export const RankingsApiResponseSchema = createApiEnvelopeSchema(RankingsDataSchema);
 export const RouterPolicyApiResponseSchema = createApiEnvelopeSchema(RouterPolicyDataSchema);
 
@@ -421,6 +430,46 @@ export function buildBriefingsPayload(
   return createApiEnvelope(
     briefings,
     computeLatestVerifiedAt(briefings.map((b) => b.detectedAt)),
+    generatedAt
+  );
+}
+
+export function buildChangesPayload(
+  briefings: Briefing[] = getVerifiedBriefings(),
+  generatedAt?: string
+): ApiEnvelope<ChangesData> {
+  const changes: ChangeEvent[] = [...briefings]
+    .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt))
+    .filter(
+      (b) =>
+        b.type === 'price-drop' ||
+        b.type === 'price-increase' ||
+        (b.metricsDelta?.priceChanges && b.metricsDelta.priceChanges.length > 0) ||
+        (b.metricsDelta?.presetImpacts && b.metricsDelta.presetImpacts.length > 0)
+    )
+    .map((b) => ({
+      id: b.id,
+      date: b.date,
+      detectedAt: b.detectedAt,
+      type: b.type,
+      severity: b.severity,
+      title: b.title,
+      summary: b.summary,
+      relatedModelIds: b.relatedModelIds,
+      relatedPlanIds: b.relatedPlanIds,
+      verifiedBy: b.verifiedBy,
+      sourceUrls: b.sourceUrls,
+      priceChanges: b.metricsDelta?.priceChanges ?? [],
+      presetImpacts: b.metricsDelta?.presetImpacts ?? [],
+    }));
+
+  return createApiEnvelope(
+    { changes },
+    computeLatestVerifiedAt(
+      changes.length > 0
+        ? changes.map((c) => c.detectedAt)
+        : briefings.map((b) => b.detectedAt)
+    ),
     generatedAt
   );
 }
@@ -1015,6 +1064,13 @@ const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
   PlansEnvelope: 'Verified plans response envelope.',
   PresetsEnvelope: 'Task presets response envelope.',
   BriefingsEnvelope: 'Verified briefings response envelope.',
+  StructuredPriceRates: 'Numeric before/after per-1M token pricing rates in USD (null if undisclosed).',
+  StructuredPriceDeltaPercent: 'Signed percentage deltas between before and after rates (null if baseline is 0 or undisclosed).',
+  StructuredPriceChange: 'Structured numeric model price change record with currency, unit, before/after rates, and signed percent deltas.',
+  PresetImpact: 'Computed task preset cost delta percent and previous/new Pareto leader shift caused by a pricing event.',
+  ChangeEvent: 'Structured machine-readable pricing drift event with numeric priceChanges and presetImpacts.',
+  ChangesData: 'List of structured pricing drift change events sorted newest-first.',
+  ChangesEnvelope: 'Structured pricing drift changes response envelope.',
   RankingsEnvelope: 'Precomputed rankings response envelope.',
   RouterPolicyEnvelope: 'Precomputed router policy response envelope.',
 };
@@ -1082,8 +1138,14 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(ModelSchema, { id: 'Model' });
   registry.add(PlanSchema, { id: 'Plan' });
   registry.add(TaskPresetSchema, { id: 'TaskPreset' });
+  registry.add(StructuredPriceRatesSchema, { id: 'StructuredPriceRates' });
+  registry.add(StructuredPriceDeltaPercentSchema, { id: 'StructuredPriceDeltaPercent' });
+  registry.add(StructuredPriceChangeSchema, { id: 'StructuredPriceChange' });
+  registry.add(PresetImpactSchema, { id: 'PresetImpact' });
   registry.add(BriefingDeltaSchema, { id: 'BriefingDelta' });
   registry.add(BriefingSchema, { id: 'Briefing' });
+  registry.add(ChangeEventSchema, { id: 'ChangeEvent' });
+  registry.add(ChangesDataSchema, { id: 'ChangesData' });
   registry.add(RankingEntrySchema, { id: 'RankingEntry' });
   registry.add(PresetRankingsSchema, { id: 'PresetRankings' });
   registry.add(RankingsDataSchema, { id: 'RankingsData' });
@@ -1100,6 +1162,7 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(PlansApiResponseSchema, { id: 'PlansEnvelope' });
   registry.add(PresetsApiResponseSchema, { id: 'PresetsEnvelope' });
   registry.add(BriefingsApiResponseSchema, { id: 'BriefingsEnvelope' });
+  registry.add(ChangesApiResponseSchema, { id: 'ChangesEnvelope' });
   registry.add(RankingsApiResponseSchema, { id: 'RankingsEnvelope' });
   registry.add(RouterPolicyApiResponseSchema, { id: 'RouterPolicyEnvelope' });
 
@@ -1215,8 +1278,14 @@ export function buildOpenApiDocument(
       '/api/v1/briefings.json': jsonGetOp(
         'getBriefings',
         'List pricing and catalog change briefings',
-        'Returns pricing and catalog change briefings with verifiedBy provenance metadata (tier1-api, tier2-llm-doc, seed-audit), sorted newest-first by detectedAt.',
+        'Returns pricing and catalog change briefings with verifiedBy provenance metadata (tier1-api, tier2-llm-doc, seed-audit) and optional structured priceChanges/presetImpacts, sorted newest-first by detectedAt.',
         '#/components/schemas/BriefingsEnvelope'
+      ),
+      '/api/v1/changes.json': jsonGetOp(
+        'getChanges',
+        'List structured pricing drift change events',
+        'Returns machine-readable pricing drift records with numeric before/after rates, signed percent deltas (priceChanges), and per-preset cost and Pareto leader impacts (presetImpacts), sorted newest-first by detectedAt.',
+        '#/components/schemas/ChangesEnvelope'
       ),
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
@@ -1281,6 +1350,59 @@ export function buildRssXml(
       const itemLink = `${SITE_URL}/briefings#${encodeURIComponent(b.id)}`;
       const pubDate = new Date(b.detectedAt).toUTCString();
 
+      const priceChanges = b.metricsDelta?.priceChanges ?? [];
+      const presetImpacts = b.metricsDelta?.presetImpacts ?? [];
+      const driftLines: string[] = [];
+      if (priceChanges.length > 0 || presetImpacts.length > 0) {
+        driftLines.push(
+          '      <vr:drift xmlns:vr="https://valuerate-ai.yunyun.page/ns/drift/1.0">'
+        );
+        for (const pc of priceChanges) {
+          const attrs = [
+            `modelId="${escapeXml(pc.modelId)}"`,
+            `currency="${escapeXml(pc.currency)}"`,
+            `unit="${escapeXml(pc.unit)}"`,
+            pc.before.inputPer1M !== null ? `beforeInputPer1M="${pc.before.inputPer1M}"` : null,
+            pc.after.inputPer1M !== null ? `afterInputPer1M="${pc.after.inputPer1M}"` : null,
+            pc.deltaPercent.input !== null ? `inputDeltaPercent="${pc.deltaPercent.input}"` : null,
+            pc.before.cachedInputPer1M !== null
+              ? `beforeCachedInputPer1M="${pc.before.cachedInputPer1M}"`
+              : null,
+            pc.after.cachedInputPer1M !== null
+              ? `afterCachedInputPer1M="${pc.after.cachedInputPer1M}"`
+              : null,
+            pc.deltaPercent.cachedInput !== null
+              ? `cachedInputDeltaPercent="${pc.deltaPercent.cachedInput}"`
+              : null,
+            pc.before.outputPer1M !== null ? `beforeOutputPer1M="${pc.before.outputPer1M}"` : null,
+            pc.after.outputPer1M !== null ? `afterOutputPer1M="${pc.after.outputPer1M}"` : null,
+            pc.deltaPercent.output !== null ? `outputDeltaPercent="${pc.deltaPercent.output}"` : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          driftLines.push(`        <vr:priceChange ${attrs} />`);
+        }
+        for (const impact of presetImpacts) {
+          const attrs = [
+            `presetId="${escapeXml(impact.presetId)}"`,
+            impact.costDeltaPercent !== null
+              ? `costDeltaPercent="${impact.costDeltaPercent}"`
+              : null,
+            impact.previousParetoLeader !== null
+              ? `previousParetoLeader="${escapeXml(impact.previousParetoLeader)}"`
+              : null,
+            impact.newParetoLeader !== null
+              ? `newParetoLeader="${escapeXml(impact.newParetoLeader)}"`
+              : null,
+            `paretoLeaderChanged="${impact.paretoLeaderChanged}"`,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          driftLines.push(`        <vr:presetImpact ${attrs} />`);
+        }
+        driftLines.push('      </vr:drift>');
+      }
+
       return [
         '    <item>',
         `      <title>${escapeXml(b.title)}</title>`,
@@ -1290,6 +1412,7 @@ export function buildRssXml(
         `      <category>${escapeXml(b.type)}</category>`,
         `      <category>${escapeXml(b.severity)}</category>`,
         `      <description>${escapeXml(fullDescription)}</description>`,
+        ...driftLines,
         '    </item>',
       ].join('\n');
     })
@@ -1336,6 +1459,7 @@ export function buildLlmsTxt(
     `- [Verified Subscription Plans (${plans.length} total, ${activePlansCount} active)](${SITE_URL}/api/v1/plans.json): Monthly/annual prices, quota types, credit allowances, overage policies, and included models.`,
     `- [Task Presets (${presets.length} workloads)](${SITE_URL}/api/v1/presets.json): Canonical workload profiles (tokens and native modality units, light/heavy monthly runs) for: ${presetIds}.`,
     `- [Verified Briefings (${briefings.length} entries)](${SITE_URL}/api/v1/briefings.json): Automated price drops, price increases, new models, plan updates, quota changes, and deprecations sorted newest-first.`,
+    `- [Structured Drift Changes](${SITE_URL}/api/v1/changes.json): Machine-readable numeric \`priceChanges\` and \`presetImpacts\` (cost delta percent and Pareto leader shifts) for automated budget and drift governance.`,
     `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`costPerTask\`, \`costPerTaskUsd\`, \`valueScore\`, \`performanceScore\`, \`costScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
     `- [LLM Router Policy](${SITE_URL}/api/v1/router-policy.json): Per-preset \`bestValue\`, \`lowestCost\`, \`highestPerformance\`, \`paretoFrontier\`, \`fallbackChain\`, and tier picks for automated routing.`,
     `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete Zod-generated machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
@@ -1414,6 +1538,12 @@ export function buildDatasetJsonLd(
         name: 'Pricing & Catalog Briefings (JSON)',
         encodingFormat: 'application/json',
         contentUrl: `${SITE_URL}/api/v1/briefings.json`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Structured Pricing Drift & Preset Impacts (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/v1/changes.json`,
       },
       {
         '@type': 'DataDownload',

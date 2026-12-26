@@ -14,7 +14,59 @@
     "metricsDelta": {
       "label": "Input / Output 1M 단가 (2027-01-01 적용)",
       "before": "$0.75 / $3.75 per 1M",
-      "after": "$1.50 / $7.50 per 1M"
+      "after": "$1.50 / $7.50 per 1M",
+      "priceChanges": [
+        {
+          "modelId": "google-gemini-3.8-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.75,
+            "cachedInputPer1M": 0.075,
+            "outputPer1M": 3.75
+          },
+          "after": {
+            "inputPer1M": 1.5,
+            "cachedInputPer1M": 0.15,
+            "outputPer1M": 7.5
+          },
+          "deltaPercent": {
+            "input": 100,
+            "cachedInput": 100,
+            "output": 100
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "deepseek-v4.1-flash",
+          "newParetoLeader": "deepseek-v4.1-flash",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "anthropic-claude-haiku-5-5",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "mistralai-mistral-5-nano",
+          "newParetoLeader": "mistralai-mistral-5-nano",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "anthropic-claude-haiku-5-5",
+          "paretoLeaderChanged": false
+        }
+      ]
     },
     "verifiedBy": "seed-audit",
     "sourceUrls": [
@@ -234,7 +286,59 @@
     "metricsDelta": {
       "label": "Output 1M 단가",
       "before": "$0.65 / 1M",
-      "after": "$0.50 / 1M (-23.1%)"
+      "after": "$0.50 / 1M (-23.1%)",
+      "priceChanges": [
+        {
+          "modelId": "glm-5.3-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.15,
+            "cachedInputPer1M": null,
+            "outputPer1M": 0.65
+          },
+          "after": {
+            "inputPer1M": 0.15,
+            "cachedInputPer1M": 0.04,
+            "outputPer1M": 0.5
+          },
+          "deltaPercent": {
+            "input": 0,
+            "cachedInput": null,
+            "output": -23.08
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": -29.17,
+          "previousParetoLeader": "deepseek-v4.1-flash",
+          "newParetoLeader": "deepseek-v4.1-flash",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": -30.12,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "anthropic-claude-haiku-5-5",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": -22.33,
+          "previousParetoLeader": "mistralai-mistral-5-nano",
+          "newParetoLeader": "mistralai-mistral-5-nano",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": -20.8,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "anthropic-claude-haiku-5-5",
+          "paretoLeaderChanged": false
+        }
+      ]
     },
     "verifiedBy": "tier2-llm-doc",
     "sourceUrls": [

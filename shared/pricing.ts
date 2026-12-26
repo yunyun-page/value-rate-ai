@@ -5,7 +5,7 @@ import type {
   NativePricingUnit,
   OfficialPricing,
   TaskPreset,
-} from './schema';
+} from './types.js';
 
 export type PricedModel = {
   officialPricing: Pick<OfficialPricing, 'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M'> &
