@@ -81,29 +81,35 @@ jobs:
           path: reports/sync-report.json
           if-no-files-found: ignore
 
-      # 이상치 가드: 모델 가격 50% 급변 / 구독료·한도 급변 / 30% 동시 변경 / retired 전환 시 자동 커밋 대신 PR 생성
-      # sync가 exit 2로 종료해도 PR이 만들어지도록 always()로 실행한다
-      - name: Create review PR when anomaly gate triggers
-        if: always() && steps.sync.outputs.requires_review == 'true' && inputs.dry_run != true
-        uses: peter-evans/create-pull-request@v8
-        with:
-          branch: bot/daily-sync-review
-          delete-branch: true
-          labels: sync-anomaly
-          title: '🚨 [ANOMALY] 일일 동기화 이상치 감지 — 수동 확인 필요'
-          body: |
-            정기 동기화 이상치 가드가 발동했습니다. 자동 커밋을 중단하고 변경 내역을 PR로 올렸습니다.
-
-            - 감지 사유: `${{ steps.sync.outputs.review_reasons }}`
-            - 전체 상세 리포트: Actions 아티팩트 `sync-report-${{ github.run_number }}` (`reports/sync-report.json`은 `.gitignore` 대상)
-            - 사유 유형: PRICE_JUMP / PLAN_PRICE_JUMP / PRICE_CONFLICT / QUOTA_CHANGE / MASS_CHANGE(30%) / RETIRED_TRANSITION / 미들급 최종 검수 보류
-
-            확인 후 Merge하면 다음 배포에 반영됩니다.
-          commit-message: 'chore(sync): anomaly review snapshot'
+      # 1) 정상 업데이트 검증: 전역 게이트가 발동하지 않은 경우(정상 실행 또는 개별 엔티티 격리) clean data/ 변경을 검증 후 main 반영
+      - name: Verify clean data updates
+        id: verify_clean
+        if: >-
+          inputs.dry_run != true &&
+          (
+            steps.sync.outcome == 'success' ||
+            (
+              steps.sync.outputs.requires_review == 'true' &&
+              steps.sync.outputs.global_blocked != 'true' &&
+              steps.sync.outputs.has_quarantine == 'true'
+            )
+          )
+        run: |
+          if [ -z "$(git status --porcelain -- data/)" ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "clean 데이터 변경 없음 — 검증 및 커밋 생략"
+            exit 0
+          fi
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags origin main
+          npm run validate:data
+          npm run check
+          npm run build
+          npx tsx scripts/check-data-regressions.ts origin/main
 
       - name: Commit data updates (normal path)
         id: commit
-        if: steps.sync.outcome == 'success' && steps.sync.outputs.requires_review != 'true' && inputs.dry_run != true
+        if: steps.verify_clean.outcome == 'success' && steps.verify_clean.outputs.has_changes == 'true' && inputs.dry_run != true
         run: |
           if git diff --quiet -- data/models.json data/plans.json data/briefings.json; then
             echo "content_changed=false" >> "$GITHUB_OUTPUT"
@@ -130,12 +136,103 @@ jobs:
           git commit -m "chore(data): hourly 1st-party sync $(date -u +%Y-%m-%dT%H:00Z)"
           git push
 
-      # GITHUB_TOKEN 푸시는 push 이벤트를 트리거하지 않으므로 배포를 명시 호출 (실제 데이터 변경 시에만)
+      # GITHUB_TOKEN 푸시는 push 이벤트를 트리거하지 않으므로 배포를 명시 호출 (검증된 clean 데이터 변경 시에만)
       - name: Trigger Cloudflare Pages deploy
-        if: steps.sync.outcome == 'success' && steps.sync.outputs.requires_review != 'true' && steps.commit.outputs.content_changed == 'true' && inputs.dry_run != true
+        if: steps.commit.outcome == 'success' && steps.commit.outputs.content_changed == 'true' && inputs.dry_run != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run deploy-cloudflare.yml --ref main
+
+      # 2) 이상치 격리 / 전역 게이트 리뷰 PR 준비: 최신 main 위에 격리 오버레이를 적용하고 4종 검증을 실행한 뒤 결과를 PR 본문에 포함
+      - name: Apply quarantine overlay and verify review snapshot
+        id: verify_review
+        if: success() && steps.sync.outputs.requires_review == 'true' && inputs.dry_run != true
+        run: |
+          git fetch --no-tags origin main
+          if [ "${{ steps.sync.outputs.has_quarantine }}" = "true" ] && [ "${{ steps.sync.outputs.global_blocked }}" != "true" ]; then
+            npx tsx scripts/sync.ts --apply-quarantine
+          fi
+
+          ALL_PASSED="true"
+          mkdir -p .sync-state
+          SUMMARY_FILE=".sync-state/pr-check-summary.md"
+          {
+            echo "| Check | Status | Details |"
+            echo "| --- | --- | --- |"
+          } > "$SUMMARY_FILE"
+
+          run_check() {
+            local label="$1"
+            shift
+            local log_file
+            log_file="$(mktemp)"
+            if "$@" >"$log_file" 2>&1; then
+              local detail
+              detail="$(grep -E '\[OK\]|Complete!|built in|0 errors|passed|Validated' "$log_file" | tail -n 1 | tr '\r\n|' '   ' | cut -c1-180)"
+              if [ -z "$detail" ]; then
+                detail="Passed"
+              fi
+              echo "| \`$label\` | ✅ PASS | ${detail} |" >> "$SUMMARY_FILE"
+            else
+              ALL_PASSED="false"
+              local detail
+              detail="$(tail -n 3 "$log_file" | tr '\r\n|' '   ' | cut -c1-180)"
+              echo "| \`$label\` | ❌ FAIL | ${detail} |" >> "$SUMMARY_FILE"
+            fi
+            cat "$log_file"
+            rm -f "$log_file"
+          }
+
+          run_check "npm run validate:data" npm run validate:data
+          run_check "npm run check" npm run check
+          run_check "npm run build" npm run build
+          run_check "npx tsx scripts/check-data-regressions.ts origin/main" npx tsx scripts/check-data-regressions.ts origin/main
+
+          echo "all_passed=${ALL_PASSED}" >> "$GITHUB_OUTPUT"
+          {
+            echo "check_summary<<EOF_CHECK_SUMMARY"
+            cat "$SUMMARY_FILE"
+            echo "EOF_CHECK_SUMMARY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create review PR when anomaly gate triggers
+        id: review_pr
+        if: success() && steps.sync.outputs.requires_review == 'true' && inputs.dry_run != true
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: bot/daily-sync-review
+          delete-branch: true
+          labels: sync-anomaly
+          title: '🚨 [ANOMALY] 일일 동기화 이상치 감지 — 수동 확인 필요'
+          body: |
+            정기 동기화 이상치 가드가 발동했습니다.
+
+            - 게이트 유형: `${{ steps.sync.outputs.global_blocked == 'true' && 'GLOBAL_GATE (전체 스냅샷 보류)' || 'ENTITY_QUARANTINE (이상치 엔티티만 격리, 정상 변경분은 main 반영 완료)' }}`
+            - 격리 모델: `${{ steps.sync.outputs.quarantined_models || '없음' }}`
+            - 격리 플랜: `${{ steps.sync.outputs.quarantined_plans || '없음' }}`
+            - 감지 사유: `${{ steps.sync.outputs.review_reasons }}`
+            - 전체 상세 리포트: Actions 아티팩트 `sync-report-${{ github.run_number }}` (`reports/sync-report.json`은 `.gitignore` 대상)
+            - 사유 유형: PRICE_JUMP / PLAN_PRICE_JUMP / PRICE_CONFLICT / QUOTA_CHANGE / MASS_CHANGE(30%) / RETIRED_TRANSITION / 미들급 최종 검수 보류
+
+            ### Automated Verification (pre-PR)
+
+            ${{ steps.verify_review.outputs.check_summary }}
+
+            확인 후 Merge하면 다음 배포에 반영됩니다.
+          commit-message: 'chore(sync): anomaly review snapshot'
+
+      - name: Dispatch PR check workflow for review PR
+        if: success() && steps.review_pr.outputs.pull-request-number != '' && inputs.dry_run != true
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pr-check.yml --ref main -f ref=bot/daily-sync-review
+
+      - name: Fail if review snapshot verification failed
+        if: steps.verify_review.outputs.all_passed == 'false'
+        run: |
+          echo "::error::Review snapshot failed one or more automated verification checks. See PR body and logs above."
+          exit 1
 
       - name: Open issue on repeated source failure
         if: >-

@@ -1,17 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import {
+  BriefingSchema,
+  BriefingsDatasetSchema,
   PlanSchema,
   PlansDatasetSchema,
   ModelSchema,
   ModelProviderSchema,
   ModelsDatasetSchema,
   PricingProvenanceSchema,
+  RoutingPolicyEndpointSchema,
   TaskPresetSchema,
   TaskPresetsDatasetSchema,
+  findMalformedCurrencyTokens,
   isFirstPartyUrl,
   FirstPartyUrlSchema,
   normalizeProviderName,
@@ -32,6 +36,8 @@ import {
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
   isModalityCompatible,
+  isOffPeakWindowActive,
+  offPeakCostPerTaskUsd,
   resolveTaskCost,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
@@ -1011,13 +1017,25 @@ describe('total-cost modeling: batch, annual, credit-cap overage, long-context',
         const summary = summarizePlanBreakeven(models, plan, input);
         const includedPriced = summary.includedRows.filter((r) => r.monthlyApiUsd !== null);
         const expectedSub = includedPriced.filter(
-          (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).subscriptionCheaper
+          (r) =>
+            breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).costVerdict ===
+            'subscription-cheaper'
+        ).length;
+        const expectedParity = includedPriced.filter(
+          (r) =>
+            breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).costVerdict ===
+            'cost-parity'
         ).length;
         const expectedCap = includedPriced.filter(
           (r) => breakevenForPlan(modelMap.get(r.modelId)!, plan, input, r.costPerTask).capExhausted
         ).length;
         assert.equal(summary.subCheaperCount, expectedSub, `${plan.id}@${monthlyRuns}`);
-        assert.equal(summary.apiCheaperCount, includedPriced.length - expectedSub, `${plan.id}@${monthlyRuns}`);
+        assert.equal(summary.parityCount, expectedParity, `${plan.id}@${monthlyRuns}`);
+        assert.equal(
+          summary.apiCheaperCount,
+          includedPriced.length - expectedSub - expectedParity,
+          `${plan.id}@${monthlyRuns}`
+        );
         assert.equal(summary.capExhaustedCount, expectedCap, `${plan.id}@${monthlyRuns}`);
       }
     }
@@ -1230,5 +1248,543 @@ describe('off-peak dual pricing schema invariants and #106 model resolutions', (
     assert.equal(dsFlash.officialPricing.outputPer1M, 1.2);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.inputPer1M, 0.15);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
+    assert.ok(Array.isArray(dsPro.officialPricing.offPeakPricing?.scheduleUtc));
+    assert.ok(Array.isArray(dsFlash.officialPricing.offPeakPricing?.scheduleUtc));
+  });
+
+  it('rejects contradictory discountPercent (>1%p off) and invalid scheduleUtc bounds', () => {
+    const base = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-flash'))
+    );
+    const badDiscount = JSON.parse(JSON.stringify(base));
+    badDiscount.officialPricing.offPeakPricing.discountPercent = 99;
+    assert.equal(ModelSchema.safeParse(badDiscount).success, false);
+
+    const equalMinutes = JSON.parse(JSON.stringify(base));
+    equalMinutes.officialPricing.offPeakPricing.scheduleUtc = [
+      { daysOfWeek: [1, 2, 3, 4, 5], startMinuteUtc: 600, endMinuteUtc: 600 },
+    ];
+    assert.equal(ModelSchema.safeParse(equalMinutes).success, false);
+
+    const emptyDays = JSON.parse(JSON.stringify(base));
+    emptyDays.officialPricing.offPeakPricing.scheduleUtc = [
+      { daysOfWeek: [], startMinuteUtc: 600, endMinuteUtc: 60 },
+    ];
+    assert.equal(ModelSchema.safeParse(emptyDays).success, false);
+  });
+
+  it('computes exact off-peak costs for DeepSeek V4 models without stacking batch discount or mutating peak-only models', () => {
+    const presets = TaskPresetsDatasetSchema.parse(
+      JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+    );
+    const summarize = presets.find((p) => p.id === 'summarize')!;
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    const peakOnly = models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!;
+
+    // DeepSeek V4 Pro on heavy summarize (2000 runs): $66.00/mo -> $33.66/mo
+    const proPeak = resolveTaskCost(dsPro, summarize, { pricingWindow: 'peak' });
+    const proOffPeak = resolveTaskCost(dsPro, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(proPeak.appliedOffPeak, false);
+    assert.equal(proOffPeak.appliedOffPeak, true);
+    assert.equal(proOffPeak.appliedOffPeakDiscountPercent, 50);
+    assert.equal(Number((proPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 66.0);
+    assert.equal(Number((proOffPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 33.66);
+    assert.equal(offPeakCostPerTaskUsd(dsPro, summarize), proOffPeak.costPerTask);
+
+    // DeepSeek V4 Flash on heavy summarize (2000 runs): $24.60/mo -> $12.30/mo, and 50.0% across all 4 text presets
+    const flashPeak = resolveTaskCost(dsFlash, summarize, { pricingWindow: 'standard' });
+    const flashOffPeak = resolveTaskCost(dsFlash, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(Number((flashPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 24.6);
+    assert.equal(Number((flashOffPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 12.3);
+    for (const presetId of ['coding', 'summarize', 'reasoning', 'chat']) {
+      const preset = presets.find((p) => p.id === presetId)!;
+      const peakCost = resolveTaskCost(dsFlash, preset, { pricingWindow: 'standard' }).costPerTask!;
+      const offPeakCost = resolveTaskCost(dsFlash, preset, { pricingWindow: 'off-peak' }).costPerTask!;
+      assert.ok(
+        Math.abs(offPeakCost / peakCost - 0.5) < 1e-9,
+        `expected 50% off-peak reduction for ${presetId}`
+      );
+    }
+
+    // Peak-only model unchanged under off-peak pricingWindow and null from offPeakCostPerTaskUsd
+    const peakOnlyStd = resolveTaskCost(peakOnly, summarize, { pricingWindow: 'standard' });
+    const peakOnlyOff = resolveTaskCost(peakOnly, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(peakOnlyOff.costPerTask, peakOnlyStd.costPerTask);
+    assert.equal(peakOnlyOff.appliedOffPeak, false);
+    assert.equal(offPeakCostPerTaskUsd(peakOnly, summarize), null);
+
+    // Non-stacking: batchDiscountPercent must NEVER stack on top of offPeakPricing
+    const dsWithBatch = JSON.parse(JSON.stringify(dsFlash));
+    dsWithBatch.officialPricing.batchDiscountPercent = 50;
+    const combined = resolveTaskCost(dsWithBatch, summarize, {
+      executionMode: 'batch',
+      pricingWindow: 'off-peak',
+    });
+    assert.equal(combined.appliedOffPeak, true);
+    assert.equal(combined.appliedBatchDiscountPercent, null);
+    assert.equal(combined.costPerTask, flashOffPeak.costPerTask);
+  });
+
+  it('evaluates isOffPeakWindowActive across weekday peak, weekday wrap-around off-peak, and weekends', () => {
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    const schedule = dsPro.officialPricing.offPeakPricing!.scheduleUtc!;
+
+    // Weekday peak: Wednesday 2026-12-23 at 05:00 UTC (between 01:00 and 10:00)
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T05:00:00Z')), false);
+    // Weekday boundary start of peak: 01:00 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T01:00:00Z')), false);
+    // Weekday off-peak before midnight wrap: 10:00 UTC and 23:30 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T10:00:00Z')), true);
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T23:30:00Z')), true);
+    // Weekday off-peak after midnight wrap: 00:30 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T00:30:00Z')), true);
+    // Weekend all-day off-peak: Saturday 2026-12-26 05:00 UTC & Sunday 2026-12-27 05:00 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-26T05:00:00Z')), true);
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-27T05:00:00Z')), true);
+    // Null/empty schedule always returns false
+    assert.equal(isOffPeakWindowActive(null, new Date('2026-12-26T05:00:00Z')), false);
+    assert.equal(isOffPeakWindowActive([], new Date('2026-12-26T05:00:00Z')), false);
+  });
+
+  it('rejects newlines, control characters, and whitespace in apiModelId while preserving :free IDs', () => {
+    const baseModel = JSON.parse(JSON.stringify(models[0]));
+    const unsafeIds = [
+      'openai/gpt-5\n...\nmarker',
+      'openai/gpt-5\r\nfoo',
+      'openai/gpt-5\u0085nel',
+      'openai/gpt-5\u2028ls',
+      'openai/gpt-5\u2029ps',
+      'openai/gpt-5\x00null',
+      'openai/gpt-5 with space',
+    ];
+
+    for (const unsafeId of unsafeIds) {
+      const badModel = { ...baseModel, apiModelId: unsafeId };
+      assert.equal(
+        ModelSchema.safeParse(badModel).success,
+        false,
+        `ModelSchema must reject unsafe apiModelId: ${JSON.stringify(unsafeId)}`
+      );
+
+      const badEndpoint = {
+        modelId: 'openai-gpt-5',
+        apiModelId: unsafeId,
+        modelName: 'GPT-5',
+        provider: 'OpenAI',
+        trafficRatio: 1,
+        costPerTaskUsd: 0.001,
+        estimatedMonthlyUsd: 1.5,
+        benchmarkScore: 80,
+        benchmarkMetric: 'coding',
+        usedGeneralFallback: false,
+      };
+      assert.equal(
+        RoutingPolicyEndpointSchema.safeParse(badEndpoint).success,
+        false,
+        `RoutingPolicyEndpointSchema must reject unsafe apiModelId: ${JSON.stringify(unsafeId)}`
+      );
+    }
+
+    const freeModel = models.find((m) => /:free$/i.test(m.apiModelId));
+    assert.ok(freeModel, 'Expected a :free model in data/models.json');
+    assert.equal(ModelSchema.safeParse(freeModel).success, true);
   });
 });
+
+describe('currency syntax validation & repaired production prose', () => {
+  it('verifies production datasets contain zero orphaned leading-decimal fragments and complete repaired amounts', () => {
+    const dataDir = resolve(process.cwd(), 'data');
+    const jsonFiles = readdirSync(dataDir).filter((f) => f.endsWith('.json'));
+    for (const file of jsonFiles) {
+      const content = readFileSync(join(dataDir, file), 'utf-8');
+      const tokens = findMalformedCurrencyTokens(content);
+      assert.deepEqual(tokens, [], `Expected zero malformed currency tokens in data/${file}`);
+    }
+
+    const briefings = BriefingsDatasetSchema.parse(
+      JSON.parse(readFileSync(join(dataDir, 'briefings.json'), 'utf-8'))
+    );
+    const geminiBrief = briefings.find(
+      (b) => b.id === 'brief-2026-12-23-gemini-3-8-flash-price-increase-notice'
+    )!;
+    assert.ok(geminiBrief.summary.includes('$0.75/$3.75'));
+    assert.ok(geminiBrief.summary.includes('$0.075'));
+    assert.ok(geminiBrief.summary.includes('$1.50/$7.50'));
+    assert.ok(geminiBrief.summary.includes('$0.15'));
+    assert.equal(geminiBrief.metricsDelta?.before, '$0.75 / $3.75 per 1M');
+    assert.equal(geminiBrief.metricsDelta?.after, '$1.50 / $7.50 per 1M');
+
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    assert.ok(dsPro.officialPricing.unitNote?.includes('$0.66/$1.98'));
+
+    const gemini = models.find((m) => m.id === 'google-gemini-3.8-flash')!;
+    assert.ok(gemini.officialPricing.unitNote?.includes('$0.75/$3.75'));
+    assert.ok(gemini.officialPricing.unitNote?.includes('$1.50/$7.50'));
+    assert.ok(gemini.officialPricing.unitNote?.includes('$0.15'));
+
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    assert.ok(dsFlash.officialPricing.unitNote?.includes('$0.15/$0.60'));
+
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
+    assert.doesNotThrow(() => loadAndValidateDatasets(process.cwd(), referenceNowMs));
+  });
+
+  it('rejects orphaned leading-decimal fragments in ModelSchema and BriefingSchema while allowing valid non-currency tokens', () => {
+    const baseModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-pro'))
+    );
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const baseBriefing = JSON.parse(JSON.stringify(briefingsRaw[0]));
+
+    for (const badText of ['.75 / .75 per 1M', '.50 / .50 per 1M', '할인 .66/.98', '할인 .15/.60', '캐시 .075']) {
+      const badModel = JSON.parse(JSON.stringify(baseModel));
+      badModel.officialPricing.unitNote = badText;
+      assert.equal(
+        ModelSchema.safeParse(badModel).success,
+        false,
+        `Expected ModelSchema to reject unitNote="${badText}"`
+      );
+
+      const badSummaryBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badSummaryBrief.summary = `단가 변경: ${badText}`;
+      assert.equal(
+        BriefingSchema.safeParse(badSummaryBrief).success,
+        false,
+        `Expected BriefingSchema to reject summary containing "${badText}"`
+      );
+
+      const badBeforeBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badBeforeBrief.metricsDelta.before = badText;
+      assert.equal(
+        BriefingSchema.safeParse(badBeforeBrief).success,
+        false,
+        `Expected BriefingSchema to reject metricsDelta.before="${badText}"`
+      );
+
+      const badAfterBrief = JSON.parse(JSON.stringify(baseBriefing));
+      badAfterBrief.metricsDelta.after = badText;
+      assert.equal(
+        BriefingSchema.safeParse(badAfterBrief).success,
+        false,
+        `Expected BriefingSchema to reject metricsDelta.after="${badText}"`
+      );
+    }
+
+    for (const validText of [
+      '$0.75 / $3.75 per 1M',
+      'Gemini 3.8 Flash 공식 문서 (ai.google.dev)',
+      'data/models.json 기준 업데이트...',
+      'Off-Peak 50% 할인 $0.66/$1.98 별도 제공',
+    ]) {
+      const goodModel = JSON.parse(JSON.stringify(baseModel));
+      goodModel.officialPricing.unitNote = validText;
+      assert.equal(
+        ModelSchema.safeParse(goodModel).success,
+        true,
+        `Expected ModelSchema to accept unitNote="${validText}"`
+      );
+
+      const goodBrief = JSON.parse(JSON.stringify(baseBriefing));
+      goodBrief.summary = validText;
+      goodBrief.metricsDelta.before = validText;
+      goodBrief.metricsDelta.after = validText;
+      assert.equal(
+        BriefingSchema.safeParse(goodBrief).success,
+        true,
+        `Expected BriefingSchema to accept valid text="${validText}"`
+      );
+    }
+  });
+
+  it('loadAndValidateDatasets throws a descriptive error with record ID, field, and token on malformed currency fixtures', () => {
+    const briefingsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/briefings.json'), 'utf-8')
+    );
+    const presetsRaw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8')
+    );
+    const referenceNowMs = Math.max(
+      ...models.map((m) => Date.parse(m.lastVerifiedAt)),
+      ...plans.map((p) => Date.parse(p.lastVerifiedAt))
+    );
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-currency-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(plans, null, 2));
+      writeFileSync(join(tempDir, 'data/task-presets.json'), JSON.stringify(presetsRaw, null, 2));
+
+      // 1. Malformed unitNote in data/models.json
+      const badModels = JSON.parse(JSON.stringify(models));
+      const dsPro = badModels.find((m: { id: string }) => m.id === 'deepseek-deepseek-v4-pro');
+      dsPro.officialPricing.unitNote = 'Off-Peak 50% 할인 .66/.98 별도 제공';
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(badModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(briefingsRaw, null, 2));
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /deepseek-deepseek-v4-pro.*officialPricing\.unitNote.*\.66, \.98/
+      );
+
+      // Restore valid models.json for briefing fixture checks
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(models, null, 2));
+
+      // 2. Malformed summary in data/briefings.json
+      const badSummaryBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badSummaryBriefings[0].summary = '현행 단가(.75/.75, 캐시 .075)';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badSummaryBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*summary.*\.75/
+      );
+
+      // 3. Malformed metricsDelta.before in data/briefings.json
+      const badBeforeBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badBeforeBriefings[0].metricsDelta.before = '.75 / .75 per 1M';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badBeforeBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*metricsDelta\.before.*\.75/
+      );
+
+      // 4. Malformed metricsDelta.after in data/briefings.json
+      const badAfterBriefings = JSON.parse(JSON.stringify(briefingsRaw));
+      badAfterBriefings[0].metricsDelta.after = '.50 / .50 per 1M';
+      writeFileSync(
+        join(tempDir, 'data/briefings.json'),
+        JSON.stringify(badAfterBriefings, null, 2)
+      );
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, referenceNowMs),
+        /brief-2026-12-23-gemini-3-8-flash-price-increase-notice.*metricsDelta\.after.*\.50/
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('free-plan annualMonthlyPriceUsd schema guard', () => {
+  it('rejects positive annualMonthlyPriceUsd on free plans and allows null or 0', () => {
+    const baseFree = JSON.parse(
+      JSON.stringify(plans.find((p) => p.priceTier === 'free'))
+    );
+    assert.ok(baseFree, 'expected at least one free plan fixture');
+
+    const withNull = { ...baseFree, annualMonthlyPriceUsd: null };
+    assert.equal(PlanSchema.safeParse(withNull).success, true);
+
+    const withZero = { ...baseFree, annualMonthlyPriceUsd: 0 };
+    assert.equal(PlanSchema.safeParse(withZero).success, true);
+
+    const withPositive = { ...baseFree, annualMonthlyPriceUsd: 17 };
+    const failed = PlanSchema.safeParse(withPositive);
+    assert.equal(failed.success, false);
+    assert.ok(
+      failed.error.issues.some((i) => i.path.includes('annualMonthlyPriceUsd')),
+      'expected validation issue on annualMonthlyPriceUsd'
+    );
+
+    const basePaid = JSON.parse(
+      JSON.stringify(plans.find((p) => p.priceTier !== 'free'))
+    );
+    assert.ok(basePaid, 'expected at least one paid plan fixture');
+    assert.equal(
+      PlanSchema.safeParse({ ...basePaid, annualMonthlyPriceUsd: 17 }).success,
+      true
+    );
+  });
+
+  it('loadAndValidateDatasets rejects corrupted free-plan annualMonthlyPriceUsd via PlansDatasetSchema', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-free-annual-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const corruptedPlans = JSON.parse(
+        readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8')
+      );
+      const freePlan = corruptedPlans.find(
+        (p: { priceTier: string }) => p.priceTier === 'free'
+      );
+      assert.ok(freePlan);
+      freePlan.annualMonthlyPriceUsd = 19.99;
+
+      writeFileSync(
+        join(tempDir, 'data/plans.json'),
+        JSON.stringify(corruptedPlans, null, 2)
+      );
+      for (const file of ['models.json', 'briefings.json', 'task-presets.json']) {
+        writeFileSync(
+          join(tempDir, 'data', file),
+          readFileSync(resolve(process.cwd(), 'data', file), 'utf-8')
+        );
+      }
+
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, new Date(freePlan.lastVerifiedAt).getTime()),
+        /annualMonthlyPriceUsd/
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('cache-write pricing & multi-turn agentic cost model', () => {
+  it('defaults cacheWriteInputPer1M and longContextCacheWriteInputPer1M to null and enforces :free and longContext guards', () => {
+    const baseModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+    );
+    delete baseModel.officialPricing.cacheWriteInputPer1M;
+    delete baseModel.officialPricing.longContextCacheWriteInputPer1M;
+    const parsed = ModelSchema.parse(baseModel);
+    assert.equal(parsed.officialPricing.cacheWriteInputPer1M, null);
+    assert.equal(parsed.officialPricing.longContextCacheWriteInputPer1M, null);
+
+    // :free models reject positive cacheWriteInputPer1M
+    const freeModel = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'meta-muse-ember-1.1')!)
+    );
+    freeModel.officialPricing.cacheWriteInputPer1M = 0.25;
+    assert.equal(ModelSchema.safeParse(freeModel).success, false);
+
+    // longContextCacheWriteInputPer1M requires longContextThreshold
+    const noThreshold = JSON.parse(JSON.stringify(baseModel));
+    noThreshold.officialPricing.longContextThreshold = null;
+    noThreshold.officialPricing.longContextCacheWriteInputPer1M = 3.75;
+    assert.equal(ModelSchema.safeParse(noThreshold).success, false);
+  });
+
+  it('prices Anthropic cache-write surcharges when disclosed and flags cacheWriteRatesUndisclosed when null without fabricating surcharges', () => {
+    const sonnetBase = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!)
+    );
+    // Suppose Anthropic 1.25x cache-write rate: inputPer1M = 2.0, cacheWriteInputPer1M = 2.5
+    const sonnetWithCw = JSON.parse(JSON.stringify(sonnetBase));
+    sonnetWithCw.officialPricing.cacheWriteInputPer1M = 2.5;
+
+    const task = {
+      inputTokens: 2000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 6000,
+      outputTokens: 1200,
+    };
+
+    const withRate = resolveTaskCost(sonnetWithCw, task);
+    const expectedWithRate =
+      (2000 * 2 + 6000 * 0.1 + 6000 * 2.5 + 1200 * 10) / 1_000_000;
+    assert.ok(withRate.costPerTask !== null);
+    assert.ok(Math.abs(withRate.costPerTask - expectedWithRate) < 1e-12);
+    assert.equal(withRate.cacheWriteRatesUndisclosed, false);
+
+    // Undisclosed cacheWriteInputPer1M falls back to inputPer1M (never fabricates surcharge) and sets disclosure flag
+    const sonnetUndisclosed = JSON.parse(JSON.stringify(sonnetBase));
+    sonnetUndisclosed.officialPricing.cacheWriteInputPer1M = null;
+    const fallback = resolveTaskCost(sonnetUndisclosed, task);
+    const expectedFallback =
+      (2000 * 2 + 6000 * 0.1 + 6000 * 2 + 1200 * 10) / 1_000_000;
+    assert.ok(fallback.costPerTask !== null);
+    assert.ok(Math.abs(fallback.costPerTask - expectedFallback) < 1e-12);
+    assert.equal(fallback.cacheWriteRatesUndisclosed, true);
+
+    // Zero cacheWriteTokens never triggers cacheWriteRatesUndisclosed
+    const zeroCw = resolveTaskCost(sonnetUndisclosed, {
+      inputTokens: 8000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 0,
+      outputTokens: 1200,
+    });
+    assert.equal(zeroCw.cacheWriteRatesUndisclosed, false);
+  });
+
+  it('applies 3x reasoningTokenMultiplier strictly to isReasoning: true models and ignores it on non-reasoning models', () => {
+    const reasoningModel = models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!;
+    const nonReasoningModel = models.find((m) => m.id === 'anthropic-claude-haiku-5-5')!;
+    assert.equal(reasoningModel.isReasoning, true);
+    assert.equal(nonReasoningModel.isReasoning, false);
+
+    const baseTask = { inputTokens: 5000, cachedInputTokens: 2000, outputTokens: 3000 };
+    const reasoningTask = { ...baseTask, reasoningTokenMultiplier: 3 };
+
+    const rBase = resolveTaskCost(reasoningModel, baseTask).costPerTask!;
+    const r3x = resolveTaskCost(reasoningModel, reasoningTask).costPerTask!;
+    const expectedDelta = (3000 * 2 * reasoningModel.officialPricing.outputPer1M!) / 1_000_000;
+    assert.ok(Math.abs(r3x - rBase - expectedDelta) < 1e-12);
+
+    const nrBase = resolveTaskCost(nonReasoningModel, baseTask).costPerTask!;
+    const nr3x = resolveTaskCost(nonReasoningModel, reasoningTask).costPerTask!;
+    assert.equal(nr3x, nrBase);
+  });
+
+  it('checks longContextThreshold per turn for openai-gpt-5-6-sol, x-ai-grok-4-7, and meta-muse-ember-1.0', () => {
+    const targets = [
+      { id: 'openai-gpt-5-6-sol', threshold: 272_000, startIn: 250_000, growth: 15_000, turns: 4 },
+      { id: 'x-ai-grok-4-7', threshold: 200_000, startIn: 180_000, growth: 15_000, turns: 4 },
+      { id: 'meta-muse-ember-1.0', threshold: 200_000, startIn: 180_000, growth: 15_000, turns: 4 },
+    ];
+
+    for (const t of targets) {
+      const model = models.find((m) => m.id === t.id)!;
+      assert.equal(model.officialPricing.longContextThreshold, t.threshold);
+
+      const resolved = resolveTaskCost(model, {
+        inputTokens: t.startIn,
+        cachedInputTokens: 0,
+        outputTokens: 1000,
+        turnsPerRun: t.turns,
+        contextGrowthPerTurn: t.growth,
+      });
+
+      // Manually compute per-turn cost checking threshold on each turn
+      let manual = 0;
+      const p = model.officialPricing;
+      for (let turn = 0; turn < t.turns; turn++) {
+        const turnIn = t.startIn + turn * t.growth;
+        const isLong = turnIn > t.threshold;
+        const inRate = isLong ? p.longContextInputPer1M! : p.inputPer1M!;
+        const outRate = isLong ? p.longContextOutputPer1M! : p.outputPer1M!;
+        manual += (turnIn * inRate + 1000 * outRate) / 1_000_000;
+      }
+
+      assert.equal(resolved.appliedLongContext, true, `${t.id} should cross threshold on later turns`);
+      assert.ok(
+        resolved.costPerTask !== null && Math.abs(resolved.costPerTask - manual) < 1e-12,
+        `${t.id} multi-turn cost mismatch: got ${resolved.costPerTask}, expected ${manual}`
+      );
+    }
+  });
+
+  it('keeps non-text modalities on native unit pricing regardless of text agentic fields', () => {
+    const audioModel = models.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    const baseAudio = costPerTaskFromPreset(audioModel, {
+      modality: 'audio',
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      audioMinutes: 10,
+    });
+    const agenticAudio = costPerTaskFromPreset(audioModel, {
+      modality: 'audio',
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      turnsPerRun: 5,
+      contextGrowthPerTurn: 10_000,
+      cacheWriteTokens: 5_000,
+      reasoningTokenMultiplier: 3,
+      audioMinutes: 10,
+    });
+    assert.equal(agenticAudio, baseAudio);
+  });
+});
+

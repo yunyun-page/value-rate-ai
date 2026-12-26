@@ -9,19 +9,23 @@ import {
   TaskPresetsDatasetSchema,
   RoutingPolicySchema,
 } from '../shared/schema.ts';
+import { comparePortfolioAgainstPlans } from '../shared/calculator.ts';
 import { computeValueRateScore } from '../shared/pricing.ts';
 import {
   buildRoutingPolicy,
   compareAgainstPlans,
   createDefaultOptimizerQuery,
   evaluateTwoTierRouting,
+  meetsProvenanceTier,
   parseOptimizerStateFromQuery,
   selectCheapestIncludedModelForPreset,
   selectReferencePlanComparison,
   serializeOptimizerStateToQuery,
+  solvePortfolio,
   solveWorkload,
   type OptimizerModelInput,
   type OptimizerQuery,
+  type PortfolioWorkloadInput,
 } from '../shared/optimizer.ts';
 import {
   projectOptimizerModels,
@@ -890,6 +894,93 @@ describe('optimizer bundle & import hygiene', () => {
       }
     }
   });
+
+  it('keeps WorkloadOptimizer.tsx free of static runtime imports from shared/router-export.ts', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/components/WorkloadOptimizer.tsx'),
+      'utf-8'
+    );
+
+    assert.match(
+      source,
+      /from\s+['"]\.\.\/\.\.\/shared\/router-export-formats(?:\.ts)?['"]/,
+      'WorkloadOptimizer.tsx should import format metadata from shared/router-export-formats'
+    );
+    assert.match(
+      source,
+      /import\(\s*['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]\s*\)/,
+      'WorkloadOptimizer.tsx should dynamically import shared/router-export'
+    );
+
+    const staticRouterExportImports = [
+      ...source.matchAll(
+        /import\s+([^;]*?)\s+from\s+['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]/g
+      ),
+    ];
+    for (const match of staticRouterExportImports) {
+      assert.match(
+        match[0],
+        /^import\s+type\s+\{/,
+        `WorkloadOptimizer.tsx must only use type-only static imports from shared/router-export, found: ${match[0]}`
+      );
+    }
+  });
+
+  it('excludes router export serializers from built WorkloadOptimizer chunk and emits them in a lazy chunk (when dist/ is present)', (t) => {
+    const astroAssetsDir = resolve(process.cwd(), 'dist/_astro');
+    if (!existsSync(astroAssetsDir)) {
+      t.skip('dist/_astro has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const jsFiles = readdirSync(astroAssetsDir).filter((file) => file.endsWith('.js'));
+    const optimizerChunk = jsFiles.find((file) => /^WorkloadOptimizer\..+\.js$/.test(file));
+    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js chunk');
+
+    const optimizerPath = resolve(astroAssetsDir, optimizerChunk);
+    const optimizerSize = statSync(optimizerPath).size;
+    const optimizerContent = readFileSync(optimizerPath, 'utf-8');
+
+    assert.ok(
+      optimizerSize < 65_000,
+      `expected ${optimizerChunk} to stay below 65 KB after lazy-loading router-export, got ${optimizerSize} bytes`
+    );
+
+    const routerSerializerMarkers = [
+      'LiteLLM Proxy Router Configuration',
+      'simple-shuffle',
+      'override_params',
+      'litellm-router-',
+      'openrouter-routing-',
+      'portkey-config-',
+    ];
+
+    for (const marker of routerSerializerMarkers) {
+      assert.equal(
+        optimizerContent.includes(marker),
+        false,
+        `initial island bundle dist/_astro/${optimizerChunk} unexpectedly contains router serializer marker "${marker}"`
+      );
+    }
+
+    const lazyRouterChunk = jsFiles.find((file) => /^router-export\..+\.js$/.test(file));
+    assert.ok(lazyRouterChunk, 'expected lazy-loaded dist/_astro/router-export.*.js chunk');
+    const lazyRouterPath = resolve(astroAssetsDir, lazyRouterChunk);
+    const lazyRouterSize = statSync(lazyRouterPath).size;
+    const lazyRouterContent = readFileSync(lazyRouterPath, 'utf-8');
+
+    assert.ok(
+      lazyRouterSize >= 4_000,
+      `expected lazy ${lazyRouterChunk} to hold the extracted router serializers (~4.7 KB), got ${lazyRouterSize} bytes`
+    );
+    for (const marker of routerSerializerMarkers) {
+      assert.equal(
+        lazyRouterContent.includes(marker),
+        true,
+        `expected lazy chunk dist/_astro/${lazyRouterChunk} to contain "${marker}"`
+      );
+    }
+  });
 });
 
 describe('scoped plan comparisons and breakeven pricing reuse', () => {
@@ -1189,5 +1280,517 @@ describe('unified solver pricing, token limits, credit caps, and non-text cost-o
       assert.equal(reparsed.query.imageCount, query.imageCount);
       assert.equal(reparsed.query.videoSeconds, query.videoSeconds);
     }
+  });
+
+  it('requires both primary and fallback models to be included in a plan for two-tier routing eligibility', () => {
+    // Cross-provider pair where primary is not included in any single-vendor plan covering fallback
+    const crossProviderRouting = evaluateTwoTierRouting(models, plans, presets, {
+      workload: {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1500,
+        useBatchDiscount: false,
+      },
+      primaryModelId: 'deepseek-v4.1-flash',
+      fallbackModelId: 'anthropic-claude-opus-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(crossProviderRouting);
+    assert.equal(selectReferencePlanComparison(crossProviderRouting.planComparisons), null);
+    assert.equal(
+      crossProviderRouting.planComparisons.filter((c) => c.includesPrimaryModel).length,
+      0,
+      'no single active plan covers both deepseek-v4.1-flash and anthropic-claude-opus-5-5'
+    );
+    assert.equal(
+      crossProviderRouting.planComparisons.filter((c) => c.subscriptionCheaper).length,
+      0,
+      'excluded plans must not be flagged subscriptionCheaper for cross-provider two-tier routes'
+    );
+
+    // Deduplicated [id, id] matches single-string compareAgainstPlans
+    const singleCmp = compareAgainstPlans(50, plans, 'anthropic-claude-sonnet-5-5');
+    const dupArrayCmp = compareAgainstPlans(50, plans, [
+      'anthropic-claude-sonnet-5-5',
+      'anthropic-claude-sonnet-5-5',
+    ]);
+    assert.deepEqual(dupArrayCmp, singleCmp);
+
+    // Every eligible plan in a two-tier pair must include BOTH models
+    const sameVendorRouting = evaluateTwoTierRouting(models, plans, presets, {
+      workload: {
+        presetId: 'coding',
+        inputTokens: codingPreset.inputTokens,
+        cachedInputTokens: codingPreset.cachedInputTokens,
+        outputTokens: codingPreset.outputTokens,
+        monthlyRuns: 1500,
+        useBatchDiscount: false,
+      },
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(sameVendorRouting);
+    const eligible = sameVendorRouting.planComparisons.filter((c) => c.includesPrimaryModel);
+    assert.ok(eligible.length > 0, 'expected eligible Anthropic plans');
+    for (const cmp of eligible) {
+      assert.ok(cmp.plan.includedModelIds.includes('anthropic-claude-haiku-5-5'));
+      assert.ok(cmp.plan.includedModelIds.includes('anthropic-claude-sonnet-5-5'));
+    }
+    const refPlan = selectReferencePlanComparison(sameVendorRouting.planComparisons);
+    assert.ok(refPlan);
+    assert.equal(refPlan.plan.id, 'claude-pro');
+  });
+});
+
+describe('multi-turn agentic optimization, reasoning limits, URL round-trip, and cache-write disclosures', () => {
+  it('excludes models in solveWorkload and evaluateTwoTierRouting when peak multi-turn prompt exceeds contextWindow or scaled reasoning output exceeds maxOutputTokens', () => {
+    const query: OptimizerQuery = {
+      presetId: 'reasoning',
+      inputTokens: 100_000,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 20_000,
+      outputTokens: 50_000,
+      turnsPerRun: 6,
+      contextGrowthPerTurn: 100_000,
+      reasoningTokenMultiplier: 3,
+      monthlyRuns: 100,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: false,
+    };
+
+    const res = solveWorkload(models, plans, presets, query);
+
+    // Peak prompt = 100k + 20k + 5 * 100k = 620k; x-ai-grok-4-7 (ctx=500k) must be excluded for exceeds-context-window
+    const grokExcluded = res.excluded.find((e) => e.model.id === 'x-ai-grok-4-7');
+    assert.ok(grokExcluded, 'expected x-ai-grok-4-7 to be excluded');
+    assert.ok(grokExcluded.reasons.includes('exceeds-context-window'));
+
+    // anthropic-claude-sonnet-5-5 (isReasoning=true, maxOutputTokens=128k): 50k * 3 = 150k > 128k -> exceeds-max-output
+    const sonnetExcluded = res.excluded.find((e) => e.model.id === 'anthropic-claude-sonnet-5-5');
+    assert.ok(sonnetExcluded, 'expected anthropic-claude-sonnet-5-5 to be excluded');
+    assert.ok(sonnetExcluded.reasons.includes('exceeds-max-output'));
+    assert.equal(sonnetExcluded.cacheWriteRatesUndisclosed, true);
+
+    // anthropic-claude-haiku-5-5 (isReasoning=false, ctx=1M, maxOut=128k): peak total = 620k + 50k = 670k <= 1M, out = 50k <= 128k -> feasible!
+    const haikuFeasible = res.feasible.find((f) => f.model.id === 'anthropic-claude-haiku-5-5');
+    assert.ok(haikuFeasible, 'expected non-reasoning anthropic-claude-haiku-5-5 to remain feasible');
+    assert.equal(haikuFeasible.cacheWriteRatesUndisclosed, true);
+
+    // evaluateTwoTierRouting must flag limit violations on reasoning fallback exceeding maxOutputTokens
+    const twoTier = evaluateTwoTierRouting(models, plans, presets, {
+      workload: query,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(twoTier);
+    assert.equal(twoTier.primaryExceedsContextWindow, false);
+    assert.equal(twoTier.primaryExceedsMaxOutput, false);
+    assert.equal(twoTier.fallbackExceedsMaxOutput, true);
+    assert.equal(twoTier.hasLimitViolation, true);
+    assert.equal(twoTier.blendedMonthlyUsd, null);
+    assert.equal(twoTier.primaryCacheWriteRatesUndisclosed, true);
+    assert.equal(twoTier.fallbackCacheWriteRatesUndisclosed, true);
+  });
+
+  it('round-trips agentic parameters through shareable URLs and exported RoutingPolicy JSON', () => {
+    const query: OptimizerQuery = {
+      presetId: 'coding',
+      inputTokens: 8000,
+      cachedInputTokens: 6000,
+      cacheWriteTokens: 4000,
+      outputTokens: 1200,
+      turnsPerRun: 10,
+      contextGrowthPerTurn: 2000,
+      reasoningTokenMultiplier: 3,
+      monthlyRuns: 500,
+      useBatchDiscount: false,
+      objective: 'min-cost',
+      minScore: 75,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: true,
+      performanceWeight: 0.65,
+    };
+
+    const qs = serializeOptimizerStateToQuery({
+      query,
+      routingEnabled: false,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-sonnet-5-5',
+      primaryTrafficRatio: 0.8,
+    });
+    assert.ok(qs.includes('turns=10'));
+    assert.ok(qs.includes('cw=4000'));
+    assert.ok(qs.includes('growth=2000'));
+    assert.ok(qs.includes('rm=3'));
+
+    const parsed = parseOptimizerStateFromQuery(`?${qs}`, presets);
+    assert.equal(parsed.query.turnsPerRun, 10);
+    assert.equal(parsed.query.cacheWriteTokens, 4000);
+    assert.equal(parsed.query.contextGrowthPerTurn, 2000);
+    assert.equal(parsed.query.reasoningTokenMultiplier, 3);
+
+    const solved = solveWorkload(models, plans, presets, parsed.query);
+    assert.ok(solved.recommended);
+    const policy = buildRoutingPolicy({
+      query: parsed.query,
+      mode: 'single',
+      singleCandidate: solved.recommended,
+      generatedAt: '2026-12-24T00:00:00Z',
+    });
+    assert.ok(policy);
+    const validated = RoutingPolicySchema.safeParse(JSON.parse(JSON.stringify(policy)));
+    assert.equal(validated.success, true);
+    assert.equal(policy.workload.turnsPerRun, 10);
+    assert.equal(policy.workload.cacheWriteTokens, 4000);
+    assert.equal(policy.workload.contextGrowthPerTurn, 2000);
+    assert.equal(policy.workload.reasoningTokenMultiplier, 3);
+  });
+});
+
+describe('operational governance filters & distinct-vendor fallback', () => {
+  it('filters by allowedProviders, blockedProviders, minProvenanceTier, and excludeReasoningModels with exact ExclusionReasons', () => {
+    const projectedModels = projectOptimizerModels(models);
+
+    // 1. Provider allowlist + multi-catalog provenance floor
+    const allowQuery: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      allowedProviders: ['OpenAI', 'Anthropic'],
+      minProvenanceTier: 'multi-catalog',
+      minScore: null,
+      directBenchmarkOnly: false,
+    };
+    const fullAllow = solveWorkload(models, plans, presets, allowQuery);
+    const projAllow = solveWorkload(projectedModels, plans, presets, allowQuery);
+
+    assert.ok(fullAllow.feasible.length > 0, 'expected OpenAI/Anthropic multi-catalog+ models');
+    assert.deepEqual(
+      projAllow.feasible.map((f) => f.model.id),
+      fullAllow.feasible.map((f) => f.model.id),
+      'projected models should match full models under governance filters'
+    );
+    for (const row of fullAllow.feasible) {
+      assert.ok(
+        row.model.provider === 'OpenAI' || row.model.provider === 'Anthropic',
+        `unexpected provider ${row.model.provider}`
+      );
+      assert.ok(
+        meetsProvenanceTier(row.model.pricingProvenance?.tier, 'multi-catalog'),
+        `unexpected provenance tier ${row.model.pricingProvenance?.tier}`
+      );
+    }
+    assert.ok(
+      fullAllow.excluded.some((e) => e.reasons.includes('provider-not-allowed')),
+      'expected provider-not-allowed exclusions'
+    );
+    assert.ok(
+      fullAllow.excluded.some((e) => e.reasons.includes('below-provenance-tier')),
+      'expected below-provenance-tier exclusions'
+    );
+
+    // 2. Provider blocklist
+    const blockQuery: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      blockedProviders: ['OpenAI'],
+      minScore: null,
+      directBenchmarkOnly: false,
+    };
+    const blockRes = solveWorkload(projectedModels, plans, presets, blockQuery);
+    assert.ok(blockRes.feasible.every((f) => f.model.provider !== 'OpenAI'));
+    assert.ok(
+      blockRes.excluded.some(
+        (e) => e.model.provider === 'OpenAI' && e.reasons.includes('provider-blocked')
+      )
+    );
+
+    // 3. Exclude reasoning models (interactive chat filter)
+    const nonReasoningQuery: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      excludeReasoningModels: true,
+      minScore: null,
+      directBenchmarkOnly: false,
+    };
+    const nonReasoningFull = solveWorkload(models, plans, presets, nonReasoningQuery);
+    const nonReasoningProj = solveWorkload(projectedModels, plans, presets, nonReasoningQuery);
+    assert.deepEqual(
+      nonReasoningProj.feasible.map((f) => f.model.id),
+      nonReasoningFull.feasible.map((f) => f.model.id)
+    );
+    assert.ok(
+      nonReasoningProj.feasible.every((f) => f.model.isReasoning !== true),
+      'expected no reasoning models in feasible list'
+    );
+    assert.ok(
+      nonReasoningProj.excluded.some((e) => e.reasons.includes('reasoning-model-excluded')),
+      'expected reasoning-model-excluded reason'
+    );
+  });
+
+  it('reports governance exclusion reasons clearly in infeasibility diagnostics', () => {
+    const blockedAllQuery: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      allowedProviders: ['Cohere'],
+      minProvenanceTier: 'first-party-doc',
+      minScore: 95,
+    };
+    const res = solveWorkload(models, plans, presets, blockedAllQuery);
+    assert.equal(res.feasible.length, 0);
+    assert.ok(res.infeasibility, 'expected infeasibility diagnostic');
+    assert.ok(res.infeasibility.countsByReason['provider-not-allowed'] > 0);
+    assert.ok(res.infeasibility.countsByReason['below-provenance-tier'] > 0);
+    assert.ok(res.infeasibility.summary.length > 0);
+
+    const reasoningOnlyInfeasible: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      excludeReasoningModels: true,
+      minScore: 99,
+      directBenchmarkOnly: false,
+    };
+    const res2 = solveWorkload(models, plans, presets, reasoningOnlyInfeasible);
+    assert.equal(res2.feasible.length, 0);
+    assert.ok(res2.infeasibility);
+    assert.ok(res2.infeasibility.countsByReason['reasoning-model-excluded'] > 0);
+  });
+
+  it('enforces distinct-provider fallback and blocks two-tier policy export on violation', () => {
+    const query: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      requireDistinctFallbackProvider: true,
+    };
+
+    // Same provider (Anthropic + Anthropic) -> violation & policy blocked
+    const sameVendorRes = evaluateTwoTierRouting(models, plans, presets, {
+      workload: query,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-fable-5-2',
+      primaryTrafficRatio: 0.8,
+      constraints: { requireDistinctFallbackProvider: true },
+    });
+    assert.ok(sameVendorRes);
+    assert.equal(sameVendorRes.sameProviderFallbackViolation, true);
+    assert.equal(sameVendorRes.hasPolicyViolation, true);
+
+    const blockedPolicy = buildRoutingPolicy({
+      query,
+      mode: 'two-tier',
+      twoTierResult: sameVendorRes,
+    });
+    assert.equal(blockedPolicy, null, 'buildRoutingPolicy must return null when distinct-provider rule is violated');
+
+    // Cross provider (Anthropic primary + OpenAI fallback) -> valid & schema passes
+    const openaiModel = models.find(
+      (m) => m.status === 'active' && m.modality === 'text' && m.provider === 'OpenAI' && m.officialPricing.inputPer1M !== null
+    )!;
+    assert.ok(openaiModel);
+    const crossVendorRes = evaluateTwoTierRouting(models, plans, presets, {
+      workload: query,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: openaiModel.id,
+      primaryTrafficRatio: 0.8,
+      constraints: { requireDistinctFallbackProvider: true },
+    });
+    assert.ok(crossVendorRes);
+    assert.equal(crossVendorRes.sameProviderFallbackViolation, false);
+    assert.equal(crossVendorRes.hasPolicyViolation, false);
+
+    const validPolicy = buildRoutingPolicy({
+      query,
+      mode: 'two-tier',
+      twoTierResult: crossVendorRes,
+    });
+    assert.ok(validPolicy);
+    assert.equal(validPolicy.constraints.requireDistinctFallbackProvider, true);
+    assert.equal(RoutingPolicySchema.safeParse(validPolicy).success, true);
+
+    // Schema itself must reject same-provider fallback when requireDistinctFallbackProvider=true
+    const tampered = {
+      ...validPolicy,
+      fallback: {
+        ...validPolicy.fallback!,
+        provider: validPolicy.primary.provider,
+      },
+    };
+    assert.equal(RoutingPolicySchema.safeParse(tampered).success, false);
+  });
+
+  it('flags provider allowlist, blocklist, provenance, and reasoning violations in evaluateTwoTierRouting', () => {
+    const res = evaluateTwoTierRouting(models, plans, presets, {
+      workload: createDefaultOptimizerQuery(codingPreset),
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'anthropic-claude-fable-5-2',
+      primaryTrafficRatio: 0.8,
+      constraints: {
+        allowedProviders: ['OpenAI'],
+        blockedProviders: ['Anthropic'],
+      },
+    });
+    assert.ok(res);
+    assert.equal(res.hasPolicyViolation, true);
+    assert.ok(res.primaryPolicyViolations.includes('provider-not-allowed'));
+    assert.ok(res.primaryPolicyViolations.includes('provider-blocked'));
+    assert.ok(res.fallbackPolicyViolations.includes('provider-not-allowed'));
+    assert.ok(res.fallbackPolicyViolations.includes('provider-blocked'));
+  });
+
+  it('round-trips governance filters through URL query helpers while keeping legacy URLs compatible', () => {
+    const query: OptimizerQuery = {
+      ...createDefaultOptimizerQuery(codingPreset),
+      allowedProviders: ['OpenAI', 'Anthropic'],
+      blockedProviders: ['xAI'],
+      minProvenanceTier: 'multi-catalog',
+      excludeReasoningModels: true,
+      requireDistinctFallbackProvider: true,
+    };
+
+    const qs = serializeOptimizerStateToQuery({
+      query,
+      routingEnabled: true,
+      primaryModelId: 'anthropic-claude-haiku-5-5',
+      fallbackModelId: 'openai-gpt-5-6-sol',
+      primaryTrafficRatio: 0.75,
+    });
+    const parsed = parseOptimizerStateFromQuery(`?${qs}`, presets);
+
+    assert.deepEqual(parsed.query.allowedProviders, ['OpenAI', 'Anthropic']);
+    assert.deepEqual(parsed.query.blockedProviders, ['xAI']);
+    assert.equal(parsed.query.minProvenanceTier, 'multi-catalog');
+    assert.equal(parsed.query.excludeReasoningModels, true);
+    assert.equal(parsed.query.requireDistinctFallbackProvider, true);
+
+    // Legacy URL without governance params still parses cleanly with permissive defaults
+    const legacyParsed = parseOptimizerStateFromQuery('?preset=coding&runs=1500&obj=min-cost', presets);
+    assert.equal(legacyParsed.query.allowedProviders, undefined);
+    assert.equal(legacyParsed.query.blockedProviders, undefined);
+    assert.equal(legacyParsed.query.minProvenanceTier, undefined);
+    assert.equal(legacyParsed.query.excludeReasoningModels, undefined);
+    assert.equal(legacyParsed.query.requireDistinctFallbackProvider, undefined);
+  });
+});
+
+describe('multi-workload portfolio solver & shared credit-capped plan comparisons', () => {
+  const textPresets = presets.filter((p) => p.modality === 'text');
+  const buildWorkloads = (): PortfolioWorkloadInput[] =>
+    textPresets.slice(0, 3).map((p, idx) => ({
+      id: `wl-${idx + 1}-${p.id}`,
+      label: p.label,
+      presetId: p.id,
+      inputTokens: p.inputTokens,
+      cachedInputTokens: p.cachedInputTokens,
+      outputTokens: p.outputTokens,
+      monthlyRuns: p.runsPerMonthHeavy,
+      useBatchDiscount: false,
+      minScore: 70,
+      directBenchmarkOnly: false,
+      weight: idx === 0 ? 2 : 1,
+    }));
+
+  it('allocates optimal models across multiple workloads within a shared monthly budget cap', () => {
+    const workloads = buildWorkloads();
+    const minCostPortfolio = solvePortfolio(models, plans, presets, {
+      workloads,
+      objective: 'min-cost',
+      sharedMonthlyBudgetUsd: null,
+    });
+    assert.equal(minCostPortfolio.feasible, true);
+    assert.equal(minCostPortfolio.allocations.length, 3);
+    assert.ok(minCostPortfolio.totalMonthlyApiUsd !== null && minCostPortfolio.totalMonthlyApiUsd > 0);
+
+    // Set shared budget slightly above min-cost total under max-quality objective
+    const tightCap = Number((minCostPortfolio.totalMonthlyApiUsd! + 25).toFixed(2));
+    const qualityPortfolio = solvePortfolio(models, plans, presets, {
+      workloads,
+      objective: 'max-quality',
+      sharedMonthlyBudgetUsd: tightCap,
+    });
+    assert.equal(qualityPortfolio.feasible, true);
+    assert.ok(qualityPortfolio.totalMonthlyApiUsd !== null);
+    assert.ok(
+      qualityPortfolio.totalMonthlyApiUsd! <= tightCap + 1e-6,
+      `expected total ${qualityPortfolio.totalMonthlyApiUsd} <= cap ${tightCap}`
+    );
+    assert.ok(
+      (qualityPortfolio.weightedAverageScore ?? 0) >= (minCostPortfolio.weightedAverageScore ?? 0),
+      'expected max-quality allocation with extra budget to achieve >= min-cost weighted score'
+    );
+
+    // Exported portfolio policy validates against RoutingPolicySchema
+    const policy = buildRoutingPolicy({
+      query: createDefaultOptimizerQuery(codingPreset),
+      mode: 'portfolio',
+      portfolioResult: qualityPortfolio,
+    });
+    assert.ok(policy);
+    assert.equal(policy.mode, 'portfolio');
+    assert.equal(policy.portfolio?.workloads.length, 3);
+    assert.equal(RoutingPolicySchema.safeParse(policy).success, true);
+  });
+
+  it('reports shared-budget-exceeded when combined minimum cost exceeds sharedMonthlyBudgetUsd', () => {
+    const workloads = buildWorkloads();
+    const res = solvePortfolio(models, plans, presets, {
+      workloads,
+      objective: 'max-quality',
+      sharedMonthlyBudgetUsd: 0.01,
+    });
+    assert.equal(res.feasible, false);
+    assert.equal(res.infeasibilityReason, 'shared-budget-exceeded');
+    assert.ok(res.budgetShortfallUsd !== null && res.budgetShortfallUsd > 0);
+    assert.ok(res.infeasibilitySummary && res.infeasibilitySummary.length > 0);
+  });
+
+  it('evaluates all active paid plans and computes exact shared monthlyCreditAllowanceUsd overage math', () => {
+    const activePaidPlans = plans.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
+    const creditCappedPlan = activePaidPlans.find(
+      (p) =>
+        p.monthlyCreditAllowanceUsd !== null &&
+        p.overagePolicy === 'topup-credits' &&
+        p.includedModelIds.length > 0
+    );
+    assert.ok(creditCappedPlan, 'expected at least one credit-capped topup-credits plan in data/plans.json');
+
+    const includedModelId = creditCappedPlan.includedModelIds[0];
+    const uncoveredModelId = 'non-existent-uncovered-model';
+    const allowance = creditCappedPlan.monthlyCreditAllowanceUsd!;
+    const multiplier = creditCappedPlan.overageCreditMultiplier ?? 1;
+
+    // Two covered workloads whose combined API spend exceeds allowance by $50, plus $15 uncovered workload
+    const coveredPart1 = allowance * 0.6;
+    const coveredPart2 = allowance * 0.4 + 50;
+    const uncoveredPart = 15;
+
+    const comparisons = comparePortfolioAgainstPlans(
+      [
+        { workloadId: 'w1', modelId: includedModelId, monthlyApiUsd: coveredPart1 },
+        { workloadId: 'w2', modelId: includedModelId, monthlyApiUsd: coveredPart2 },
+        { workloadId: 'w3', modelId: uncoveredModelId, monthlyApiUsd: uncoveredPart },
+      ],
+      plans
+    );
+
+    assert.equal(
+      comparisons.length,
+      activePaidPlans.length,
+      'comparePortfolioAgainstPlans should evaluate every active paid plan'
+    );
+
+    const target = comparisons.find((c) => c.plan.id === creditCappedPlan.id)!;
+    assert.ok(target);
+    assert.equal(target.coveredWorkloadCount, 2);
+    assert.equal(target.totalWorkloadCount, 3);
+    assert.equal(target.coversAllWorkloads, false);
+    assert.equal(target.capExhausted, true);
+    assert.ok(Math.abs(target.overageCostUsd - 50 * multiplier) < 1e-6);
+    assert.ok(
+      Math.abs(
+        target.effectiveTotalMonthlyUsd -
+          (creditCappedPlan.monthlyPriceUsd + 50 * multiplier + uncoveredPart)
+      ) < 1e-6
+    );
   });
 });

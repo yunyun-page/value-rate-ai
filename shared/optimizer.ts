@@ -6,38 +6,89 @@ import type {
   OptimizationObjective,
   Plan,
   PricingProvenance,
+  PricingProvenanceTier,
   RoutingPolicy,
   RoutingPolicyEndpoint,
+  RoutingPolicyPortfolioAllocation,
   TaskPreset,
 } from './schema';
 import {
   allowedModalitiesForPreset,
+  checkModelTokenLimits,
   computeCostEfficiencyScore,
   computeValueRateScore,
   costPerTaskFromPreset,
   DEFAULT_PERFORMANCE_WEIGHT,
+  effectiveTaskTotalTokens,
   intelligenceDetailForPreset,
+  isModelFeasibleForTask,
   markParetoOptimal,
   normalizeValueRateWeights,
   resolveTaskCost,
+  type ModelTokenLimitCheck,
   type PresetCostInput,
   type TaskCostInput,
-} from './pricing';
+} from './pricing.js';
 import {
   breakevenForPlan,
+  comparePortfolioAgainstPlans,
   resolvePlanBaseMonthlyPrice,
   type BillingCycle,
   type CalculatorPlan,
   type CalculatorPreset,
   type PlanQuotaWarningType,
-} from './calculator';
+  type PortfolioPlanComparison,
+} from './calculator.js';
+import { CANONICAL_MODEL_PROVIDERS, normalizeProviderName } from './providers.js';
 
 export type {
   OptimizationObjective,
   PlanQuotaWarningType,
+  PortfolioPlanComparison,
+  PricingProvenanceTier,
   RoutingPolicy,
   RoutingPolicyEndpoint,
+  RoutingPolicyPortfolioAllocation,
 };
+
+export const PROVENANCE_TIER_RANK: Record<PricingProvenanceTier, number> = {
+  'static-seed': 1,
+  'single-catalog': 2,
+  'multi-catalog': 3,
+  'first-party-doc': 4,
+};
+
+const VALID_PROVENANCE_TIERS = new Set<PricingProvenanceTier>([
+  'first-party-doc',
+  'multi-catalog',
+  'single-catalog',
+  'static-seed',
+]);
+
+export function meetsProvenanceTier(
+  tier: PricingProvenanceTier | null | undefined,
+  minTier: PricingProvenanceTier | null | undefined
+): boolean {
+  if (!minTier) return true;
+  if (!tier) return false;
+  return PROVENANCE_TIER_RANK[tier] >= PROVENANCE_TIER_RANK[minTier];
+}
+
+export function normalizeProviderFilterList(providers?: readonly string[]): string[] {
+  if (!providers || providers.length === 0) return [];
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const raw of providers) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const canonical = normalizeProviderName(trimmed) ?? trimmed;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      normalized.push(canonical);
+    }
+  }
+  return normalized;
+}
 
 export type OptimizerModelInput = Pick<
   Model,
@@ -50,22 +101,28 @@ export type OptimizerModelInput = Pick<
   | 'performanceTier'
   | 'contextWindow'
   | 'maxOutputTokens'
-> & {
-  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
-  officialPricing: Pick<
-    OfficialPricing,
-    | 'inputPer1M'
-    | 'cachedInputPer1M'
-    | 'outputPer1M'
-    | 'longContextThreshold'
-    | 'longContextInputPer1M'
-    | 'longContextCachedInputPer1M'
-    | 'longContextOutputPer1M'
-    | 'batchDiscountPercent'
-  > &
-    Partial<Pick<OfficialPricing, 'nativePricing'>>;
-  pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
-};
+> &
+  Partial<Pick<Model, 'isReasoning'>> & {
+    benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+    officialPricing: Pick<
+      OfficialPricing,
+      | 'inputPer1M'
+      | 'cachedInputPer1M'
+      | 'outputPer1M'
+      | 'longContextThreshold'
+      | 'longContextInputPer1M'
+      | 'longContextCachedInputPer1M'
+      | 'longContextOutputPer1M'
+      | 'batchDiscountPercent'
+    > &
+      Partial<
+        Pick<
+          OfficialPricing,
+          'cacheWriteInputPer1M' | 'longContextCacheWriteInputPer1M' | 'nativePricing' | 'offPeakPricing'
+        >
+      >;
+    pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
+  };
 
 export type OptimizerPlanInput = CalculatorPlan & Pick<Plan, 'status'>;
 
@@ -76,6 +133,10 @@ export type OptimizerPresetInput = Pick<
   | 'inputTokens'
   | 'cachedInputTokens'
   | 'outputTokens'
+  | 'turnsPerRun'
+  | 'contextGrowthPerTurn'
+  | 'cacheWriteTokens'
+  | 'reasoningTokenMultiplier'
   | 'audioMinutes'
   | 'imageCount'
   | 'videoSeconds'
@@ -88,12 +149,26 @@ export interface WorkloadProfile extends TaskCostInput {
   presetId: string;
   monthlyRuns: number;
   useBatchDiscount: boolean;
+  useOffPeakPricing?: boolean;
   audioMinutes?: number | null;
   imageCount?: number | null;
   videoSeconds?: number | null;
 }
 
-export interface OptimizerQuery extends WorkloadProfile {
+export interface GovernanceConstraints {
+  /** 허용할 제공사 목록 (비어 있으면 제한 없음) */
+  allowedProviders?: string[];
+  /** 차단할 제공사 목록 (비어 있으면 제한 없음) */
+  blockedProviders?: string[];
+  /** 최소 단가 출처 신뢰도 등급 (null이면 제한 없음) */
+  minProvenanceTier?: PricingProvenanceTier | null;
+  /** 추론 모델(isReasoning: true) 제외 (저지연 대화용 명시적 필터) */
+  excludeReasoningModels?: boolean;
+  /** 2-티어 라우팅 시 Primary와 Fallback 제공사가 서로 달라야 함 */
+  requireDistinctFallbackProvider?: boolean;
+}
+
+export interface OptimizerQuery extends WorkloadProfile, GovernanceConstraints {
   objective: OptimizationObjective;
   /** 최소 벤치마크 품질 하한 (0–100, null이면 비활성) */
   minScore: number | null;
@@ -114,7 +189,43 @@ export type ExclusionReason =
   | 'below-quality-floor'
   | 'above-budget-cap'
   | 'exceeds-context-window'
-  | 'exceeds-max-output';
+  | 'exceeds-max-output'
+  | 'provider-not-allowed'
+  | 'provider-blocked'
+  | 'below-provenance-tier'
+  | 'reasoning-model-excluded';
+
+export function evaluateModelGovernance(
+  model: Pick<OptimizerModelInput, 'provider' | 'pricingProvenance' | 'isReasoning'>,
+  constraints?: GovernanceConstraints
+): ExclusionReason[] {
+  if (!constraints) return [];
+  const reasons: ExclusionReason[] = [];
+  const canonicalModelProvider = normalizeProviderName(model.provider) ?? model.provider;
+
+  const allowed = normalizeProviderFilterList(constraints.allowedProviders);
+  if (allowed.length > 0 && !allowed.includes(canonicalModelProvider)) {
+    reasons.push('provider-not-allowed');
+  }
+
+  const blocked = normalizeProviderFilterList(constraints.blockedProviders);
+  if (blocked.length > 0 && blocked.includes(canonicalModelProvider)) {
+    reasons.push('provider-blocked');
+  }
+
+  if (
+    constraints.minProvenanceTier &&
+    !meetsProvenanceTier(model.pricingProvenance?.tier, constraints.minProvenanceTier)
+  ) {
+    reasons.push('below-provenance-tier');
+  }
+
+  if (constraints.excludeReasoningModels && model.isReasoning === true) {
+    reasons.push('reasoning-model-excluded');
+  }
+
+  return reasons;
+}
 
 export interface EvaluatedModel<M extends OptimizerModelInput = OptimizerModelInput> {
   model: M;
@@ -122,8 +233,11 @@ export interface EvaluatedModel<M extends OptimizerModelInput = OptimizerModelIn
   monthlyApiUsd: number;
   baseCostPerTaskUsd: number;
   batchDiscountAppliedPercent: number;
+  appliedOffPeak: boolean;
+  offPeakDiscountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   benchmarkScore: number | null;
   benchmarkMetric: BenchmarkMetric | null;
   usedGeneralFallback: boolean;
@@ -143,6 +257,7 @@ export interface ExcludedModelInfo<M extends OptimizerModelInput = OptimizerMode
   monthlyApiUsd: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   benchmarkScore: number | null;
   benchmarkMetric: BenchmarkMetric | null;
   usedGeneralFallback: boolean;
@@ -210,6 +325,8 @@ export interface TwoTierRoutingInput {
   fallbackModelId: string;
   /** Primary 모델로 라우팅할 트래픽 비율 (0–1, 예: 0.8 = 80/20) */
   primaryTrafficRatio: number;
+  /** 선택적 운영 거버넌스 제약 (미지정 시 workload에 포함된 제약 필드를 자동 참조) */
+  constraints?: GovernanceConstraints;
 }
 
 export interface TwoTierRoutingResult<
@@ -226,13 +343,19 @@ export interface TwoTierRoutingResult<
   fallbackMonthlyUsd: number | null;
   primaryAppliedLongContext: boolean;
   primaryLongContextRatesUndisclosed: boolean;
+  primaryCacheWriteRatesUndisclosed: boolean;
   fallbackAppliedLongContext: boolean;
   fallbackLongContextRatesUndisclosed: boolean;
+  fallbackCacheWriteRatesUndisclosed: boolean;
   primaryExceedsContextWindow: boolean;
   primaryExceedsMaxOutput: boolean;
   fallbackExceedsContextWindow: boolean;
   fallbackExceedsMaxOutput: boolean;
   hasLimitViolation: boolean;
+  primaryPolicyViolations: ExclusionReason[];
+  fallbackPolicyViolations: ExclusionReason[];
+  sameProviderFallbackViolation: boolean;
+  hasPolicyViolation: boolean;
   blendedCostPerTaskUsd: number | null;
   blendedMonthlyUsd: number | null;
   /** 100% Fallback(프론티어 단일) 사용 대비 월간 절감액 (USD) */
@@ -249,26 +372,8 @@ export interface TwoTierRoutingResult<
   planComparisons: PlanComparison<P>[];
 }
 
-export interface ModelTokenLimitCheck {
-  exceedsContextWindow: boolean;
-  exceedsMaxOutput: boolean;
-}
-
-export function checkModelTokenLimits(
-  model: Pick<Model, 'contextWindow' | 'maxOutputTokens'>,
-  task: TaskCostInput,
-  preset?: Pick<TaskPreset, 'modality'>
-): ModelTokenLimitCheck {
-  if (preset && preset.modality !== 'text') {
-    return { exceedsContextWindow: false, exceedsMaxOutput: false };
-  }
-  const totalTokens = task.inputTokens + task.cachedInputTokens + task.outputTokens;
-  const exceedsContextWindow =
-    model.contextWindow !== null && totalTokens > model.contextWindow;
-  const exceedsMaxOutput =
-    model.maxOutputTokens !== null && task.outputTokens > model.maxOutputTokens;
-  return { exceedsContextWindow, exceedsMaxOutput };
-}
+export { checkModelTokenLimits, isModelFeasibleForTask };
+export type { ModelTokenLimitCheck };
 
 function roundTo(value: number, decimals: number): number {
   const factor = Math.pow(10, decimals);
@@ -279,16 +384,40 @@ export interface EffectiveTaskCost {
   effective: number | null;
   base: number | null;
   discountAppliedPercent: number;
+  appliedOffPeak: boolean;
+  offPeakDiscountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
 }
 
-function buildPresetCostInput(preset: OptimizerPresetInput, workload: WorkloadProfile): PresetCostInput {
+function normalizeTaskFromWorkload(workload: WorkloadProfile): TaskCostInput {
   return {
-    modality: preset.modality,
     inputTokens: Math.max(0, Math.floor(workload.inputTokens)),
     cachedInputTokens: Math.max(0, Math.floor(workload.cachedInputTokens)),
     outputTokens: Math.max(0, Math.floor(workload.outputTokens)),
+    cacheWriteTokens: Math.max(0, Math.floor(workload.cacheWriteTokens ?? 0)),
+    turnsPerRun: Math.max(1, Math.floor(workload.turnsPerRun ?? 1)),
+    contextGrowthPerTurn: Math.max(0, Math.floor(workload.contextGrowthPerTurn ?? 0)),
+    reasoningTokenMultiplier:
+      workload.reasoningTokenMultiplier !== undefined &&
+      Number.isFinite(workload.reasoningTokenMultiplier)
+        ? Math.max(1, workload.reasoningTokenMultiplier)
+        : 1,
+  };
+}
+
+function buildPresetCostInput(preset: OptimizerPresetInput, workload: WorkloadProfile): PresetCostInput {
+  const task = normalizeTaskFromWorkload(workload);
+  return {
+    modality: preset.modality,
+    inputTokens: task.inputTokens,
+    cachedInputTokens: task.cachedInputTokens,
+    outputTokens: task.outputTokens,
+    cacheWriteTokens: task.cacheWriteTokens,
+    turnsPerRun: task.turnsPerRun,
+    contextGrowthPerTurn: task.contextGrowthPerTurn,
+    reasoningTokenMultiplier: task.reasoningTokenMultiplier,
     audioMinutes: workload.audioMinutes ?? preset.audioMinutes ?? null,
     imageCount: workload.imageCount ?? preset.imageCount ?? null,
     videoSeconds: workload.videoSeconds ?? preset.videoSeconds ?? null,
@@ -299,7 +428,8 @@ export function effectiveCostPerTaskUsd(
   model: OptimizerModelInput,
   task: TaskCostInput,
   useBatchDiscount: boolean,
-  preset?: PresetCostInput
+  preset?: PresetCostInput,
+  useOffPeakPricing = false
 ): EffectiveTaskCost {
   if (preset && preset.modality !== 'text') {
     const base = costPerTaskFromPreset(model, preset);
@@ -308,8 +438,11 @@ export function effectiveCostPerTaskUsd(
         effective: null,
         base: null,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     if (!useBatchDiscount) {
@@ -317,8 +450,11 @@ export function effectiveCostPerTaskUsd(
         effective: base,
         base,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     const discount = model.officialPricing.batchDiscountPercent ?? null;
@@ -328,45 +464,66 @@ export function effectiveCostPerTaskUsd(
         effective: base,
         base,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     return {
       effective: batch,
       base,
       discountAppliedPercent: discount,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
+      cacheWriteRatesUndisclosed: false,
     };
   }
 
-  const baseResolved = resolveTaskCost(model, task, { executionMode: 'standard' });
+  const baseResolved = resolveTaskCost(model, task, {
+    executionMode: 'standard',
+    pricingWindow: 'standard',
+  });
   if (baseResolved.costPerTask === null) {
     return {
       effective: null,
       base: null,
       discountAppliedPercent: 0,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
-  if (!useBatchDiscount) {
+  if (!useBatchDiscount && !useOffPeakPricing) {
     return {
       effective: baseResolved.costPerTask,
       base: baseResolved.costPerTask,
       discountAppliedPercent: 0,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
-  const batchResolved = resolveTaskCost(model, task, { executionMode: 'batch' });
+  const effectiveResolved = resolveTaskCost(model, task, {
+    executionMode: useBatchDiscount ? 'batch' : 'standard',
+    pricingWindow: useOffPeakPricing ? 'off-peak' : 'standard',
+  });
   return {
-    effective: batchResolved.costPerTask,
+    effective: effectiveResolved.costPerTask,
     base: baseResolved.costPerTask,
-    discountAppliedPercent: batchResolved.appliedBatchDiscountPercent ?? 0,
-    appliedLongContext: batchResolved.appliedLongContext,
-    longContextRatesUndisclosed: batchResolved.longContextRatesUndisclosed,
+    discountAppliedPercent: effectiveResolved.appliedBatchDiscountPercent ?? 0,
+    appliedOffPeak: effectiveResolved.appliedOffPeak,
+    offPeakDiscountAppliedPercent: effectiveResolved.appliedOffPeakDiscountPercent ?? 0,
+    appliedLongContext: effectiveResolved.appliedLongContext,
+    longContextRatesUndisclosed: effectiveResolved.longContextRatesUndisclosed,
+    cacheWriteRatesUndisclosed: effectiveResolved.cacheWriteRatesUndisclosed,
   };
 }
 
@@ -390,14 +547,18 @@ const EMPTY_PRICED_MODEL_PRICING = {
 export function compareAgainstPlans<P extends OptimizerPlanInput>(
   apiMonthlyUsd: number,
   plans: P[],
-  primaryModelId?: string,
+  requiredModelIds?: string | readonly string[],
   billingCycle: BillingCycle = 'monthly'
 ): PlanComparison<P>[] {
-  const modelRef = {
-    id: primaryModelId ?? '',
-    modality: 'text' as const,
-    officialPricing: EMPTY_PRICED_MODEL_PRICING,
-  };
+  const normalizedRequiredIds = Array.from(
+    new Set(
+      (typeof requiredModelIds === 'string'
+        ? [requiredModelIds]
+        : requiredModelIds ?? []
+      ).filter((id) => id.length > 0)
+    )
+  );
+  const hasRequiredModels = normalizedRequiredIds.length > 0;
 
   return plans
     .filter(
@@ -406,6 +567,14 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
         resolvePlanBaseMonthlyPrice(p, billingCycle).baseMonthlyPriceUsd > 0
     )
     .map((plan) => {
+      const includesAllRequired =
+        hasRequiredModels &&
+        normalizedRequiredIds.every((id) => plan.includedModelIds.includes(id));
+      const modelRef = {
+        id: includesAllRequired ? normalizedRequiredIds[0] : '',
+        modality: 'text' as const,
+        officialPricing: EMPTY_PRICED_MODEL_PRICING,
+      };
       const breakeven = breakevenForPlan(
         modelRef,
         plan,
@@ -419,8 +588,8 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
       const planMonthlyUsd = breakeven.effectiveMonthlyPlanUsd;
       const apiSavingsVsPlanUsd = planMonthlyUsd - apiMonthlyUsd;
       const subscriptionCheaper =
-        primaryModelId !== undefined
-          ? breakeven.subscriptionCheaper
+        requiredModelIds !== undefined
+          ? includesAllRequired && breakeven.subscriptionCheaper
           : apiMonthlyUsd > planMonthlyUsd;
 
       return {
@@ -435,7 +604,7 @@ export function compareAgainstPlans<P extends OptimizerPlanInput>(
         usedAnnualRate: breakeven.usedAnnualRate,
         apiSavingsVsPlanUsd,
         subscriptionCheaper,
-        includesPrimaryModel: primaryModelId ? breakeven.isIncluded : false,
+        includesPrimaryModel: includesAllRequired,
       };
     })
     .sort((a, b) => a.planMonthlyUsd - b.planMonthlyUsd || a.plan.id.localeCompare(b.plan.id));
@@ -474,6 +643,13 @@ export function selectCheapestIncludedModelForPreset(
   );
 }
 
+const PROVENANCE_TIER_KO_LABELS: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': '1차 공식 문서',
+  'multi-catalog': '복수 카탈로그 이상',
+  'single-catalog': '단일 카탈로그 이상',
+  'static-seed': '정적 시드 이상',
+};
+
 function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(
   excluded: ExcludedModelInfo<M>[],
   query: OptimizerQuery
@@ -486,6 +662,10 @@ function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(
     'above-budget-cap': 0,
     'exceeds-context-window': 0,
     'exceeds-max-output': 0,
+    'provider-not-allowed': 0,
+    'provider-blocked': 0,
+    'below-provenance-tier': 0,
+    'reasoning-model-excluded': 0,
   };
 
   for (const item of excluded) {
@@ -519,7 +699,12 @@ function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(
       const limitPenalty =
         (c.reasons.includes('exceeds-context-window') ? 0.5 : 0) +
         (c.reasons.includes('exceeds-max-output') ? 0.5 : 0);
-      const distance = scoreGap + budgetGap + fallbackPenalty + limitPenalty;
+      const governancePenalty =
+        (c.reasons.includes('provider-not-allowed') ? 0.35 : 0) +
+        (c.reasons.includes('provider-blocked') ? 0.35 : 0) +
+        (c.reasons.includes('below-provenance-tier') ? 0.3 : 0) +
+        (c.reasons.includes('reasoning-model-excluded') ? 0.3 : 0);
+      const distance = scoreGap + budgetGap + fallbackPenalty + limitPenalty + governancePenalty;
       return { candidate: c, distance };
     });
 
@@ -537,6 +722,14 @@ function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(
       primaryEliminatingConstraint = 'exceeds-context-window';
     } else if (closestCandidate.reasons.includes('exceeds-max-output')) {
       primaryEliminatingConstraint = 'exceeds-max-output';
+    } else if (closestCandidate.reasons.includes('provider-blocked')) {
+      primaryEliminatingConstraint = 'provider-blocked';
+    } else if (closestCandidate.reasons.includes('provider-not-allowed')) {
+      primaryEliminatingConstraint = 'provider-not-allowed';
+    } else if (closestCandidate.reasons.includes('below-provenance-tier')) {
+      primaryEliminatingConstraint = 'below-provenance-tier';
+    } else if (closestCandidate.reasons.includes('reasoning-model-excluded')) {
+      primaryEliminatingConstraint = 'reasoning-model-excluded';
     } else if (
       closestCandidate.reasons.includes('general-fallback') &&
       closestCandidate.reasons.length === 1
@@ -579,6 +772,18 @@ function buildInfeasibilityDiagnostic<M extends OptimizerModelInput>(
           ? `${closestCandidate.model.maxOutputTokens.toLocaleString()} tok`
           : '미공개';
       summary = `가장 근접한 후보인 ${name}은(는) 최대 출력 토큰 한도(${limitText})를 초과해 탈락했습니다.`;
+    } else if (primaryEliminatingConstraint === 'provider-not-allowed') {
+      const allowedList = normalizeProviderFilterList(query.allowedProviders).join(', ');
+      summary = `가장 근접한 후보인 ${name}(${closestCandidate.model.provider})은(는) 허용 제공사 목록(${allowedList})에 포함되지 않아 탈락했습니다.`;
+    } else if (primaryEliminatingConstraint === 'provider-blocked') {
+      summary = `가장 근접한 후보인 ${name}(${closestCandidate.model.provider})은(는) 차단 제공사 정책에 의해 제외되었습니다.`;
+    } else if (primaryEliminatingConstraint === 'below-provenance-tier') {
+      const requiredLabel = query.minProvenanceTier
+        ? PROVENANCE_TIER_KO_LABELS[query.minProvenanceTier]
+        : '지정 등급';
+      summary = `가장 근접한 후보인 ${name}은(는) 최소 단가 신뢰도 기준(${requiredLabel})을 충족하지 못해 탈락했습니다.`;
+    } else if (primaryEliminatingConstraint === 'reasoning-model-excluded') {
+      summary = `가장 근접한 후보인 ${name}은(는) 추론 모델(isReasoning)이어서 '추론 모델 제외' 정책으로 탈락했습니다.`;
     } else if (primaryEliminatingConstraint === 'above-budget-cap') {
       summary = `가장 근접한 후보인 ${name}은(는) 월 $${(closestCandidate.monthlyApiUsd ?? 0).toFixed(2)}로 예산 상한($${(query.maxMonthlyBudgetUsd ?? 0).toFixed(2)}/월)을 $${(closestCandidate.budgetOverageUsd ?? 0).toFixed(2)} 초과해 탈락했습니다.`;
     } else if (primaryEliminatingConstraint === 'below-quality-floor') {
@@ -624,15 +829,10 @@ export function solveWorkload<
     costWeight: query.costWeight,
   });
 
-  const task: TaskCostInput = {
-    inputTokens: Math.max(0, Math.floor(query.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(query.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(query.outputTokens)),
-  };
+  const task = normalizeTaskFromWorkload(query);
   const presetCostInput = buildPresetCostInput(preset, query);
   const monthlyRuns = Math.max(1, Math.floor(query.monthlyRuns));
-  const promptTokens = task.inputTokens + task.cachedInputTokens;
-  const totalTokens = promptTokens + task.outputTokens;
+  const totalTokens = effectiveTaskTotalTokens(task, false);
 
   const candidates = models.filter(
     (m) => m.status === 'active' && allowedModalities.includes(m.modality)
@@ -647,10 +847,14 @@ export function solveWorkload<
       effectiveCost: number | null;
       baseCost: number | null;
       discountAppliedPercent: number;
+      appliedOffPeak: boolean;
+      offPeakDiscountAppliedPercent: number;
       appliedLongContext: boolean;
       longContextRatesUndisclosed: boolean;
+      cacheWriteRatesUndisclosed: boolean;
       exceedsContextWindow: boolean;
       exceedsMaxOutput: boolean;
+      governanceReasons: ExclusionReason[];
       monthlyUsd: number | null;
       score: number | null;
       metric: BenchmarkMetric | null;
@@ -663,9 +867,11 @@ export function solveWorkload<
       model,
       task,
       query.useBatchDiscount,
-      presetCostInput
+      presetCostInput,
+      Boolean(query.useOffPeakPricing)
     );
     const limits = checkModelTokenLimits(model, task, preset);
+    const governanceReasons = evaluateModelGovernance(model, query);
     const detail = isCostOnlyMode ? null : intelligenceDetailForPreset(model, preset.id);
     const monthlyUsd =
       costInfo.effective !== null ? costInfo.effective * monthlyRuns : null;
@@ -675,22 +881,28 @@ export function solveWorkload<
       detail !== null &&
       detail.usedGeneralFallback;
     const isLimitDisqualified = limits.exceedsContextWindow || limits.exceedsMaxOutput;
+    const isGovernanceDisqualified = governanceReasons.length > 0;
 
     evaluatedMeta.set(model.id, {
       effectiveCost: costInfo.effective,
       baseCost: costInfo.base,
       discountAppliedPercent: costInfo.discountAppliedPercent,
+      appliedOffPeak: costInfo.appliedOffPeak,
+      offPeakDiscountAppliedPercent: costInfo.offPeakDiscountAppliedPercent,
       appliedLongContext: costInfo.appliedLongContext,
       longContextRatesUndisclosed: costInfo.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: costInfo.cacheWriteRatesUndisclosed,
       exceedsContextWindow: limits.exceedsContextWindow,
       exceedsMaxOutput: limits.exceedsMaxOutput,
+      governanceReasons,
       monthlyUsd,
       score: detail?.score ?? null,
       metric: detail?.metric ?? null,
       usedGeneralFallback: detail?.usedGeneralFallback ?? false,
     });
 
-    const ineligibleForPareto = isCostOnlyMode || isDirectDisqualified || isLimitDisqualified;
+    const ineligibleForPareto =
+      isCostOnlyMode || isDirectDisqualified || isLimitDisqualified || isGovernanceDisqualified;
     costMap.set(model.id, ineligibleForPareto ? null : costInfo.effective);
     scoreMap.set(model.id, ineligibleForPareto ? null : (detail?.score ?? null));
   }
@@ -709,7 +921,7 @@ export function solveWorkload<
 
   for (const model of candidates) {
     const meta = evaluatedMeta.get(model.id)!;
-    const reasons: ExclusionReason[] = [];
+    const reasons: ExclusionReason[] = [...meta.governanceReasons];
 
     if (meta.effectiveCost === null || meta.monthlyUsd === null) {
       reasons.push('missing-pricing');
@@ -753,6 +965,7 @@ export function solveWorkload<
         monthlyApiUsd: meta.monthlyUsd,
         appliedLongContext: meta.appliedLongContext,
         longContextRatesUndisclosed: meta.longContextRatesUndisclosed,
+        cacheWriteRatesUndisclosed: meta.cacheWriteRatesUndisclosed,
         benchmarkScore: meta.score,
         benchmarkMetric: meta.metric,
         usedGeneralFallback: meta.usedGeneralFallback,
@@ -777,8 +990,11 @@ export function solveWorkload<
       monthlyApiUsd: meta.monthlyUsd!,
       baseCostPerTaskUsd: meta.baseCost!,
       batchDiscountAppliedPercent: meta.discountAppliedPercent,
+      appliedOffPeak: meta.appliedOffPeak,
+      offPeakDiscountAppliedPercent: meta.offPeakDiscountAppliedPercent,
       appliedLongContext: meta.appliedLongContext,
       longContextRatesUndisclosed: meta.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: meta.cacheWriteRatesUndisclosed,
       benchmarkScore: meta.score,
       benchmarkMetric: meta.metric,
       usedGeneralFallback: meta.usedGeneralFallback,
@@ -862,11 +1078,7 @@ export function evaluateTwoTierRouting<
   if (!primary || !fallback) return null;
 
   const preset = presets.find((p) => p.id === input.workload.presetId) ?? presets[0];
-  const task: TaskCostInput = {
-    inputTokens: Math.max(0, Math.floor(input.workload.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(input.workload.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(input.workload.outputTokens)),
-  };
+  const task = normalizeTaskFromWorkload(input.workload);
   const presetCostInput = buildPresetCostInput(preset, input.workload);
   const monthlyRuns = Math.max(1, Math.floor(input.workload.monthlyRuns));
   const primaryTrafficRatio = Math.max(0, Math.min(1, input.primaryTrafficRatio));
@@ -880,17 +1092,33 @@ export function evaluateTwoTierRouting<
     fallbackLimits.exceedsContextWindow ||
     fallbackLimits.exceedsMaxOutput;
 
+  const effectiveConstraints: GovernanceConstraints | undefined =
+    input.constraints ?? (input.workload as GovernanceConstraints);
+  const primaryPolicyViolations = evaluateModelGovernance(primary, effectiveConstraints);
+  const fallbackPolicyViolations = evaluateModelGovernance(fallback, effectiveConstraints);
+  const primaryCanonicalProvider = normalizeProviderName(primary.provider) ?? primary.provider;
+  const fallbackCanonicalProvider = normalizeProviderName(fallback.provider) ?? fallback.provider;
+  const sameProviderFallbackViolation =
+    Boolean(effectiveConstraints?.requireDistinctFallbackProvider) &&
+    primaryCanonicalProvider === fallbackCanonicalProvider;
+  const hasPolicyViolation =
+    primaryPolicyViolations.length > 0 ||
+    fallbackPolicyViolations.length > 0 ||
+    sameProviderFallbackViolation;
+
   const primaryCost = effectiveCostPerTaskUsd(
     primary,
     task,
     input.workload.useBatchDiscount,
-    presetCostInput
+    presetCostInput,
+    Boolean(input.workload.useOffPeakPricing)
   );
   const fallbackCost = effectiveCostPerTaskUsd(
     fallback,
     task,
     input.workload.useBatchDiscount,
-    presetCostInput
+    presetCostInput,
+    Boolean(input.workload.useOffPeakPricing)
   );
 
   const primaryMonthlyUsd =
@@ -937,7 +1165,7 @@ export function evaluateTwoTierRouting<
 
   const planComparisons =
     !hasLimitViolation && blendedMonthlyUsd !== null
-      ? compareAgainstPlans(blendedMonthlyUsd, plans, fallback.id)
+      ? compareAgainstPlans(blendedMonthlyUsd, plans, [primary.id, fallback.id])
       : [];
 
   return {
@@ -951,13 +1179,19 @@ export function evaluateTwoTierRouting<
     fallbackMonthlyUsd,
     primaryAppliedLongContext: primaryCost.appliedLongContext,
     primaryLongContextRatesUndisclosed: primaryCost.longContextRatesUndisclosed,
+    primaryCacheWriteRatesUndisclosed: primaryCost.cacheWriteRatesUndisclosed,
     fallbackAppliedLongContext: fallbackCost.appliedLongContext,
     fallbackLongContextRatesUndisclosed: fallbackCost.longContextRatesUndisclosed,
+    fallbackCacheWriteRatesUndisclosed: fallbackCost.cacheWriteRatesUndisclosed,
     primaryExceedsContextWindow: primaryLimits.exceedsContextWindow,
     primaryExceedsMaxOutput: primaryLimits.exceedsMaxOutput,
     fallbackExceedsContextWindow: fallbackLimits.exceedsContextWindow,
     fallbackExceedsMaxOutput: fallbackLimits.exceedsMaxOutput,
     hasLimitViolation,
+    primaryPolicyViolations,
+    fallbackPolicyViolations,
+    sameProviderFallbackViolation,
+    hasPolicyViolation,
     blendedCostPerTaskUsd,
     blendedMonthlyUsd,
     savingsUsd,
@@ -973,28 +1207,405 @@ export function evaluateTwoTierRouting<
   };
 }
 
+export interface PortfolioWorkloadInput extends WorkloadProfile {
+  id: string;
+  label?: string;
+  /** 워크로드별 최소 벤치마크 품질 하한 (0–100, null이면 비활성) */
+  minScore: number | null;
+  /** 전용 벤치마크만 허용 (미지정 시 텍스트 프리셋은 true, 비텍스트는 false) */
+  directBenchmarkOnly?: boolean;
+  /** 포트폴리오 품질/가성비 최적화 시 상대 가중치 (기본값 1) */
+  weight?: number;
+}
+
+export interface PortfolioQuery extends Omit<GovernanceConstraints, 'requireDistinctFallbackProvider'> {
+  workloads: PortfolioWorkloadInput[];
+  objective: OptimizationObjective;
+  /** 전체 워크로드 합산 월간 API 예산 상한 (USD, null이면 무제한) */
+  sharedMonthlyBudgetUsd: number | null;
+  /** 종합 가성비 점수에서 성능 가중치 (0–1, 기본값 0.65) */
+  performanceWeight?: number;
+  /** 종합 가성비 점수에서 비용 가중치 (0–1, 미지정 시 1 - performanceWeight) */
+  costWeight?: number;
+  billingCycle?: BillingCycle;
+}
+
+export interface PortfolioWorkloadAllocation<
+  M extends OptimizerModelInput = OptimizerModelInput,
+  P extends OptimizerPlanInput = OptimizerPlanInput,
+  T extends OptimizerPresetInput = OptimizerPresetInput,
+> {
+  workload: PortfolioWorkloadInput;
+  label: string;
+  preset: T;
+  weight: number;
+  selected: EvaluatedModel<M> | null;
+  minCostCandidate: EvaluatedModel<M> | null;
+  solverResult: OptimizationResult<M, P, T>;
+}
+
+export interface PortfolioResult<
+  M extends OptimizerModelInput = OptimizerModelInput,
+  P extends OptimizerPlanInput = OptimizerPlanInput,
+  T extends OptimizerPresetInput = OptimizerPresetInput,
+> {
+  feasible: boolean;
+  allocations: PortfolioWorkloadAllocation<M, P, T>[];
+  totalMonthlyApiUsd: number | null;
+  minPossibleTotalMonthlyUsd: number | null;
+  sharedMonthlyBudgetUsd: number | null;
+  marginBelowBudgetUsd: number | null;
+  budgetShortfallUsd: number | null;
+  weightedAverageScore: number | null;
+  infeasibilityReason: 'empty-portfolio' | 'workload-infeasible' | 'shared-budget-exceeded' | null;
+  infeasibilitySummary: string | null;
+  planComparisons: PortfolioPlanComparison<P>[];
+}
+
+function portfolioCandidateUtility<M extends OptimizerModelInput>(
+  candidate: EvaluatedModel<M>,
+  objective: OptimizationObjective,
+  weight: number
+): number {
+  if (objective === 'min-cost') return 0;
+  if (objective === 'max-quality') {
+    return weight * (candidate.benchmarkScore ?? 0);
+  }
+  return weight * (candidate.compositeScore ?? 0);
+}
+
 /**
- * 선택된 단일 모델 또는 2-티어 라우팅 결과를 버전 관리되는 정책 JSON으로 생성한다.
+ * 결정적(deterministic) 멀티 워크로드 포트폴리오 최적화 솔버.
+ * - 각 워크로드에 공유 거버넌스 제약 및 개별 품질 하한을 적용해 후보군을 산출한다.
+ * - 공유 월 예산 상한(sharedMonthlyBudgetUsd)이 있으면 각 워크로드 최저가 베이스라인에서 시작해
+ *   달러당 가중 효용 증가폭(marginal utility per dollar)이 가장 큰 업그레이드를 결정적으로 배분한다.
+ * - 합산 포트폴리오 API 지출을 공유 크레딧 한도가 반영된 구독 플랜과 비교한다.
+ */
+export function solvePortfolio<
+  M extends OptimizerModelInput,
+  P extends OptimizerPlanInput,
+  T extends OptimizerPresetInput,
+>(
+  models: M[],
+  plans: P[],
+  presets: T[],
+  query: PortfolioQuery
+): PortfolioResult<M, P, T> {
+  if (query.workloads.length === 0) {
+    return {
+      feasible: false,
+      allocations: [],
+      totalMonthlyApiUsd: null,
+      minPossibleTotalMonthlyUsd: null,
+      sharedMonthlyBudgetUsd: query.sharedMonthlyBudgetUsd,
+      marginBelowBudgetUsd: null,
+      budgetShortfallUsd: null,
+      weightedAverageScore: null,
+      infeasibilityReason: 'empty-portfolio',
+      infeasibilitySummary: '포트폴리오에 최소 1개 이상의 워크로드를 추가해야 합니다.',
+      planComparisons: [],
+    };
+  }
+
+  const perWorkload = query.workloads.map((workload) => {
+    const preset = presets.find((p) => p.id === workload.presetId) ?? presets[0];
+    const isText = preset.modality === 'text';
+    const subQuery: OptimizerQuery = {
+      ...workload,
+      presetId: preset.id,
+      objective: query.objective,
+      minScore: isText ? workload.minScore : null,
+      maxMonthlyBudgetUsd: null,
+      directBenchmarkOnly: workload.directBenchmarkOnly ?? isText,
+      allowedProviders: query.allowedProviders,
+      blockedProviders: query.blockedProviders,
+      minProvenanceTier: query.minProvenanceTier,
+      excludeReasoningModels: query.excludeReasoningModels,
+      performanceWeight: query.performanceWeight,
+      costWeight: query.costWeight,
+    };
+    const solverResult = solveWorkload(models, plans, presets, subQuery);
+    const byMinCost = [...solverResult.feasible].sort((a, b) => {
+      if (a.monthlyApiUsd !== b.monthlyApiUsd) return a.monthlyApiUsd - b.monthlyApiUsd;
+      const sa = a.benchmarkScore ?? -1;
+      const sb = b.benchmarkScore ?? -1;
+      if (sa !== sb) return sb - sa;
+      return a.model.id.localeCompare(b.model.id);
+    });
+    const weight =
+      workload.weight !== undefined && Number.isFinite(workload.weight) && workload.weight > 0
+        ? workload.weight
+        : 1;
+    return {
+      workload,
+      label: workload.label?.trim() || preset.label,
+      preset,
+      weight,
+      solverResult,
+      minCostCandidate: byMinCost[0] ?? null,
+    };
+  });
+
+  const infeasibleWorkloads = perWorkload.filter((item) => item.minCostCandidate === null);
+  if (infeasibleWorkloads.length > 0) {
+    const names = infeasibleWorkloads.map((w) => w.label).join(', ');
+    const firstSummary = infeasibleWorkloads[0].solverResult.infeasibility?.summary;
+    return {
+      feasible: false,
+      allocations: perWorkload.map((item) => ({
+        workload: item.workload,
+        label: item.label,
+        preset: item.preset,
+        weight: item.weight,
+        selected: item.solverResult.recommended,
+        minCostCandidate: item.minCostCandidate,
+        solverResult: item.solverResult,
+      })),
+      totalMonthlyApiUsd: null,
+      minPossibleTotalMonthlyUsd: null,
+      sharedMonthlyBudgetUsd: query.sharedMonthlyBudgetUsd,
+      marginBelowBudgetUsd: null,
+      budgetShortfallUsd: null,
+      weightedAverageScore: null,
+      infeasibilityReason: 'workload-infeasible',
+      infeasibilitySummary: `${names} 워크로드의 제약 조건을 충족하는 모델이 없습니다.${firstSummary ? ` (${firstSummary})` : ''}`,
+      planComparisons: [],
+    };
+  }
+
+  const minPossibleTotalMonthlyUsd = roundTo(
+    perWorkload.reduce((sum, item) => sum + (item.minCostCandidate?.monthlyApiUsd ?? 0), 0),
+    6
+  );
+
+  if (
+    query.sharedMonthlyBudgetUsd !== null &&
+    minPossibleTotalMonthlyUsd > query.sharedMonthlyBudgetUsd + 1e-9
+  ) {
+    const budgetShortfallUsd = roundTo(
+      minPossibleTotalMonthlyUsd - query.sharedMonthlyBudgetUsd,
+      4
+    );
+    const minAllocations = perWorkload.map((item) => ({
+      workload: item.workload,
+      label: item.label,
+      preset: item.preset,
+      weight: item.weight,
+      selected: item.minCostCandidate,
+      minCostCandidate: item.minCostCandidate,
+      solverResult: item.solverResult,
+    }));
+    const planComparisons = comparePortfolioAgainstPlans(
+      minAllocations.map((a) => ({
+        workloadId: a.workload.id,
+        modelId: a.selected!.model.id,
+        monthlyApiUsd: a.selected!.monthlyApiUsd,
+      })),
+      plans,
+      { billingCycle: query.billingCycle }
+    );
+    return {
+      feasible: false,
+      allocations: minAllocations,
+      totalMonthlyApiUsd: minPossibleTotalMonthlyUsd,
+      minPossibleTotalMonthlyUsd,
+      sharedMonthlyBudgetUsd: query.sharedMonthlyBudgetUsd,
+      marginBelowBudgetUsd: null,
+      budgetShortfallUsd,
+      weightedAverageScore: null,
+      infeasibilityReason: 'shared-budget-exceeded',
+      infeasibilitySummary: `모든 워크로드에 최저가 충족 모델을 배정해도 월 $${minPossibleTotalMonthlyUsd.toFixed(2)}가 필요해 공유 예산 상한($${query.sharedMonthlyBudgetUsd.toFixed(2)}/월)을 $${budgetShortfallUsd.toFixed(2)} 초과합니다.`,
+      planComparisons,
+    };
+  }
+
+  // Choose optimal model per workload
+  const selectedByIndex: EvaluatedModel<M>[] = perWorkload.map((item) => {
+    if (query.objective === 'min-cost') {
+      return item.minCostCandidate!;
+    }
+    if (query.sharedMonthlyBudgetUsd === null) {
+      return item.solverResult.recommended!;
+    }
+    return item.minCostCandidate!;
+  });
+
+  if (query.sharedMonthlyBudgetUsd !== null && query.objective !== 'min-cost') {
+    let spent = selectedByIndex.reduce((sum, c) => sum + c.monthlyApiUsd, 0);
+    const budget = query.sharedMonthlyBudgetUsd;
+
+    // Build undominated upgrade ladders per workload (sorted by cost ascending, strictly increasing utility)
+    const ladders = perWorkload.map((item, idx) => {
+      const sorted = [...item.solverResult.feasible].sort((a, b) => {
+        if (a.monthlyApiUsd !== b.monthlyApiUsd) return a.monthlyApiUsd - b.monthlyApiUsd;
+        const ua = portfolioCandidateUtility(a, query.objective, item.weight);
+        const ub = portfolioCandidateUtility(b, query.objective, item.weight);
+        if (ua !== ub) return ub - ua;
+        return a.model.id.localeCompare(b.model.id);
+      });
+      const ladder: EvaluatedModel<M>[] = [];
+      let bestUtil = -1;
+      for (const candidate of sorted) {
+        const util = portfolioCandidateUtility(candidate, query.objective, item.weight);
+        if (ladder.length === 0 || util > bestUtil + 1e-9) {
+          ladder.push(candidate);
+          bestUtil = util;
+        }
+      }
+      // Ensure starting selection is on the ladder's first element
+      if (ladder.length > 0) {
+        selectedByIndex[idx] = ladder[0];
+      }
+      return ladder;
+    });
+
+    spent = selectedByIndex.reduce((sum, c) => sum + c.monthlyApiUsd, 0);
+
+    // Greedy deterministic marginal utility-per-dollar upgrade loop
+    for (let guard = 0; guard < 1000; guard += 1) {
+      const remaining = budget - spent;
+      let bestMove: {
+        workloadIdx: number;
+        candidate: EvaluatedModel<M>;
+        deltaCost: number;
+        deltaUtility: number;
+        ratio: number;
+      } | null = null;
+
+      for (let i = 0; i < perWorkload.length; i += 1) {
+        const current = selectedByIndex[i];
+        const currentUtil = portfolioCandidateUtility(
+          current,
+          query.objective,
+          perWorkload[i].weight
+        );
+        for (const candidate of ladders[i]) {
+          if (candidate.model.id === current.model.id) continue;
+          const deltaCost = candidate.monthlyApiUsd - current.monthlyApiUsd;
+          const deltaUtility =
+            portfolioCandidateUtility(candidate, query.objective, perWorkload[i].weight) -
+            currentUtil;
+          if (deltaUtility <= 1e-9) continue;
+          if (deltaCost > remaining + 1e-9) continue;
+          const ratio =
+            deltaCost <= 1e-9 ? Number.POSITIVE_INFINITY : deltaUtility / deltaCost;
+
+          if (
+            !bestMove ||
+            ratio > bestMove.ratio + 1e-12 ||
+            (Math.abs(ratio - bestMove.ratio) <= 1e-12 &&
+              (deltaUtility > bestMove.deltaUtility + 1e-9 ||
+                (Math.abs(deltaUtility - bestMove.deltaUtility) <= 1e-9 &&
+                  (deltaCost < bestMove.deltaCost - 1e-9 ||
+                    (Math.abs(deltaCost - bestMove.deltaCost) <= 1e-9 &&
+                      (perWorkload[i].workload.id.localeCompare(
+                        perWorkload[bestMove.workloadIdx].workload.id
+                      ) < 0 ||
+                        (perWorkload[i].workload.id ===
+                          perWorkload[bestMove.workloadIdx].workload.id &&
+                          candidate.model.id.localeCompare(bestMove.candidate.model.id) < 0)))))))
+          ) {
+            bestMove = {
+              workloadIdx: i,
+              candidate,
+              deltaCost,
+              deltaUtility,
+              ratio,
+            };
+          }
+        }
+      }
+
+      if (!bestMove) break;
+      selectedByIndex[bestMove.workloadIdx] = bestMove.candidate;
+      spent = selectedByIndex.reduce((sum, c) => sum + c.monthlyApiUsd, 0);
+    }
+  }
+
+  const allocations: PortfolioWorkloadAllocation<M, P, T>[] = perWorkload.map((item, idx) => ({
+    workload: item.workload,
+    label: item.label,
+    preset: item.preset,
+    weight: item.weight,
+    selected: selectedByIndex[idx],
+    minCostCandidate: item.minCostCandidate,
+    solverResult: item.solverResult,
+  }));
+
+  const totalMonthlyApiUsd = roundTo(
+    allocations.reduce((sum, a) => sum + (a.selected?.monthlyApiUsd ?? 0), 0),
+    6
+  );
+
+  let weightedScoreNumerator = 0;
+  let weightedScoreDenominator = 0;
+  for (const a of allocations) {
+    if (a.selected?.benchmarkScore !== null && a.selected?.benchmarkScore !== undefined) {
+      weightedScoreNumerator += a.weight * a.selected.benchmarkScore;
+      weightedScoreDenominator += a.weight;
+    }
+  }
+  const weightedAverageScore =
+    weightedScoreDenominator > 0
+      ? roundTo(weightedScoreNumerator / weightedScoreDenominator, 1)
+      : null;
+
+  const planComparisons = comparePortfolioAgainstPlans(
+    allocations.map((a) => ({
+      workloadId: a.workload.id,
+      modelId: a.selected!.model.id,
+      monthlyApiUsd: a.selected!.monthlyApiUsd,
+    })),
+    plans,
+    { billingCycle: query.billingCycle }
+  );
+
+  return {
+    feasible: true,
+    allocations,
+    totalMonthlyApiUsd,
+    minPossibleTotalMonthlyUsd,
+    sharedMonthlyBudgetUsd: query.sharedMonthlyBudgetUsd,
+    marginBelowBudgetUsd:
+      query.sharedMonthlyBudgetUsd !== null
+        ? Math.max(0, roundTo(query.sharedMonthlyBudgetUsd - totalMonthlyApiUsd, 4))
+        : null,
+    budgetShortfallUsd: null,
+    weightedAverageScore,
+    infeasibilityReason: null,
+    infeasibilitySummary: null,
+    planComparisons,
+  };
+}
+
+/**
+ * 선택된 단일 모델, 2-티어 라우팅 또는 포트폴리오 결과를 버전 관리되는 정책 JSON으로 생성한다.
  */
 export function buildRoutingPolicy(params: {
   query: OptimizerQuery;
-  mode: 'single' | 'two-tier';
+  mode: 'single' | 'two-tier' | 'portfolio';
   singleCandidate?: EvaluatedModel | null;
   twoTierResult?: TwoTierRoutingResult | null;
+  portfolioResult?: PortfolioResult | null;
   generatedAt?: string;
 }): RoutingPolicy | null {
-  const { query, mode, singleCandidate, twoTierResult } = params;
+  const { query, mode, singleCandidate, twoTierResult, portfolioResult } = params;
   const generatedAt = params.generatedAt ?? new Date().toISOString();
   const normalizedWeights = normalizeValueRateWeights({
     performanceWeight: query.performanceWeight,
     costWeight: query.costWeight,
   });
 
+  const normalizedTask = normalizeTaskFromWorkload(query);
   const workload: RoutingPolicy['workload'] = {
     presetId: query.presetId,
-    inputTokens: Math.max(0, Math.floor(query.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(query.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(query.outputTokens)),
+    inputTokens: normalizedTask.inputTokens,
+    cachedInputTokens: normalizedTask.cachedInputTokens,
+    outputTokens: normalizedTask.outputTokens,
+    cacheWriteTokens: normalizedTask.cacheWriteTokens ?? 0,
+    turnsPerRun: normalizedTask.turnsPerRun ?? 1,
+    contextGrowthPerTurn: normalizedTask.contextGrowthPerTurn ?? 0,
+    reasoningTokenMultiplier: roundTo(normalizedTask.reasoningTokenMultiplier ?? 1, 2),
     ...(query.audioMinutes != null && query.audioMinutes > 0
       ? { audioMinutes: query.audioMinutes }
       : {}),
@@ -1006,16 +1617,99 @@ export function buildRoutingPolicy(params: {
       : {}),
     monthlyRuns: Math.max(1, Math.floor(query.monthlyRuns)),
     useBatchDiscount: query.useBatchDiscount,
+    useOffPeakPricing: Boolean(query.useOffPeakPricing),
   };
 
-  const constraints = {
+  const allowedProviders = normalizeProviderFilterList(query.allowedProviders);
+  const blockedProviders = normalizeProviderFilterList(query.blockedProviders);
+
+  const constraints: RoutingPolicy['constraints'] = {
     objective: query.objective,
     minScore: query.minScore,
     maxMonthlyBudgetUsd: query.maxMonthlyBudgetUsd,
     directBenchmarkOnly: query.directBenchmarkOnly,
     performanceWeight: roundTo(normalizedWeights.performanceWeight, 4),
     costWeight: roundTo(normalizedWeights.costWeight, 4),
+    ...(allowedProviders.length > 0 ? { allowedProviders } : {}),
+    ...(blockedProviders.length > 0 ? { blockedProviders } : {}),
+    ...(query.minProvenanceTier ? { minProvenanceTier: query.minProvenanceTier } : {}),
+    ...(query.excludeReasoningModels ? { excludeReasoningModels: true } : {}),
+    ...(query.requireDistinctFallbackProvider ? { requireDistinctFallbackProvider: true } : {}),
   };
+
+  if (mode === 'portfolio') {
+    if (
+      !portfolioResult ||
+      !portfolioResult.feasible ||
+      portfolioResult.allocations.length === 0 ||
+      portfolioResult.totalMonthlyApiUsd === null
+    ) {
+      return null;
+    }
+
+    const portfolioWorkloads: RoutingPolicyPortfolioAllocation[] = [];
+    for (const item of portfolioResult.allocations) {
+      if (!item.selected) return null;
+      portfolioWorkloads.push({
+        workloadId: item.workload.id,
+        presetId: item.preset.id,
+        label: item.label,
+        monthlyRuns: Math.max(1, Math.floor(item.workload.monthlyRuns)),
+        minScore: item.workload.minScore,
+        weight: roundTo(item.weight, 4),
+        useBatchDiscount: item.workload.useBatchDiscount,
+        endpoint: {
+          modelId: item.selected.model.id,
+          apiModelId: item.selected.model.apiModelId,
+          modelName: item.selected.model.name,
+          provider: item.selected.model.provider,
+          trafficRatio: 1,
+          costPerTaskUsd: roundTo(item.selected.costPerTaskUsd, 6),
+          estimatedMonthlyUsd: roundTo(item.selected.monthlyApiUsd, 4),
+          benchmarkScore: item.selected.benchmarkScore,
+          benchmarkMetric: item.selected.benchmarkMetric,
+          usedGeneralFallback: item.selected.usedGeneralFallback,
+        },
+      });
+    }
+
+    const lead = [...portfolioWorkloads].sort(
+      (a, b) => b.endpoint.estimatedMonthlyUsd - a.endpoint.estimatedMonthlyUsd
+    )[0];
+    const totalRuns = portfolioWorkloads.reduce((sum, w) => sum + w.monthlyRuns, 0);
+
+    return {
+      schemaVersion: '1.0.0',
+      generatedAt,
+      workload: {
+        ...workload,
+        presetId: lead.presetId,
+        monthlyRuns: Math.max(1, totalRuns),
+      },
+      constraints: {
+        ...constraints,
+        maxMonthlyBudgetUsd: portfolioResult.sharedMonthlyBudgetUsd,
+      },
+      mode: 'portfolio',
+      primary: lead.endpoint,
+      fallback: null,
+      portfolio: {
+        sharedMonthlyBudgetUsd: portfolioResult.sharedMonthlyBudgetUsd,
+        totalMonthlyApiUsd: roundTo(portfolioResult.totalMonthlyApiUsd, 4),
+        workloads: portfolioWorkloads,
+      },
+      summary: {
+        blendedCostPerTaskUsd: roundTo(
+          portfolioResult.totalMonthlyApiUsd / Math.max(1, totalRuns),
+          6
+        ),
+        blendedMonthlyUsd: roundTo(portfolioResult.totalMonthlyApiUsd, 4),
+        singleFallbackMonthlyUsd: null,
+        savingsUsd: null,
+        savingsPercent: null,
+      },
+    };
+  }
 
   if (mode === 'single') {
     if (!singleCandidate) return null;
@@ -1052,6 +1746,7 @@ export function buildRoutingPolicy(params: {
   if (
     !twoTierResult ||
     twoTierResult.hasLimitViolation ||
+    twoTierResult.hasPolicyViolation ||
     twoTierResult.primaryCostPerTaskUsd === null ||
     twoTierResult.fallbackCostPerTaskUsd === null ||
     twoTierResult.primaryMonthlyUsd === null ||
@@ -1108,6 +1803,90 @@ export function buildRoutingPolicy(params: {
   return twoTierPolicy;
 }
 
+/**
+ * 동기식 게이트웨이(LiteLLM, OpenRouter, Portkey) 내보내기용 실시간 단가 정책을 생성한다.
+ * 옵티마이저에서 배치 할인(useBatchDiscount=true)이 켜져 있어도 선택된 동일 모델/페어에 대해
+ * 표준 실시간 API 단가(useBatchDiscount=false)로 재계산한 정책을 반환한다.
+ */
+export function buildRealtimeRoutingPolicy<
+  M extends OptimizerModelInput,
+  P extends OptimizerPlanInput,
+  T extends OptimizerPresetInput,
+>(params: {
+  models: M[];
+  plans: P[];
+  presets: T[];
+  query: OptimizerQuery;
+  mode: 'single' | 'two-tier';
+  singleCandidate?: EvaluatedModel<M> | null;
+  twoTierResult?: TwoTierRoutingResult<M, P> | null;
+  generatedAt?: string;
+}): RoutingPolicy | null {
+  const { models, plans, presets, query, mode, singleCandidate, twoTierResult, generatedAt } =
+    params;
+
+  if (!query.useBatchDiscount) {
+    return buildRoutingPolicy({
+      query,
+      mode,
+      singleCandidate,
+      twoTierResult,
+      generatedAt,
+    });
+  }
+
+  const realtimeQuery: OptimizerQuery = {
+    ...query,
+    useBatchDiscount: false,
+  };
+
+  if (mode === 'two-tier') {
+    if (!twoTierResult) return null;
+    const realtimeTwoTier = evaluateTwoTierRouting(models, plans, presets, {
+      workload: realtimeQuery,
+      primaryModelId: twoTierResult.primary.id,
+      fallbackModelId: twoTierResult.fallback.id,
+      primaryTrafficRatio: twoTierResult.primaryTrafficRatio,
+    });
+    return buildRoutingPolicy({
+      query: realtimeQuery,
+      mode: 'two-tier',
+      twoTierResult: realtimeTwoTier,
+      generatedAt,
+    });
+  }
+
+  if (!singleCandidate) return null;
+  const preset = presets.find((p) => p.id === realtimeQuery.presetId) ?? presets[0];
+  const task: TaskCostInput = {
+    inputTokens: Math.max(0, Math.floor(realtimeQuery.inputTokens)),
+    cachedInputTokens: Math.max(0, Math.floor(realtimeQuery.cachedInputTokens)),
+    outputTokens: Math.max(0, Math.floor(realtimeQuery.outputTokens)),
+  };
+  const presetCostInput = buildPresetCostInput(preset, realtimeQuery);
+  const monthlyRuns = Math.max(1, Math.floor(realtimeQuery.monthlyRuns));
+  const realtimeCost = effectiveCostPerTaskUsd(
+    singleCandidate.model,
+    task,
+    false,
+    presetCostInput
+  );
+  if (realtimeCost.effective === null) return null;
+
+  const realtimeSingleCandidate: EvaluatedModel<M> = {
+    ...singleCandidate,
+    costPerTaskUsd: realtimeCost.effective,
+    monthlyApiUsd: realtimeCost.effective * monthlyRuns,
+  };
+
+  return buildRoutingPolicy({
+    query: realtimeQuery,
+    mode: 'single',
+    singleCandidate: realtimeSingleCandidate,
+    generatedAt,
+  });
+}
+
 export interface OptimizerUrlState {
   query: OptimizerQuery;
   routingEnabled: boolean;
@@ -1123,11 +1902,16 @@ export function createDefaultOptimizerQuery(preset: OptimizerPresetInput): Optim
     inputTokens: preset.inputTokens,
     cachedInputTokens: preset.cachedInputTokens,
     outputTokens: preset.outputTokens,
+    cacheWriteTokens: preset.cacheWriteTokens ?? 0,
+    turnsPerRun: preset.turnsPerRun ?? 1,
+    contextGrowthPerTurn: preset.contextGrowthPerTurn ?? 0,
+    reasoningTokenMultiplier: preset.reasoningTokenMultiplier ?? 1,
     audioMinutes: preset.audioMinutes ?? null,
     imageCount: preset.imageCount ?? null,
     videoSeconds: preset.videoSeconds ?? null,
     monthlyRuns: preset.runsPerMonthHeavy,
     useBatchDiscount: false,
+    useOffPeakPricing: false,
     objective: 'min-cost',
     minScore: isText ? 75 : null,
     maxMonthlyBudgetUsd: null,
@@ -1143,6 +1927,26 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   params.set('in', String(Math.max(0, Math.floor(query.inputTokens))));
   params.set('cache', String(Math.max(0, Math.floor(query.cachedInputTokens))));
   params.set('out', String(Math.max(0, Math.floor(query.outputTokens))));
+  const turns = Math.max(1, Math.floor(query.turnsPerRun ?? 1));
+  if (turns > 1) {
+    params.set('turns', String(turns));
+  }
+  const cacheWrite = Math.max(0, Math.floor(query.cacheWriteTokens ?? 0));
+  if (cacheWrite > 0) {
+    params.set('cw', String(cacheWrite));
+  }
+  const growth = Math.max(0, Math.floor(query.contextGrowthPerTurn ?? 0));
+  if (growth > 0) {
+    params.set('growth', String(growth));
+  }
+  const rm =
+    query.reasoningTokenMultiplier !== undefined &&
+    Number.isFinite(query.reasoningTokenMultiplier)
+      ? Math.max(1, roundTo(query.reasoningTokenMultiplier, 2))
+      : 1;
+  if (rm > 1) {
+    params.set('rm', String(rm));
+  }
   if (query.audioMinutes != null && query.audioMinutes > 0) {
     params.set('audioMin', String(query.audioMinutes));
   }
@@ -1154,6 +1958,7 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   }
   params.set('runs', String(Math.max(1, Math.floor(query.monthlyRuns))));
   if (query.useBatchDiscount) params.set('batch', '1');
+  if (query.useOffPeakPricing) params.set('offpeak', '1');
   params.set('obj', query.objective);
   if (query.minScore !== null) params.set('minScore', String(query.minScore));
   if (query.maxMonthlyBudgetUsd !== null) {
@@ -1162,6 +1967,16 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   params.set('direct', query.directBenchmarkOnly ? '1' : '0');
   const pw = query.performanceWeight ?? DEFAULT_PERFORMANCE_WEIGHT;
   params.set('pw', String(Math.round(pw * 100)));
+
+  const allowed = normalizeProviderFilterList(query.allowedProviders);
+  if (allowed.length > 0) params.set('allow', allowed.join(','));
+  const blocked = normalizeProviderFilterList(query.blockedProviders);
+  if (blocked.length > 0) params.set('block', blocked.join(','));
+  if (query.minProvenanceTier && VALID_PROVENANCE_TIERS.has(query.minProvenanceTier)) {
+    params.set('prov', query.minProvenanceTier);
+  }
+  if (query.excludeReasoningModels) params.set('noReason', '1');
+  if (query.requireDistinctFallbackProvider) params.set('diffProv', '1');
 
   if (state.routingEnabled) {
     params.set('rt', '1');
@@ -1198,6 +2013,13 @@ function parseOptionalNonNegNumber(raw: string | null, fallback: number | null):
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) return fallback;
   return n;
+}
+
+function parseFiniteAtLeastOne(raw: string | null, fallback: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return roundTo(n, 2);
 }
 
 export function parseOptimizerStateFromQuery(
@@ -1250,21 +2072,60 @@ export function parseOptimizerStateFromQuery(
     }
   }
 
+  const rawAllow = params.get('allow');
+  const allowedProviders = rawAllow
+    ? normalizeProviderFilterList(rawAllow.split(',')).filter((p) =>
+        (CANONICAL_MODEL_PROVIDERS as readonly string[]).includes(p)
+      )
+    : undefined;
+
+  const rawBlock = params.get('block');
+  const blockedProviders = rawBlock
+    ? normalizeProviderFilterList(rawBlock.split(',')).filter((p) =>
+        (CANONICAL_MODEL_PROVIDERS as readonly string[]).includes(p)
+      )
+    : undefined;
+
+  const rawProv = params.get('prov');
+  const minProvenanceTier =
+    rawProv && VALID_PROVENANCE_TIERS.has(rawProv as PricingProvenanceTier)
+      ? (rawProv as PricingProvenanceTier)
+      : undefined;
+
+  const excludeReasoningModels = params.get('noReason') === '1' ? true : undefined;
+  const requireDistinctFallbackProvider = params.get('diffProv') === '1' ? true : undefined;
+
   const query: OptimizerQuery = {
     presetId: preset.id,
     inputTokens: parseFiniteNonNegInt(params.get('in'), base.inputTokens),
     cachedInputTokens: parseFiniteNonNegInt(params.get('cache'), base.cachedInputTokens),
     outputTokens: parseFiniteNonNegInt(params.get('out'), base.outputTokens),
+    cacheWriteTokens: parseFiniteNonNegInt(params.get('cw'), base.cacheWriteTokens ?? 0),
+    turnsPerRun: Math.max(1, parseFiniteNonNegInt(params.get('turns'), base.turnsPerRun ?? 1)),
+    contextGrowthPerTurn: parseFiniteNonNegInt(
+      params.get('growth'),
+      base.contextGrowthPerTurn ?? 0
+    ),
+    reasoningTokenMultiplier: parseFiniteAtLeastOne(
+      params.get('rm'),
+      base.reasoningTokenMultiplier ?? 1
+    ),
     audioMinutes: parseOptionalPositiveNumber(params.get('audioMin'), base.audioMinutes ?? null),
     imageCount: parseOptionalPositiveInt(params.get('imgCnt'), base.imageCount ?? null),
     videoSeconds: parseOptionalPositiveNumber(params.get('vidSec'), base.videoSeconds ?? null),
     monthlyRuns: Math.max(1, parseFiniteNonNegInt(params.get('runs'), base.monthlyRuns)),
     useBatchDiscount: params.get('batch') === '1',
+    useOffPeakPricing: params.get('offpeak') === '1',
     objective,
     minScore,
     maxMonthlyBudgetUsd,
     directBenchmarkOnly: params.has('direct') ? params.get('direct') !== '0' : base.directBenchmarkOnly,
     performanceWeight,
+    ...(allowedProviders && allowedProviders.length > 0 ? { allowedProviders } : {}),
+    ...(blockedProviders && blockedProviders.length > 0 ? { blockedProviders } : {}),
+    ...(minProvenanceTier ? { minProvenanceTier } : {}),
+    ...(excludeReasoningModels ? { excludeReasoningModels } : {}),
+    ...(requireDistinctFallbackProvider ? { requireDistinctFallbackProvider } : {}),
   };
 
   return {

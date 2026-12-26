@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import type {
   ActivePlanRef,
   LeaderboardModel,
@@ -11,6 +11,7 @@ import {
   intelligenceForPreset,
   markParetoOptimal,
   valueRateBreakdownForPreset,
+  type PricingWindow,
 } from '../../shared/pricing';
 import {
   formatNativePricing,
@@ -27,6 +28,7 @@ import { InfoTooltip } from './InfoTooltip';
 import { ModelLogo } from './ModelLogo';
 import { EmptyState } from './EmptyState';
 import { LiveStatus } from './LiveStatus';
+import { ScrollablePillStrip } from './ScrollablePillStrip';
 
 interface TaskCostLeaderboardProps {
   models: LeaderboardModel[];
@@ -92,31 +94,8 @@ export function TaskCostLeaderboard({
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
   const [expanded, setExpanded] = useState<boolean>(false);
-
-  const presetScrollerRef = useRef<HTMLDivElement>(null);
-  const [canScrollPrev, setCanScrollPrev] = useState<boolean>(false);
-  const [canScrollNext, setCanScrollNext] = useState<boolean>(false);
-
-  const updatePresetScrollState = useCallback(() => {
-    const el = presetScrollerRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    setCanScrollPrev(el.scrollLeft > 2);
-    setCanScrollNext(maxScroll > 2 && el.scrollLeft < maxScroll - 2);
-  }, []);
-
-  useEffect(() => {
-    updatePresetScrollState();
-    window.addEventListener('resize', updatePresetScrollState);
-    return () => window.removeEventListener('resize', updatePresetScrollState);
-  }, [updatePresetScrollState, presets.length]);
-
-  const scrollPresetsBy = useCallback((delta: number) => {
-    const el = presetScrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: delta, behavior: 'smooth' });
-  }, []);
 
   useEffect(() => {
     setExpanded(false);
@@ -132,7 +111,7 @@ export function TaskCostLeaderboard({
       .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
       .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
       .map((m) => {
-        const breakdown = valueRateBreakdownForPreset(m, preset);
+        const breakdown = valueRateBreakdownForPreset(m, preset, undefined, { pricingWindow });
         return {
           model: m,
           cost: breakdown.costPerTask,
@@ -141,9 +120,10 @@ export function TaskCostLeaderboard({
           metric: breakdown.metric,
           usedGeneralFallback: breakdown.usedGeneralFallback,
           value: breakdown.valueScore,
+          appliedOffPeak: breakdown.appliedOffPeak,
         };
       });
-  }, [models, preset, tierFilter]);
+  }, [models, preset, tierFilter, pricingWindow]);
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
   const hasValue = rows.some((r) => r.value !== null);
@@ -157,10 +137,10 @@ export function TaskCostLeaderboard({
       markParetoOptimal(
         rows.map((r) => r.model),
         preset,
-        (m) => costPerTaskFromPreset(m, preset),
+        (m) => costPerTaskFromPreset(m, preset, { pricingWindow }),
         (m) => intelligenceForPreset(m, preset.id)
       ),
-    [rows, preset]
+    [rows, preset, pricingWindow]
   );
 
   const isComplete = (r: (typeof rows)[number]): boolean =>
@@ -252,64 +232,30 @@ export function TaskCostLeaderboard({
               작업별 가성비 AI 모델, 한눈에 비교
             </h1>
 
-            <div className="relative">
-              <div
-                ref={presetScrollerRef}
-                role="group"
-                aria-label="작업 프리셋 선택"
-                onScroll={updatePresetScrollState}
-                className="pill-scroller pill-scroller--wrap-sm focus-safe-scroller"
-              >
-                {presets.map((p) => {
-                  const active = presetId === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setPresetId(p.id)}
-                      className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {canScrollPrev && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="pill-scroller-fade pill-scroller-fade--left sm:hidden"
-                  />
+            <ScrollablePillStrip
+              ariaLabel="작업 프리셋 선택"
+              prevLabel="이전 작업 프리셋 보기"
+              nextLabel="다음 작업 프리셋 보기"
+              prevTestId="preset-scroll-prev"
+              nextTestId="preset-scroll-next"
+              className="pill-scroller--wrap-sm"
+              hideCuesOnSm
+            >
+              {presets.map((p) => {
+                const active = presetId === p.id;
+                return (
                   <button
+                    key={p.id}
                     type="button"
-                    aria-label="이전 작업 프리셋 보기"
-                    data-testid="preset-scroll-prev"
-                    onClick={() => scrollPresetsBy(-180)}
-                    className="pill-scroller-cue pill-scroller-cue--prev sm:hidden"
+                    aria-pressed={active}
+                    onClick={() => setPresetId(p.id)}
+                    className={`vr-preset-tab ${active ? 'vr-preset-tab--active' : ''}`}
                   >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    {p.label}
                   </button>
-                </>
-              )}
-              {canScrollNext && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="pill-scroller-fade pill-scroller-fade--right sm:hidden"
-                  />
-                  <button
-                    type="button"
-                    aria-label="다음 작업 프리셋 보기"
-                    data-testid="preset-scroll-next"
-                    onClick={() => scrollPresetsBy(180)}
-                    className="pill-scroller-cue pill-scroller-cue--next sm:hidden"
-                  >
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </div>
+                );
+              })}
+            </ScrollablePillStrip>
 
             <div className="flex flex-wrap items-center gap-3 pt-0.5">
               <a
@@ -398,6 +344,26 @@ export function TaskCostLeaderboard({
             <span className="hidden xl:inline tnum text-xs text-ink-variant">
               기준: {formatPresetScenario(preset)}
             </span>
+            <button
+              type="button"
+              disabled={preset.modality !== 'text'}
+              title={
+                preset.modality !== 'text'
+                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
+                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다'
+              }
+              aria-pressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
+              onClick={() =>
+                setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+              }
+              className={`vr-pill vr-pill--sm ${
+                preset.modality === 'text' && pricingWindow === 'off-peak'
+                  ? 'vr-pill--selected'
+                  : 'vr-pill--outline'
+              } ${preset.modality !== 'text' ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              Off-Peak {preset.modality === 'text' && pricingWindow === 'off-peak' ? 'ON' : 'OFF'}
+            </button>
             <button
               type="button"
               disabled={completeCount === 0}
@@ -512,7 +478,7 @@ export function TaskCostLeaderboard({
                     className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                   >
                     <th scope="row" className="px-3 py-2.5 text-left font-medium text-carbon vr-th-model max-w-[440px]">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-start sm:items-center gap-2">
                         {rank === 1 ? (
                           <span className="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-tag bg-signal px-1.5 tnum text-xs font-bold text-carbon">
                             1위
@@ -533,13 +499,21 @@ export function TaskCostLeaderboard({
                         )}
                         <ModelLogo model={m} size="sm" boxed />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-semibold text-carbon truncate">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                            <span className="font-semibold leading-snug text-carbon break-words">
                               {m.name}
                             </span>
                             {!hasOfficialRate && (
                               <span className="vr-badge vr-badge--caution shrink-0 text-xs py-0 px-1.5">
                                 단가 미공개
+                              </span>
+                            )}
+                            {row.appliedOffPeak && (
+                              <span
+                                className="vr-badge vr-badge--accent shrink-0 text-xs py-0 px-1.5"
+                                title={m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                              >
+                                Off-Peak
                               </span>
                             )}
                             {isPareto && (
@@ -635,7 +609,7 @@ export function TaskCostLeaderboard({
                     <td data-col={5} className="px-4 py-3 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        className="inline-flex items-center gap-1 rounded-btn border border-hairline bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper transition-colors"
+                        className="vr-control-outline inline-flex items-center gap-1 rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper"
                       >
                         <span>비교</span>
                         <span className="sr-only">{` ${m.name} 모델`}</span>

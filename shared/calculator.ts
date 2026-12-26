@@ -1,15 +1,18 @@
-import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './schema';
+import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './types.js';
 import {
   allowedModalitiesForPreset,
+  checkModelTokenLimits,
   costPerTaskFromPreset,
+  resolvePresetTaskCost,
   resolveTaskCost,
   type BillingPeriod,
   type ExecutionMode,
+  type PricingWindow,
   type PresetCostInput,
   type PresetPricedModel,
   type TaskCostInput,
   type TaskCostOptions,
-} from './pricing';
+} from './pricing.js';
 
 export type BillingCycle = 'monthly' | 'annual';
 
@@ -17,8 +20,16 @@ export type CalculatorPreset = Pick<TaskPreset, 'id'> & PresetCostInput;
 
 export type CalculatorModel = Pick<
   Model,
-  'id' | 'name' | 'provider' | 'modality' | 'status' | 'performanceTier' | 'contextWindow'
+  | 'id'
+  | 'name'
+  | 'provider'
+  | 'modality'
+  | 'status'
+  | 'performanceTier'
+  | 'contextWindow'
+  | 'maxOutputTokens'
 > &
+  Partial<Pick<Model, 'isReasoning' | 'maxOutputTokens'>> &
   PresetPricedModel;
 
 export type CalculatorPlanPrice = Pick<Plan, 'monthlyPriceUsd' | 'annualMonthlyPriceUsd'>;
@@ -44,6 +55,7 @@ export interface BreakevenInput {
   billingCycle?: BillingCycle;
   billingPeriod?: BillingPeriod;
   executionMode?: ExecutionMode;
+  pricingWindow?: PricingWindow;
   promptContextTokens?: number | null;
 }
 
@@ -55,10 +67,15 @@ export interface ModelApiEstimate {
   costPerTask: number | null;
   monthlyApiUsd: number | null;
   appliedBatchDiscountPercent: number | null;
+  appliedOffPeak: boolean;
+  appliedOffPeakDiscountPercent: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   longContextThreshold: number | null;
   exceedsContextWindow: boolean;
+  exceedsMaxOutput: boolean;
+  isFeasible: boolean;
 }
 
 export type PlanQuotaWarningType =
@@ -69,6 +86,15 @@ export type PlanQuotaWarningType =
   | 'hard-cap'
   | 'undisclosed'
   | null;
+
+export type PlanCostVerdict =
+  | 'api-cheaper'
+  | 'subscription-cheaper'
+  | 'cost-parity'
+  | 'undisclosed';
+
+/** Display-precision tolerance ($0.005 -> rounds to $0.00) for treating API and plan costs as equal. */
+export const COST_PARITY_TOLERANCE_USD = 0.005;
 
 export interface PlanBasePriceResolution {
   baseMonthlyPriceUsd: number;
@@ -108,6 +134,7 @@ export interface PlanBreakeven {
   overageCostUsd: number;
   breakevenRunsPerMonth: number | null;
   subscriptionCheaper: boolean;
+  costVerdict: PlanCostVerdict;
   quotaType: QuotaType;
   quotaSummary: string | null;
   overagePolicy: OveragePolicy;
@@ -123,9 +150,11 @@ export interface PlanBreakevenSummary {
   pricedCount: number;
   includedUndisclosedCount: number;
   undisclosedCount: number;
+  infeasibleCount: number;
   cheapest: ModelApiEstimate | null;
   apiCheaperCount: number;
   subCheaperCount: number;
+  parityCount: number;
   capExhaustedCount: number;
   bestDiff: number | null;
   effectiveMonthlyPriceUsd: number;
@@ -142,13 +171,30 @@ export interface PlanBreakevenSummary {
 }
 
 /**
- * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중 비율을 유지하며
- * 입력/캐시 입력 토큰 수를 비례 조정한다.
+ * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중·쓰기 비율을 유지하며
+ * 입력/캐시 입력/캐시 쓰기 토큰 수를 비례 조정한다.
+ * 멀티턴 에이전트 필드(turnsPerRun, contextGrowthPerTurn, cacheWriteTokens, reasoningTokenMultiplier)도 함께 보존한다.
  */
 export function taskInputForBreakeven(
-  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'>,
+  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'> &
+    Partial<
+      Pick<
+        TaskPreset,
+        'cacheWriteTokens' | 'turnsPerRun' | 'contextGrowthPerTurn' | 'reasoningTokenMultiplier'
+      >
+    >,
   promptContextTokens?: number | null
 ): TaskCostInput {
+  const agenticFields: Partial<TaskCostInput> = {
+    ...(preset.turnsPerRun !== undefined ? { turnsPerRun: preset.turnsPerRun } : {}),
+    ...(preset.contextGrowthPerTurn !== undefined
+      ? { contextGrowthPerTurn: preset.contextGrowthPerTurn }
+      : {}),
+    ...(preset.reasoningTokenMultiplier !== undefined
+      ? { reasoningTokenMultiplier: preset.reasoningTokenMultiplier }
+      : {}),
+  };
+
   if (
     promptContextTokens === undefined ||
     promptContextTokens === null ||
@@ -158,17 +204,27 @@ export function taskInputForBreakeven(
       inputTokens: preset.inputTokens,
       cachedInputTokens: preset.cachedInputTokens,
       outputTokens: preset.outputTokens,
+      ...(preset.cacheWriteTokens !== undefined
+        ? { cacheWriteTokens: preset.cacheWriteTokens }
+        : {}),
+      ...agenticFields,
     };
   }
-  const basePrompt = preset.inputTokens + preset.cachedInputTokens;
+  const baseCacheWrite = Math.max(0, Math.floor(preset.cacheWriteTokens ?? 0));
+  const basePrompt = preset.inputTokens + preset.cachedInputTokens + baseCacheWrite;
   const cacheRatio = basePrompt > 0 ? preset.cachedInputTokens / basePrompt : 0;
+  const cacheWriteRatio = basePrompt > 0 ? baseCacheWrite / basePrompt : 0;
   const totalPrompt = Math.round(promptContextTokens);
   const cachedInputTokens = Math.round(totalPrompt * cacheRatio);
-  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens);
+  const cacheWriteTokens =
+    preset.cacheWriteTokens !== undefined ? Math.round(totalPrompt * cacheWriteRatio) : undefined;
+  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens - (cacheWriteTokens ?? 0));
   return {
     inputTokens,
     cachedInputTokens,
     outputTokens: preset.outputTokens,
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
+    ...agenticFields,
   };
 }
 
@@ -231,20 +287,15 @@ export function computePresetModelCosts(
   const out: ModelPresetCost[] = [];
   const allowed = allowedModalitiesForPreset(preset);
   const task = taskInputForBreakeven(preset, options.promptContextTokens);
-  const effectivePrompt =
-    options.promptContextTokens !== undefined &&
-    options.promptContextTokens !== null &&
-    options.promptContextTokens > 0
-      ? options.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
     if (!allowed.includes(m.modality)) continue;
 
     if (preset.modality !== 'text') {
-      const nativeCost = costPerTaskFromPreset(m, preset, {
+      const resolved = resolvePresetTaskCost(m, preset, {
         executionMode: options.executionMode ?? 'standard',
+        pricingWindow: options.pricingWindow,
         promptContextTokens: options.promptContextTokens,
       });
       out.push({
@@ -252,20 +303,27 @@ export function computePresetModelCosts(
         modelName: m.name,
         provider: m.provider,
         performanceTier: m.performanceTier,
-        costPerTask: nativeCost,
-        appliedBatchDiscountPercent: null,
+        costPerTask: resolved.costPerTask,
+        appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+        appliedOffPeak: false,
+        appliedOffPeakDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
+        isFeasible: true,
       });
       continue;
     }
 
     const resolved = resolveTaskCost(m, task, {
       executionMode: options.executionMode ?? 'standard',
+      pricingWindow: options.pricingWindow,
       promptContextTokens: options.promptContextTokens,
     });
+    const limits = checkModelTokenLimits(m, task, preset);
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -273,10 +331,15 @@ export function computePresetModelCosts(
       performanceTier: m.performanceTier,
       costPerTask: resolved.costPerTask,
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+      appliedOffPeak: resolved.appliedOffPeak,
+      appliedOffPeakDiscountPercent: resolved.appliedOffPeakDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: limits.exceedsContextWindow,
+      exceedsMaxOutput: limits.exceedsMaxOutput,
+      isFeasible: !limits.exceedsContextWindow && !limits.exceedsMaxOutput,
     });
   }
 
@@ -317,6 +380,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
     return scalePresetModelCosts(
       computePresetModelCosts(models, input.preset, {
         executionMode: input.executionMode,
+        pricingWindow: input.pricingWindow,
         promptContextTokens: input.promptContextTokens,
       }),
       input.monthlyRuns
@@ -325,20 +389,15 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
   const out: ModelApiEstimate[] = [];
   const allowed = allowedModalitiesForPreset(input.preset);
   const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
-  const effectivePrompt =
-    input.promptContextTokens !== undefined &&
-    input.promptContextTokens !== null &&
-    input.promptContextTokens > 0
-      ? input.promptContextTokens
-      : task.inputTokens + task.cachedInputTokens;
 
   for (const m of models) {
     if (m.status !== 'active') continue;
     if (!allowed.includes(m.modality)) continue;
 
     if (input.preset.modality !== 'text') {
-      const nativeCost = costPerTaskFromPreset(m, input.preset, {
+      const resolved = resolvePresetTaskCost(m, input.preset, {
         executionMode: input.executionMode ?? 'standard',
+        pricingWindow: input.pricingWindow,
         promptContextTokens: input.promptContextTokens,
       });
       out.push({
@@ -346,21 +405,29 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         modelName: m.name,
         provider: m.provider,
         performanceTier: m.performanceTier,
-        costPerTask: nativeCost,
-        monthlyApiUsd: nativeCost === null ? null : nativeCost * input.monthlyRuns,
-        appliedBatchDiscountPercent: null,
+        costPerTask: resolved.costPerTask,
+        monthlyApiUsd:
+          resolved.costPerTask === null ? null : resolved.costPerTask * input.monthlyRuns,
+        appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+        appliedOffPeak: false,
+        appliedOffPeakDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
+        exceedsMaxOutput: false,
+        isFeasible: true,
       });
       continue;
     }
 
     const resolved = resolveTaskCost(m, task, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     });
+    const limits = checkModelTokenLimits(m, task, input.preset);
     out.push({
       modelId: m.id,
       modelName: m.name,
@@ -370,10 +437,15 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       monthlyApiUsd:
         resolved.costPerTask === null ? null : resolved.costPerTask * input.monthlyRuns,
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+      appliedOffPeak: resolved.appliedOffPeak,
+      appliedOffPeakDiscountPercent: resolved.appliedOffPeakDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
-      exceedsContextWindow: m.contextWindow !== null && effectivePrompt > m.contextWindow,
+      exceedsContextWindow: limits.exceedsContextWindow,
+      exceedsMaxOutput: limits.exceedsMaxOutput,
+      isFeasible: !limits.exceedsContextWindow && !limits.exceedsMaxOutput,
     });
   }
   return out.sort((a, b) => {
@@ -404,12 +476,14 @@ export function breakevenForPlan(
   } else if (input.preset.modality !== 'text') {
     perTask = costPerTaskFromPreset(model, input.preset, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     });
   } else {
     const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
     perTask = resolveTaskCost(model, task, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     }).costPerTask;
   }
@@ -422,22 +496,47 @@ export function breakevenForPlan(
     allowance !== null && monthlyApiUsd !== null && monthlyApiUsd > allowance;
 
   let overageCostUsd = 0;
-  if (
-    capExhausted &&
-    monthlyApiUsd !== null &&
-    allowance !== null &&
-    plan.overagePolicy === 'topup-credits'
-  ) {
-    const multiplier = plan.overageCreditMultiplier ?? 1;
-    overageCostUsd = (monthlyApiUsd - allowance) * multiplier;
+  if (capExhausted && monthlyApiUsd !== null && allowance !== null) {
+    if (plan.overagePolicy === 'topup-credits') {
+      const multiplier = plan.overageCreditMultiplier ?? 1;
+      overageCostUsd = (monthlyApiUsd - allowance) * multiplier;
+    } else if (plan.overagePolicy === 'payg-api') {
+      overageCostUsd = monthlyApiUsd - allowance;
+    }
   }
 
   const effectiveMonthlyPlanUsd = baseMonthlyPriceUsd + overageCostUsd;
-  const breakeven =
-    isIncluded && perTask !== null && perTask > 0 ? baseMonthlyPriceUsd / perTask : null;
+  let breakeven: number | null = null;
+  if (isIncluded && perTask !== null && perTask > 0) {
+    if (allowance !== null && allowance <= baseMonthlyPriceUsd) {
+      if (plan.overagePolicy === 'topup-credits') {
+        const multiplier = plan.overageCreditMultiplier ?? 1;
+        if (multiplier < 1) {
+          const breakevenApiUsd = (baseMonthlyPriceUsd - allowance * multiplier) / (1 - multiplier);
+          breakeven = breakevenApiUsd / perTask;
+        }
+      } else if (plan.overagePolicy !== 'hard-cap' && plan.overagePolicy !== 'payg-api') {
+        breakeven = baseMonthlyPriceUsd / perTask;
+      }
+    } else {
+      breakeven = baseMonthlyPriceUsd / perTask;
+    }
+  }
 
-  const subscriptionCheaper =
-    isIncluded && monthlyApiUsd !== null && monthlyApiUsd > effectiveMonthlyPlanUsd;
+  let costVerdict: PlanCostVerdict;
+  if (monthlyApiUsd === null) {
+    costVerdict = 'undisclosed';
+  } else if (!isIncluded) {
+    costVerdict = 'api-cheaper';
+  } else if (Math.abs(effectiveMonthlyPlanUsd - monthlyApiUsd) < COST_PARITY_TOLERANCE_USD) {
+    costVerdict = 'cost-parity';
+  } else if (monthlyApiUsd > effectiveMonthlyPlanUsd) {
+    costVerdict = 'subscription-cheaper';
+  } else {
+    costVerdict = 'api-cheaper';
+  }
+
+  const subscriptionCheaper = costVerdict === 'subscription-cheaper';
 
   let quotaWarningType: PlanQuotaWarningType = null;
   if (capExhausted && plan.overagePolicy === 'unknown') {
@@ -483,6 +582,7 @@ export function breakevenForPlan(
     overageCostUsd,
     breakevenRunsPerMonth: breakeven,
     subscriptionCheaper,
+    costVerdict,
     quotaType: plan.quotaType,
     quotaSummary: plan.quotaSummary,
     overagePolicy: plan.overagePolicy,
@@ -505,26 +605,30 @@ export function summarizePlanBreakeven(
   const includedRows = allRows.filter((r) => includedSet.has(r.modelId));
   const modelById = new Map(models.map((m) => [m.id, m]));
 
-  const includedPriced = includedRows.filter((r) => r.monthlyApiUsd !== null);
-  const includedUndisclosedCount = includedRows.length - includedPriced.length;
+  const includedFeasible = includedRows.filter((r) => r.isFeasible);
+  const infeasibleCount = includedRows.length - includedFeasible.length;
+  const includedPriced = includedFeasible.filter((r) => r.monthlyApiUsd !== null);
+  const includedUndisclosedCount = includedFeasible.length - includedPriced.length;
   const undisclosedCount = allRows.filter((r) => r.monthlyApiUsd === null).length;
 
   const cheapest = includedPriced[0] ?? null;
   let cheapestCmp: PlanBreakeven | null = null;
   let apiCheaperCount = 0;
   let subCheaperCount = 0;
+  let parityCount = 0;
   let capExhaustedCount = 0;
 
-  for (const r of includedRows) {
+  for (const r of includedPriced) {
     const model = modelById.get(r.modelId);
     if (!model) continue;
     const cmp = breakevenForPlan(model, plan, input, r.costPerTask);
-    if (r.monthlyApiUsd === null) continue;
     if (cheapest && r.modelId === cheapest.modelId && cheapestCmp === null) {
       cheapestCmp = cmp;
     }
-    if (cmp.subscriptionCheaper) {
+    if (cmp.costVerdict === 'subscription-cheaper') {
       subCheaperCount += 1;
+    } else if (cmp.costVerdict === 'cost-parity') {
+      parityCount += 1;
     } else {
       apiCheaperCount += 1;
     }
@@ -545,9 +649,11 @@ export function summarizePlanBreakeven(
     pricedCount: includedPriced.length,
     includedUndisclosedCount,
     undisclosedCount,
+    infeasibleCount,
     cheapest,
     apiCheaperCount,
     subCheaperCount,
+    parityCount,
     capExhaustedCount,
     bestDiff,
     effectiveMonthlyPriceUsd: resolved.effectiveMonthlyPriceUsd,
@@ -562,4 +668,154 @@ export function summarizePlanBreakeven(
     hasQuotaLimit,
     quotaCaveat: subCheaperCount > 0 && hasQuotaLimit,
   };
+}
+
+export interface PortfolioPlanAllocationInput {
+  workloadId: string;
+  modelId: string;
+  monthlyApiUsd: number;
+}
+
+export interface PortfolioPlanComparison<
+  P extends CalculatorPlan & { status?: Plan['status'] } = CalculatorPlan & { status?: Plan['status'] },
+> {
+  plan: P;
+  totalPortfolioApiUsd: number;
+  coveredApiMonthlyUsd: number;
+  uncoveredApiMonthlyUsd: number;
+  coveredWorkloadIds: string[];
+  uncoveredWorkloadIds: string[];
+  coveredWorkloadCount: number;
+  totalWorkloadCount: number;
+  coversAllWorkloads: boolean;
+  baseMonthlyPriceUsd: number;
+  monthlyCreditAllowanceUsd: number | null;
+  creditUtilizationPercent: number | null;
+  capExhausted: boolean;
+  overageCostUsd: number;
+  /** 구독 기본료 + 크레딧 초과 추가 충전 비용 (미포함 워크로드 API 비용 제외) */
+  effectivePlanOnlyUsd: number;
+  /** 구독 기본료 + 크레딧 초과분 + 미포함 워크로드 API 비용 합계 */
+  effectiveTotalMonthlyUsd: number;
+  /** effectiveTotalMonthlyUsd - totalPortfolioApiUsd (양수면 순수 API가 저렴, 음수면 구독 결합이 저렴) */
+  apiSavingsVsPlanUsd: number;
+  subscriptionCheaper: boolean;
+  quotaWarningType: PlanQuotaWarningType;
+  usedAnnualRate: boolean;
+}
+
+export function comparePortfolioAgainstPlans<
+  P extends CalculatorPlan & { status?: Plan['status'] },
+>(
+  allocations: readonly PortfolioPlanAllocationInput[],
+  plans: readonly P[],
+  options: { billingCycle?: BillingCycle } = {}
+): PortfolioPlanComparison<P>[] {
+  const billingCycle: BillingCycle = options.billingCycle ?? 'monthly';
+  const totalPortfolioApiUsd = allocations.reduce(
+    (sum, item) => sum + Math.max(0, item.monthlyApiUsd),
+    0
+  );
+
+  return plans
+    .filter((plan) => {
+      if (plan.status !== undefined && plan.status !== 'active') return false;
+      return resolvePlanBaseMonthlyPrice(plan, billingCycle).baseMonthlyPriceUsd > 0;
+    })
+    .map((plan) => {
+      const { baseMonthlyPriceUsd, usedAnnualRate } = resolvePlanBaseMonthlyPrice(
+        plan,
+        billingCycle
+      );
+      const includedSet = new Set(plan.includedModelIds);
+
+      const coveredWorkloadIds: string[] = [];
+      const uncoveredWorkloadIds: string[] = [];
+      let coveredApiMonthlyUsd = 0;
+      let uncoveredApiMonthlyUsd = 0;
+
+      for (const allocation of allocations) {
+        const spend = Math.max(0, allocation.monthlyApiUsd);
+        if (includedSet.has(allocation.modelId)) {
+          coveredWorkloadIds.push(allocation.workloadId);
+          coveredApiMonthlyUsd += spend;
+        } else {
+          uncoveredWorkloadIds.push(allocation.workloadId);
+          uncoveredApiMonthlyUsd += spend;
+        }
+      }
+
+      const allowance = plan.monthlyCreditAllowanceUsd ?? null;
+      const capExhausted = allowance !== null && coveredApiMonthlyUsd > allowance;
+
+      let overageCostUsd = 0;
+      if (
+        capExhausted &&
+        allowance !== null &&
+        plan.overagePolicy === 'topup-credits'
+      ) {
+        const multiplier = plan.overageCreditMultiplier ?? 1;
+        overageCostUsd = (coveredApiMonthlyUsd - allowance) * multiplier;
+      }
+
+      const effectivePlanOnlyUsd = baseMonthlyPriceUsd + overageCostUsd;
+      const effectiveTotalMonthlyUsd = effectivePlanOnlyUsd + uncoveredApiMonthlyUsd;
+      const apiSavingsVsPlanUsd = effectiveTotalMonthlyUsd - totalPortfolioApiUsd;
+      const subscriptionCheaper =
+        coveredWorkloadIds.length > 0 && totalPortfolioApiUsd > effectiveTotalMonthlyUsd;
+      const creditUtilizationPercent =
+        allowance !== null && allowance > 0
+          ? Math.round((coveredApiMonthlyUsd / allowance) * 1000) / 10
+          : null;
+
+      let quotaWarningType: PlanQuotaWarningType = null;
+      if (capExhausted && plan.overagePolicy === 'unknown') {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (capExhausted) {
+        quotaWarningType = 'credit-cap-exhausted';
+      } else if (
+        plan.quotaType === 'credits' &&
+        (allowance === null || plan.overagePolicy === 'unknown')
+      ) {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (allowance !== null) {
+        quotaWarningType = 'credit-cap';
+      } else if (plan.quotaType === 'rolling-window') {
+        quotaWarningType = 'rolling-window';
+      } else if (plan.overagePolicy === 'hard-cap') {
+        quotaWarningType = 'hard-cap';
+      } else if (plan.overagePolicy === 'unknown') {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (plan.quotaType === 'undisclosed') {
+        quotaWarningType = 'undisclosed';
+      }
+
+      return {
+        plan,
+        totalPortfolioApiUsd,
+        coveredApiMonthlyUsd,
+        uncoveredApiMonthlyUsd,
+        coveredWorkloadIds,
+        uncoveredWorkloadIds,
+        coveredWorkloadCount: coveredWorkloadIds.length,
+        totalWorkloadCount: allocations.length,
+        coversAllWorkloads: allocations.length > 0 && uncoveredWorkloadIds.length === 0,
+        baseMonthlyPriceUsd,
+        monthlyCreditAllowanceUsd: allowance,
+        creditUtilizationPercent,
+        capExhausted,
+        overageCostUsd,
+        effectivePlanOnlyUsd,
+        effectiveTotalMonthlyUsd,
+        apiSavingsVsPlanUsd,
+        subscriptionCheaper,
+        quotaWarningType,
+        usedAnnualRate,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.effectiveTotalMonthlyUsd - b.effectiveTotalMonthlyUsd ||
+        a.plan.id.localeCompare(b.plan.id)
+    );
 }

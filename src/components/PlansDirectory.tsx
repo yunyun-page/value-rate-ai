@@ -19,6 +19,7 @@ import { PlanDetailDrawer } from './PlanDetailDrawer';
 import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
 import { LiveStatus } from './LiveStatus';
+import { ScrollablePillStrip } from './ScrollablePillStrip';
 import { SrOnlyContext } from './a11y';
 import { CompareDock } from './CompareDock';
 
@@ -167,10 +168,13 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
         aria-label="플랜 카테고리 및 검색"
         className="surface-frame bg-stone-low/70 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3"
       >
-        <div
-          className="pill-scroller min-w-0 focus-safe-scroller"
-          role="group"
-          aria-label="카테고리 필터 탭"
+        <ScrollablePillStrip
+          ariaLabel="카테고리 필터 탭"
+          prevLabel="이전 카테고리 탭 보기"
+          nextLabel="다음 카테고리 탭 보기"
+          prevTestId="plan-category-scroll-prev"
+          nextTestId="plan-category-scroll-next"
+          wrapperClassName="min-w-0"
         >
           {PILL_TABS.map((tab) => {
             const selected = activeTab === tab.id;
@@ -202,7 +206,7 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
               <span>종료·주의 ({kpis.cautionOrRetiredCount})</span>
             </button>
           )}
-        </div>
+        </ScrollablePillStrip>
 
         <div className="flex items-center gap-3 shrink-0">
           <span className="hidden lg:inline tnum text-xs text-ink-variant whitespace-nowrap">

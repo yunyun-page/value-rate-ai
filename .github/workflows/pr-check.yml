@@ -6,12 +6,19 @@ name: PR Check (validate + typecheck + build + data regression guards)
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '검증할 브랜치 또는 커밋 SHA (예: bot/daily-sync-review)'
+        type: string
+        required: false
+        default: 'bot/daily-sync-review'
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-check-${{ github.event.pull_request.number }}
+  group: pr-check-${{ github.event.pull_request.number || inputs.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -22,6 +29,7 @@ jobs:
       - name: Checkout PR
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || '' }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -46,4 +54,16 @@ jobs:
         run: npm run build
 
       - name: Data regression guards (vs origin/main)
-        run: npx tsx scripts/check-data-regressions.ts
+        run: npx tsx scripts/check-data-regressions.ts origin/main
+
+      - name: Write verification summary
+        if: always()
+        run: |
+          {
+            echo "## PR Check Verification Summary"
+            echo ""
+            echo "- Event: \`${{ github.event_name }}\`"
+            echo "- Target ref: \`${{ inputs.ref || github.head_ref || github.ref_name }}\`"
+            echo "- Commit: \`$(git rev-parse --short HEAD)\`"
+            echo "- Job status: \`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
