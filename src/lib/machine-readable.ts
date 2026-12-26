@@ -528,6 +528,15 @@ export function computePresetRankings(
     (m) => intelligenceForPreset(m, preset.id)
   );
 
+  const taskInput =
+    preset.modality === 'text'
+      ? {
+          inputTokens: preset.inputTokens,
+          cachedInputTokens: preset.cachedInputTokens,
+          outputTokens: preset.outputTokens,
+        }
+      : null;
+
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
     const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;

@@ -12,6 +12,8 @@ export * from '../../../shared/drift.js';
 export * from './snapshot.js';
 export type {
   OptimizationObjective,
+  PricingProvenanceTier,
   RoutingPolicy,
   RoutingPolicyEndpoint,
+  RoutingPolicyPortfolioAllocation,
 } from '../../../shared/types.js';

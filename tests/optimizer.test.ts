@@ -9,19 +9,23 @@ import {
   TaskPresetsDatasetSchema,
   RoutingPolicySchema,
 } from '../shared/schema.ts';
+import { comparePortfolioAgainstPlans } from '../shared/calculator.ts';
 import { computeValueRateScore } from '../shared/pricing.ts';
 import {
   buildRoutingPolicy,
   compareAgainstPlans,
   createDefaultOptimizerQuery,
   evaluateTwoTierRouting,
+  meetsProvenanceTier,
   parseOptimizerStateFromQuery,
   selectCheapestIncludedModelForPreset,
   selectReferencePlanComparison,
   serializeOptimizerStateToQuery,
+  solvePortfolio,
   solveWorkload,
   type OptimizerModelInput,
   type OptimizerQuery,
+  type PortfolioWorkloadInput,
 } from '../shared/optimizer.ts';
 import {
   projectOptimizerModels,

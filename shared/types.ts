@@ -116,21 +116,30 @@ export interface NativePricing {
   sourceUrl?: string | null;
 }
 
+export interface OffPeakScheduleWindow {
+  daysOfWeek: number[];
+  startMinuteUtc: number;
+  endMinuteUtc: number;
+}
+
 export interface OffPeakPricing {
   inputPer1M: number | null;
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
   windowUtc: string;
   discountPercent: number | null;
+  scheduleUtc?: OffPeakScheduleWindow[];
 }
 
 export interface OfficialPricing {
   inputPer1M: number | null;
   outputPer1M: number | null;
   cachedInputPer1M: number | null;
+  cacheWriteInputPer1M: number | null;
   longContextThreshold: number | null;
   longContextInputPer1M: number | null;
   longContextCachedInputPer1M: number | null;
+  longContextCacheWriteInputPer1M: number | null;
   longContextOutputPer1M: number | null;
   batchDiscountPercent: number | null;
   unitNote: string | null;
@@ -166,6 +175,10 @@ export interface TaskPreset {
   inputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
+  cacheWriteTokens?: number;
+  turnsPerRun?: number;
+  contextGrowthPerTurn?: number;
+  reasoningTokenMultiplier?: number;
   audioMinutes?: number | null;
   imageCount?: number | null;
   videoSeconds?: number | null;
@@ -273,6 +286,17 @@ export interface RoutingPolicyEndpoint {
   usedGeneralFallback: boolean;
 }
 
+export interface RoutingPolicyPortfolioAllocation {
+  workloadId: string;
+  presetId: string;
+  label: string;
+  monthlyRuns: number;
+  minScore: number | null;
+  weight: number;
+  useBatchDiscount: boolean;
+  endpoint: RoutingPolicyEndpoint;
+}
+
 export interface RoutingPolicy {
   schemaVersion: '1.0.0';
   generatedAt: string;
@@ -281,11 +305,16 @@ export interface RoutingPolicy {
     inputTokens: number;
     cachedInputTokens: number;
     outputTokens: number;
+    cacheWriteTokens?: number;
+    turnsPerRun?: number;
+    contextGrowthPerTurn?: number;
+    reasoningTokenMultiplier?: number;
     audioMinutes?: number | null;
     imageCount?: number | null;
     videoSeconds?: number | null;
     monthlyRuns: number;
     useBatchDiscount: boolean;
+    useOffPeakPricing?: boolean;
   };
   constraints: {
     objective: OptimizationObjective;
@@ -294,10 +323,19 @@ export interface RoutingPolicy {
     directBenchmarkOnly: boolean;
     performanceWeight: number;
     costWeight: number;
+    allowedProviders?: string[];
+    blockedProviders?: string[];
+    minProvenanceTier?: PricingProvenanceTier | null;
+    excludeReasoningModels?: boolean;
+    requireDistinctFallbackProvider?: boolean;
   };
-  mode: 'single' | 'two-tier';
+  mode: 'single' | 'two-tier' | 'portfolio';
   primary: RoutingPolicyEndpoint;
   fallback: RoutingPolicyEndpoint | null;
+  portfolio?: {
+    sharedMonthlyBudgetUsd: number | null;
+    workloads: RoutingPolicyPortfolioAllocation[];
+  };
   summary: {
     blendedCostPerTaskUsd: number;
     blendedMonthlyUsd: number;

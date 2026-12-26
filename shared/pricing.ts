@@ -410,7 +410,10 @@ export function resolvePresetTaskCost(
       costPerTask: null,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
+      cacheWriteRatesUndisclosed: false,
       appliedBatchDiscountPercent: null,
+      appliedOffPeak: false,
+      appliedOffPeakDiscountPercent: null,
     };
   }
 
@@ -439,7 +442,10 @@ export function resolvePresetTaskCost(
       costPerTask: null,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
+      cacheWriteRatesUndisclosed: false,
       appliedBatchDiscountPercent: null,
+      appliedOffPeak: false,
+      appliedOffPeakDiscountPercent: null,
     };
   }
 
@@ -457,7 +463,10 @@ export function resolvePresetTaskCost(
       costPerTask: null,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
+      cacheWriteRatesUndisclosed: false,
       appliedBatchDiscountPercent: null,
+      appliedOffPeak: false,
+      appliedOffPeakDiscountPercent: null,
     };
   }
 
@@ -475,7 +484,10 @@ export function resolvePresetTaskCost(
     costPerTask: cost,
     appliedLongContext: false,
     longContextRatesUndisclosed: false,
+    cacheWriteRatesUndisclosed: false,
     appliedBatchDiscountPercent,
+    appliedOffPeak: false,
+    appliedOffPeakDiscountPercent: null,
   };
 }
 
