@@ -36,7 +36,9 @@ import {
   projectBreakevenModels,
   projectBreakevenPlans,
   projectCatalogModels,
+  projectCompareModelIndex,
   projectCompareModels,
+  projectComparePlanIndex,
   projectComparePlans,
   projectLeaderboardModels,
   projectOptimizerModels,
@@ -215,6 +217,27 @@ describe('island prop projections — behavioral equivalence', () => {
       assert.equal(projectedPlans[i].sourceCount, plans[i].sourceUrls.length);
       assert.deepEqual(projectedPlans[i].includedModelIds, plans[i].includedModelIds);
       assert.deepEqual(projectedPlans[i].bestForTasks, plans[i].bestForTasks);
+    }
+
+    const planIndex = projectComparePlanIndex(plans);
+    const modelIndex = projectCompareModelIndex(models);
+    assert.equal(planIndex.length, plans.length);
+    assert.equal(modelIndex.length, models.length);
+    for (let i = 0; i < plans.length; i++) {
+      assert.deepEqual(Object.keys(planIndex[i]).sort(), [
+        'id',
+        'includedModelIds',
+        'name',
+        'status',
+        'vendor',
+      ]);
+      assert.equal(planIndex[i].id, plans[i].id);
+      assert.deepEqual(planIndex[i].includedModelIds, plans[i].includedModelIds);
+    }
+    for (let i = 0; i < models.length; i++) {
+      assert.deepEqual(Object.keys(modelIndex[i]).sort(), ['id', 'name', 'provider', 'status']);
+      assert.equal(modelIndex[i].id, models[i].id);
+      assert.equal(modelIndex[i].provider, models[i].provider);
     }
   });
 

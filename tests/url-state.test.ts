@@ -18,6 +18,7 @@ import {
   parseCalculatorSearch,
   parseCompareIds,
   parseCompareSearch,
+  parseCompareSearchFromIndex,
   parseModelsSearch,
 } from '../src/lib/url-state';
 import { parseOptimizerStateFromQuery } from '../shared/optimizer';
@@ -103,6 +104,47 @@ describe('url-state helpers', () => {
     );
     assert.equal(legacy.type, 'models');
     assert.deepEqual(legacy.modelIds, [activeModels[0].id]);
+  });
+
+  it('parseCompareSearchFromIndex matches parseCompareSearch across defaults, ids, presets, legacy modelIds, and retired filtering', () => {
+    const retiredPlan: Plan = { ...plans[0], id: 'retired-plan-idx', status: 'retired' };
+    const retiredModel: Model = { ...models[0], id: 'retired-model-idx', status: 'retired' };
+    const allPlans = [...plans, retiredPlan];
+    const allModels = [...models, retiredModel];
+
+    const defaultPlanIds = getDefaultComparePlanIds(allPlans, 3);
+    const presetIds = presets.map((p) => p.id);
+    const defaultModelIdsByPreset = Object.fromEntries(
+      presets.map((preset) => [preset.id, getDefaultCompareModelIds(allModels, preset, 3)])
+    );
+    const indexInput = {
+      planIndex: allPlans.map((p) => ({ id: p.id, status: p.status })),
+      modelIndex: allModels.map((m) => ({ id: m.id, status: m.status })),
+      defaultPlanIds,
+      defaultModelIdsByPreset,
+      presetIds,
+    };
+
+    const activeModels = models.filter((m) => m.status === 'active').slice(0, 2);
+    const activePlans = plans.filter((p) => p.status === 'active').slice(0, 2);
+    const queries = [
+      '',
+      '?type=models',
+      '?type=models&preset=reasoning',
+      `?type=plans&ids=${activePlans.map((p) => p.id).join(',')}`,
+      `?type=models&ids=${activeModels.map((m) => m.id).join(',')}&preset=reasoning`,
+      `?modelIds=${activeModels[0].id}`,
+      '?type=models&ids=nonexistent,retired-model-idx&preset=invalid-preset',
+      '?type=plans&ids=nonexistent,retired-plan-idx',
+    ];
+
+    for (const qs of queries) {
+      assert.deepEqual(
+        parseCompareSearchFromIndex(qs, indexInput),
+        parseCompareSearch(qs, allPlans, allModels, presets),
+        `parseCompareSearchFromIndex mismatch for "${qs}"`
+      );
+    }
   });
 
   it('buildCompareUrl includes preset only in model mode and caps ids at 4', () => {
