@@ -12,13 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  CatalogTaskPreset,
   CompareModel,
   CompareModelIndexItem,
   ComparePlan,
   ComparePlanIndexItem,
-  ProjectedTaskPreset,
 } from '../lib/island-props';
-import { loadCompareModels, loadComparePlans } from '../lib/compare-loader';
+import { loadCompareModels, loadComparePlans, loadCompareTaskPresets } from '../lib/compare-loader';
 import {
   batchCostPerTaskUsd,
   costPerTaskFromPreset,
@@ -72,7 +72,7 @@ interface CompareViewProps {
   defaultPlanIds: string[];
   defaultModelIdsByPreset: Record<string, string[]>;
   presetIds: string[];
-  presets: ProjectedTaskPreset[];
+  defaultPreset?: CatalogTaskPreset;
 }
 
 function BoolCell({ value }: { value: boolean | null }) {
@@ -106,13 +106,16 @@ export function CompareView({
   defaultPlanIds,
   defaultModelIdsByPreset,
   presetIds,
-  presets,
+  defaultPreset,
 }: CompareViewProps) {
   const [type, setType] = useState<CompareType>('plans');
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [presetId, setPresetId] = useState<string | undefined>(presetIds[0]);
   const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
+  const [fullPresets, setFullPresets] = useState<CatalogTaskPreset[]>(() =>
+    defaultPreset ? [defaultPreset] : []
+  );
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [pickerExpanded, setPickerExpanded] = useState<boolean>(false);
@@ -344,10 +347,27 @@ export function CompareView({
     setSelectionNoticeKey((k) => k + 1);
   };
 
-  const activePreset = useMemo(
-    () => presets.find((p) => p.id === presetId) ?? presets[0],
-    [presets, presetId]
-  );
+  useEffect(() => {
+    if (presetId !== undefined && !fullPresets.some((p) => p.id === presetId)) {
+      let cancelled = false;
+      loadCompareTaskPresets()
+        .then((all) => {
+          if (!cancelled) setFullPresets(all);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+    return undefined;
+  }, [presetId, fullPresets]);
+
+  const activePreset = useMemo(() => {
+    const found = fullPresets.find((p) => p.id === presetId);
+    if (found) return found;
+    const fallback = fullPresets[0] ?? defaultPreset ?? null;
+    return fallback;
+  }, [fullPresets, presetId, defaultPreset]);
 
   const cheapestPlanMonthly = useMemo(() => {
     const vals = selectedPlans.map((p) => p.monthlyPriceUsd);

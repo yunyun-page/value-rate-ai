@@ -1,7 +1,9 @@
-import type { Model, Plan } from '../../shared/schema';
+import type { Model, Plan, TaskPreset } from '../../shared/schema';
 import {
   projectCompareModels,
   projectComparePlans,
+  projectCompareTaskPresets,
+  type CatalogTaskPreset,
   type CompareModel,
   type ComparePlan,
 } from './island-props';
@@ -13,6 +15,9 @@ let inflightModels: Promise<CompareModel[]> | null = null;
 
 let cachedPlans: ComparePlan[] | null = null;
 let inflightPlans: Promise<ComparePlan[]> | null = null;
+
+let cachedTaskPresets: CatalogTaskPreset[] | null = null;
+let inflightTaskPresets: Promise<CatalogTaskPreset[]> | null = null;
 
 async function fetchApiDataArray<T>(url: string, fetchImpl: FetchFn): Promise<T[]> {
   const response = await fetchImpl(url, {
@@ -75,4 +80,27 @@ export function resetCompareCatalogCache(): void {
   inflightModels = null;
   cachedPlans = null;
   inflightPlans = null;
+  cachedTaskPresets = null;
+  inflightTaskPresets = null;
+}
+
+export function loadCompareTaskPresets(fetchImpl: FetchFn = fetch): Promise<CatalogTaskPreset[]> {
+  if (cachedTaskPresets) {
+    return Promise.resolve(cachedTaskPresets);
+  }
+  if (inflightTaskPresets) {
+    return inflightTaskPresets;
+  }
+
+  inflightTaskPresets = fetchApiDataArray<TaskPreset>('/api/v1/presets.json', fetchImpl)
+    .then((rawPresets) => {
+      const projected = projectCompareTaskPresets(rawPresets);
+      cachedTaskPresets = projected;
+      return projected;
+    })
+    .finally(() => {
+      inflightTaskPresets = null;
+    });
+
+  return inflightTaskPresets;
 }

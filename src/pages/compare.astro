@@ -8,7 +8,7 @@ import {
   projectCompareModels,
   projectComparePlanIndex,
   projectComparePlans,
-  projectTaskPresets,
+  projectCompareTaskPresets,
 } from '../lib/island-props';
 import { getDefaultCompareModelIds, getDefaultComparePlanIds } from '../lib/url-state';
 
@@ -39,7 +39,7 @@ const initialModels = projectCompareModels(
 );
 const planIndex = projectComparePlanIndex(allPlans);
 const modelIndex = projectCompareModelIndex(allModels);
-const presets = projectTaskPresets(allPresets);
+const presets = projectCompareTaskPresets(allPresets);
 ---
 
 <BaseLayout
@@ -63,7 +63,7 @@ const presets = projectTaskPresets(allPresets);
       defaultPlanIds={defaultPlanIds}
       defaultModelIdsByPreset={defaultModelIdsByPreset}
       presetIds={presetIds}
-      presets={presets}
+      defaultPreset={presets.find((p) => p.id === defaultPresetId) ?? presets[0]}
     />
   </div>
 </BaseLayout>

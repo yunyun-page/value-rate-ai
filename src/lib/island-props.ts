@@ -512,6 +512,13 @@ export function projectCatalogTaskPresets(presets: TaskPreset[]): CatalogTaskPre
   }));
 }
 
+/** CompareView 프리셋 점수용: runsPerMonthLight/Heavy만 제외한 전체 프리셋 */
+export function projectCompareTaskPresets(presets: TaskPreset[]): CatalogTaskPreset[] {
+  return projectTaskPresets(presets).map(
+    ({ runsPerMonthLight: _light, runsPerMonthHeavy: _heavy, ...rest }) => rest
+  );
+}
+
 export function projectCatalogPlanRefs(plans: Plan[]): CatalogPlanRef[] {
   return plans
     .filter((p) => p.status === 'active')
