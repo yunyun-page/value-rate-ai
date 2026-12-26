@@ -3311,7 +3311,11 @@ interface DocFetchCache {
     url: string,
     options?: { returnTextOnUnchanged?: boolean }
   ): Promise<DocFetchResult>;
-  prefetch(urls: readonly string[], concurrency: number): Promise<void>;
+  prefetch(
+    urls: readonly string[],
+    concurrency: number,
+    options?: { retryUrls?: ReadonlySet<string> }
+  ): Promise<void>;
 }
 
 function collectTier1ModelUrls(models: readonly Model[]): string[] {
@@ -3323,6 +3327,29 @@ function collectTier1ModelUrls(models: readonly Model[]): string[] {
       isFirstPartyUrl(u) &&
       !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
   );
+}
+
+function selectInitialTier1RetryUrls(
+  modelUrls: readonly string[],
+  models: Model[],
+  fingerprints: SourceFingerprintMap,
+  maxUnchangedRetries: number,
+  hasGeminiClient: boolean
+): Set<string> {
+  const retryUrls = new Set<string>();
+  if (!hasGeminiClient || maxUnchangedRetries <= 0) return retryUrls;
+  for (const url of modelUrls) {
+    if (retryUrls.size >= maxUnchangedRetries) break;
+    if (!fingerprints[url]) continue;
+    const urlModels = filterOwnedModelsForUrl(models, url, 'provider');
+    const hasUnverifiedActiveModel = urlModels.some(
+      (m) => m.status === 'active' && m.pricingProvenance.tier !== 'first-party-doc'
+    );
+    if (hasUnverifiedActiveModel) {
+      retryUrls.add(url);
+    }
+  }
+  return retryUrls;
 }
 
 async function fetchDocumentWithFingerprintSnapshot(
@@ -3374,15 +3401,13 @@ async function fetchDocumentWithFingerprintSnapshot(
       return {
         ok: true,
         changed: false,
-        text: returnTextOnUnchanged ? text : null,
-        pendingFingerprint: returnTextOnUnchanged
-          ? {
-              etag: etag ?? prev.etag ?? null,
-              lastModified: lastModified ?? prev.lastModified ?? null,
-              contentHash,
-              lastCheckedAt: nowIso,
-            }
-          : undefined,
+        text,
+        pendingFingerprint: {
+          etag: etag ?? prev.etag ?? null,
+          lastModified: lastModified ?? prev.lastModified ?? null,
+          contentHash,
+          lastCheckedAt: nowIso,
+        },
         unchangedFingerprint: prev.lastCheckedAt !== nowIso ? { ...prev, lastCheckedAt: nowIso } : undefined,
       };
     }
@@ -3415,21 +3440,58 @@ function createDocFetchCache(
   const snapshot: SourceFingerprintMap = JSON.parse(JSON.stringify(initialFingerprints));
   const limiter = createConcurrencyLimiter(concurrency);
   const entries = new Map<string, Promise<CachedDocFetchResult>>();
+  const unconditionalUrls = new Set<string>();
 
   const fetch = (
     url: string,
     options?: { returnTextOnUnchanged?: boolean }
   ): Promise<CachedDocFetchResult> => {
-    // 재추출 재시도는 조건부 헤더 없이 본문이 필요하므로 캐시 키를 분리한다
-    const key = options?.returnTextOnUnchanged ? `${url}::retry` : url;
-    let promise = entries.get(key);
-    if (!promise) {
-      promise = limiter.run(() =>
-        fetchDocumentWithFingerprintSnapshot(url, snapshot[url], fetchFn, timeoutMs, nowIso, options)
+    const returnTextOnUnchanged = Boolean(options?.returnTextOnUnchanged);
+    const basePromise = entries.get(url);
+
+    if (!returnTextOnUnchanged) {
+      if (basePromise) return basePromise;
+      const promise = limiter.run(() =>
+        fetchDocumentWithFingerprintSnapshot(url, snapshot[url], fetchFn, timeoutMs, nowIso, {
+          returnTextOnUnchanged: false,
+        })
       );
-      entries.set(key, promise);
+      entries.set(url, promise);
+      return promise;
     }
-    return promise;
+
+    if (!basePromise) {
+      const promise = limiter.run(() =>
+        fetchDocumentWithFingerprintSnapshot(url, snapshot[url], fetchFn, timeoutMs, nowIso, {
+          returnTextOnUnchanged: true,
+        })
+      );
+      entries.set(url, promise);
+      unconditionalUrls.add(url);
+      return promise;
+    }
+
+    if (unconditionalUrls.has(url)) {
+      return basePromise;
+    }
+
+    const retryKey = `${url}::retry`;
+    const existingRetry = entries.get(retryKey);
+    if (existingRetry) return existingRetry;
+
+    // 기본 캐시가 HTTP 304(본문 없음)인 경우에만 조건부 헤더 없는 폴백 GET을 1회 수행한다
+    const retryPromise = basePromise.then((baseRes) => {
+      if (!baseRes.ok || baseRes.changed || baseRes.text !== null) {
+        return baseRes;
+      }
+      return limiter.run(() =>
+        fetchDocumentWithFingerprintSnapshot(url, snapshot[url], fetchFn, timeoutMs, nowIso, {
+          returnTextOnUnchanged: true,
+        })
+      );
+    });
+    entries.set(retryKey, retryPromise);
+    return retryPromise;
   };
 
   return {
@@ -3448,8 +3510,15 @@ function createDocFetchCache(
       }
       return res;
     },
-    async prefetch(urls: readonly string[], prefetchConcurrency: number): Promise<void> {
-      await mapWithConcurrency(urls, prefetchConcurrency, (url) => fetch(url));
+    async prefetch(
+      urls: readonly string[],
+      prefetchConcurrency: number,
+      options?: { retryUrls?: ReadonlySet<string> }
+    ): Promise<void> {
+      const retryUrls = options?.retryUrls;
+      await mapWithConcurrency(urls, prefetchConcurrency, (url) =>
+        fetch(url, retryUrls?.has(url) ? { returnTextOnUnchanged: true } : undefined)
+      );
     },
   };
 }
@@ -3472,7 +3541,7 @@ async function runTier1Models(
   const modelUrls = collectTier1ModelUrls(models);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
-  let unchangedRetriesUsed = 0;
+  let unchangedRetriesReserved = 0;
   let unchangedRetriesCapped = 0;
 
   type Tier1TaskResult = {
@@ -3496,33 +3565,63 @@ async function runTier1Models(
       const hasUnverifiedActiveModel = urlModels.some(
         (m) => m.status === 'active' && m.pricingProvenance.tier !== 'first-party-doc'
       );
-      const wantsUnchangedText = Boolean(
+      const canRetryUnchanged = Boolean(
         geminiClient &&
           hasUnverifiedActiveModel &&
           Object.hasOwn(fingerprints, url) &&
           fingerprints[url] &&
-          maxUnchangedRetries > 0 &&
-          unchangedRetriesUsed < maxUnchangedRetries
+          maxUnchangedRetries > 0
       );
-      const fetchRes = await docCache.fetchForSource('tier1-doc', url, {
-        returnTextOnUnchanged: wantsUnchangedText,
+      let reservedUnchangedSlot = false;
+      if (canRetryUnchanged && unchangedRetriesReserved < maxUnchangedRetries) {
+        unchangedRetriesReserved++;
+        reservedUnchangedSlot = true;
+      }
+      const releaseReservedSlot = () => {
+        if (reservedUnchangedSlot) {
+          unchangedRetriesReserved--;
+          reservedUnchangedSlot = false;
+        }
+      };
+
+      let fetchRes = await docCache.fetchForSource('tier1-doc', url, {
+        returnTextOnUnchanged: reservedUnchangedSlot,
       });
       if (!fetchRes.ok || !geminiClient) {
+        releaseReservedSlot();
         return { url, fetchRes, urlModels };
       }
 
       let bypassedUnchanged = false;
       let cappedUnchanged = false;
       if (!fetchRes.changed) {
-        if (hasUnverifiedActiveModel && fetchRes.text && unchangedRetriesUsed < maxUnchangedRetries) {
-          unchangedRetriesUsed++;
+        if (!reservedUnchangedSlot && canRetryUnchanged && unchangedRetriesReserved < maxUnchangedRetries) {
+          unchangedRetriesReserved++;
+          reservedUnchangedSlot = true;
+          if (!fetchRes.text) {
+            fetchRes = await docCache.fetchForSource('tier1-doc', url, {
+              returnTextOnUnchanged: true,
+            });
+            if (!fetchRes.ok) {
+              releaseReservedSlot();
+              return { url, fetchRes, urlModels };
+            }
+          }
+        }
+      }
+
+      if (!fetchRes.changed) {
+        if (reservedUnchangedSlot && fetchRes.text && fetchRes.pendingFingerprint) {
           bypassedUnchanged = true;
         } else {
-          if (hasUnverifiedActiveModel && (unchangedRetriesUsed >= maxUnchangedRetries || maxUnchangedRetries <= 0)) {
+          releaseReservedSlot();
+          if (hasUnverifiedActiveModel && (unchangedRetriesReserved >= maxUnchangedRetries || maxUnchangedRetries <= 0)) {
             cappedUnchanged = true;
           }
           return { url, fetchRes, urlModels, cappedUnchanged };
         }
+      } else {
+        releaseReservedSlot();
       }
 
       if (!fetchRes.text || !fetchRes.pendingFingerprint) {
@@ -4744,7 +4843,16 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   } else {
     // ---------- 독립 원격 소스 동시 프리페치 + 실행 단위 공유 URL 캐시 ----------
     const docCache = createDocFetchCache(fingerprints, fetchFn, timeoutMs, nowIso, concurrency);
+    const maxTier1UnchangedRetries =
+      options.maxTier1UnchangedRetries ?? DEFAULT_TIER1_UNCHANGED_RETRY_CAP;
     const initialModelUrls = collectTier1ModelUrls(models);
+    const initialRetryUrls = selectInitialTier1RetryUrls(
+      initialModelUrls,
+      models,
+      fingerprints,
+      maxTier1UnchangedRetries,
+      Boolean(geminiClient)
+    );
     const aaKey = (process.env.ARTIFICIAL_ANALYSIS_API_KEY ?? '').trim();
 
     const aaPrefetchPromise = aaKey
@@ -4765,7 +4873,9 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
             };
           })()
         : null;
-    const tier1DocPrefetchPromise = docCache.prefetch(initialModelUrls, concurrency);
+    const tier1DocPrefetchPromise = docCache.prefetch(initialModelUrls, concurrency, {
+      retryUrls: initialRetryUrls,
+    });
 
     // ---------- Tier 2 (독립 스테이지)와 모델 스테이지 병렬 실행 ----------
     const t2Failures: SourceFailure[] = [];
@@ -4853,7 +4963,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         fingerprints,
         geminiClient,
         concurrency,
-        options.maxTier1UnchangedRetries ?? DEFAULT_TIER1_UNCHANGED_RETRY_CAP,
+        maxTier1UnchangedRetries,
         unverifiedRetryTracker,
         maxUnverifiedQuoteRetries
       );
