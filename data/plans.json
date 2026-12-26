@@ -25,7 +25,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "chatgpt-go",
@@ -53,7 +53,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "chatgpt-plus",
@@ -85,7 +85,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "chatgpt-pro-100",
@@ -116,7 +116,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -145,7 +145,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -175,7 +175,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "claude-free",
@@ -203,7 +203,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "claude-pro",
@@ -234,7 +234,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "claude-max",
@@ -265,7 +265,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "claude-ultra",
@@ -297,7 +297,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "copilot-free",
@@ -309,6 +309,16 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
     "quotaSummary": "2,000 completions per month · limited chat and agent usage · Copilot Fusion Standard included",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 2000,
+        "unit": "requests",
+        "basis": "published",
+        "note": "2,000 completions per month"
+      }
+    ],
+    "sharedQuota": false,
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
@@ -326,17 +336,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 2000,
-        "unit": "requests",
-        "basis": "published",
-        "note": "2,000 completions per month"
-      }
-    ],
-    "sharedQuota": false
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "copilot-pro",
@@ -348,6 +348,16 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
     "quotaSummary": "$15 monthly GitHub AI Credits (base $10 + flex $5) · unlimited completions · model selection",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 15,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false,
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 15,
     "overageCreditMultiplier": 1,
@@ -365,17 +375,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 15,
-        "unit": "usd",
-        "basis": "published",
-        "note": " monthly GitHub AI Credits (base  + flex )"
-      }
-    ],
-    "sharedQuota": false
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "copilot-pro-plus",
@@ -387,6 +387,16 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
     "quotaSummary": "$70 monthly GitHub AI Credits (base $39 + flex $31) · 4x+ included usage vs Pro · unlimited completions · premium models incl. Opus · Copilot Fusion Standard, High, and Max",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 70,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false,
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 70,
     "overageCreditMultiplier": 1,
@@ -405,17 +415,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 70,
-        "unit": "usd",
-        "basis": "published",
-        "note": " monthly GitHub AI Credits (base  + flex )"
-      }
-    ],
-    "sharedQuota": false
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "copilot-max",
@@ -427,6 +427,16 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "credits",
     "quotaSummary": "$200 monthly GitHub AI Credits (base $100 + flex $100) · 2.9x+ included usage vs Pro+ · unlimited completions · Copilot Fusion Standard, High, and Max",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 200,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false,
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
@@ -447,17 +457,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 200,
-        "unit": "usd",
-        "basis": "published",
-        "note": " monthly GitHub AI Credits (base  + flex )"
-      }
-    ],
-    "sharedQuota": false
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "grok-free",
@@ -483,7 +483,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "grok-plus",
@@ -510,7 +510,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "grok-premium",
@@ -538,7 +538,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "grok-super",
@@ -565,7 +565,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "grok-ultra",
@@ -592,6 +592,6 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   }
 ]

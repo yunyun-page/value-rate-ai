@@ -1,5 +1,50 @@
 [
   {
+    "id": "brief-2026-12-26-new-meta-muse-ember-1-1-paid",
+    "date": "2026-12-26",
+    "detectedAt": "2026-12-26T19:12:34Z",
+    "type": "new-model",
+    "severity": "info",
+    "title": "Muse Ember 1.1 카탈로그 신규 편입",
+    "summary": "Meta AI의 Muse Ember 1.1 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "meta-muse-ember-1.1-paid"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": null,
+      "after": "$0.07 / $0.35 per 1M"
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://www.llama.com/models/",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-26-new-moonshotai-kimi-k3-2-flash",
+    "date": "2026-12-26",
+    "detectedAt": "2026-12-26T19:12:34Z",
+    "type": "new-model",
+    "severity": "info",
+    "title": "Kimi K3.2 Flash 카탈로그 신규 편입",
+    "summary": "Moonshot AI의 Kimi K3.2 Flash 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "moonshotai-kimi-k3.2-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": null,
+      "after": "$0.3 / $1.2 per 1M"
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://platform.moonshot.ai/docs/pricing/chat"
+    ]
+  },
+  {
     "id": "brief-2026-12-23-gemini-3-8-flash-price-increase-notice",
     "date": "2026-12-23",
     "detectedAt": "2026-12-23T09:00:00Z",

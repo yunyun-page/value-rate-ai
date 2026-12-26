@@ -12,7 +12,19 @@
       "general": 71.8,
       "coding": null,
       "reasoning": 80.2,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
@@ -20,9 +32,11 @@
       "inputPer1M": null,
       "outputPer1M": null,
       "cachedInputPer1M": null,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1.1 유료 단가는 공식 카탈로그에 미등재 — 공개 카탈로그 :free 변형만 확인됨. 전작 Muse Ember 유료는 $0.10/$0.50 per 1M"
@@ -59,10 +73,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 62.1,
+      "general": 62,
       "coding": 46.5,
       "reasoning": 60.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -70,9 +101,11 @@
       "inputPer1M": 0.15,
       "outputPer1M": 0.5,
       "cachedInputPer1M": 0.03,
+      "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -83,7 +116,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -95,7 +128,7 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -132,9 +165,11 @@
       "inputPer1M": 1.05,
       "outputPer1M": 3.3,
       "cachedInputPer1M": 0.25,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "프론티어 추론 모델의 이코노미 서빙 티어"
@@ -180,9 +215,11 @@
       "inputPer1M": 0.15,
       "outputPer1M": 0.47,
       "cachedInputPer1M": 0.016,
+      "cacheWriteInputPer1M": 0.177,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 확인 단가 (DashScope/Qwen 공식 API 정가)"
@@ -193,7 +230,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.alibabacloud.com/help/en/model-studio/models",
-      "verifiedAt": "2026-12-23T09:00:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -206,7 +243,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -235,7 +272,24 @@
       "general": 69.6,
       "coding": 78.8,
       "reasoning": 72.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -243,9 +297,11 @@
       "inputPer1M": 0.3,
       "outputPer1M": 1.2,
       "cachedInputPer1M": 0.06,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "공식 Context Caching 히트 시 입력 $0.06/1M"
@@ -268,7 +324,7 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -305,9 +361,11 @@
       "inputPer1M": 0.8,
       "outputPer1M": 3.1,
       "cachedInputPer1M": 0.05,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -318,7 +376,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.minimax.io/docs/pricing/overview",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -330,7 +388,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -359,7 +417,24 @@
       "general": 50.8,
       "coding": 33.1,
       "reasoning": 33.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -367,9 +442,11 @@
       "inputPer1M": 0.3,
       "outputPer1M": 2.5,
       "cachedInputPer1M": 0.03,
+      "cacheWriteInputPer1M": 0.083333,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "자동 실측 정정 (audit 2026-12-10): 복수 0% 카탈로그 교차합치 단가"
@@ -381,7 +458,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "1M Context 초저가",
@@ -394,7 +471,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -431,9 +508,11 @@
       "inputPer1M": null,
       "outputPer1M": null,
       "cachedInputPer1M": null,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "표준 STT 전사 분당 공식 단가",
@@ -487,9 +566,11 @@
       "inputPer1M": null,
       "outputPer1M": null,
       "cachedInputPer1M": null,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "초경량 실시간 STT 분당 공식 단가",
@@ -543,9 +624,11 @@
       "inputPer1M": null,
       "outputPer1M": null,
       "cachedInputPer1M": null,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "표준 1024×1024 이미지 장당 공식 단가",
@@ -598,9 +681,11 @@
       "inputPer1M": null,
       "outputPer1M": null,
       "cachedInputPer1M": null,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "720p 기본 해상도 초당 공식 단가",
@@ -659,17 +744,36 @@
       "general": 66.9,
       "coding": 49.8,
       "reasoning": 73.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 0.1,
       "outputPer1M": 0.5,
       "cachedInputPer1M": 0.01,
+      "cacheWriteInputPer1M": 0.125,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -679,8 +783,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -693,7 +797,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -722,7 +826,24 @@
       "general": 75.6,
       "coding": 64,
       "reasoning": 85.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -730,9 +851,11 @@
       "inputPer1M": 5,
       "outputPer1M": 30,
       "cachedInputPer1M": 0.5,
+      "cacheWriteInputPer1M": 6.25,
       "longContextThreshold": 272000,
       "longContextInputPer1M": 10,
       "longContextCachedInputPer1M": 1,
+      "longContextCacheWriteInputPer1M": 12.5,
       "longContextOutputPer1M": 45,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -744,7 +867,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:44:40Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "GPT-5.6 플래그십 모델",
@@ -757,7 +880,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -786,17 +909,36 @@
       "general": 92.4,
       "coding": 90.1,
       "reasoning": 93.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.4,
+      "cacheWriteInputPer1M": 10,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -806,8 +948,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 모델",
@@ -820,7 +962,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -849,17 +991,36 @@
       "general": 84.8,
       "coding": 71.2,
       "reasoning": 86.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -869,8 +1030,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 모델",
@@ -883,7 +1044,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -912,17 +1073,36 @@
       "general": 82.2,
       "coding": 75.4,
       "reasoning": 87.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 1,
       "outputPer1M": 5,
       "cachedInputPer1M": 0.05,
+      "cacheWriteInputPer1M": 1.25,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -932,8 +1112,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "시각적 추론 및 컴퓨터 제어",
@@ -946,7 +1126,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -983,9 +1163,11 @@
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.4,
+      "cacheWriteInputPer1M": 10,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -996,7 +1178,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T10:44:40Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 모델",
@@ -1009,7 +1191,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1046,9 +1228,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -1059,7 +1243,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T10:44:40Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 모델",
@@ -1072,7 +1256,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1101,7 +1285,24 @@
       "general": 87.2,
       "coding": 73.3,
       "reasoning": 91.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -1109,9 +1310,11 @@
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.4,
+      "cacheWriteInputPer1M": 10,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "공식 USD 종량 단가 (Standard speed, 1M 토큰 기준)"
@@ -1135,7 +1338,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1172,9 +1375,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -1185,7 +1390,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T10:44:40Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론형 모델",
@@ -1198,7 +1403,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1227,7 +1432,24 @@
       "general": 80,
       "coding": 88.4,
       "reasoning": 84.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1235,9 +1457,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -1248,7 +1472,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/sonnet",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 기능 지원",
@@ -1261,7 +1485,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1290,7 +1514,24 @@
       "general": 71.5,
       "coding": 69.8,
       "reasoning": 69.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1298,9 +1539,11 @@
       "inputPer1M": 0.1,
       "outputPer1M": 0.5,
       "cachedInputPer1M": 0.01,
+      "cacheWriteInputPer1M": 0.125,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -1311,7 +1554,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/haiku",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "적응형 추론",
@@ -1324,7 +1567,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1353,7 +1596,24 @@
       "general": 83.3,
       "coding": 88.6,
       "reasoning": 91.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1361,9 +1621,11 @@
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "주간 공식 문서 감사 인용 검증 단가"
@@ -1374,7 +1636,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "에이전트 코딩",
@@ -1387,7 +1649,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1416,7 +1678,24 @@
       "general": 88.7,
       "coding": 93.5,
       "reasoning": 94.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1424,9 +1703,11 @@
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 10,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "주간 공식 문서 감사 인용 검증 단가"
@@ -1437,7 +1718,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "상시 적응형 사고",
@@ -1450,7 +1731,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1487,9 +1768,11 @@
       "inputPer1M": 8,
       "outputPer1M": 40,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 10,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -1500,7 +1783,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/mythos",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "100만 컨텍스트 윈도우",
@@ -1513,7 +1796,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1542,7 +1825,24 @@
       "general": 66,
       "coding": 63.5,
       "reasoning": 63.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 500000,
     "maxOutputTokens": 500000,
@@ -1550,9 +1850,11 @@
       "inputPer1M": 2,
       "outputPer1M": 6,
       "cachedInputPer1M": 0.5,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": 200000,
       "longContextInputPer1M": 4,
       "longContextCachedInputPer1M": 1,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": 12,
       "batchDiscountPercent": 20,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -1563,7 +1865,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.x.ai/docs/models",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "50만 컨텍스트 윈도우",
@@ -1575,7 +1877,7 @@
     "sourceUrls": [
       "https://docs.x.ai/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1604,7 +1906,24 @@
       "general": 87,
       "coding": 79,
       "reasoning": 92.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -1612,9 +1931,11 @@
       "inputPer1M": 3,
       "outputPer1M": 15,
       "cachedInputPer1M": 0.15,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -1626,7 +1947,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "빠른 멀티모달 추론",
@@ -1639,7 +1960,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1668,7 +1989,24 @@
       "general": 85.2,
       "coding": 89.1,
       "reasoning": 92.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 32768,
@@ -1676,9 +2014,11 @@
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -1690,7 +2030,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "소프트웨어 공학 및 보안",
@@ -1703,7 +2043,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1732,7 +2072,24 @@
       "general": 79.5,
       "coding": 72.2,
       "reasoning": 90.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -1740,9 +2097,11 @@
       "inputPer1M": 1.5,
       "outputPer1M": 7.5,
       "cachedInputPer1M": 0.075,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -1754,7 +2113,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "멀티모달 지원",
@@ -1767,7 +2126,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1796,7 +2155,24 @@
       "general": 80.7,
       "coding": 76.7,
       "reasoning": 87.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 32768,
@@ -1804,9 +2180,11 @@
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -1818,7 +2196,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "검색 및 지도 그라운딩",
@@ -1831,7 +2209,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1857,10 +2235,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 71.7,
+      "general": 71.6,
       "coding": null,
       "reasoning": 80.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
@@ -1868,9 +2258,11 @@
       "inputPer1M": 0.21,
       "outputPer1M": 0.6,
       "cachedInputPer1M": 0.025,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
@@ -1881,7 +2273,7 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T03:32:11Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "혼합 전문가(MoE) 구조",
@@ -1894,7 +2286,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1923,7 +2315,24 @@
       "general": 73.8,
       "coding": 57.7,
       "reasoning": 80.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -1931,9 +2340,11 @@
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -1944,7 +2355,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T03:32:11Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "추론 모델",
@@ -1957,7 +2368,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1986,7 +2397,24 @@
       "general": 67.9,
       "coding": 70,
       "reasoning": 72.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
@@ -1994,9 +2422,11 @@
       "inputPer1M": 1.4,
       "outputPer1M": 4.4,
       "cachedInputPer1M": 0.26,
+      "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -2007,7 +2437,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "Loop Transformer",
@@ -2020,7 +2450,7 @@
       "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2049,7 +2479,24 @@
       "general": 65.2,
       "coding": 35,
       "reasoning": 67.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
@@ -2057,9 +2504,11 @@
       "inputPer1M": 2,
       "outputPer1M": 6,
       "cachedInputPer1M": 0.25,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2113,7 +2562,24 @@
       "general": 65.3,
       "coding": 45,
       "reasoning": 64.8,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
@@ -2121,9 +2587,11 @@
       "inputPer1M": 1.32,
       "outputPer1M": 3.96,
       "cachedInputPer1M": 0.044,
+      "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.66/$1.98 별도 제공)",
@@ -2175,7 +2643,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2204,7 +2672,24 @@
       "general": 82.9,
       "coding": 71.2,
       "reasoning": 91.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -2212,9 +2697,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2226,7 +2713,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "복잡한 코딩",
@@ -2240,7 +2727,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2266,10 +2753,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 76.8,
+      "general": 76.9,
       "coding": 64.6,
       "reasoning": 86.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -2277,9 +2781,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2291,7 +2797,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "에이전트 워크플로우",
@@ -2305,7 +2811,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2334,7 +2840,24 @@
       "general": 84.9,
       "coding": 79.5,
       "reasoning": 92.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -2342,9 +2865,11 @@
       "inputPer1M": 10,
       "outputPer1M": 50,
       "cachedInputPer1M": 1,
+      "cacheWriteInputPer1M": 12.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2356,7 +2881,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "최고 성능 추론",
@@ -2370,7 +2895,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2396,10 +2921,27 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 80.3,
+      "general": 80.4,
       "coding": 85.4,
       "reasoning": 88,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -2407,9 +2949,11 @@
       "inputPer1M": 10,
       "outputPer1M": 50,
       "cachedInputPer1M": 0.25,
+      "cacheWriteInputPer1M": 12.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "주간 공식 문서 감사 인용 검증 단가"
@@ -2420,7 +2964,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "장기 에이전트 코딩",
@@ -2433,7 +2977,7 @@
       "https://www.anthropic.com/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "google-gemini-helium",
@@ -2445,10 +2989,22 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 81,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 89,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -2456,9 +3012,11 @@
       "inputPer1M": 1.5,
       "outputPer1M": 7.5,
       "cachedInputPer1M": 0.075,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2470,7 +3028,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "멀티모달",
@@ -2482,7 +3040,7 @@
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2508,10 +3066,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 68.9,
+      "general": 68.8,
       "coding": 52,
       "reasoning": 73.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -2519,9 +3094,11 @@
       "inputPer1M": 0.75,
       "outputPer1M": 3.75,
       "cachedInputPer1M": 0.075,
+      "cacheWriteInputPer1M": 0.041667,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 $0.75/$3.75 · 2027-01-01부터 $1.50/$7.50, 캐시 $0.15 인상 예정)"
@@ -2532,7 +3109,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-23T09:00:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -2545,7 +3122,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2574,17 +3151,36 @@
       "general": 63,
       "coding": 32.7,
       "reasoning": 62.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
       "inputPer1M": 0.3,
       "outputPer1M": 1.2,
-      "cachedInputPer1M": null,
+      "cachedInputPer1M": 0.003,
+      "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.15/$0.60 별도 제공)",
@@ -2626,17 +3222,17 @@
       "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
-      "Epoch ECI 154.3",
-      "코딩 벤치 32.7",
-      "1049K Context"
+      "추론 모델",
+      "1M 컨텍스트",
+      "오프피크 할인"
     ],
-    "summary": "DeepSeek V4 Flash 0731. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "DeepSeek V4 Flash 0731은 대규모 컨텍스트 창을 지원하며, 추론 기능이 탑재된 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2665,7 +3261,24 @@
       "general": 70.8,
       "coding": 61,
       "reasoning": 77.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 262144,
@@ -2673,9 +3286,11 @@
       "inputPer1M": 1.413,
       "outputPer1M": 4.24,
       "cachedInputPer1M": 0.071,
+      "cacheWriteInputPer1M": 1.767,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2687,20 +3302,20 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 159.9",
-      "코딩 벤치 61.0",
-      "1000K Context"
+      "추론 모델",
+      "고성능",
+      "1M 컨텍스트"
     ],
-    "summary": "Qwen4-Max. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Qwen4-Max는 고성능 추론 기능을 갖춘 텍스트 모델로 1백만 토큰의 컨텍스트 창을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2729,7 +3344,19 @@
       "general": 58.4,
       "coding": null,
       "reasoning": 55.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 262144,
@@ -2737,9 +3364,11 @@
       "inputPer1M": 0.06,
       "outputPer1M": 0.36,
       "cachedInputPer1M": 0.003,
+      "cacheWriteInputPer1M": 0.075,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
@@ -2750,20 +3379,20 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 151.3",
-      "종합 성능 검증",
-      "1000K Context"
+      "추론 모델",
+      "1M 컨텍스트",
+      "경제적 단가"
     ],
-    "summary": "Qwen4-35B-A3B. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Qwen4-35B-A3B는 35B 규모의 텍스트 모델이며 추론 기능과 1M 토큰의 컨텍스트 창을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2792,7 +3421,24 @@
       "general": 68.8,
       "coding": 51.2,
       "reasoning": 73.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 131072,
@@ -2800,9 +3446,11 @@
       "inputPer1M": 1.25,
       "outputPer1M": 4.25,
       "cachedInputPer1M": 0.15,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2814,20 +3462,20 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 158.3",
-      "코딩 벤치 51.2",
-      "1049K Context"
+      "추론 모델",
+      "Meta AI",
+      "1M 컨텍스트"
     ],
-    "summary": "Muse Spark 1.3. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Spark 1.3은 Meta AI의 추론 지원 텍스트 모델이며 1백만 토큰 이상의 컨텍스트를 처리합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2856,7 +3504,24 @@
       "general": 68.7,
       "coding": 55.5,
       "reasoning": 69,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
@@ -2864,9 +3529,11 @@
       "inputPer1M": 0.1,
       "outputPer1M": 0.5,
       "cachedInputPer1M": 0.004,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": 200000,
       "longContextInputPer1M": 0.3,
       "longContextCachedInputPer1M": 0.012,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": 1.5,
       "batchDiscountPercent": null,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2878,20 +3545,20 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:34:06Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 158.3",
-      "코딩 벤치 55.5",
-      "1049K Context"
+      "추론 모델",
+      "Meta AI",
+      "대용량 출력"
     ],
-    "summary": "Muse Ember. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Ember는 대용량 출력 토큰을 지원하는 Meta AI의 추론용 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "mistralai-mistral-large-4",
@@ -2906,7 +3573,24 @@
       "general": 60.7,
       "coding": 55.1,
       "reasoning": 61.8,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 262144,
@@ -2914,9 +3598,11 @@
       "inputPer1M": 0.7,
       "outputPer1M": 2.1,
       "cachedInputPer1M": 0.07,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
@@ -2928,20 +3614,20 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 153.0",
-      "코딩 벤치 55.1",
-      "1049K Context"
+      "추론 모델",
+      "Mistral AI",
+      "1M 컨텍스트"
     ],
-    "summary": "Mistral Large 4 Preview. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Mistral Large 4 Preview는 미스트랄 AI의 추론형 텍스트 모델로 일치하는 대형 컨텍스트를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   },
   {
     "id": "mistralai-mistral-5-nano",
@@ -2953,10 +3639,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 67.4,
+      "general": 67.8,
       "coding": null,
-      "reasoning": 82.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "reasoning": 74.7,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
@@ -2964,9 +3662,11 @@
       "inputPer1M": 0.105,
       "outputPer1M": 0.3,
       "cachedInputPer1M": 0.0125,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
@@ -2977,19 +3677,19 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "신규 공식 출시",
-      "추론 지원",
-      "1049K Context"
+      "추론 모델",
+      "Mistral AI",
+      "고성능 추론"
     ],
-    "summary": "Mistral 5 Nano. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Mistral 5 Nano는 효율적인 단가와 강력한 추론 성능을 제공하는 미스트랄 AI의 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3018,7 +3718,24 @@
       "general": 73,
       "coding": 57.8,
       "reasoning": 81,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 1048576,
@@ -3026,9 +3743,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 2,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -3042,17 +3761,17 @@
       "verifiedAt": "2026-12-23T05:07:05Z"
     },
     "highlights": [
-      "Epoch ECI 161.1",
-      "코딩 벤치 57.8",
-      "1049K Context"
+      "추론 모델",
+      "Moonshot AI",
+      "최대 출력"
     ],
-    "summary": "Kimi K3.1 Pro. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Kimi K3.1 Pro는 뛰어난 추론 성능과 1백만 토큰 이상의 출력을 지원하는 Moonshot AI의 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3078,10 +3797,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 66.2,
+      "general": 66.9,
       "coding": null,
-      "reasoning": 75.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "reasoning": 74,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -3089,9 +3820,11 @@
       "inputPer1M": 0.3,
       "outputPer1M": 1.2,
       "cachedInputPer1M": 0.04,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -3102,19 +3835,19 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "신규 공식 출시",
-      "추론 지원",
-      "1049K Context"
+      "추론 모델",
+      "Meta AI",
+      "대용량 출력"
     ],
-    "summary": "Muse Glimmer 1.5. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Muse Glimmer 1.5는 94만 이상의 출력 토큰과 강력한 추론 능력을 지닌 Meta AI의 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3143,7 +3876,24 @@
       "general": 64.6,
       "coding": 37.7,
       "reasoning": 65.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -3151,9 +3901,11 @@
       "inputPer1M": 1.25,
       "outputPer1M": 4.25,
       "cachedInputPer1M": 0.15,
+      "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "단일 카탈로그 동기화 단가 (OpenRouter)"
@@ -3164,20 +3916,20 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-20T10:05:00Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
-      "Epoch ECI 155.6",
-      "코딩 벤치 37.7",
-      "1049K Context"
+      "추론 모델",
+      "Meta AI",
+      "1M 컨텍스트"
     ],
-    "summary": "Muse Spark Open. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Spark Open은 Meta AI의 오픈형 추론 텍스트 모델로 1M 토큰 컨텍스트를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3203,10 +3955,22 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 84.2,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 90.7,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -3214,9 +3978,11 @@
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cachedInputPer1M": 0.1,
+      "cacheWriteInputPer1M": 2.5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -3227,7 +3993,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -3239,7 +4005,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
@@ -3252,10 +4018,22 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 92.4,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 94,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -3263,9 +4041,11 @@
       "inputPer1M": 4,
       "outputPer1M": 20,
       "cachedInputPer1M": 0.2,
+      "cacheWriteInputPer1M": 5,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -3276,7 +4056,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -3288,7 +4068,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
     "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
@@ -3312,9 +4092,11 @@
       "inputPer1M": 40,
       "outputPer1M": 200,
       "cachedInputPer1M": 2,
+      "cacheWriteInputPer1M": 50,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
       "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
@@ -3325,7 +4107,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T19:12:34Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -3337,7 +4119,8 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-26T19:12:34Z",
+    "firstSeenAt": "2026-12-22T11:05:04Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3351,7 +4134,121 @@
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
         "verifiedAt": "2026-12-26T10:47:58.739Z"
       }
+    ]
+  },
+  {
+    "id": "meta-muse-ember-1.1-paid",
+    "apiModelId": "meta/muse-ember-1.1",
+    "name": "Muse Ember 1.1",
+    "provider": "Meta AI",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 71.8,
+      "coding": null,
+      "reasoning": 80.2,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T19:12:34Z"
+        }
+      }
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 524288,
+    "officialPricing": {
+      "inputPer1M": 0.07,
+      "outputPer1M": 0.35,
+      "cachedInputPer1M": 0.002,
+      "cacheWriteInputPer1M": null,
+      "longContextThreshold": null,
+      "longContextInputPer1M": null,
+      "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
+      "longContextOutputPer1M": null,
+      "batchDiscountPercent": null,
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter · Vercel AI Gateway)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter",
+        "vercel-ai-gateway"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-26T19:12:34Z"
+    },
+    "highlights": [
+      "Epoch ECI 160.3",
+      "종합 성능 검증",
+      "1049K Context"
     ],
-    "firstSeenAt": "2026-12-22T11:05:04Z"
+    "summary": "Muse Ember 1.1. Epoch AI Benchmarking Hub 성능 데이터와 공개 API 카탈로그 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.llama.com/models/",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
+  },
+  {
+    "id": "moonshotai-kimi-k3.2-flash",
+    "apiModelId": "moonshotai/kimi-k3.2-flash",
+    "name": "Kimi K3.2 Flash",
+    "provider": "Moonshot AI",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 1048576,
+    "officialPricing": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006,
+      "cacheWriteInputPer1M": 0.3,
+      "longContextThreshold": null,
+      "longContextInputPer1M": null,
+      "longContextCachedInputPer1M": null,
+      "longContextCacheWriteInputPer1M": null,
+      "longContextOutputPer1M": null,
+      "batchDiscountPercent": null,
+      "unitNote": "단일 카탈로그 동기화 단가 (Vercel AI Gateway)"
+    },
+    "pricingProvenance": {
+      "tier": "single-catalog",
+      "sources": [
+        "vercel-ai-gateway"
+      ],
+      "pricingSourceUrl": "https://ai-gateway.vercel.sh/v1/models",
+      "verifiedAt": "2026-12-26T19:12:34Z"
+    },
+    "highlights": [
+      "신규 모델 등재",
+      "추론 지원",
+      "1049K Context"
+    ],
+    "summary": "Kimi K3.2 Flash. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://platform.moonshot.ai/docs/pricing/chat"
+    ],
+    "lastVerifiedAt": "2026-12-26T19:12:34Z"
   }
 ]
