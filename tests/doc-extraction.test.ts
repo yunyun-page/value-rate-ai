@@ -10,6 +10,7 @@ import {
   collectPlanEvidenceRequirements,
   collectPlanExpectedValues,
   isNativePricingEqual,
+  isNativeRateEqual,
   MAX_QUOTA_SUMMARY_LENGTH,
   MAX_TIER_QUALIFIER_LENGTH,
   resolveFieldAcrossUrls,
@@ -164,6 +165,58 @@ describe('shared/doc-extraction', () => {
       isNativePricingEqual
     );
     assert.equal(agreed.status, 'agreed');
+  });
+
+  it('isNativeRateEqual and isNativePricingEqual catch sub-cent rate changes while tolerating 0.1% noise', () => {
+    // Sub-cent rate shifts previously masked by fixed $0.001 tolerance must be rejected
+    assert.equal(isNativeRateEqual(0.002, 0.003), false);
+    assert.equal(isNativeRateEqual(0.002, 0.001), false);
+    assert.equal(isNativeRateEqual(0.006, 0.007), false);
+    assert.equal(isNativeRateEqual(0.006, 0.005), false);
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.003, tierQualifier: null }
+      ),
+      false
+    );
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.006, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.007, tierQualifier: null }
+      ),
+      false
+    );
+
+    const subCentConflict = resolveFieldAcrossUrls(
+      [
+        {
+          url: 'https://cohere.com/pricing',
+          value: { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        },
+        {
+          url: 'https://docs.cohere.com',
+          value: { unit: 'per_audio_minute', rateUsd: 0.003, tierQualifier: null },
+        },
+      ],
+      isNativePricingEqual
+    );
+    assert.equal(subCentConflict.status, 'conflict');
+
+    // Floating-point noise within 0.1% relative tolerance and zero epsilon 1e-9 are accepted
+    assert.equal(isNativeRateEqual(0.006, 0.006 + 1e-12), true);
+    assert.equal(isNativeRateEqual(0.006, 0.006005), true);
+    assert.equal(isNativeRateEqual(0.006, 0.00601), false);
+    assert.equal(isNativeRateEqual(0, 0), true);
+    assert.equal(isNativeRateEqual(0, 5e-10), true);
+    assert.equal(isNativeRateEqual(0, 1e-6), false);
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.002001, tierQualifier: null }
+      ),
+      true
+    );
   });
 
   it('resolveUpdatedUnitNote preserves descriptive non-text notes and falls back only when absent', () => {

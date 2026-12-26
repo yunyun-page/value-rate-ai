@@ -27,6 +27,7 @@ import {
 } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
+  batchCostPerTaskFromPreset,
   batchCostPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceForPreset,
@@ -162,6 +163,9 @@ export interface PresetRankings {
     outputTokens: number;
     totalTokens: number;
   };
+  audioMinutes: number | null;
+  imageCount: number | null;
+  videoSeconds: number | null;
   paretoModelIds: string[];
   rankings: RankingEntry[];
 }
@@ -276,6 +280,9 @@ export const PresetRankingsSchema = z.object({
     outputTokens: z.number().int().nonnegative(),
     totalTokens: z.number().int().nonnegative(),
   }),
+  audioMinutes: z.number().positive().nullable(),
+  imageCount: z.number().int().positive().nullable(),
+  videoSeconds: z.number().positive().nullable(),
   paretoModelIds: z.array(z.string().min(1)),
   rankings: z.array(RankingEntrySchema),
 });
@@ -456,18 +463,9 @@ export function computePresetRankings(
     (m) => intelligenceForPreset(m, preset.id)
   );
 
-  const isTextPreset = preset.modality === 'text';
-  const taskInput = isTextPreset
-    ? {
-        inputTokens: preset.inputTokens,
-        cachedInputTokens: preset.cachedInputTokens,
-        outputTokens: preset.outputTokens,
-      }
-    : null;
-
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
-    const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;
+    const batchCost = batchCostPerTaskFromPreset(model, preset);
     return {
       rank: null,
       modelId: model.id,
@@ -516,6 +514,9 @@ export function computePresetRankings(
       outputTokens: preset.outputTokens,
       totalTokens: presetTotalTokens(preset),
     },
+    audioMinutes: preset.audioMinutes ?? null,
+    imageCount: preset.imageCount ?? null,
+    videoSeconds: preset.videoSeconds ?? null,
     paretoModelIds,
     rankings,
   };
@@ -862,8 +863,8 @@ export function buildRouterPolicyPayload(
       continue;
     }
 
-    // Non-text presets (audio, image, video): use native unit pricing from computePresetRankings
-    // and cleanly omit batchPolicy / twoTierPolicies without zero-token calculations.
+    // Non-text presets (audio, image, video): use native unit pricing from computePresetRankings.
+    // Emit batchPolicy whenever at least one eligible model discloses a batch discount.
     const { rankings } = computePresetRankings(models, preset);
     const toCandidate = (entry: RankingEntry) =>
       toRouterCandidate(entry, modelById.get(entry.modelId)!);
@@ -903,6 +904,70 @@ export function buildRouterPolicyPayload(
       return match ? toCandidate(match) : null;
     };
 
+    const hasNonTextBatchDiscount = rankings.some((r) => r.batchCostPerTaskUsd !== null);
+    let batchPolicy: BatchRouterPolicy | null = null;
+    if (hasNonTextBatchDiscount) {
+      const effectiveBatchCost = (entry: RankingEntry): number | null =>
+        entry.batchCostPerTaskUsd ?? entry.costPerTaskUsd;
+      const eligibleModels = models.filter(
+        (m) => m.status === 'active' && allowedModalities.includes(m.modality)
+      );
+      const batchParetoMap = markParetoOptimal(
+        eligibleModels,
+        preset,
+        (m) => batchCostPerTaskFromPreset(m, preset) ?? costPerTaskFromPreset(m, preset),
+        (m) => intelligenceForPreset(m, preset.id)
+      );
+      const batchPriced = [...rankings]
+        .filter((r) => effectiveBatchCost(r) !== null)
+        .sort(
+          (a, b) =>
+            (effectiveBatchCost(a) as number) - (effectiveBatchCost(b) as number) ||
+            (b.performanceScore ?? -1) - (a.performanceScore ?? -1) ||
+            a.name.localeCompare(b.name)
+        );
+      const batchBenchmarked = [...rankings]
+        .filter((r) => r.performanceScore !== null)
+        .sort(
+          (a, b) =>
+            (b.performanceScore as number) - (a.performanceScore as number) ||
+            (effectiveBatchCost(a) ?? Number.POSITIVE_INFINITY) -
+              (effectiveBatchCost(b) ?? Number.POSITIVE_INFINITY) ||
+            a.name.localeCompare(b.name)
+        );
+      const toBatchCandidate = (entry: RankingEntry): RouterPolicyCandidate => ({
+        ...toCandidate(entry),
+        isPareto: batchParetoMap.get(entry.modelId) ?? false,
+      });
+      const batchParetoFrontier = batchPriced
+        .filter((r) => batchParetoMap.get(r.modelId))
+        .map(toBatchCandidate);
+      const batchFallbackChain = orderWithProviderDiversity([
+        ...batchParetoFrontier,
+        ...scored.map(toBatchCandidate),
+        ...batchPriced.map(toBatchCandidate),
+      ]);
+      const pickBatchByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null => {
+        const match =
+          scored.find((r) => r.performanceTier === tier) ??
+          batchPriced.find((r) => r.performanceTier === tier) ??
+          null;
+        return match ? toBatchCandidate(match) : null;
+      };
+      batchPolicy = {
+        bestValue: scored[0] ? toBatchCandidate(scored[0]) : null,
+        lowestCost: batchPriced[0] ? toBatchCandidate(batchPriced[0]) : null,
+        highestPerformance: batchBenchmarked[0] ? toBatchCandidate(batchBenchmarked[0]) : null,
+        paretoFrontier: batchParetoFrontier,
+        fallbackChain: batchFallbackChain,
+        byTier: {
+          frontier: pickBatchByTier('frontier'),
+          balanced: pickBatchByTier('balanced'),
+          economy: pickBatchByTier('economy'),
+        },
+      };
+    }
+
     policyByPreset[preset.id] = {
       presetId: preset.id,
       label: preset.label,
@@ -917,7 +982,7 @@ export function buildRouterPolicyPayload(
         balanced: pickByTier('balanced'),
         economy: pickByTier('economy'),
       },
-      batchPolicy: null,
+      batchPolicy,
       twoTierPolicies: [],
       unbenchmarkedPriced: [],
     };

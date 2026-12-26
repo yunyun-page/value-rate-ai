@@ -33,6 +33,7 @@ import {
   isBoolEqual,
   isIntEqual,
   isNativePricingEqual,
+  isNativeRateEqual,
   isPriceEqual,
   isTextEqual,
   normalizePositiveInt,
@@ -348,7 +349,7 @@ export async function runDocAudit(
             hasNative &&
             (!m.officialPricing.nativePricing ||
               m.officialPricing.nativePricing.rateUsd === null ||
-              !isPriceEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
+              !isNativeRateEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
           const expectedRequirements = collectModelEvidenceRequirements(doc, m, {
             includeChangedSpecs: true,
           });
@@ -767,7 +768,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           !curNp ||
           curNp.unit !== docNp.unit ||
           curNp.rateUsd === null ||
-          !isPriceEqual(curNp.rateUsd, docNp.rateUsd)
+          !isNativeRateEqual(curNp.rateUsd, docNp.rateUsd)
         ) {
           mismatches.push({
             field: 'nativePricing',

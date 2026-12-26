@@ -366,6 +366,9 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
       );
 
       assert.equal(presetBlock.rankings.length, eligible.length, preset.id);
+      assert.equal(presetBlock.audioMinutes, preset.audioMinutes ?? null, `${preset.id} audioMinutes`);
+      assert.equal(presetBlock.imageCount, preset.imageCount ?? null, `${preset.id} imageCount`);
+      assert.equal(presetBlock.videoSeconds, preset.videoSeconds ?? null, `${preset.id} videoSeconds`);
 
       for (const model of eligible) {
         const entry: RankingEntry | undefined = presetBlock.rankings.find(
@@ -387,11 +390,11 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
         );
 
         const discount = model.officialPricing.batchDiscountPercent;
-        if (preset.modality !== 'text' || discount === null || discount <= 0 || expected.costPerTask === null) {
+        if (discount === null || discount <= 0 || expected.costPerTask === null) {
           assert.equal(
             entry.batchCostPerTaskUsd,
             null,
-            `${preset.id}:${model.id} undiscounted or non-text model must have batchCostPerTaskUsd === null`
+            `${preset.id}:${model.id} undiscounted model must have batchCostPerTaskUsd === null`
           );
         } else {
           const expectedBatch = expected.costPerTask * (1 - discount / 100);
@@ -684,22 +687,42 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
           assert.equal(entry.providerDiverse, entry.primary.provider !== entry.fallback.provider);
         }
       } else {
-        // Non-text presets must cleanly return null for batchCostPerTaskUsd and batchPolicy
-        assert.equal(policy.batchPolicy, null, `${preset.id} batchPolicy must be null`);
+        // Non-text presets omit twoTierPolicies, emit batchCostPerTaskUsd for discounted models,
+        // and emit batchPolicy whenever at least one active model offers a batch discount.
         assert.deepEqual(policy.twoTierPolicies, [], `${preset.id} twoTierPolicies must be empty`);
-        for (const candidate of policy.fallbackChain) {
-          assert.equal(
-            candidate.batchCostPerTaskUsd,
-            null,
-            `${preset.id}:${candidate.modelId} batchCostPerTaskUsd must be null`
-          );
-        }
+        const discountedEntries = presetBlock.rankings.filter((r) => r.batchCostPerTaskUsd !== null);
+
         for (const entry of presetBlock.rankings) {
-          assert.equal(
-            entry.batchCostPerTaskUsd,
-            null,
-            `rankings ${preset.id}:${entry.modelId} batchCostPerTaskUsd must be null`
+          const src = modelById.get(entry.modelId)!;
+          const discount = src.officialPricing.batchDiscountPercent;
+          if (discount !== null && discount > 0 && entry.costPerTaskUsd !== null) {
+            const expectedBatch = entry.costPerTaskUsd * (1 - discount / 100);
+            assert.ok(
+              entry.batchCostPerTaskUsd !== null &&
+                Math.abs(entry.batchCostPerTaskUsd - expectedBatch) < 1e-12,
+              `rankings ${preset.id}:${entry.modelId} batchCostPerTaskUsd mismatch`
+            );
+          } else {
+            assert.equal(
+              entry.batchCostPerTaskUsd,
+              null,
+              `rankings ${preset.id}:${entry.modelId} undiscounted batchCostPerTaskUsd must be null`
+            );
+          }
+        }
+
+        if (discountedEntries.length === 0) {
+          assert.equal(policy.batchPolicy, null, `${preset.id} batchPolicy must be null when no model has batch discount`);
+        } else {
+          assert.ok(policy.batchPolicy, `${preset.id} must emit batchPolicy when discounted non-text models exist`);
+          assert.ok(
+            policy.batchPolicy.lowestCost && policy.batchPolicy.lowestCost.batchCostPerTaskUsd !== null,
+            `${preset.id} batchPolicy.lowestCost must reflect discounted non-text model`
           );
+          if (preset.id === 'video-generation') {
+            assert.equal(policy.batchPolicy.lowestCost.modelId, 'gemini-omni-1.2-flash');
+            assert.equal(policy.batchPolicy.lowestCost.batchCostPerTaskUsd, 0.75);
+          }
         }
       }
     }
@@ -782,6 +805,54 @@ describe('null-preserving pricing and benchmark rules', () => {
     assert.equal(codingPolicy.highestPerformance, null);
     assert.deepEqual(codingPolicy.paretoFrontier, []);
     assert.deepEqual(codingPolicy.fallbackChain, []);
+  });
+
+  it('ranks non-text batchPolicy by effective batch cost and emits null when no model has a batch discount', () => {
+    const videoPreset = rawPresets.find((p) => p.id === 'video-generation')!;
+    const omni = rawModels.find((m) => m.id === 'gemini-omni-1.2-flash')!;
+    const cheaperStandardUndiscounted: Model = {
+      ...structuredClone(omni),
+      id: 'synthetic-video-standard-cheap',
+      name: 'Synthetic Video Standard Cheap',
+      provider: 'OpenAI',
+      officialPricing: {
+        ...omni.officialPricing,
+        batchDiscountPercent: null,
+        nativePricing: {
+          unit: 'per_video_second',
+          rateUsd: 0.1, // $1.00 for 10s (cheaper than $1.50 standard, pricier than $0.75 batch)
+          tierQualifier: null,
+          sourceUrl: null,
+        },
+      },
+    };
+    const zeroDiscountVideo: Model = {
+      ...structuredClone(omni),
+      id: 'synthetic-video-zero-batch',
+      name: 'Synthetic Video Zero Batch',
+      officialPricing: {
+        ...omni.officialPricing,
+        batchDiscountPercent: 0,
+      },
+    };
+
+    const mixedPolicy = buildRouterPolicyPayload(
+      [omni, cheaperStandardUndiscounted],
+      [videoPreset]
+    ).data.presets[videoPreset.id];
+    assert.equal(mixedPolicy.lowestCost?.modelId, cheaperStandardUndiscounted.id);
+    assert.equal(mixedPolicy.lowestCost?.costPerTaskUsd, 1.0);
+    assert.equal(mixedPolicy.lowestCost?.batchCostPerTaskUsd, null);
+    assert.ok(mixedPolicy.batchPolicy, 'batchPolicy must be present when any non-text model has a discount');
+    assert.equal(mixedPolicy.batchPolicy.lowestCost?.modelId, omni.id);
+    assert.equal(mixedPolicy.batchPolicy.lowestCost?.batchCostPerTaskUsd, 0.75);
+    assert.equal(mixedPolicy.batchPolicy.fallbackChain[0]?.modelId, omni.id);
+
+    const undiscountedOnlyPolicy = buildRouterPolicyPayload(
+      [cheaperStandardUndiscounted, zeroDiscountVideo],
+      [videoPreset]
+    ).data.presets[videoPreset.id];
+    assert.equal(undiscountedOnlyPolicy.batchPolicy, null);
   });
 
   it('returns null from batchCostPerTaskUsd for undiscounted models while preserving resolveTaskCost standard fallback', () => {
@@ -1135,6 +1206,10 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 12);
     assert.equal(schemas.TaskPreset.properties?.inputTokens?.minimum, 0);
     assert.equal(schemas.TaskPreset.properties?.outputTokens?.minimum, 0);
+    assert.ok(schemas.PresetRankings.properties?.tokenProfile, 'PresetRankings must preserve tokenProfile');
+    assert.ok(schemas.PresetRankings.properties?.audioMinutes, 'PresetRankings must expose audioMinutes');
+    assert.ok(schemas.PresetRankings.properties?.imageCount, 'PresetRankings must expose imageCount');
+    assert.ok(schemas.PresetRankings.properties?.videoSeconds, 'PresetRankings must expose videoSeconds');
     assert.equal(schemas.Briefing.properties?.type?.enum?.length, 6);
     assert.ok(schemas.Briefing.properties?.type?.enum?.includes('price-increase'));
 

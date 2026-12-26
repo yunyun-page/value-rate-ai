@@ -197,6 +197,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       'imgCnt',
       'vidSec',
       'runs',
+      'batch',
       'obj',
       'minScore',
       'budget',
