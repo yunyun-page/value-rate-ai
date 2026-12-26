@@ -62,11 +62,12 @@ import {
 import { ModelLogo } from './ModelLogo';
 import { SrOnlyContext } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
+import { readCalculatorCatalog } from '../lib/calculator-catalog';
 
 interface WorkloadOptimizerProps {
-  models: OptimizerModelInput[];
-  plans: OptimizerPlanInput[];
-  presets: OptimizerPresetInput[];
+  models?: OptimizerModelInput[];
+  plans?: OptimizerPlanInput[];
+  presets?: OptimizerPresetInput[];
 }
 
 const OBJECTIVE_OPTIONS: { id: OptimizationObjective; label: string; hint: string }[] = [
@@ -227,7 +228,19 @@ function loadRouterExportModule(): Promise<RouterExportModule> {
   return routerExportModulePromise;
 }
 
-export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerProps) {
+export function WorkloadOptimizer({
+  models: modelsProp,
+  plans: plansProp,
+  presets: presetsProp,
+}: WorkloadOptimizerProps) {
+  const catalog =
+    modelsProp === undefined || plansProp === undefined || presetsProp === undefined
+      ? readCalculatorCatalog()
+      : null;
+  const models = modelsProp ?? catalog!.models;
+  const plans = plansProp ?? catalog!.plans;
+  const presets = presetsProp ?? catalog!.presets;
+
   const initialPreset = presets[0];
   const initialPair = useMemo(
     () => defaultRoutingPair(models, initialPreset),

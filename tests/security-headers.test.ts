@@ -159,7 +159,7 @@ describe('built security headers and Astro hash-based CSP in dist/ (when present
       // 모든 인라인 실행 스크립트는 CSP 해시로 커버되어야 한다 (인라인 이벤트 핸들러 대체 검증).
       const inlineScripts = [
         ...html.matchAll(
-          /<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g
+          /<script(?![^>]*\bsrc=)(?![^>]*type="application\/(?:ld\+)?json")[^>]*>([\s\S]*?)<\/script>/g
         ),
       ].map((m) => m[1]);
       assert.ok(inlineScripts.length > 0, `${relPath} expected at least one inline script`);
