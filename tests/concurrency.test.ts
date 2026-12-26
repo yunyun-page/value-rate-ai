@@ -1208,3 +1208,417 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
     }
   });
 });
+
+describe('runPublicFallbackBenchmarks startup prefetch concurrency and edge cases', () => {
+  it('prefetches SWE-bench, LiveBench, and LMArena concurrently with Stage 1-A/1-B and reduces wall-clock latency', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+    process.env.ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
+
+    try {
+      const unscored = clone(baseModels.find((m) => m.modality === 'text')!) as Model;
+      unscored.id = 'prefetch-unscored-1';
+      unscored.apiModelId = 'openai/prefetch-unscored-1';
+      unscored.name = 'Prefetch Unscored 1';
+      unscored.status = 'active';
+      unscored.benchmarks = { general: null, coding: null, reasoning: null, sourceUrl: null };
+      unscored.sourceUrls = ['https://platform.openai.com/docs/pricing'];
+
+      const singlePlan = clone(basePlans[0]) as Plan;
+      singlePlan.sourceUrls = ['https://chatgpt.com/pricing'];
+
+      const feedDelayMs = 250;
+      let epochFinished = false;
+      let catalogsFinished = false;
+      const startedBeforeStage1AB = new Set<string>();
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('epoch.ai')) {
+          await delay(feedDelayMs);
+          epochFinished = true;
+          return new Response('not found', { status: 404, statusText: 'Not Found' });
+        }
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh') ||
+          url.includes('genai-prices')
+        ) {
+          await delay(feedDelayMs);
+          catalogsFinished = true;
+          return new Response(url.includes('genai-prices') ? '[]' : '{}', { status: 200 });
+        }
+        if (url.includes('swebench.com')) {
+          if (!epochFinished && !catalogsFinished) startedBeforeStage1AB.add('swebench');
+          await delay(feedDelayMs);
+          return new Response(
+            `<html><body><script type="application/json" id="leaderboard-data">${JSON.stringify([
+              {
+                name: 'Verified',
+                results: [{ model_display: 'Prefetch Unscored 1', resolved: 77.5 }],
+              },
+            ])}</script></body></html>`,
+            { status: 200 }
+          );
+        }
+        if (url.includes('livebench.ai')) {
+          if (!epochFinished && !catalogsFinished) startedBeforeStage1AB.add('livebench');
+          await delay(feedDelayMs);
+          return new Response(
+            'model,Global Average,Reasoning Average,Coding Average\nPrefetch Unscored 1,81.0,85.0,70.0\n',
+            { status: 200 }
+          );
+        }
+        if (url.includes('lmarena.ai')) {
+          if (!epochFinished && !catalogsFinished) startedBeforeStage1AB.add('arena');
+          await delay(feedDelayMs);
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const t0 = performance.now();
+      const { models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [singlePlan],
+        models: [unscored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      const elapsedMs = performance.now() - t0;
+
+      assert.equal(startedBeforeStage1AB.has('swebench'), true, 'Expected SWE-bench prefetch to start with Stage 1-A/1-B');
+      assert.equal(startedBeforeStage1AB.has('livebench'), true, 'Expected LiveBench prefetch to start with Stage 1-A/1-B');
+      assert.equal(startedBeforeStage1AB.has('arena'), true, 'Expected LMArena prefetch to start with Stage 1-A/1-B');
+
+      // Sequential waterfall would take >= 2 * 250ms = 500ms; concurrent startup prefetch should finish well under 430ms
+      assert.ok(
+        elapsedMs < 430,
+        `Expected concurrent fallback prefetch < 430ms (vs >=500ms sequential), took ${elapsedMs.toFixed(1)}ms`
+      );
+
+      const updated = outModels.find((m) => m.id === 'prefetch-unscored-1')!;
+      assert.equal(updated.benchmarks.coding, 77.5);
+      assert.equal(updated.benchmarks.general, 81.0);
+      assert.equal(updated.benchmarks.reasoning, 85.0);
+      assert.equal(updated.benchmarks.provenance?.coding?.source, 'swebench');
+      assert.equal(updated.benchmarks.provenance?.general?.source, 'livebench');
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      if (prevLiveBenchUrl === undefined) delete process.env.LIVEBENCH_TABLE_URL;
+      else process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      if (prevArenaUrl === undefined) delete process.env.ARENA_LEADERBOARD_URL;
+      else process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+    }
+  });
+
+  it('issues zero startup fallback fetches when all active text models already have complete benchmarks', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+    process.env.ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
+
+    try {
+      const scored = clone(baseModels.find((m) => m.modality === 'text')!) as Model;
+      scored.id = 'already-scored-1';
+      scored.apiModelId = 'openai/already-scored-1';
+      scored.name = 'Already Scored 1';
+      scored.status = 'active';
+      scored.benchmarks = {
+        general: 88.0,
+        coding: 84.0,
+        reasoning: 90.0,
+        sourceUrl: 'https://epoch.ai/data/eci',
+      };
+      scored.sourceUrls = ['https://platform.openai.com/docs/pricing'];
+
+      const requestedUrls: string[] = [];
+      const mockFetch: FetchFn = async (url) => {
+        requestedUrls.push(url);
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh')
+        ) {
+          return new Response('{}', { status: 200 });
+        }
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(basePlans[0])],
+        models: [scored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.equal(requestedUrls.some((u) => u.includes('swebench.com')), false);
+      assert.equal(requestedUrls.some((u) => u.includes('livebench.ai')), false);
+      assert.equal(requestedUrls.some((u) => u.includes('lmarena.ai')), false);
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      if (prevLiveBenchUrl === undefined) delete process.env.LIVEBENCH_TABLE_URL;
+      else process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      if (prevArenaUrl === undefined) delete process.env.ARENA_LEADERBOARD_URL;
+      else process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+    }
+  });
+
+  it('falls back to a lazy fetch when Tier 1-B auto-adds an unscored text model after all initial models were scored', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+
+    try {
+      const scored = clone(baseModels.find((m) => m.modality === 'text')!) as Model;
+      scored.id = 'initial-scored-1';
+      scored.apiModelId = 'openai/initial-scored-1';
+      scored.name = 'Initial Scored 1';
+      scored.status = 'active';
+      scored.benchmarks = {
+        general: 88.0,
+        coding: 84.0,
+        reasoning: 90.0,
+        sourceUrl: 'https://epoch.ai/data/eci',
+      };
+      scored.sourceUrls = ['https://platform.openai.com/docs/pricing'];
+
+      let catalogsReturned = false;
+      let sweStartedAfterCatalogs = false;
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) {
+          await delay(30);
+          catalogsReturned = true;
+          return new Response(
+            JSON.stringify({
+              openai: {
+                models: {
+                  'gpt-7-lazy-test': {
+                    name: 'GPT-7 Lazy Test',
+                    release_date: '2026-12-18',
+                    reasoning: true,
+                    modalities: { input: ['text'], output: ['text'] },
+                    cost: { input: 2, output: 8 },
+                    limit: { context: 256000, output: 32768 },
+                  },
+                },
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('litellm')) return new Response('{}', { status: 200 });
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (url.includes('swebench.com')) {
+          sweStartedAfterCatalogs = catalogsReturned;
+          return new Response(
+            `<html><body><script type="application/json" id="leaderboard-data">${JSON.stringify([
+              {
+                name: 'Verified',
+                results: [{ model_display: 'GPT-7 Lazy Test', resolved: 83.4 }],
+              },
+            ])}</script></body></html>`,
+            { status: 200 }
+          );
+        }
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const { models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(basePlans[0])],
+        models: [scored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.equal(sweStartedAfterCatalogs, true, 'Expected lazy SWE-bench fetch after Tier 1-B auto-added model');
+      const autoAdded = outModels.find((m) => m.id === 'openai-gpt-7-lazy-test');
+      assert.ok(autoAdded, 'Expected GPT-7 Lazy Test to be auto-added');
+      assert.equal(autoAdded.benchmarks.coding, 83.4);
+      assert.equal(autoAdded.benchmarks.provenance?.coding?.source, 'swebench');
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('aborts in-flight startup prefetch without recording warnings or notes when Stage 1-C fills all missing benchmarks', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+
+    try {
+      const unscored = clone(baseModels.find((m) => m.modality === 'text')!) as Model;
+      unscored.id = 'openai-aa-filled-1';
+      unscored.apiModelId = 'openai/aa-filled-1';
+      unscored.name = 'AA Filled 1';
+      unscored.status = 'active';
+      unscored.benchmarks = { general: null, coding: null, reasoning: null, sourceUrl: null };
+      unscored.sourceUrls = ['https://platform.openai.com/docs/pricing'];
+
+      let sweAborted = false;
+
+      const mockFetch: FetchFn = async (url, init) => {
+        if (url.includes('artificialanalysis.ai')) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  name: 'AA Filled 1',
+                  slug: 'aa-filled-1',
+                  provider: 'OpenAI',
+                  evaluations: {
+                    artificial_analysis_intelligence_index: 90.0,
+                    artificial_analysis_coding_index: 88.0,
+                    artificial_analysis_math_index: 91.0,
+                  },
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('swebench.com')) {
+          return new Promise<Response>((_resolve, reject) => {
+            const onAbort = () => {
+              sweAborted = true;
+              reject(new DOMException('Aborted', 'AbortError'));
+            };
+            if (init?.signal?.aborted) {
+              onAbort();
+              return;
+            }
+            init?.signal?.addEventListener('abort', onAbort, { once: true });
+          });
+        }
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh')
+        ) {
+          return new Response('{}', { status: 200 });
+        }
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const t0 = performance.now();
+      const { report, models: outModels } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        timeoutMs: 5000,
+        plans: [clone(basePlans[0])],
+        models: [unscored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      const elapsedMs = performance.now() - t0;
+
+      assert.equal(sweAborted, true, 'Expected unused in-flight SWE-bench prefetch to be aborted');
+      assert.ok(elapsedMs < 1000, `Expected early abort without waiting for timeout, took ${elapsedMs.toFixed(1)}ms`);
+      assert.equal(report.warnings.some((w) => w.includes('tier1-swebench')), false);
+      assert.equal(report.tier2Notes.some((n) => n.includes('SWE-bench')), false);
+      const filled = outModels.find((m) => m.id === 'openai-aa-filled-1')!;
+      assert.equal(filled.benchmarks.coding, 88.0);
+    } finally {
+      if (prevAaKey === undefined) delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+      else process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('preserves deterministic SWE-bench -> LiveBench -> Arena warning order on isolated 503 failures and skips all fetches in offline mode', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    process.env.LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+    process.env.ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
+
+    try {
+      const unscored = clone(baseModels.find((m) => m.modality === 'text')!) as Model;
+      unscored.id = 'ordering-unscored-1';
+      unscored.apiModelId = 'openai/ordering-unscored-1';
+      unscored.name = 'Ordering Unscored 1';
+      unscored.status = 'active';
+      unscored.benchmarks = { general: null, coding: null, reasoning: null, sourceUrl: null };
+      unscored.sourceUrls = ['https://platform.openai.com/docs/pricing'];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('swebench.com')) {
+          await delay(80);
+          return new Response('SWE 503', { status: 503, statusText: 'Service Unavailable' });
+        }
+        if (url.includes('livebench.ai')) {
+          await delay(10);
+          return new Response('LiveBench 503', { status: 503, statusText: 'Service Unavailable' });
+        }
+        if (url.includes('lmarena.ai')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('genai-prices')) return new Response('[]', { status: 200 });
+        if (
+          url.includes('models.dev') ||
+          url.includes('openrouter.ai') ||
+          url.includes('litellm') ||
+          url.includes('ai-gateway.vercel.sh')
+        ) {
+          return new Response('{}', { status: 200 });
+        }
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(basePlans[0])],
+        models: [unscored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.equal(report.failures.some((f) => f.source === 'tier1-swebench' || f.source === 'tier1-livebench'), false);
+      const sweWarnIdx = report.warnings.findIndex((w) => w.includes('tier1-swebench'));
+      const liveWarnIdx = report.warnings.findIndex((w) => w.includes('tier1-livebench'));
+      assert.ok(sweWarnIdx >= 0, 'Expected SWE-bench warning');
+      assert.ok(liveWarnIdx >= 0, 'Expected LiveBench warning');
+      assert.ok(sweWarnIdx < liveWarnIdx, 'Expected deterministic warning order: SWE-bench before LiveBench');
+
+      // Offline mode: zero fetches
+      let offlineFetchCalls = 0;
+      await runSync({
+        dryRun: true,
+        offline: true,
+        fetchFn: async () => {
+          offlineFetchCalls++;
+          return new Response('should not be called', { status: 500 });
+        },
+        plans: [clone(basePlans[0])],
+        models: [unscored],
+        briefings: clone(baseBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+      assert.equal(offlineFetchCalls, 0);
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      if (prevLiveBenchUrl === undefined) delete process.env.LIVEBENCH_TABLE_URL;
+      else process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      if (prevArenaUrl === undefined) delete process.env.ARENA_LEADERBOARD_URL;
+      else process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+    }
+  });
+});

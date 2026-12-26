@@ -70,6 +70,7 @@ function makeSyntheticModel(overrides: Partial<Model> = {}): Model {
 
 describe('benchmark domain whitelist and per-metric provenance schema', () => {
   it('whitelists public fallback benchmark leaderboard domains while blocking 2nd-party blogs', () => {
+    assert.equal(isFirstPartyUrl('https://dev.meta.ai/models/'), true);
     assert.equal(isFirstPartyUrl('https://www.swebench.com/'), true);
     assert.equal(isFirstPartyUrl('https://swebench.com/leaderboards.json'), true);
     assert.equal(isFirstPartyUrl('https://livebench.ai/'), true);
@@ -173,6 +174,46 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
     assert.equal(hit.reasoning, null);
     assert.equal(hit.source, 'swebench');
     assert.equal(idx.has('invalid score model'), false);
+  });
+
+  it('parses SWE-bench HTML embedded leaderboard-data JSON array and indexes model_display alongside name', () => {
+    const html = `<!doctype html>
+      <html>
+        <head><title>SWE-bench</title></head>
+        <body>
+          <script type="application/json" id="leaderboard-data">
+            [
+              {
+                "name": "Lite",
+                "results": [
+                  { "name": "Scaffold + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 52.3 }
+                ]
+              },
+              {
+                "name": "Verified",
+                "results": [
+                  { "name": "Agent A + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 78.6 },
+                  { "name": "Agent B + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 71.2 },
+                  { "name": "Only Name Model", "resolved": 64.5 }
+                ]
+              }
+            ]
+          </script>
+        </body>
+      </html>`;
+    const idx = parseSweBenchData(html);
+    const hitByDisplay = idx.get('synthetic frontier 1');
+    assert.ok(hitByDisplay);
+    assert.equal(hitByDisplay.coding, 78.6);
+    assert.equal(hitByDisplay.general, null);
+    assert.equal(hitByDisplay.reasoning, null);
+    assert.equal(hitByDisplay.source, 'swebench');
+
+    const hitByName = idx.get('only name model');
+    assert.ok(hitByName);
+    assert.equal(hitByName.coding, 64.5);
+
+    assert.equal(parseSweBenchData('<html><body>no embedded script</body></html>').size, 0);
   });
 
   it('parses LiveBench CSV and JSON without imputing missing columns', () => {
@@ -656,7 +697,11 @@ describe('free-tier pricing provenance hygiene', () => {
 describe('end-to-end multi-source ingestion, unscored reporting, rankings, and optimizer', () => {
   it('populates frontier and coding-fallback models via AA + public fallbacks, isolates failures, ranks in APIs, and reduces directBenchmarkOnly exclusions', async () => {
     const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
     process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+    process.env.LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+    process.env.ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
     try {
       const unscoredFrontier = makeSyntheticModel({
         id: 'openai-gpt-6-2-astra-pro',
@@ -751,15 +796,19 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
         }
         if (url.includes('swebench.com')) {
           return new Response(
-            JSON.stringify({
-              leaderboards: [
-                {
-                  name: 'Verified',
-                  results: [{ name: 'Mistral 5 Flash', resolved: 71.8 }],
-                },
-              ],
-            }),
-            { status: 200 }
+            `<html><body><script type="application/json" id="leaderboard-data">${JSON.stringify([
+              {
+                name: 'Verified',
+                results: [
+                  {
+                    name: 'Agent + Mistral 5 Flash',
+                    model_display: 'Mistral 5 Flash',
+                    resolved: 71.8,
+                  },
+                ],
+              },
+            ])}</script></body></html>`,
+            { status: 200, headers: { 'content-type': 'text/html' } }
           );
         }
         // Simulate isolated LiveBench outage
@@ -811,8 +860,9 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
         now: new Date('2026-12-20T00:00:00Z'),
       });
 
-      // LiveBench outage is isolated
-      assert.ok(report.failures.some((f) => f.source === 'tier1-livebench'));
+      // LiveBench outage is isolated and downgraded to warnings (not failures)
+      assert.equal(report.failures.some((f) => f.source === 'tier1-livebench'), false);
+      assert.ok(report.warnings.some((w) => w.includes('tier1-livebench')));
 
       // AA scored GPT-6.2 Astra Pro
       const astra = outModels.find((m) => m.id === 'openai-gpt-6-2-astra-pro')!;
@@ -873,6 +923,85 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
       } else {
         process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
       }
+      if (prevLiveBenchUrl === undefined) {
+        delete process.env.LIVEBENCH_TABLE_URL;
+      } else {
+        process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      }
+      if (prevArenaUrl === undefined) {
+        delete process.env.ARENA_LEADERBOARD_URL;
+      } else {
+        process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+      }
     }
   });
+
+  it('skips LiveBench and LMArena by default when env URLs are unset and records SWE-bench outages in warnings', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.LIVEBENCH_TABLE_URL;
+    delete process.env.ARENA_LEADERBOARD_URL;
+    try {
+      const requestedUrls: string[] = [];
+      const unscored = makeSyntheticModel({
+        id: 'openai-unscored-default-test',
+        apiModelId: 'openai/unscored-default-test',
+        name: 'Unscored Default Test',
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        requestedUrls.push(url);
+        if (url.includes('swebench.com')) {
+          return new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+        }
+        if (url.includes('models.dev') || url.includes('litellm')) {
+          return new Response('{}', { status: 200 });
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('genai-prices')) {
+          return new Response('[]', { status: 200 });
+        }
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(livePlans[0])],
+        models: [unscored],
+        briefings: clone(liveBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.ok(requestedUrls.some((u) => u === 'https://www.swebench.com/'));
+      assert.equal(requestedUrls.some((u) => u.includes('livebench.ai')), false);
+      assert.equal(requestedUrls.some((u) => u.includes('lmarena.ai') || u.includes('arena.ai')), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-swebench'), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-livebench'), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-arena'), false);
+      assert.ok(report.warnings.some((w) => w.includes('tier1-swebench')));
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      if (prevLiveBenchUrl !== undefined) process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      if (prevArenaUrl !== undefined) process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+    }
+  });
+
+  it(
+    'live endpoint contract: fetches https://www.swebench.com/ and parses embedded leaderboard-data',
+    { skip: process.env.RUN_LIVE_FEED_TESTS !== '1' },
+    async () => {
+      const res = await fetch('https://www.swebench.com/', {
+        headers: { Accept: 'text/html,application/json', 'User-Agent': 'ValueRateAI-ContractTest/1.0' },
+      });
+      assert.equal(res.ok, true, `Expected HTTP 200 from swebench.com, got ${res.status}`);
+      const html = await res.text();
+      const idx = parseSweBenchData(html);
+      assert.ok(idx.size > 0, 'Expected non-empty SWE-bench leaderboard entries from live HTML');
+    }
+  );
 });
