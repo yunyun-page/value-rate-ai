@@ -944,7 +944,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: null,
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go ($8/mo) includes expanded message credits',
+                evidenceQuote: 'ChatGPT Free ($99/mo misattributed)',
               },
               {
                 url: 'https://chatgpt.com/pricing',
@@ -969,7 +969,10 @@ describe('dynamic 1st-party model ingestion rules', () => {
       if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
-      return new Response('<html><body>ChatGPT Go ($8/mo) includes expanded message credits</body></html>', { status: 200 });
+      return new Response(
+        '<html><body>ChatGPT Free ($99/mo misattributed). ChatGPT Go ($8/mo) includes expanded message credits</body></html>',
+        { status: 200 }
+      );
     };
 
     const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
