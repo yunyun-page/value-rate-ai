@@ -11,16 +11,9 @@ const sharedDistDir = join(distDir, 'shared');
 chmodSync(cliPath, 0o755);
 
 // Replace emitted schema.d.ts (which references zod) with a zero-dependency re-export
-// of pure TypeScript types, and strip unused runtime schema/providers artifacts.
-for (const unused of [
-  'schema.js',
-  'schema.js.map',
-  'schema.d.ts.map',
-  'providers.js',
-  'providers.js.map',
-  'providers.d.ts',
-  'providers.d.ts.map',
-]) {
+// of pure TypeScript types, and strip unused runtime schema artifacts.
+// shared/providers.js는 optimizer/pricing의 런타임 import 대상이므로 반드시 유지합니다.
+for (const unused of ['schema.js', 'schema.js.map', 'schema.d.ts.map']) {
   const target = join(sharedDistDir, unused);
   if (existsSync(target)) {
     rmSync(target, { force: true });
