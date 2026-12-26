@@ -59,6 +59,7 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
+import { SrOnlyContext } from './a11y';
 
 interface WorkloadOptimizerProps {
   models: OptimizerModelInput[];
@@ -1368,7 +1369,6 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 }))
               }
               className="ramp-slider"
-              aria-label="성능 대 비용 효율 가중치 슬라이더"
             />
           </div>
         </div>
@@ -1954,6 +1954,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
+                            aria-pressed={isPrimary}
                             onClick={() => {
                               setPrimaryModelId(m.id);
                               setRoutingEnabled(true);
@@ -1965,9 +1966,11 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             }`}
                           >
                             1차
+                            <SrOnlyContext>{m.name}</SrOnlyContext>
                           </button>
                           <button
                             type="button"
+                            aria-pressed={isFallback}
                             onClick={() => {
                               setFallbackModelId(m.id);
                               setRoutingEnabled(true);
@@ -1979,6 +1982,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                             }`}
                           >
                             폴백
+                            <SrOnlyContext>{m.name}</SrOnlyContext>
                           </button>
                         </div>
                       </td>
@@ -2166,7 +2170,6 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   value={primarySplitPct}
                   onChange={(e) => setPrimaryTrafficRatio(Number(e.target.value) / 100)}
                   className="ramp-slider"
-                  aria-label="1차 Primary 모델 트래픽 비율 슬라이더"
                 />
               </div>
             </div>
@@ -2375,6 +2378,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               <button
                 type="button"
                 disabled={!canExportPolicy}
+                aria-expanded={showPolicyPreview}
+                aria-controls={
+                  showPolicyPreview && exportArtifact ? 'optimizer-policy-json-preview' : undefined
+                }
                 onClick={() => setShowPolicyPreview((v) => !v)}
                 className="vr-pill vr-pill--sm vr-pill--outline"
               >
@@ -2461,7 +2468,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 <span>{exportArtifact.label}</span>
                 <span>{exportArtifact.filename}</span>
               </div>
-              <pre className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon">
+              <pre
+                id="optimizer-policy-json-preview"
+                className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon"
+              >
                 <code>{exportArtifact.content}</code>
               </pre>
             </div>

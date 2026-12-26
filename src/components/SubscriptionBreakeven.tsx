@@ -628,7 +628,6 @@ export function SubscriptionBreakeven({
                   placeholder="직접 입력"
                   value={customContextInput}
                   onChange={(e) => handleCustomContextChange(e.target.value)}
-                  aria-label="프롬프트 토큰 수 직접 입력"
                   className="vr-input w-24 rounded-btn px-2 py-1 text-right tnum text-xs focus:border-primary"
                 />
               )}
