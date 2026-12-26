@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -13,8 +13,11 @@ import {
   type Plan,
 } from '../shared/schema.ts';
 import {
+  applyQuarantineOverlay,
+  detectOveragePolicyChanges,
   detectPriceJumps,
   detectPlanPriceJumps,
+  detectTierQualifierChanges,
   evaluateReviewGate,
   extractZipFiles,
   generateModelBriefings,
@@ -27,6 +30,8 @@ import {
   meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
   parseEpochBenchmarkData,
+  partitionSyncDatasets,
+  QUARANTINE_OVERLAY_REL_PATH,
   readResponseBufferWithLimit,
   runSync,
   createEvidenceQuoteVerifier,
