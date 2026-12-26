@@ -928,8 +928,8 @@ describe('null-preserving pricing and benchmark rules', () => {
     const rawJson = JSON.stringify(buildRouterPolicyPayload(rawModels, rawPresets));
     const byteLength = Buffer.byteLength(rawJson, 'utf-8');
     assert.ok(
-      byteLength < 200_000,
-      `expected router-policy.json raw size < 200,000 B after batch filtering and fallback cap, got ${byteLength} B`
+      byteLength < 260_000,
+      `expected router-policy.json raw size < 260,000 B after batch filtering, fallback cap, and off-peak policy (#159), got ${byteLength} B`
     );
   });
 });

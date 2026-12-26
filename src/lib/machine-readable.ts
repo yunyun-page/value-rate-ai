@@ -154,8 +154,8 @@ export interface RankingEntry {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
-  offPeakCostPerTaskUsd: number | null;
-  offPeakPricing: OffPeakPricing | null;
+  offPeakCostPerTaskUsd?: number | null;
+  offPeakPricing?: OffPeakPricing | null;
   effectiveRatePer1M: number | null;
   metric: 'coding' | 'reasoning' | 'general' | null;
   usedGeneralFallback: boolean;
@@ -199,9 +199,9 @@ export interface RouterPolicyCandidate {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
-  offPeakCostPerTaskUsd: number | null;
-  offPeakPricing: OffPeakPricing | null;
-  offPeakScheduleUtc: OffPeakScheduleWindow[] | null;
+  offPeakCostPerTaskUsd?: number | null;
+  offPeakPricing?: OffPeakPricing | null;
+  offPeakScheduleUtc?: OffPeakScheduleWindow[] | null;
   valueScore: number | null;
   performanceScore: number | null;
   costScore: number | null;
@@ -277,8 +277,8 @@ export const RankingEntrySchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
-  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
-  offPeakPricing: OffPeakPricingSchema.nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable().optional(),
+  offPeakPricing: OffPeakPricingSchema.nullable().optional(),
   effectiveRatePer1M: z.number().min(0).nullable(),
   metric: BenchmarkMetricSchema.nullable(),
   usedGeneralFallback: z.boolean(),
@@ -322,9 +322,9 @@ export const RouterPolicyCandidateSchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
-  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
-  offPeakPricing: OffPeakPricingSchema.nullable(),
-  offPeakScheduleUtc: z.array(OffPeakScheduleWindowSchema).nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable().optional(),
+  offPeakPricing: OffPeakPricingSchema.nullable().optional(),
+  offPeakScheduleUtc: z.array(OffPeakScheduleWindowSchema).nullable().optional(),
   valueScore: z.number().min(0).max(100).nullable(),
   performanceScore: z.number().min(0).max(100).nullable(),
   costScore: z.number().min(0).max(100).nullable(),
@@ -539,7 +539,7 @@ export function computePresetRankings(
 
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
-    const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;
+    const batchCost = batchCostPerTaskFromPreset(model, preset);
     const offPeakCost = taskInput ? offPeakCostPerTaskUsd(model, taskInput) : null;
     return {
       rank: null,
@@ -556,8 +556,10 @@ export function computePresetRankings(
       costPerTask: breakdown.costPerTask,
       costPerTaskUsd: breakdown.costPerTask,
       batchCostPerTaskUsd: batchCost,
-      offPeakCostPerTaskUsd: offPeakCost,
-      offPeakPricing: model.officialPricing.offPeakPricing ?? null,
+      ...(offPeakCost !== null ? { offPeakCostPerTaskUsd: offPeakCost } : {}),
+      ...(model.officialPricing.offPeakPricing
+        ? { offPeakPricing: model.officialPricing.offPeakPricing }
+        : {}),
       effectiveRatePer1M: breakdown.effectiveRatePer1M,
       metric: breakdown.metric,
       usedGeneralFallback: breakdown.usedGeneralFallback,
@@ -625,9 +627,10 @@ function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandi
     costPerTask: entry.costPerTask,
     costPerTaskUsd: entry.costPerTaskUsd,
     batchCostPerTaskUsd: entry.batchCostPerTaskUsd,
-    offPeakCostPerTaskUsd: entry.offPeakCostPerTaskUsd,
-    offPeakPricing,
-    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
+    ...(entry.offPeakCostPerTaskUsd != null
+      ? { offPeakCostPerTaskUsd: entry.offPeakCostPerTaskUsd }
+      : {}),
+    ...(offPeakPricing ? { offPeakPricing } : {}),
     valueScore: entry.valueScore,
     performanceScore: entry.performanceScore,
     costScore: entry.costScore,
@@ -659,9 +662,8 @@ function evaluatedToRouterCandidate(
     costPerTask: ev.baseCostPerTaskUsd,
     costPerTaskUsd: ev.baseCostPerTaskUsd,
     batchCostPerTaskUsd: batchCost,
-    offPeakCostPerTaskUsd: offPeakCost,
-    offPeakPricing,
-    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
+    ...(offPeakCost !== null ? { offPeakCostPerTaskUsd: offPeakCost } : {}),
+    ...(offPeakPricing ? { offPeakPricing } : {}),
     valueScore: ev.compositeScore,
     performanceScore: ev.benchmarkScore,
     costScore: ev.costEfficiencyScore,
@@ -906,6 +908,7 @@ export function buildRouterPolicyPayload(
       m.officialPricing.batchDiscountPercent !== null &&
       m.officialPricing.batchDiscountPercent > 0
   );
+  const offPeakEligibleModels = models.filter((m) => m.officialPricing.offPeakPricing != null);
 
   for (const preset of presets) {
     const allowedModalities = allowedModalitiesForPreset(preset);
@@ -916,9 +919,12 @@ export function buildRouterPolicyPayload(
         batchEligibleModels.length > 0
           ? buildTextPresetPolicySection(batchEligibleModels, presets, preset, true, false)
           : null;
-      const offPeak = buildTextPresetPolicySection(models, presets, preset, false, true);
+      const offPeak =
+        offPeakEligibleModels.length > 0
+          ? buildTextPresetPolicySection(offPeakEligibleModels, presets, preset, false, true)
+          : null;
       const hasBatchCandidates = batch !== null && batch.fallbackChain.length > 0;
-      const hasOffPeakCandidates = offPeak.fallbackChain.length > 0;
+      const hasOffPeakCandidates = offPeak !== null && offPeak.fallbackChain.length > 0;
 
       const { rankings } = computePresetRankings(models, preset);
       const unbenchmarkedPriced = rankings
@@ -953,7 +959,7 @@ export function buildRouterPolicyPayload(
                 byTier: batch.byTier,
               }
             : null,
-        offPeakPolicy: hasOffPeakCandidates
+        offPeakPolicy: hasOffPeakCandidates && offPeak
           ? {
               bestValue: offPeak.bestValue,
               lowestCost: offPeak.lowestCost,
