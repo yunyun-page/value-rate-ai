@@ -1,11 +1,12 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { pretendardSubsetIntegration } from './scripts/pretendard-subset.ts';
 
 export default defineConfig({
   site: 'https://valuerate-ai.yunyun.page',
   output: 'static',
-  integrations: [react()],
+  integrations: [react(), pretendardSubsetIntegration()],
   security: {
     csp: {
       directives: [
