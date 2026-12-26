@@ -38,6 +38,7 @@ import {
   buildPlanExtractionPrompt,
   collectModelExpectedValues,
   collectPlanExpectedValues,
+  normalizePositiveInt,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
 } from '../shared/doc-extraction';
@@ -3533,7 +3534,9 @@ async function runTier1Models(
         notes.push(`Tier1 출처 미소유 모델 무시: ${entry.modelId} via ${url}`);
         continue;
       }
-      const expectedPrices = collectModelExpectedValues(entry, target);
+      const expectedPrices = collectModelExpectedValues(entry, target, {
+        includeChangedSpecs: true,
+      });
       if (!verifyExtractedQuote(verifyQuote, entry.evidenceQuote, expectedPrices)) continue;
       anyVerified = true;
       const p = target.officialPricing;
@@ -3604,21 +3607,18 @@ async function runTier1Models(
           changed = true;
         }
       }
-      if (entry.contextWindow !== null) {
-        if (entry.contextWindow !== target.contextWindow) {
-          target.contextWindow = entry.contextWindow;
+      const nextContextWindow = normalizePositiveInt(entry.contextWindow);
+      if (nextContextWindow !== null) {
+        if (nextContextWindow !== target.contextWindow) {
+          target.contextWindow = nextContextWindow;
           changed = true;
         } else {
           confirmedExisting = true;
         }
       }
-      if (
-        entry.maxOutputTokens !== null &&
-        Number.isInteger(entry.maxOutputTokens) &&
-        entry.maxOutputTokens > 0 &&
-        entry.maxOutputTokens !== target.maxOutputTokens
-      ) {
-        target.maxOutputTokens = entry.maxOutputTokens;
+      const nextMaxOutputTokens = normalizePositiveInt(entry.maxOutputTokens);
+      if (nextMaxOutputTokens !== null && nextMaxOutputTokens !== target.maxOutputTokens) {
+        target.maxOutputTokens = nextMaxOutputTokens;
         changed = true;
       }
       if (entry.isDeprecatedOrRetired && target.status !== 'retired') {
