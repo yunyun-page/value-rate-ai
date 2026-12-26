@@ -965,6 +965,26 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
             >
               Batch API 할인 {query.useBatchDiscount ? '적용' : '미적용'}
             </button>
+            <button
+              type="button"
+              disabled={isCostOnlyMode}
+              aria-pressed={!isCostOnlyMode && Boolean(query.useOffPeakPricing)}
+              onClick={() =>
+                setQuery((prev) => ({ ...prev, useOffPeakPricing: !prev.useOffPeakPricing }))
+              }
+              className={`vr-pill vr-pill--sm ${
+                !isCostOnlyMode && query.useOffPeakPricing
+                  ? 'vr-pill--selected'
+                  : 'vr-pill--outline'
+              } ${isCostOnlyMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+              title={
+                isCostOnlyMode
+                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
+                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다 (Batch 할인과 중첩 불가)'
+              }
+            >
+              Off-Peak 할인 {!isCostOnlyMode && query.useOffPeakPricing ? '적용' : '미적용'}
+            </button>
           </div>
         </div>
 
@@ -1502,6 +1522,20 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   {PROVENANCE_TIER_SHORT_LABELS[result.recommended.model.pricingProvenance.tier]}
                 </span>
               )}
+              {result.recommended.appliedOffPeak && (
+                <span
+                  className="vr-badge vr-badge--accent text-xs py-0 px-1.5"
+                  title={result.recommended.model.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                >
+                  Off-Peak
+                  {result.recommended.model.officialPricing.offPeakPricing?.windowUtc
+                    ? ` ${result.recommended.model.officialPricing.offPeakPricing.windowUtc.split(' (')[0]}`
+                    : ''}
+                  {result.recommended.offPeakDiscountAppliedPercent > 0
+                    ? ` -${result.recommended.offPeakDiscountAppliedPercent}%`
+                    : ''}
+                </span>
+              )}
               {result.recommended.appliedLongContext && (
                 <span
                   className="vr-badge vr-badge--signal text-xs py-0 px-1.5"
@@ -1590,6 +1624,22 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               <span className="tnum text-xs text-ink-variant">
                 1회 {fixedTaskCost(result.recommended.costPerTaskUsd)}
               </span>
+              {query.useOffPeakPricing && !isCostOnlyMode && (
+                <span
+                  className={`text-micro leading-snug ${
+                    result.recommended.appliedOffPeak ? 'text-accent-ink font-medium' : 'text-ink-variant'
+                  }`}
+                  title={result.recommended.model.officialPricing.offPeakPricing?.windowUtc}
+                >
+                  {result.recommended.appliedOffPeak
+                    ? `Off-Peak 적용${
+                        result.recommended.offPeakDiscountAppliedPercent > 0
+                          ? ` (-${result.recommended.offPeakDiscountAppliedPercent}%)`
+                          : ''
+                      }`
+                    : 'Off-Peak 미지원 · 표준 단가'}
+                </span>
+              )}
             </div>
             <div className="flex flex-col gap-0.5 border-l border-hairline pl-3 min-w-0">
               <span className="tnum text-xs text-ink-variant">구독 플랜 비교</span>
@@ -1802,6 +1852,17 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                               {row.batchDiscountAppliedPercent > 0 && (
                                 <span className="vr-badge vr-badge--signal text-xs py-0 px-1.5">
                                   BATCH -{row.batchDiscountAppliedPercent}%
+                                </span>
+                              )}
+                              {row.appliedOffPeak && (
+                                <span
+                                  className="vr-badge vr-badge--accent text-xs py-0 px-1.5"
+                                  title={m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                                >
+                                  OFF-PEAK
+                                  {row.offPeakDiscountAppliedPercent > 0
+                                    ? ` -${row.offPeakDiscountAppliedPercent}%`
+                                    : ''}
                                 </span>
                               )}
                               {row.appliedLongContext && (

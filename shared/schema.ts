@@ -362,12 +362,37 @@ export const NativePricingSchema = z.object({
 });
 export type NativePricing = z.infer<typeof NativePricingSchema>;
 
+export const OffPeakScheduleWindowSchema = z
+  .object({
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1),
+    startMinuteUtc: z.number().int().min(0).max(1439),
+    endMinuteUtc: z.number().int().min(1).max(1440),
+  })
+  .superRefine((win, ctx) => {
+    if (win.startMinuteUtc === win.endMinuteUtc) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endMinuteUtc'],
+        message: 'startMinuteUtc와 endMinuteUtc는 같을 수 없습니다.',
+      });
+    }
+    if (new Set(win.daysOfWeek).size !== win.daysOfWeek.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['daysOfWeek'],
+        message: 'daysOfWeek에 중복된 요일이 포함되어 있습니다.',
+      });
+    }
+  });
+export type OffPeakScheduleWindow = z.infer<typeof OffPeakScheduleWindowSchema>;
+
 export const OffPeakPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable().default(null),
   windowUtc: z.string().min(1),
   discountPercent: z.number().min(0).max(100).nullable().default(null),
+  scheduleUtc: z.array(OffPeakScheduleWindowSchema).min(1).optional(),
 });
 export type OffPeakPricing = z.infer<typeof OffPeakPricingSchema>;
 
@@ -538,6 +563,40 @@ export const ModelSchema = z
           ['officialPricing', 'offPeakPricing', 'outputPer1M'],
           'offPeakPricing.outputPer1M은 기본(peak) outputPer1M을 초과할 수 없습니다.'
         );
+      }
+      if (offPeak.discountPercent !== null) {
+        if (
+          offPeak.inputPer1M !== null &&
+          model.officialPricing.inputPer1M !== null &&
+          model.officialPricing.inputPer1M > 0
+        ) {
+          const impliedInputDiscount =
+            ((model.officialPricing.inputPer1M - offPeak.inputPer1M) /
+              model.officialPricing.inputPer1M) *
+            100;
+          if (Math.abs(offPeak.discountPercent - impliedInputDiscount) > 1) {
+            issue(
+              ['officialPricing', 'offPeakPricing', 'discountPercent'],
+              `offPeakPricing.discountPercent(${offPeak.discountPercent}%)가 입력 단가 할인율(${impliedInputDiscount.toFixed(1)}%)과 1%p 이상 불일치합니다.`
+            );
+          }
+        }
+        if (
+          offPeak.outputPer1M !== null &&
+          model.officialPricing.outputPer1M !== null &&
+          model.officialPricing.outputPer1M > 0
+        ) {
+          const impliedOutputDiscount =
+            ((model.officialPricing.outputPer1M - offPeak.outputPer1M) /
+              model.officialPricing.outputPer1M) *
+            100;
+          if (Math.abs(offPeak.discountPercent - impliedOutputDiscount) > 1) {
+            issue(
+              ['officialPricing', 'offPeakPricing', 'discountPercent'],
+              `offPeakPricing.discountPercent(${offPeak.discountPercent}%)가 출력 단가 할인율(${impliedOutputDiscount.toFixed(1)}%)과 1%p 이상 불일치합니다.`
+            );
+          }
+        }
       }
     }
     // 공식 단가가 모두 null(미공개)인 모델은 검증된 단가 출처 티어를 가질 수 없다 (명시적 0 단가는 허용)
@@ -774,6 +833,7 @@ export const RoutingPolicySchema = z
       videoSeconds: z.number().positive().nullable().optional(),
       monthlyRuns: z.number().int().positive(),
       useBatchDiscount: z.boolean(),
+      useOffPeakPricing: z.boolean().default(false),
     }),
     constraints: z.object({
       objective: OptimizationObjectiveSchema,

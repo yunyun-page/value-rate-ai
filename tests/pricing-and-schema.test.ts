@@ -36,6 +36,8 @@ import {
   costPerTaskFromPreset,
   intelligenceDetailForPreset,
   isModalityCompatible,
+  isOffPeakWindowActive,
+  offPeakCostPerTaskUsd,
   resolveTaskCost,
   valueRateBreakdownForPreset,
 } from '../shared/pricing.ts';
@@ -1246,6 +1248,103 @@ describe('off-peak dual pricing schema invariants and #106 model resolutions', (
     assert.equal(dsFlash.officialPricing.outputPer1M, 1.2);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.inputPer1M, 0.15);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
+    assert.ok(Array.isArray(dsPro.officialPricing.offPeakPricing?.scheduleUtc));
+    assert.ok(Array.isArray(dsFlash.officialPricing.offPeakPricing?.scheduleUtc));
+  });
+
+  it('rejects contradictory discountPercent (>1%p off) and invalid scheduleUtc bounds', () => {
+    const base = JSON.parse(
+      JSON.stringify(models.find((m) => m.id === 'deepseek-deepseek-v4-flash'))
+    );
+    const badDiscount = JSON.parse(JSON.stringify(base));
+    badDiscount.officialPricing.offPeakPricing.discountPercent = 99;
+    assert.equal(ModelSchema.safeParse(badDiscount).success, false);
+
+    const equalMinutes = JSON.parse(JSON.stringify(base));
+    equalMinutes.officialPricing.offPeakPricing.scheduleUtc = [
+      { daysOfWeek: [1, 2, 3, 4, 5], startMinuteUtc: 600, endMinuteUtc: 600 },
+    ];
+    assert.equal(ModelSchema.safeParse(equalMinutes).success, false);
+
+    const emptyDays = JSON.parse(JSON.stringify(base));
+    emptyDays.officialPricing.offPeakPricing.scheduleUtc = [
+      { daysOfWeek: [], startMinuteUtc: 600, endMinuteUtc: 60 },
+    ];
+    assert.equal(ModelSchema.safeParse(emptyDays).success, false);
+  });
+
+  it('computes exact off-peak costs for DeepSeek V4 models without stacking batch discount or mutating peak-only models', () => {
+    const presets = TaskPresetsDatasetSchema.parse(
+      JSON.parse(readFileSync(resolve(process.cwd(), 'data/task-presets.json'), 'utf-8'))
+    );
+    const summarize = presets.find((p) => p.id === 'summarize')!;
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    const dsFlash = models.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    const peakOnly = models.find((m) => m.id === 'anthropic-claude-sonnet-5-5')!;
+
+    // DeepSeek V4 Pro on heavy summarize (2000 runs): $66.00/mo -> $33.66/mo
+    const proPeak = resolveTaskCost(dsPro, summarize, { pricingWindow: 'peak' });
+    const proOffPeak = resolveTaskCost(dsPro, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(proPeak.appliedOffPeak, false);
+    assert.equal(proOffPeak.appliedOffPeak, true);
+    assert.equal(proOffPeak.appliedOffPeakDiscountPercent, 50);
+    assert.equal(Number((proPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 66.0);
+    assert.equal(Number((proOffPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 33.66);
+    assert.equal(offPeakCostPerTaskUsd(dsPro, summarize), proOffPeak.costPerTask);
+
+    // DeepSeek V4 Flash on heavy summarize (2000 runs): $24.60/mo -> $12.30/mo, and 50.0% across all 4 text presets
+    const flashPeak = resolveTaskCost(dsFlash, summarize, { pricingWindow: 'standard' });
+    const flashOffPeak = resolveTaskCost(dsFlash, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(Number((flashPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 24.6);
+    assert.equal(Number((flashOffPeak.costPerTask! * summarize.runsPerMonthHeavy).toFixed(2)), 12.3);
+    for (const presetId of ['coding', 'summarize', 'reasoning', 'chat']) {
+      const preset = presets.find((p) => p.id === presetId)!;
+      const peakCost = resolveTaskCost(dsFlash, preset, { pricingWindow: 'standard' }).costPerTask!;
+      const offPeakCost = resolveTaskCost(dsFlash, preset, { pricingWindow: 'off-peak' }).costPerTask!;
+      assert.ok(
+        Math.abs(offPeakCost / peakCost - 0.5) < 1e-9,
+        `expected 50% off-peak reduction for ${presetId}`
+      );
+    }
+
+    // Peak-only model unchanged under off-peak pricingWindow and null from offPeakCostPerTaskUsd
+    const peakOnlyStd = resolveTaskCost(peakOnly, summarize, { pricingWindow: 'standard' });
+    const peakOnlyOff = resolveTaskCost(peakOnly, summarize, { pricingWindow: 'off-peak' });
+    assert.equal(peakOnlyOff.costPerTask, peakOnlyStd.costPerTask);
+    assert.equal(peakOnlyOff.appliedOffPeak, false);
+    assert.equal(offPeakCostPerTaskUsd(peakOnly, summarize), null);
+
+    // Non-stacking: batchDiscountPercent must NEVER stack on top of offPeakPricing
+    const dsWithBatch = JSON.parse(JSON.stringify(dsFlash));
+    dsWithBatch.officialPricing.batchDiscountPercent = 50;
+    const combined = resolveTaskCost(dsWithBatch, summarize, {
+      executionMode: 'batch',
+      pricingWindow: 'off-peak',
+    });
+    assert.equal(combined.appliedOffPeak, true);
+    assert.equal(combined.appliedBatchDiscountPercent, null);
+    assert.equal(combined.costPerTask, flashOffPeak.costPerTask);
+  });
+
+  it('evaluates isOffPeakWindowActive across weekday peak, weekday wrap-around off-peak, and weekends', () => {
+    const dsPro = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    const schedule = dsPro.officialPricing.offPeakPricing!.scheduleUtc!;
+
+    // Weekday peak: Wednesday 2026-12-23 at 05:00 UTC (between 01:00 and 10:00)
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T05:00:00Z')), false);
+    // Weekday boundary start of peak: 01:00 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T01:00:00Z')), false);
+    // Weekday off-peak before midnight wrap: 10:00 UTC and 23:30 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T10:00:00Z')), true);
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T23:30:00Z')), true);
+    // Weekday off-peak after midnight wrap: 00:30 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-23T00:30:00Z')), true);
+    // Weekend all-day off-peak: Saturday 2026-12-26 05:00 UTC & Sunday 2026-12-27 05:00 UTC
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-26T05:00:00Z')), true);
+    assert.equal(isOffPeakWindowActive(schedule, new Date('2026-12-27T05:00:00Z')), true);
+    // Null/empty schedule always returns false
+    assert.equal(isOffPeakWindowActive(null, new Date('2026-12-26T05:00:00Z')), false);
+    assert.equal(isOffPeakWindowActive([], new Date('2026-12-26T05:00:00Z')), false);
   });
 
   it('rejects newlines, control characters, and whitespace in apiModelId while preserving :free IDs', () => {

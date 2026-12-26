@@ -305,6 +305,22 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   }
 
   assertPricingProvenanceHygiene(models);
+  for (const model of models) {
+    const offPeak = model.officialPricing.offPeakPricing;
+    if (!offPeak) continue;
+    if (!offPeak.scheduleUtc || offPeak.scheduleUtc.length === 0) {
+      throw new Error(
+        `모델 "${model.id}"에 offPeakPricing이 설정되어 있지만 구조화된 scheduleUtc가 누락되었습니다.`
+      );
+    }
+    for (const [idx, win] of offPeak.scheduleUtc.entries()) {
+      if (win.startMinuteUtc < 0 || win.startMinuteUtc > 1439 || win.endMinuteUtc < 1 || win.endMinuteUtc > 1440 || win.startMinuteUtc === win.endMinuteUtc) {
+        throw new Error(
+          `모델 "${model.id}"의 offPeakPricing.scheduleUtc[${idx}] 시간 범위가 올바르지 않습니다 (${win.startMinuteUtc}..${win.endMinuteUtc}).`
+        );
+      }
+    }
+  }
   assertAuditRegistryCoverage(models, plans);
 
   return { plans, models, briefings, presets };

@@ -192,7 +192,7 @@ export function serializeLiteLlmYaml(
   const lines: string[] = [
     '# ValueRate AI — LiteLLM Proxy Router Configuration',
     `# schemaVersion: ${sanitizeYamlComment(policy.schemaVersion)}`,
-    `# preset: ${sanitizeYamlComment(policy.workload.presetId)} | mode: ${sanitizeYamlComment(policy.mode)} | billingMode: realtime`,
+    `# preset: ${sanitizeYamlComment(policy.workload.presetId)} | mode: ${sanitizeYamlComment(policy.mode)} | billingMode: realtime | offPeak: ${policy.workload.useOffPeakPricing ?? false}`,
     `# generatedAt: ${sanitizeYamlComment(policy.generatedAt)}`,
   ];
 
@@ -310,6 +310,7 @@ export function serializeOpenRouterJson(
       routingBehavior: hasFallback ? ('failover-only' as const) : ('single' as const),
       billingMode: 'realtime' as const,
       useBatchDiscount: false,
+      useOffPeakPricing: policy.workload.useOffPeakPricing ?? false,
       primaryCostPerTaskUsd: policy.primary.costPerTaskUsd,
       fallbackCostPerTaskUsd:
         hasFallback && policy.fallback ? policy.fallback.costPerTaskUsd : null,
@@ -371,6 +372,7 @@ export function serializePortkeyJson(
       mode: policy.mode,
       billingMode: 'realtime' as const,
       useBatchDiscount: false,
+      useOffPeakPricing: policy.workload.useOffPeakPricing ?? false,
       blendedCostPerTaskUsd: policy.summary.blendedCostPerTaskUsd,
       unsupportedConstraints,
     },

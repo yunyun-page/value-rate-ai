@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronUp, Minus, Scale, X } from 'lucide-react';
 import type { CompareModel, ComparePlan, ProjectedTaskPreset } from '../lib/island-props';
-import { computeValueRateScore, costPerTaskUsd, intelligenceForPreset } from '../../shared/pricing';
+import {
+  computeValueRateScore,
+  costPerTaskUsd,
+  intelligenceForPreset,
+  type PricingWindow,
+} from '../../shared/pricing';
 import {
   buildCompareSearchParams,
   parseCompareSearch,
@@ -68,6 +73,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [presetId, setPresetId] = useState<string | undefined>(presets[0]?.id);
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [pickerExpanded, setPickerExpanded] = useState<boolean>(false);
@@ -169,27 +175,34 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     [selectedModels]
   );
 
+  const effectiveInputOf = (m: CompareModel): number | null => {
+    if (pricingWindow === 'off-peak' && m.officialPricing.offPeakPricing?.inputPer1M != null) {
+      return m.officialPricing.offPeakPricing.inputPer1M;
+    }
+    return m.officialPricing.inputPer1M;
+  };
+
   const cheapestModelInput = useMemo(() => {
     if (!allSelectedModelsText) return null;
     const vals = selectedModels
-      .map((m) => m.officialPricing.inputPer1M)
+      .map((m) => effectiveInputOf(m))
       .filter((v): v is number => v !== null);
     return vals.length ? Math.min(...vals) : null;
-  }, [selectedModels, allSelectedModelsText]);
+  }, [selectedModels, allSelectedModelsText, pricingWindow]);
 
   const CODING_COMPARE_TASK = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
   const CODING_COMPARE_TOTAL = 15200;
   const codingScoreOf = (m: CompareModel): number | null => {
     if (m.modality !== 'text') return null;
     const perf = intelligenceForPreset(m, 'coding');
-    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK);
+    const cost = costPerTaskUsd(m, CODING_COMPARE_TASK, { pricingWindow });
     return computeValueRateScore(perf, cost, CODING_COMPARE_TOTAL);
   };
   const bestCodingValue = useMemo(() => {
     if (!allSelectedModelsText) return null;
     const vals = selectedModels.map(codingScoreOf).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
-  }, [selectedModels, allSelectedModelsText]);
+  }, [selectedModels, allSelectedModelsText, pricingWindow]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -269,16 +282,38 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
             </div>
           );
         }
+        const offPeak = m.officialPricing.offPeakPricing ?? null;
+        const useOffPeak =
+          pricingWindow === 'off-peak' &&
+          offPeak !== null &&
+          (offPeak.inputPer1M !== null || offPeak.outputPer1M !== null);
+        const displayIn = useOffPeak ? (offPeak.inputPer1M ?? m.officialPricing.inputPer1M) : m.officialPricing.inputPer1M;
+        const displayCached = useOffPeak
+          ? (offPeak.cachedInputPer1M ?? m.officialPricing.cachedInputPer1M)
+          : m.officialPricing.cachedInputPer1M;
+        const displayOut = useOffPeak ? (offPeak.outputPer1M ?? m.officialPricing.outputPer1M) : m.officialPricing.outputPer1M;
         const isCheapest =
           allSelectedModelsText &&
           selectedModels.length > 1 &&
-          m.officialPricing.inputPer1M !== null &&
-          m.officialPricing.inputPer1M === cheapestModelInput;
+          displayIn !== null &&
+          displayIn === cheapestModelInput;
         return (
-          <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
-            {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
-            {isCheapest ? ' · 최저 입력' : ''}
-          </span>
+          <div className="space-y-1">
+            <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
+              {formatUsdRate(displayIn)} / {formatUsdRate(displayCached)} / {formatUsdRate(displayOut)}
+              {isCheapest ? ' · 최저 입력' : ''}
+            </span>
+            {useOffPeak && offPeak && (
+              <div>
+                <span
+                  className="vr-badge vr-badge--accent text-2xs py-0 px-1.5"
+                  title={offPeak.windowUtc}
+                >
+                  Off-Peak{offPeak.discountPercent !== null ? ` -${offPeak.discountPercent}%` : ''}
+                </span>
+              </div>
+            )}
+          </div>
         );
       },
     },
@@ -433,9 +468,26 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               AI 모델 비교
             </button>
           </ToggleGroup>
-          <span className="tnum text-xs text-ink-variant">
-            선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {type === 'models' && (
+              <button
+                type="button"
+                aria-pressed={pricingWindow === 'off-peak'}
+                onClick={() =>
+                  setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+                }
+                title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                className={`vr-pill vr-pill--sm ${
+                  pricingWindow === 'off-peak' ? 'vr-pill--selected' : 'vr-pill--outline'
+                }`}
+              >
+                Off-Peak {pricingWindow === 'off-peak' ? '적용' : '미적용'}
+              </button>
+            )}
+            <span className="tnum text-xs text-ink-variant">
+              선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
+            </span>
+          </div>
         </div>
 
         {activeItems.length > 0 && (

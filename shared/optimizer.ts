@@ -118,7 +118,7 @@ export type OptimizerModelInput = Pick<
       Partial<
         Pick<
           OfficialPricing,
-          'cacheWriteInputPer1M' | 'longContextCacheWriteInputPer1M' | 'nativePricing'
+          'cacheWriteInputPer1M' | 'longContextCacheWriteInputPer1M' | 'nativePricing' | 'offPeakPricing'
         >
       >;
     pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
@@ -149,6 +149,7 @@ export interface WorkloadProfile extends TaskCostInput {
   presetId: string;
   monthlyRuns: number;
   useBatchDiscount: boolean;
+  useOffPeakPricing?: boolean;
   audioMinutes?: number | null;
   imageCount?: number | null;
   videoSeconds?: number | null;
@@ -232,6 +233,8 @@ export interface EvaluatedModel<M extends OptimizerModelInput = OptimizerModelIn
   monthlyApiUsd: number;
   baseCostPerTaskUsd: number;
   batchDiscountAppliedPercent: number;
+  appliedOffPeak: boolean;
+  offPeakDiscountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
   cacheWriteRatesUndisclosed: boolean;
@@ -381,6 +384,8 @@ export interface EffectiveTaskCost {
   effective: number | null;
   base: number | null;
   discountAppliedPercent: number;
+  appliedOffPeak: boolean;
+  offPeakDiscountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
   cacheWriteRatesUndisclosed: boolean;
@@ -423,7 +428,8 @@ export function effectiveCostPerTaskUsd(
   model: OptimizerModelInput,
   task: TaskCostInput,
   useBatchDiscount: boolean,
-  preset?: PresetCostInput
+  preset?: PresetCostInput,
+  useOffPeakPricing = false
 ): EffectiveTaskCost {
   if (preset && preset.modality !== 'text') {
     const base = costPerTaskFromPreset(model, preset);
@@ -432,6 +438,8 @@ export function effectiveCostPerTaskUsd(
         effective: null,
         base: null,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         cacheWriteRatesUndisclosed: false,
@@ -442,6 +450,8 @@ export function effectiveCostPerTaskUsd(
         effective: base,
         base,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         cacheWriteRatesUndisclosed: false,
@@ -454,6 +464,8 @@ export function effectiveCostPerTaskUsd(
         effective: base,
         base,
         discountAppliedPercent: 0,
+        appliedOffPeak: false,
+        offPeakDiscountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         cacheWriteRatesUndisclosed: false,
@@ -463,41 +475,55 @@ export function effectiveCostPerTaskUsd(
       effective: batch,
       base,
       discountAppliedPercent: discount,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
       cacheWriteRatesUndisclosed: false,
     };
   }
 
-  const baseResolved = resolveTaskCost(model, task, { executionMode: 'standard' });
+  const baseResolved = resolveTaskCost(model, task, {
+    executionMode: 'standard',
+    pricingWindow: 'standard',
+  });
   if (baseResolved.costPerTask === null) {
     return {
       effective: null,
       base: null,
       discountAppliedPercent: 0,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
-  if (!useBatchDiscount) {
+  if (!useBatchDiscount && !useOffPeakPricing) {
     return {
       effective: baseResolved.costPerTask,
       base: baseResolved.costPerTask,
       discountAppliedPercent: 0,
+      appliedOffPeak: false,
+      offPeakDiscountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
-  const batchResolved = resolveTaskCost(model, task, { executionMode: 'batch' });
+  const effectiveResolved = resolveTaskCost(model, task, {
+    executionMode: useBatchDiscount ? 'batch' : 'standard',
+    pricingWindow: useOffPeakPricing ? 'off-peak' : 'standard',
+  });
   return {
-    effective: batchResolved.costPerTask,
+    effective: effectiveResolved.costPerTask,
     base: baseResolved.costPerTask,
-    discountAppliedPercent: batchResolved.appliedBatchDiscountPercent ?? 0,
-    appliedLongContext: batchResolved.appliedLongContext,
-    longContextRatesUndisclosed: batchResolved.longContextRatesUndisclosed,
-    cacheWriteRatesUndisclosed: batchResolved.cacheWriteRatesUndisclosed,
+    discountAppliedPercent: effectiveResolved.appliedBatchDiscountPercent ?? 0,
+    appliedOffPeak: effectiveResolved.appliedOffPeak,
+    offPeakDiscountAppliedPercent: effectiveResolved.appliedOffPeakDiscountPercent ?? 0,
+    appliedLongContext: effectiveResolved.appliedLongContext,
+    longContextRatesUndisclosed: effectiveResolved.longContextRatesUndisclosed,
+    cacheWriteRatesUndisclosed: effectiveResolved.cacheWriteRatesUndisclosed,
   };
 }
 
@@ -821,6 +847,8 @@ export function solveWorkload<
       effectiveCost: number | null;
       baseCost: number | null;
       discountAppliedPercent: number;
+      appliedOffPeak: boolean;
+      offPeakDiscountAppliedPercent: number;
       appliedLongContext: boolean;
       longContextRatesUndisclosed: boolean;
       cacheWriteRatesUndisclosed: boolean;
@@ -839,7 +867,8 @@ export function solveWorkload<
       model,
       task,
       query.useBatchDiscount,
-      presetCostInput
+      presetCostInput,
+      Boolean(query.useOffPeakPricing)
     );
     const limits = checkModelTokenLimits(model, task, preset);
     const governanceReasons = evaluateModelGovernance(model, query);
@@ -858,6 +887,8 @@ export function solveWorkload<
       effectiveCost: costInfo.effective,
       baseCost: costInfo.base,
       discountAppliedPercent: costInfo.discountAppliedPercent,
+      appliedOffPeak: costInfo.appliedOffPeak,
+      offPeakDiscountAppliedPercent: costInfo.offPeakDiscountAppliedPercent,
       appliedLongContext: costInfo.appliedLongContext,
       longContextRatesUndisclosed: costInfo.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: costInfo.cacheWriteRatesUndisclosed,
@@ -959,6 +990,8 @@ export function solveWorkload<
       monthlyApiUsd: meta.monthlyUsd!,
       baseCostPerTaskUsd: meta.baseCost!,
       batchDiscountAppliedPercent: meta.discountAppliedPercent,
+      appliedOffPeak: meta.appliedOffPeak,
+      offPeakDiscountAppliedPercent: meta.offPeakDiscountAppliedPercent,
       appliedLongContext: meta.appliedLongContext,
       longContextRatesUndisclosed: meta.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: meta.cacheWriteRatesUndisclosed,
@@ -1077,13 +1110,15 @@ export function evaluateTwoTierRouting<
     primary,
     task,
     input.workload.useBatchDiscount,
-    presetCostInput
+    presetCostInput,
+    Boolean(input.workload.useOffPeakPricing)
   );
   const fallbackCost = effectiveCostPerTaskUsd(
     fallback,
     task,
     input.workload.useBatchDiscount,
-    presetCostInput
+    presetCostInput,
+    Boolean(input.workload.useOffPeakPricing)
   );
 
   const primaryMonthlyUsd =
@@ -1582,6 +1617,7 @@ export function buildRoutingPolicy(params: {
       : {}),
     monthlyRuns: Math.max(1, Math.floor(query.monthlyRuns)),
     useBatchDiscount: query.useBatchDiscount,
+    useOffPeakPricing: Boolean(query.useOffPeakPricing),
   };
 
   const allowedProviders = normalizeProviderFilterList(query.allowedProviders);
@@ -1875,6 +1911,7 @@ export function createDefaultOptimizerQuery(preset: OptimizerPresetInput): Optim
     videoSeconds: preset.videoSeconds ?? null,
     monthlyRuns: preset.runsPerMonthHeavy,
     useBatchDiscount: false,
+    useOffPeakPricing: false,
     objective: 'min-cost',
     minScore: isText ? 75 : null,
     maxMonthlyBudgetUsd: null,
@@ -1921,6 +1958,7 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   }
   params.set('runs', String(Math.max(1, Math.floor(query.monthlyRuns))));
   if (query.useBatchDiscount) params.set('batch', '1');
+  if (query.useOffPeakPricing) params.set('offpeak', '1');
   params.set('obj', query.objective);
   if (query.minScore !== null) params.set('minScore', String(query.minScore));
   if (query.maxMonthlyBudgetUsd !== null) {
@@ -2077,6 +2115,7 @@ export function parseOptimizerStateFromQuery(
     videoSeconds: parseOptionalPositiveNumber(params.get('vidSec'), base.videoSeconds ?? null),
     monthlyRuns: Math.max(1, parseFiniteNonNegInt(params.get('runs'), base.monthlyRuns)),
     useBatchDiscount: params.get('batch') === '1',
+    useOffPeakPricing: params.get('offpeak') === '1',
     objective,
     minScore,
     maxMonthlyBudgetUsd,

@@ -7,6 +7,7 @@ import {
   resolveTaskCost,
   type BillingPeriod,
   type ExecutionMode,
+  type PricingWindow,
   type PresetCostInput,
   type PresetPricedModel,
   type TaskCostInput,
@@ -54,6 +55,7 @@ export interface BreakevenInput {
   billingCycle?: BillingCycle;
   billingPeriod?: BillingPeriod;
   executionMode?: ExecutionMode;
+  pricingWindow?: PricingWindow;
   promptContextTokens?: number | null;
 }
 
@@ -65,6 +67,8 @@ export interface ModelApiEstimate {
   costPerTask: number | null;
   monthlyApiUsd: number | null;
   appliedBatchDiscountPercent: number | null;
+  appliedOffPeak: boolean;
+  appliedOffPeakDiscountPercent: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
   cacheWriteRatesUndisclosed: boolean;
@@ -291,6 +295,7 @@ export function computePresetModelCosts(
     if (preset.modality !== 'text') {
       const resolved = resolvePresetTaskCost(m, preset, {
         executionMode: options.executionMode ?? 'standard',
+        pricingWindow: options.pricingWindow,
         promptContextTokens: options.promptContextTokens,
       });
       out.push({
@@ -300,6 +305,8 @@ export function computePresetModelCosts(
         performanceTier: m.performanceTier,
         costPerTask: resolved.costPerTask,
         appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+        appliedOffPeak: false,
+        appliedOffPeakDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         cacheWriteRatesUndisclosed: false,
@@ -313,6 +320,7 @@ export function computePresetModelCosts(
 
     const resolved = resolveTaskCost(m, task, {
       executionMode: options.executionMode ?? 'standard',
+      pricingWindow: options.pricingWindow,
       promptContextTokens: options.promptContextTokens,
     });
     const limits = checkModelTokenLimits(m, task, preset);
@@ -323,6 +331,8 @@ export function computePresetModelCosts(
       performanceTier: m.performanceTier,
       costPerTask: resolved.costPerTask,
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+      appliedOffPeak: resolved.appliedOffPeak,
+      appliedOffPeakDiscountPercent: resolved.appliedOffPeakDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
@@ -370,6 +380,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
     return scalePresetModelCosts(
       computePresetModelCosts(models, input.preset, {
         executionMode: input.executionMode,
+        pricingWindow: input.pricingWindow,
         promptContextTokens: input.promptContextTokens,
       }),
       input.monthlyRuns
@@ -386,6 +397,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
     if (input.preset.modality !== 'text') {
       const resolved = resolvePresetTaskCost(m, input.preset, {
         executionMode: input.executionMode ?? 'standard',
+        pricingWindow: input.pricingWindow,
         promptContextTokens: input.promptContextTokens,
       });
       out.push({
@@ -397,6 +409,8 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         monthlyApiUsd:
           resolved.costPerTask === null ? null : resolved.costPerTask * input.monthlyRuns,
         appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+        appliedOffPeak: false,
+        appliedOffPeakDiscountPercent: null,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
         cacheWriteRatesUndisclosed: false,
@@ -410,6 +424,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
 
     const resolved = resolveTaskCost(m, task, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     });
     const limits = checkModelTokenLimits(m, task, input.preset);
@@ -422,6 +437,8 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       monthlyApiUsd:
         resolved.costPerTask === null ? null : resolved.costPerTask * input.monthlyRuns,
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
+      appliedOffPeak: resolved.appliedOffPeak,
+      appliedOffPeakDiscountPercent: resolved.appliedOffPeakDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
       cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
@@ -459,12 +476,14 @@ export function breakevenForPlan(
   } else if (input.preset.modality !== 'text') {
     perTask = costPerTaskFromPreset(model, input.preset, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     });
   } else {
     const task = taskInputForBreakeven(input.preset, input.promptContextTokens);
     perTask = resolveTaskCost(model, task, {
       executionMode: input.executionMode ?? 'standard',
+      pricingWindow: input.pricingWindow,
       promptContextTokens: input.promptContextTokens,
     }).costPerTask;
   }

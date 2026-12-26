@@ -607,4 +607,27 @@ describe('island prop projections — field stripping & status filtering regress
       [paidPlan.id, freePlan.id, cautionPlan.id]
     );
   });
+
+  it('preserves offPeakPricing across leaderboard, breakeven, optimizer, and compare projections', () => {
+    const expectedIds = ['deepseek-deepseek-v4-pro', 'deepseek-deepseek-v4-flash'];
+    const projections = [
+      ['leaderboard', projectLeaderboardModels(models)],
+      ['breakeven', projectBreakevenModels(models)],
+      ['optimizer', projectOptimizerModels(models)],
+      ['compare', projectCompareModels(models)],
+    ] as const;
+
+    for (const [label, projected] of projections) {
+      for (const id of expectedIds) {
+        const source = models.find((m) => m.id === id)!;
+        const item = projected.find((m) => m.id === id)!;
+        assert.ok(item, `${label} missing ${id}`);
+        assert.deepEqual(
+          item.officialPricing.offPeakPricing,
+          source.officialPricing.offPeakPricing,
+          `${label} stripped or mutated offPeakPricing for ${id}`
+        );
+      }
+    }
+  });
 });

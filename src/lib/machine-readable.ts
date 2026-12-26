@@ -14,6 +14,7 @@ import {
   ModelsDatasetSchema,
   NativePricingSchema,
   OffPeakPricingSchema,
+  OffPeakScheduleWindowSchema,
   OfficialPricingSchema,
   PlanSchema,
   PlansDatasetSchema,
@@ -29,6 +30,8 @@ import {
   type ChangesData,
   type Model,
   type ModelPerformanceTier,
+  type OffPeakPricing,
+  type OffPeakScheduleWindow,
   type Plan,
   type PricingProvenance,
   type TaskPreset,
@@ -40,6 +43,7 @@ import {
   costPerTaskFromPreset,
   intelligenceForPreset,
   markParetoOptimal,
+  offPeakCostPerTaskUsd,
   presetTotalTokens,
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
@@ -150,6 +154,8 @@ export interface RankingEntry {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
+  offPeakCostPerTaskUsd: number | null;
+  offPeakPricing: OffPeakPricing | null;
   effectiveRatePer1M: number | null;
   metric: 'coding' | 'reasoning' | 'general' | null;
   usedGeneralFallback: boolean;
@@ -193,6 +199,9 @@ export interface RouterPolicyCandidate {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
+  offPeakCostPerTaskUsd: number | null;
+  offPeakPricing: OffPeakPricing | null;
+  offPeakScheduleUtc: OffPeakScheduleWindow[] | null;
   valueScore: number | null;
   performanceScore: number | null;
   costScore: number | null;
@@ -244,6 +253,7 @@ export interface PresetRouterPolicy {
   fallbackChain: RouterPolicyCandidate[];
   byTier: Record<ModelPerformanceTier, RouterPolicyCandidate | null>;
   batchPolicy: BatchRouterPolicy | null;
+  offPeakPolicy: BatchRouterPolicy | null;
   twoTierPolicies: TwoTierPolicyEntry[];
   unbenchmarkedPriced: RouterPolicyCandidate[];
 }
@@ -267,6 +277,8 @@ export const RankingEntrySchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakPricing: OffPeakPricingSchema.nullable(),
   effectiveRatePer1M: z.number().min(0).nullable(),
   metric: BenchmarkMetricSchema.nullable(),
   usedGeneralFallback: z.boolean(),
@@ -310,6 +322,9 @@ export const RouterPolicyCandidateSchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakPricing: OffPeakPricingSchema.nullable(),
+  offPeakScheduleUtc: z.array(OffPeakScheduleWindowSchema).nullable(),
   valueScore: z.number().min(0).max(100).nullable(),
   performanceScore: z.number().min(0).max(100).nullable(),
   costScore: z.number().min(0).max(100).nullable(),
@@ -369,6 +384,7 @@ export const PresetRouterPolicySchema = z.object({
     economy: RouterPolicyCandidateSchema.nullable(),
   }),
   batchPolicy: BatchRouterPolicySchema.nullable(),
+  offPeakPolicy: BatchRouterPolicySchema.nullable(),
   twoTierPolicies: z.array(TwoTierPolicyEntrySchema),
   unbenchmarkedPriced: z.array(RouterPolicyCandidateSchema),
 });
@@ -514,7 +530,8 @@ export function computePresetRankings(
 
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
-    const batchCost = batchCostPerTaskFromPreset(model, preset);
+    const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;
+    const offPeakCost = taskInput ? offPeakCostPerTaskUsd(model, taskInput) : null;
     return {
       rank: null,
       modelId: model.id,
@@ -530,6 +547,8 @@ export function computePresetRankings(
       costPerTask: breakdown.costPerTask,
       costPerTaskUsd: breakdown.costPerTask,
       batchCostPerTaskUsd: batchCost,
+      offPeakCostPerTaskUsd: offPeakCost,
+      offPeakPricing: model.officialPricing.offPeakPricing ?? null,
       effectiveRatePer1M: breakdown.effectiveRatePer1M,
       metric: breakdown.metric,
       usedGeneralFallback: breakdown.usedGeneralFallback,
@@ -585,6 +604,7 @@ export function buildRankingsPayload(
 }
 
 function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandidate {
+  const offPeakPricing = model.officialPricing.offPeakPricing ?? null;
   return {
     modelId: entry.modelId,
     apiModelId: entry.apiModelId,
@@ -596,6 +616,9 @@ function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandi
     costPerTask: entry.costPerTask,
     costPerTaskUsd: entry.costPerTaskUsd,
     batchCostPerTaskUsd: entry.batchCostPerTaskUsd,
+    offPeakCostPerTaskUsd: entry.offPeakCostPerTaskUsd,
+    offPeakPricing,
+    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
     valueScore: entry.valueScore,
     performanceScore: entry.performanceScore,
     costScore: entry.costScore,
@@ -612,8 +635,10 @@ function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandi
 function evaluatedToRouterCandidate(
   ev: EvaluatedModel,
   model: Model,
-  batchCost: number | null
+  batchCost: number | null,
+  offPeakCost: number | null
 ): RouterPolicyCandidate {
+  const offPeakPricing = model.officialPricing.offPeakPricing ?? null;
   return {
     modelId: model.id,
     apiModelId: model.apiModelId,
@@ -625,6 +650,9 @@ function evaluatedToRouterCandidate(
     costPerTask: ev.baseCostPerTaskUsd,
     costPerTaskUsd: ev.baseCostPerTaskUsd,
     batchCostPerTaskUsd: batchCost,
+    offPeakCostPerTaskUsd: offPeakCost,
+    offPeakPricing,
+    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
     valueScore: ev.compositeScore,
     performanceScore: ev.benchmarkScore,
     costScore: ev.costEfficiencyScore,
@@ -674,7 +702,8 @@ function buildTextPresetPolicySection(
   models: Model[],
   presets: TaskPreset[],
   preset: TaskPreset,
-  useBatchDiscount: boolean
+  useBatchDiscount: boolean,
+  useOffPeakPricing = false
 ): {
   bestValue: RouterPolicyCandidate | null;
   lowestCost: RouterPolicyCandidate | null;
@@ -691,6 +720,7 @@ function buildTextPresetPolicySection(
     outputTokens: preset.outputTokens,
     monthlyRuns: preset.runsPerMonthHeavy,
     useBatchDiscount,
+    useOffPeakPricing,
     minScore: null,
     maxMonthlyBudgetUsd: null,
     directBenchmarkOnly: false,
@@ -722,8 +752,14 @@ function buildTextPresetPolicySection(
     if (!fullModel) {
       throw new Error(`Model not found for evaluated candidate: ${ev.model.id}`);
     }
-    const batchCost = batchCostPerTaskUsd(fullModel, taskInput);
-    return evaluatedToRouterCandidate(ev, fullModel, batchCost);
+    const batchCost = useBatchDiscount
+      ? ev.costPerTaskUsd
+      : batchCostPerTaskUsd(fullModel, taskInput);
+    const offPeakCost =
+      useOffPeakPricing && ev.appliedOffPeak
+        ? ev.costPerTaskUsd
+        : offPeakCostPerTaskUsd(fullModel, taskInput);
+    return evaluatedToRouterCandidate(ev, fullModel, batchCost, offPeakCost);
   };
 
   const compositeCandidates = compositeResult.feasible.map(toCandidate);
@@ -866,12 +902,14 @@ export function buildRouterPolicyPayload(
     const allowedModalities = allowedModalitiesForPreset(preset);
 
     if (preset.modality === 'text') {
-      const standard = buildTextPresetPolicySection(models, presets, preset, false);
+      const standard = buildTextPresetPolicySection(models, presets, preset, false, false);
       const batch =
         batchEligibleModels.length > 0
-          ? buildTextPresetPolicySection(batchEligibleModels, presets, preset, true)
+          ? buildTextPresetPolicySection(batchEligibleModels, presets, preset, true, false)
           : null;
+      const offPeak = buildTextPresetPolicySection(models, presets, preset, false, true);
       const hasBatchCandidates = batch !== null && batch.fallbackChain.length > 0;
+      const hasOffPeakCandidates = offPeak.fallbackChain.length > 0;
 
       const { rankings } = computePresetRankings(models, preset);
       const unbenchmarkedPriced = rankings
@@ -906,6 +944,16 @@ export function buildRouterPolicyPayload(
                 byTier: batch.byTier,
               }
             : null,
+        offPeakPolicy: hasOffPeakCandidates
+          ? {
+              bestValue: offPeak.bestValue,
+              lowestCost: offPeak.lowestCost,
+              highestPerformance: offPeak.highestPerformance,
+              paretoFrontier: offPeak.paretoFrontier,
+              fallbackChain: offPeak.fallbackChain,
+              byTier: offPeak.byTier,
+            }
+          : null,
         twoTierPolicies,
         unbenchmarkedPriced,
       };
@@ -1032,6 +1080,7 @@ export function buildRouterPolicyPayload(
         economy: pickByTier('economy'),
       },
       batchPolicy,
+      offPeakPolicy: null,
       twoTierPolicies: [],
       unbenchmarkedPriced: [],
     };
@@ -1051,8 +1100,10 @@ const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
     'Official 1st-party API pricing per 1M tokens in USD (and optional native unit pricing). Any undisclosed rate is strictly null.',
   NativePricing:
     'Native per-unit pricing for non-text modalities (audio minutes, images, video seconds) or token rates.',
+  OffPeakScheduleWindow:
+    'Structured UTC off-peak schedule rule (daysOfWeek 0-6, startMinuteUtc 0-1439, endMinuteUtc 1-1440; supports midnight wrap-around when startMinuteUtc > endMinuteUtc).',
   OffPeakPricing:
-    'Optional off-peak discounted API pricing per 1M tokens in USD alongside the active UTC schedule window.',
+    'Optional off-peak discounted API pricing per 1M tokens in USD alongside the active UTC schedule window and structured scheduleUtc rules.',
   PricingProvenance:
     'Pricing verification tier, catalog/document sources, pricing source URL, and verification timestamp.',
   ModelBenchmarks: 'Normalized 0-100 benchmark scores. Unmeasured scores are strictly null.',
@@ -1131,6 +1182,7 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   const registry = z.registry<{ id: string }>();
 
   registry.add(NativePricingSchema, { id: 'NativePricing' });
+  registry.add(OffPeakScheduleWindowSchema, { id: 'OffPeakScheduleWindow' });
   registry.add(OffPeakPricingSchema, { id: 'OffPeakPricing' });
   registry.add(OfficialPricingSchema, { id: 'OfficialPricing' });
   registry.add(PricingProvenanceSchema, { id: 'PricingProvenance' });

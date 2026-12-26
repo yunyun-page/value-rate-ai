@@ -4519,7 +4519,6 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     deepseek.officialPricing.inputPer1M = 0.28;
     deepseek.officialPricing.outputPer1M = 0.42;
     deepseek.officialPricing.cachedInputPer1M = 0.028;
-    deepseek.officialPricing.offPeakPricing = null;
     deepseek.pricingProvenance = {
       tier: 'single-catalog',
       sources: ['models.dev'],
