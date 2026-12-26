@@ -2017,7 +2017,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
         {/* Transparent Excluded Models Disclosure */}
         {result.excluded.length > 0 && (
-          <div className="surface-stone-card p-3.5">
+          <div className="surface-frame p-3.5">
             <button
               type="button"
               onClick={() => setShowExcluded((v) => !v)}
