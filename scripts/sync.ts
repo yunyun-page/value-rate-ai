@@ -11,7 +11,7 @@
  *   자동 커밋을 중단하고(requiresReview) Diff 요약을 리포트 파일로 남긴다.
  * - 문서에서 확인되지 않은 수치는 추측하지 않고 null을 유지한다.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
@@ -207,6 +207,30 @@ export interface UnscoredActiveModel {
   newlyAdded: boolean;
 }
 
+export interface ReviewGateResult {
+  requiresReview: boolean;
+  reasons: string[];
+  globalBlocked: boolean;
+  globalReasons: string[];
+  entityReasons: string[];
+  quarantinedModelIds: string[];
+  quarantinedPlanIds: string[];
+}
+
+export interface QuarantineOverlay {
+  generatedAt: string;
+  globalBlocked: boolean;
+  reviewReasons: string[];
+  quarantinedModelIds: string[];
+  quarantinedPlanIds: string[];
+  models: Model[];
+  plans: Plan[];
+  briefings: Briefing[];
+  fingerprints: SourceFingerprintMap;
+}
+
+export const QUARANTINE_OVERLAY_REL_PATH = '.sync-state/quarantine-overlay.json';
+
 export interface SyncReport {
   dryRun: boolean;
   ranAt: string;
@@ -221,6 +245,10 @@ export interface SyncReport {
   totalCount: number;
   requiresReview: boolean;
   reviewReasons: string[];
+  globalBlocked?: boolean;
+  quarantinedModelIds?: string[];
+  quarantinedPlanIds?: string[];
+  cleanChangedCount?: number;
   addedModelIds: string[];
   updatedModelIds: string[];
   updatedPlanIds: string[];
@@ -4943,6 +4971,18 @@ export function detectPriceJumps(before: Model[], after: Model[]): PriceJump[] {
       const b = prev.officialPricing[field];
       const a = model.officialPricing[field];
       const transition = evaluatePriceTransition(b, a);
+      if (
+        transition.isJump &&
+        field === 'cachedInputPer1M' &&
+        (b === null || b === 0) &&
+        a !== null &&
+        a > 0 &&
+        model.officialPricing.inputPer1M !== null &&
+        model.officialPricing.inputPer1M > 0 &&
+        a < model.officialPricing.inputPer1M
+      ) {
+        continue;
+      }
       if (transition.isJump) {
         jumps.push({
           modelId: model.id,
@@ -5045,19 +5085,24 @@ export function evaluateReviewGate(params: {
   overagePolicyChanges?: string[];
   changedCount: number;
   totalCount: number;
-}): { requiresReview: boolean; reasons: string[] } {
-  const reasons: string[] = [];
+}): ReviewGateResult {
+  const globalReasons: string[] = [];
+  const entityReasons: string[] = [];
+  const quarantinedModelIdSet = new Set<string>();
+  const quarantinedPlanIdSet = new Set<string>();
   const formatChangePct = (pct: number | null) =>
     pct === null ? '기준값 0/미설정' : `${pct.toFixed(1)}%`;
   if (params.priceJumps.length > 0) {
-    reasons.push(
+    for (const j of params.priceJumps) quarantinedModelIdSet.add(j.modelId);
+    entityReasons.push(
       `모델 가격 50% 이상 급변 ${params.priceJumps.length}건: ${params.priceJumps
         .map((j) => `${j.modelId}.${j.field} ${j.before}→${j.after} (${formatChangePct(j.changePercent)})`)
         .join(', ')}`
     );
   }
   if (params.planPriceJumps.length > 0) {
-    reasons.push(
+    for (const j of params.planPriceJumps) quarantinedPlanIdSet.add(j.planId);
+    entityReasons.push(
       `구독료 50% 이상 급변 ${params.planPriceJumps.length}건: ${params.planPriceJumps
         .map(
           (j) =>
@@ -5068,7 +5113,8 @@ export function evaluateReviewGate(params: {
   }
   const priceConflicts = (params.priceConflicts ?? []).filter((c) => c.blocking !== false);
   if (priceConflicts.length > 0) {
-    reasons.push(
+    for (const c of priceConflicts) quarantinedModelIdSet.add(c.modelId);
+    entityReasons.push(
       `교차 출처 가격 충돌(>=15%) ${priceConflicts.length}건: ${priceConflicts
         .slice(0, 5)
         .map(
@@ -5079,31 +5125,271 @@ export function evaluateReviewGate(params: {
     );
   }
   if (params.quotaChanges.length > 0) {
-    reasons.push(`공식 한도 변경 감지: ${params.quotaChanges.join(', ')}`);
+    for (const planId of params.quotaChanges) quarantinedPlanIdSet.add(planId);
+    entityReasons.push(`공식 한도 변경 감지: ${params.quotaChanges.join(', ')}`);
   }
   if (params.totalCount > 0 && params.changedCount / params.totalCount > 0.3) {
-    reasons.push(
+    globalReasons.push(
       `전체 항목의 30% 이상 동시 변경: ${params.changedCount}/${params.totalCount}`
     );
   }
   if (params.retiredTransitions.length > 0) {
-    reasons.push(`retired 전환 발생: ${params.retiredTransitions.join(', ')}`);
+    for (const id of params.retiredTransitions) {
+      if (id.startsWith('plan:')) {
+        quarantinedPlanIdSet.add(id.slice('plan:'.length));
+      } else {
+        quarantinedModelIdSet.add(id);
+      }
+    }
+    entityReasons.push(`retired 전환 발생: ${params.retiredTransitions.join(', ')}`);
   }
   const suspiciousSummaryIssues = params.suspiciousSummaryIssues ?? [];
   if (suspiciousSummaryIssues.length > 0) {
-    reasons.push(
+    globalReasons.push(
       `요약·특징 보강 출력 검증 거부 ${suspiciousSummaryIssues.length}건: ${suspiciousSummaryIssues.slice(0, 5).join(', ')}`
     );
   }
   if (params.tierQualifierChanges && params.tierQualifierChanges.length > 0) {
-    reasons.push(
+    globalReasons.push(
       `네이티브 가격 티어 한정어 변경 감지: ${params.tierQualifierChanges.join(', ')}`
     );
   }
   if (params.overagePolicyChanges && params.overagePolicyChanges.length > 0) {
-    reasons.push(`초과 과금 정책 변경 감지: ${params.overagePolicyChanges.join(', ')}`);
+    globalReasons.push(`초과 과금 정책 변경 감지: ${params.overagePolicyChanges.join(', ')}`);
   }
-  return { requiresReview: reasons.length > 0, reasons };
+  const reasons = [...entityReasons, ...globalReasons];
+  return {
+    requiresReview: reasons.length > 0,
+    reasons,
+    globalBlocked: globalReasons.length > 0,
+    globalReasons,
+    entityReasons,
+    quarantinedModelIds: [...quarantinedModelIdSet],
+    quarantinedPlanIds: [...quarantinedPlanIdSet],
+  };
+}
+
+export function partitionSyncDatasets(params: {
+  beforeModels: Model[];
+  afterModels: Model[];
+  beforePlans: Plan[];
+  afterPlans: Plan[];
+  beforeBriefings: Briefing[];
+  newBriefings: Briefing[];
+  addedModelIds: string[];
+  updatedModelIds: string[];
+  enrichedSummaryModelIds: string[];
+  verifiedModelIds: string[];
+  updatedPlanIds: string[];
+  verifiedPlanIds: string[];
+  priceConflicts: PriceConflict[];
+  initialFingerprints: SourceFingerprintMap;
+  afterFingerprints: SourceFingerprintMap;
+  quarantinedModelIds: string[];
+  quarantinedPlanIds: string[];
+}): {
+  cleanModels: Model[];
+  cleanPlans: Plan[];
+  cleanNewBriefings: Briefing[];
+  cleanBriefings: Briefing[];
+  quarantinedModels: Model[];
+  quarantinedPlans: Plan[];
+  quarantinedNewBriefings: Briefing[];
+  cleanAddedModelIds: string[];
+  cleanUpdatedModelIds: string[];
+  cleanEnrichedSummaryModelIds: string[];
+  cleanVerifiedModelIds: string[];
+  cleanUpdatedPlanIds: string[];
+  cleanVerifiedPlanIds: string[];
+  cleanPriceConflicts: PriceConflict[];
+  cleanFingerprints: SourceFingerprintMap;
+  cleanFingerprintChanged: boolean;
+  quarantinedFingerprints: SourceFingerprintMap;
+} {
+  const qModelSet = new Set(params.quarantinedModelIds);
+  const qPlanSet = new Set(params.quarantinedPlanIds);
+  const beforeModelMap = new Map(params.beforeModels.map((m) => [m.id, m]));
+  const beforePlanMap = new Map(params.beforePlans.map((p) => [p.id, p]));
+
+  const cleanModels: Model[] = [];
+  const quarantinedModels: Model[] = [];
+  for (const model of params.afterModels) {
+    if (qModelSet.has(model.id)) {
+      quarantinedModels.push(JSON.parse(JSON.stringify(model)));
+      const baseline = beforeModelMap.get(model.id);
+      if (baseline) {
+        cleanModels.push(JSON.parse(JSON.stringify(baseline)));
+      }
+    } else {
+      cleanModels.push(model);
+    }
+  }
+
+  const cleanPlans: Plan[] = [];
+  const quarantinedPlans: Plan[] = [];
+  for (const plan of params.afterPlans) {
+    if (qPlanSet.has(plan.id)) {
+      quarantinedPlans.push(JSON.parse(JSON.stringify(plan)));
+      const baseline = beforePlanMap.get(plan.id);
+      if (baseline) {
+        cleanPlans.push(JSON.parse(JSON.stringify(baseline)));
+      }
+    } else {
+      cleanPlans.push(plan);
+    }
+  }
+
+  const isBriefingQuarantined = (b: Briefing): boolean =>
+    b.relatedModelIds.some((id) => qModelSet.has(id)) ||
+    b.relatedPlanIds.some((id) => qPlanSet.has(id));
+
+  const cleanNewBriefings: Briefing[] = [];
+  const quarantinedNewBriefings: Briefing[] = [];
+  for (const b of params.newBriefings) {
+    if (isBriefingQuarantined(b)) {
+      quarantinedNewBriefings.push(b);
+    } else {
+      cleanNewBriefings.push(b);
+    }
+  }
+
+  const cleanAddedModelIds = params.addedModelIds.filter((id) => !qModelSet.has(id));
+  const cleanUpdatedModelIds = params.updatedModelIds.filter((id) => !qModelSet.has(id));
+  const cleanEnrichedSummaryModelIds = params.enrichedSummaryModelIds.filter((id) => !qModelSet.has(id));
+  const cleanVerifiedModelIds = params.verifiedModelIds.filter((id) => !qModelSet.has(id));
+  const cleanUpdatedPlanIds = params.updatedPlanIds.filter((id) => !qPlanSet.has(id));
+  const cleanVerifiedPlanIds = params.verifiedPlanIds.filter((id) => !qPlanSet.has(id));
+  const cleanPriceConflicts = params.priceConflicts.filter((c) => !qModelSet.has(c.modelId));
+
+  const cleanChangedModelSet = new Set([
+    ...cleanAddedModelIds,
+    ...cleanUpdatedModelIds,
+    ...cleanEnrichedSummaryModelIds,
+  ]);
+  const cleanChangedPlanSet = new Set(cleanUpdatedPlanIds);
+
+  const cleanFingerprints: SourceFingerprintMap = JSON.parse(JSON.stringify(params.afterFingerprints));
+  const quarantinedFingerprints: SourceFingerprintMap = {};
+
+  for (const [url, afterFp] of Object.entries(params.afterFingerprints)) {
+    const beforeFp = params.initialFingerprints[url];
+    if (JSON.stringify(afterFp) === JSON.stringify(beforeFp)) continue;
+
+    const urlModels = filterOwnedModelsForUrl(params.afterModels, url, 'provider');
+    const directModels = params.afterModels.filter((m) => m.sourceUrls.includes(url));
+    const associatedModelIds = new Set([...urlModels.map((m) => m.id), ...directModels.map((m) => m.id)]);
+    const associatedPlanIds = new Set(
+      params.afterPlans.filter((p) => p.sourceUrls.includes(url)).map((p) => p.id)
+    );
+
+    const hasQuarantinedEntity =
+      [...associatedModelIds].some((id) => qModelSet.has(id)) ||
+      [...associatedPlanIds].some((id) => qPlanSet.has(id));
+    const hasCleanChangedEntity =
+      [...associatedModelIds].some((id) => cleanChangedModelSet.has(id)) ||
+      [...associatedPlanIds].some((id) => cleanChangedPlanSet.has(id));
+
+    if (hasQuarantinedEntity && !hasCleanChangedEntity) {
+      quarantinedFingerprints[url] = JSON.parse(JSON.stringify(afterFp));
+      if (beforeFp) {
+        cleanFingerprints[url] = JSON.parse(JSON.stringify(beforeFp));
+      } else {
+        delete cleanFingerprints[url];
+      }
+    }
+  }
+
+  const cleanFingerprintChanged =
+    JSON.stringify(cleanFingerprints) !== JSON.stringify(params.initialFingerprints);
+
+  return {
+    cleanModels,
+    cleanPlans,
+    cleanNewBriefings,
+    cleanBriefings: [...cleanNewBriefings, ...params.beforeBriefings],
+    quarantinedModels,
+    quarantinedPlans,
+    quarantinedNewBriefings,
+    cleanAddedModelIds,
+    cleanUpdatedModelIds,
+    cleanEnrichedSummaryModelIds,
+    cleanVerifiedModelIds,
+    cleanUpdatedPlanIds,
+    cleanVerifiedPlanIds,
+    cleanPriceConflicts,
+    cleanFingerprints,
+    cleanFingerprintChanged,
+    quarantinedFingerprints,
+  };
+}
+
+export function applyQuarantineOverlay(
+  rootDir: string,
+  overlayPath: string = resolve(rootDir, QUARANTINE_OVERLAY_REL_PATH)
+): QuarantineOverlay {
+  if (!existsSync(overlayPath)) {
+    throw new Error(`Quarantine overlay not found: ${overlayPath}`);
+  }
+  const overlay = JSON.parse(readFileSync(overlayPath, 'utf-8')) as QuarantineOverlay;
+  const loaded = loadDatasets(rootDir);
+  const models: Model[] = JSON.parse(JSON.stringify(loaded.models));
+  const plans: Plan[] = JSON.parse(JSON.stringify(loaded.plans));
+  const briefings: Briefing[] = JSON.parse(JSON.stringify(loaded.briefings));
+
+  for (const qm of overlay.models) {
+    const idx = models.findIndex((m) => m.id === qm.id);
+    if (idx >= 0) {
+      models[idx] = qm;
+    } else {
+      models.push(qm);
+    }
+  }
+
+  for (const qp of overlay.plans) {
+    const idx = plans.findIndex((p) => p.id === qp.id);
+    if (idx >= 0) {
+      plans[idx] = qp;
+    } else {
+      plans.push(qp);
+    }
+  }
+
+  const existingBriefingIds = new Set(briefings.map((b) => b.id));
+  const addedBriefings = overlay.briefings.filter((b) => !existingBriefingIds.has(b.id));
+  const finalBriefings = [...addedBriefings, ...briefings];
+
+  ModelsDatasetSchema.parse(models);
+  PlansDatasetSchema.parse(plans);
+  BriefingsDatasetSchema.parse(finalBriefings);
+
+  mkdirSync(resolve(rootDir, 'data'), { recursive: true });
+  if (overlay.models.length > 0) {
+    writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
+  }
+  if (overlay.plans.length > 0) {
+    writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
+  }
+  if (addedBriefings.length > 0) {
+    writeFileSync(
+      resolve(rootDir, 'data/briefings.json'),
+      `${JSON.stringify(finalBriefings, null, 2)}\n`,
+      'utf-8'
+    );
+  }
+  if (overlay.fingerprints && Object.keys(overlay.fingerprints).length > 0) {
+    const currentFingerprints = loadFingerprints(rootDir);
+    const mergedFingerprints: SourceFingerprintMap = {
+      ...currentFingerprints,
+      ...overlay.fingerprints,
+    };
+    writeFileSync(
+      resolve(rootDir, 'data/source-fingerprints.json'),
+      `${JSON.stringify(mergedFingerprints, null, 2)}\n`,
+      'utf-8'
+    );
+  }
+
+  return overlay;
 }
 
 export async function runSync(options: RunSyncOptions = {}): Promise<{
@@ -5111,6 +5397,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   plans: Plan[];
   models: Model[];
   briefings: Briefing[];
+  quarantine: QuarantineOverlay | null;
 }> {
   const dryRun = options.dryRun ?? false;
   const offline = options.offline ?? false;
@@ -5146,6 +5433,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const fingerprints: SourceFingerprintMap = options.fingerprints
     ? JSON.parse(JSON.stringify(options.fingerprints))
     : loadFingerprints(rootDir);
+  const initialFingerprints: SourceFingerprintMap = JSON.parse(JSON.stringify(fingerprints));
   const unverifiedRetryTracker: UnverifiedQuoteRetryTracker = {
     state: loadUnverifiedQuoteRetryState(rootDir),
     changed: false,
@@ -5553,34 +5841,120 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     totalCount,
   });
 
-  if (!offline && (changedTotal > 0 || enrichedSummaryModelIds.length > 0)) {
-    const midReview = await runMidTierFinalReview(
-      {
+  const hasEntityQuarantine =
+    !gate.globalBlocked &&
+    (gate.quarantinedModelIds.length > 0 || gate.quarantinedPlanIds.length > 0);
+
+  const partitioned = hasEntityQuarantine
+    ? partitionSyncDatasets({
         beforeModels,
         afterModels: models,
         beforePlans,
         afterPlans: plans,
+        beforeBriefings: briefings,
+        newBriefings,
         addedModelIds,
         updatedModelIds,
         enrichedSummaryModelIds,
+        verifiedModelIds,
         updatedPlanIds,
+        verifiedPlanIds,
         priceConflicts,
+        initialFingerprints,
+        afterFingerprints: fingerprints,
+        quarantinedModelIds: gate.quarantinedModelIds,
+        quarantinedPlanIds: gate.quarantinedPlanIds,
+      })
+    : null;
+
+  const reviewModels = partitioned ? partitioned.cleanModels : models;
+  const reviewPlans = partitioned ? partitioned.cleanPlans : plans;
+  const reviewAddedModelIds = partitioned ? partitioned.cleanAddedModelIds : addedModelIds;
+  const reviewUpdatedModelIds = partitioned ? partitioned.cleanUpdatedModelIds : updatedModelIds;
+  const reviewEnrichedSummaryModelIds = partitioned
+    ? partitioned.cleanEnrichedSummaryModelIds
+    : enrichedSummaryModelIds;
+  const reviewUpdatedPlanIds = partitioned ? partitioned.cleanUpdatedPlanIds : updatedPlanIds;
+  const reviewPriceConflicts = partitioned ? partitioned.cleanPriceConflicts : priceConflicts;
+  const cleanChangedTotal = new Set([
+    ...reviewAddedModelIds,
+    ...reviewUpdatedModelIds,
+    ...reviewUpdatedPlanIds,
+  ]).size;
+
+  if (!offline && (cleanChangedTotal > 0 || reviewEnrichedSummaryModelIds.length > 0)) {
+    const midReview = await runMidTierFinalReview(
+      {
+        beforeModels,
+        afterModels: reviewModels,
+        beforePlans,
+        afterPlans: reviewPlans,
+        addedModelIds: reviewAddedModelIds,
+        updatedModelIds: reviewUpdatedModelIds,
+        enrichedSummaryModelIds: reviewEnrichedSummaryModelIds,
+        updatedPlanIds: reviewUpdatedPlanIds,
+        priceConflicts: reviewPriceConflicts,
       },
       geminiClient,
       tier2Notes
     );
     if (!midReview.approved) {
       gate.requiresReview = true;
+      gate.globalBlocked = true;
       const reasonText =
         midReview.issues.length > 0 ? midReview.issues.join(' / ') : '상세 사유 미기재';
-      gate.reasons.push(`미들급 최종 검수 보류: ${reasonText}`);
+      const midReason = `미들급 최종 검수 보류: ${reasonText}`;
+      gate.globalReasons.push(midReason);
+      gate.reasons.push(midReason);
     }
   }
 
-  const provenanceCounts = summarizePricingProvenance(models);
+  const useQuarantineSplit = Boolean(partitioned && !gate.globalBlocked);
+  const outputModels = useQuarantineSplit && partitioned ? partitioned.cleanModels : models;
+  const outputPlans = useQuarantineSplit && partitioned ? partitioned.cleanPlans : plans;
+  const outputNewBriefings = useQuarantineSplit && partitioned ? partitioned.cleanNewBriefings : newBriefings;
+  const outputBriefings = [...outputNewBriefings, ...briefings];
+  const outputFingerprints = useQuarantineSplit && partitioned ? partitioned.cleanFingerprints : fingerprints;
+  const outputFingerprintChanged =
+    useQuarantineSplit && partitioned ? partitioned.cleanFingerprintChanged : fingerprintChanged;
+
+  const outputAddedModelIds = useQuarantineSplit && partitioned ? partitioned.cleanAddedModelIds : addedModelIds;
+  const outputUpdatedModelIds =
+    useQuarantineSplit && partitioned ? partitioned.cleanUpdatedModelIds : updatedModelIds;
+  const outputEnrichedSummaryModelIds =
+    useQuarantineSplit && partitioned ? partitioned.cleanEnrichedSummaryModelIds : enrichedSummaryModelIds;
+  const outputVerifiedModelIds =
+    useQuarantineSplit && partitioned ? partitioned.cleanVerifiedModelIds : verifiedModelIds;
+  const outputUpdatedPlanIds =
+    useQuarantineSplit && partitioned ? partitioned.cleanUpdatedPlanIds : updatedPlanIds;
+  const outputVerifiedPlanIds =
+    useQuarantineSplit && partitioned ? partitioned.cleanVerifiedPlanIds : verifiedPlanIds;
+
+  const quarantineOverlay: QuarantineOverlay | null =
+    useQuarantineSplit && partitioned
+      ? {
+          generatedAt: nowIso,
+          globalBlocked: false,
+          reviewReasons: gate.entityReasons,
+          quarantinedModelIds: gate.quarantinedModelIds,
+          quarantinedPlanIds: gate.quarantinedPlanIds,
+          models: partitioned.quarantinedModels,
+          plans: partitioned.quarantinedPlans,
+          briefings: partitioned.quarantinedNewBriefings,
+          fingerprints: partitioned.quarantinedFingerprints,
+        }
+      : null;
+
+  if (quarantineOverlay) {
+    tier2Notes.push(
+      `개별 엔티티 격리 적용: models=[${quarantineOverlay.quarantinedModelIds.join(', ')}], plans=[${quarantineOverlay.quarantinedPlanIds.join(', ')}], cleanChanged=${cleanChangedTotal}`
+    );
+  }
+
+  const provenanceCounts = summarizePricingProvenance(outputModels);
   tier2Notes.push(formatProvenanceSummaryLine(provenanceCounts));
 
-  const unscoredActiveModels: UnscoredActiveModel[] = models
+  const unscoredActiveModels: UnscoredActiveModel[] = outputModels
     .filter(
       (m) =>
         m.status === 'active' &&
@@ -5595,7 +5969,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       name: m.name,
       provider: m.provider,
       performanceTier: m.performanceTier,
-      newlyAdded: addedModelIds.includes(m.id),
+      newlyAdded: outputAddedModelIds.includes(m.id),
     }));
 
   const newlyAddedUnscored = unscoredActiveModels.filter((m) => m.newlyAdded);
@@ -5620,6 +5994,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     totalCount,
     requiresReview: gate.requiresReview,
     reviewReasons: gate.reasons,
+    globalBlocked: gate.globalBlocked,
+    quarantinedModelIds: gate.quarantinedModelIds,
+    quarantinedPlanIds: gate.quarantinedPlanIds,
+    cleanChangedCount: gate.globalBlocked ? 0 : cleanChangedTotal,
     addedModelIds,
     updatedModelIds,
     updatedPlanIds,
@@ -5634,34 +6012,33 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
   };
 
-  const finalBriefings = [...newBriefings, ...briefings];
-  PlansDatasetSchema.parse(plans);
-  ModelsDatasetSchema.parse(models);
-  BriefingsDatasetSchema.parse(finalBriefings);
+  PlansDatasetSchema.parse(outputPlans);
+  ModelsDatasetSchema.parse(outputModels);
+  BriefingsDatasetSchema.parse(outputBriefings);
   if (!dryRun) {
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
-    if (updatedPlanIds.length > 0 || verifiedPlanIds.length > 0) {
-      writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
+    if (outputUpdatedPlanIds.length > 0 || outputVerifiedPlanIds.length > 0) {
+      writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(outputPlans, null, 2)}\n`, 'utf-8');
     }
     if (
-      addedModelIds.length > 0 ||
-      updatedModelIds.length > 0 ||
-      enrichedSummaryModelIds.length > 0 ||
-      verifiedModelIds.length > 0
+      outputAddedModelIds.length > 0 ||
+      outputUpdatedModelIds.length > 0 ||
+      outputEnrichedSummaryModelIds.length > 0 ||
+      outputVerifiedModelIds.length > 0
     ) {
-      writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');
+      writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(outputModels, null, 2)}\n`, 'utf-8');
     }
-    if (newBriefings.length > 0) {
+    if (outputNewBriefings.length > 0) {
       writeFileSync(
         resolve(rootDir, 'data/briefings.json'),
-        `${JSON.stringify(finalBriefings, null, 2)}\n`,
+        `${JSON.stringify(outputBriefings, null, 2)}\n`,
         'utf-8'
       );
     }
-    if (fingerprintChanged) {
+    if (outputFingerprintChanged) {
       writeFileSync(
         resolve(rootDir, 'data/source-fingerprints.json'),
-        `${JSON.stringify(fingerprints, null, 2)}\n`,
+        `${JSON.stringify(outputFingerprints, null, 2)}\n`,
         'utf-8'
       );
     }
@@ -5672,9 +6049,22 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
         'utf-8'
       );
     }
+    const overlayPath = resolve(rootDir, QUARANTINE_OVERLAY_REL_PATH);
+    if (quarantineOverlay) {
+      mkdirSync(resolve(rootDir, '.sync-state'), { recursive: true });
+      writeFileSync(overlayPath, `${JSON.stringify(quarantineOverlay, null, 2)}\n`, 'utf-8');
+    } else if (existsSync(overlayPath)) {
+      rmSync(overlayPath, { force: true });
+    }
   }
 
-  return { report, plans, models, briefings: finalBriefings };
+  return {
+    report,
+    plans: outputPlans,
+    models: outputModels,
+    briefings: outputBriefings,
+    quarantine: quarantineOverlay,
+  };
 }
 
 const isMain =
@@ -5684,41 +6074,71 @@ const isMain =
 
 if (isMain) {
   const args = process.argv.slice(2);
-  const dryRun = args.includes('--dry-run');
-  const offline = args.includes('--offline');
-  const { report } = await runSync({ dryRun, offline });
-  const summary = {
-    ...report,
-    failures: report.failures.slice(0, 20),
-    failuresTotal: report.failures.length,
-  };
-  console.log(JSON.stringify(summary, null, 2));
+  if (args.includes('--apply-quarantine')) {
+    const overlay = applyQuarantineOverlay(process.cwd());
+    console.log(
+      `[OK] Applied quarantine overlay (models=${overlay.models.length}, plans=${overlay.plans.length}, briefings=${overlay.briefings.length})`
+    );
+  } else {
+    const dryRun = args.includes('--dry-run');
+    const offline = args.includes('--offline');
+    const { report, quarantine } = await runSync({ dryRun, offline });
+    const summary = {
+      ...report,
+      failures: report.failures.slice(0, 20),
+      failuresTotal: report.failures.length,
+    };
+    console.log(JSON.stringify(summary, null, 2));
 
-  mkdirSync(resolve(process.cwd(), 'reports'), { recursive: true });
-  writeFileSync(
-    resolve(process.cwd(), 'reports/sync-report.json'),
-    `${JSON.stringify(summary, null, 2)}\n`,
-    'utf-8'
-  );
-  if (report.warnings.length > 0) {
-    for (const warning of report.warnings) {
-      if (process.env.GITHUB_ACTIONS === 'true') {
-        console.warn(`::warning::${warning}`);
-      } else {
-        console.warn(`[WARN] ${warning}`);
+    mkdirSync(resolve(process.cwd(), 'reports'), { recursive: true });
+    writeFileSync(
+      resolve(process.cwd(), 'reports/sync-report.json'),
+      `${JSON.stringify(summary, null, 2)}\n`,
+      'utf-8'
+    );
+    if (report.warnings.length > 0) {
+      for (const warning of report.warnings) {
+        if (process.env.GITHUB_ACTIONS === 'true') {
+          console.warn(`::warning::${warning}`);
+        } else {
+          console.warn(`[WARN] ${warning}`);
+        }
       }
     }
-  }
-  if (process.env.GITHUB_OUTPUT) {
-    const reasonsLine = report.reviewReasons.join(' | ').replace(/[\r\n]+/g, ' ').slice(0, 600);
-    writeFileSync(
-      process.env.GITHUB_OUTPUT,
-      `requires_review=${report.requiresReview}\nchanged_count=${report.changedCount}\nfailures=${report.failures.length}\nwarnings_count=${report.warnings.length}\nunscored_active_models=${report.unscoredActiveModels.length}\nreview_reasons=${reasonsLine}\n`,
-      { encoding: 'utf-8', flag: 'a' }
-    );
-  }
-  if (report.requiresReview && !dryRun) {
-    console.error('[REVIEW REQUIRED] 이상치 가드로 자동 커밋을 중단합니다. reports/sync-report.json 확인 후 PR로 처리하세요.');
-    process.exitCode = 2;
+    if (process.env.GITHUB_OUTPUT) {
+      const reasonsLine = report.reviewReasons.join(' | ').replace(/[\r\n]+/g, ' ').slice(0, 600);
+      const qModelsLine = (report.quarantinedModelIds ?? []).join(',').slice(0, 300);
+      const qPlansLine = (report.quarantinedPlanIds ?? []).join(',').slice(0, 300);
+      writeFileSync(
+        process.env.GITHUB_OUTPUT,
+        [
+          `requires_review=${report.requiresReview}`,
+          `global_blocked=${Boolean(report.globalBlocked)}`,
+          `has_quarantine=${Boolean(quarantine)}`,
+          `quarantined_models=${qModelsLine}`,
+          `quarantined_plans=${qPlansLine}`,
+          `clean_changed_count=${report.cleanChangedCount ?? report.changedCount}`,
+          `changed_count=${report.changedCount}`,
+          `failures=${report.failures.length}`,
+          `warnings_count=${report.warnings.length}`,
+          `unscored_active_models=${report.unscoredActiveModels.length}`,
+          `review_reasons=${reasonsLine}`,
+          '',
+        ].join('\n'),
+        { encoding: 'utf-8', flag: 'a' }
+      );
+    }
+    if (report.requiresReview && !dryRun) {
+      if (report.globalBlocked) {
+        console.error(
+          '[REVIEW REQUIRED — GLOBAL GATE] 전역 이상치 가드로 전체 자동 커밋을 중단합니다. reports/sync-report.json 확인 후 PR로 처리하세요.'
+        );
+      } else {
+        console.error(
+          '[REVIEW REQUIRED — QUARANTINED] 개별 이상치 엔티티만 격리했습니다. 정상 업데이트는 main에 반영되고 격리 항목은 PR로 처리됩니다.'
+        );
+      }
+      process.exitCode = 2;
+    }
   }
 }
