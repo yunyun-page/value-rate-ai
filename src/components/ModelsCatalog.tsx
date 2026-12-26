@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, ChevronDown, LayoutGrid, Search, Table2 } from 'lucide-react';
-import type {
-  ActivePlanRef,
-  CatalogModel,
-  ProjectedTaskPreset,
+import {
+  compareCatalogModelsByValueDesc,
+  type CatalogModel,
+  type CatalogPlanRef,
+  type CatalogTaskPreset,
+  type InitialCatalogModel,
 } from '../lib/island-props';
 import type { PricingProvenanceTier } from '../../shared/schema';
 import {
@@ -37,20 +39,36 @@ import { ScrollablePillStrip } from './ScrollablePillStrip';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
 import { useProgressivePagination } from '../lib/useProgressivePagination';
+import { loadFullCatalogModels } from '../lib/catalog-loader';
+import { parseModelsSearch } from '../lib/url-state';
 
 interface ModelsCatalogProps {
-  models: CatalogModel[];
-  plans: ActivePlanRef[];
-  presets: ProjectedTaskPreset[];
+  models: InitialCatalogModel[];
+  plans: CatalogPlanRef[];
+  presets: CatalogTaskPreset[];
   referenceTime?: string;
+  totalModelCount?: number;
+  totalActiveCount?: number;
+  totalCautionCount?: number;
 }
 
 type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
 type ProvenanceFilter = 'all' | PricingProvenanceTier;
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
+type CatalogLoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
-export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsCatalogProps) {
+export function ModelsCatalog({
+  models,
+  plans,
+  presets,
+  referenceTime,
+  totalModelCount,
+  totalActiveCount,
+  totalCautionCount,
+}: ModelsCatalogProps) {
   const defaultPresetId = presets[0]?.id ?? 'coding';
+  const [fullModels, setFullModels] = useState<CatalogModel[] | null>(null);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogLoadStatus>('idle');
   const [modality, setModality] = useState<ModalityTab>('all');
   const [provenanceFilter, setProvenanceFilter] = useState<ProvenanceFilter>('all');
   const [minContext, setMinContext] = useState<number>(0);
@@ -62,22 +80,103 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
   const [filterDebounceMs, setFilterDebounceMs] = useState<number>(0);
   const [paginationNotice, setPaginationNotice] = useState<string>('');
   const [paginationNoticeKey, setPaginationNoticeKey] = useState<number>(0);
+  const pendingUrlSearchRef = useRef<string | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const isCatalogAlreadyComplete =
+    fullModels !== null ||
+    (totalModelCount === undefined && models.every((m) => Array.isArray(m.highlights)));
+
+  const activeModels: InitialCatalogModel[] = fullModels ?? models;
+
+  const ensureFullCatalog = useCallback(() => {
+    if (isCatalogAlreadyComplete) return;
+    setCatalogStatus('loading');
+    void loadFullCatalogModels()
+      .then((loaded) => {
+        if (!isMountedRef.current) return;
+        setFullModels(loaded);
+        setCatalogStatus('loaded');
+      })
+      .catch(() => {
+        if (!isMountedRef.current) return;
+        setCatalogStatus('error');
+      });
+  }, [isCatalogAlreadyComplete]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const search = window.location.search;
+    const params = new URLSearchParams(search);
+    const rawModel = params.get('model')?.trim() ?? '';
+    const rawQuery = params.get('q')?.trim() ?? '';
+    const rawPreset = params.get('preset')?.trim() ?? '';
+
+    if (!rawModel && !rawQuery && !rawPreset) return;
+
+    const parsed = parseModelsSearch(search, models, presets);
+
+    if (parsed.presetId) {
+      setPresetId(parsed.presetId);
+      if (parsed.presetId !== defaultPresetId) {
+        ensureFullCatalog();
+      }
+    }
+
+    if (rawModel) {
+      if (parsed.highlightedModelId) {
+        setSearchQuery(parsed.searchQuery);
+      } else {
+        pendingUrlSearchRef.current = search;
+        ensureFullCatalog();
+      }
+      return;
+    }
+
+    if (parsed.searchQuery) {
+      setSearchQuery(parsed.searchQuery);
+      ensureFullCatalog();
+    }
+    // Hydrate URL query state on mount only to preserve SSR/client hydration parity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!fullModels || !pendingUrlSearchRef.current) return;
+    const pendingSearch = pendingUrlSearchRef.current;
+    pendingUrlSearchRef.current = null;
+    const parsed = parseModelsSearch(pendingSearch, fullModels, presets);
+    if (parsed.presetId) {
+      setPresetId(parsed.presetId);
+    }
+    if (parsed.searchQuery) {
+      setSearchQuery(parsed.searchQuery);
+    }
+  }, [fullModels, presets]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 
   const effectiveReferenceTime = useMemo(() => {
     if (referenceTime) return referenceTime;
     return (
-      models
+      activeModels
         .map((r) => r.lastVerifiedAt)
         .sort()
         .at(-1) ?? new Date().toISOString()
     );
-  }, [referenceTime, models]);
+  }, [referenceTime, activeModels]);
 
   const planByModel = useMemo(() => {
-    const map = new Map<string, ActivePlanRef[]>();
-    for (const plan of plans.filter((p) => p.status === 'active')) {
+    const map = new Map<string, CatalogPlanRef[]>();
+    for (const plan of plans) {
+      if (plan.status && plan.status !== 'active') continue;
       for (const mid of plan.includedModelIds) {
         const list = map.get(mid) ?? [];
         if (!list.some((x) => x.id === plan.id)) list.push(plan);
@@ -87,18 +186,19 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
     return map;
   }, [plans]);
 
-  const breakdownOf = (m: CatalogModel): ValueRateBreakdown => valueRateBreakdownForPreset(m, preset);
+  const breakdownOf = (m: InitialCatalogModel): ValueRateBreakdown =>
+    valueRateBreakdownForPreset(m, preset);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return models
+    return activeModels
       .filter((m) => {
         if (m.status === 'retired') return false;
         if (modality !== 'all' && m.modality !== modality) return false;
         if (provenanceFilter !== 'all' && m.pricingProvenance.tier !== provenanceFilter) return false;
         if (minContext > 0 && (m.contextWindow ?? 0) < minContext) return false;
         if (q) {
-          const text = [m.name, m.provider, m.apiModelId, m.summary, ...m.highlights]
+          const text = [m.name, m.provider, m.apiModelId, m.summary, ...(m.highlights ?? [])]
             .join(' ')
             .toLowerCase();
           if (!text.includes(q)) return false;
@@ -107,14 +207,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
       })
       .sort((a, b) => {
         if (sortBy === 'value-desc') {
-          const va = breakdownOf(a).valueScore;
-          const vb = breakdownOf(b).valueScore;
-          if (va !== null && vb !== null && va !== vb) return vb - va;
-          if ((va === null) !== (vb === null)) return va === null ? 1 : -1;
-          const ca = breakdownOf(a).costPerTask;
-          const cb = breakdownOf(b).costPerTask;
-          if (ca !== null && cb !== null && ca !== cb) return ca - cb;
-          return a.name.localeCompare(b.name);
+          return compareCatalogModelsByValueDesc(a, b, preset);
         }
         if (sortBy === 'intelligence-desc') {
           const ia = breakdownOf(a).performanceScore;
@@ -142,36 +235,55 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
         }
         return a.name.localeCompare(b.name);
       });
-  }, [models, modality, provenanceFilter, minContext, sortBy, searchQuery, preset]);
+  }, [activeModels, modality, provenanceFilter, minContext, sortBy, searchQuery, preset]);
 
   const formatTriple = (inRate: number | null, cacheRate: number | null, outRate: number | null) => {
     if (inRate === null && outRate === null) return '미공개';
     return `${formatUsdRate(inRate)} / ${formatUsdRate(cacheRate)} / ${formatUsdRate(outRate)}`;
   };
 
+  const isDefaultUnfilteredView =
+    modality === 'all' &&
+    provenanceFilter === 'all' &&
+    minContext === 0 &&
+    searchQuery.trim() === '';
+  const usePrecomputedTotals = fullModels === null && isDefaultUnfilteredView;
+
+  const effectiveTotalCount =
+    usePrecomputedTotals && totalModelCount !== undefined
+      ? totalModelCount
+      : filteredModels.length;
+
   const verifiedActiveCount = useMemo(
-    () => filteredModels.filter((m) => m.status === 'active').length,
-    [filteredModels]
+    () =>
+      usePrecomputedTotals && totalActiveCount !== undefined
+        ? totalActiveCount
+        : filteredModels.filter((m) => m.status === 'active').length,
+    [usePrecomputedTotals, totalActiveCount, filteredModels]
   );
   const cautionCount = useMemo(
-    () => filteredModels.filter((m) => m.status === 'caution').length,
-    [filteredModels]
+    () =>
+      usePrecomputedTotals && totalCautionCount !== undefined
+        ? totalCautionCount
+        : filteredModels.filter((m) => m.status === 'caution').length,
+    [usePrecomputedTotals, totalCautionCount, filteredModels]
   );
 
   const paginationResetKey = `${modality}|${provenanceFilter}|${minContext}|${presetId}|${sortBy}|${searchQuery}`;
   const {
     pageSize,
     visibleCount,
-    displayedCount,
-    remainingCount,
     showMore,
     showAll,
-  } = useProgressivePagination(filteredModels.length, paginationResetKey);
+  } = useProgressivePagination(effectiveTotalCount, paginationResetKey);
 
   const visibleModels = useMemo(
     () => filteredModels.slice(0, visibleCount),
     [filteredModels, visibleCount]
   );
+
+  const displayedCount = visibleModels.length;
+  const remainingCount = Math.max(0, effectiveTotalCount - displayedCount);
 
   const activeSecondaryFilterCount =
     (provenanceFilter !== 'all' ? 1 : 0) +
@@ -180,22 +292,30 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
     (sortBy !== 'value-desc' ? 1 : 0);
 
   const handleShowMore = () => {
-    const nextCount = Math.min(filteredModels.length, visibleCount + pageSize);
+    const nextCount = Math.min(effectiveTotalCount, visibleCount + pageSize);
+    if (nextCount > activeModels.length) {
+      ensureFullCatalog();
+    }
     showMore();
-    setPaginationNotice(`전체 ${filteredModels.length}종 중 ${nextCount}종 모델을 표시합니다.`);
+    setPaginationNotice(`전체 ${effectiveTotalCount}종 중 ${nextCount}종 모델을 표시합니다.`);
     setPaginationNoticeKey((k) => k + 1);
   };
 
   const handleShowAll = () => {
+    if (effectiveTotalCount > activeModels.length) {
+      ensureFullCatalog();
+    }
     showAll();
-    setPaginationNotice(`전체 ${filteredModels.length}종 모델을 모두 표시합니다.`);
+    setPaginationNotice(`전체 ${effectiveTotalCount}종 모델을 모두 표시합니다.`);
     setPaginationNoticeKey((k) => k + 1);
   };
 
   const filterStatusMessage =
-    filteredModels.length === 0
-      ? '선택한 필터 조건과 일치하는 모델이 없습니다.'
-      : `검증 모델 ${filteredModels.length}종 표시 중 (프리셋: ${preset.label}).`;
+    catalogStatus === 'loading'
+      ? `전체 모델 카탈로그(${effectiveTotalCount}종)를 불러오는 중입니다.`
+      : effectiveTotalCount === 0
+        ? '선택한 필터 조건과 일치하는 모델이 없습니다.'
+        : `검증 모델 ${effectiveTotalCount}종 표시 중 (프리셋: ${preset.label}).`;
 
   const resetFilters = () => {
     setFilterDebounceMs(0);
@@ -235,6 +355,9 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
+                    if (tab.id !== modality) {
+                      ensureFullCatalog();
+                    }
                     setFilterDebounceMs(0);
                     setPaginationNotice('');
                     setModality(tab.id);
@@ -250,6 +373,9 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
             <SearchInput
               value={searchQuery}
               onChange={(val) => {
+                if (val.trim().length > 0) {
+                  ensureFullCatalog();
+                }
                 setFilterDebounceMs(300);
                 setPaginationNotice('');
                 setSearchQuery(val);
@@ -274,7 +400,12 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 <button
                   type="button"
                   aria-pressed={viewMode === 'table'}
-                  onClick={() => setViewMode('table')}
+                  onClick={() => {
+                    if (viewMode !== 'table') {
+                      ensureFullCatalog();
+                    }
+                    setViewMode('table');
+                  }}
                   className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
                     viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
                   }`}
@@ -324,6 +455,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="provenance-filter-select"
               value={provenanceFilter}
               onChange={(e) => {
+                ensureFullCatalog();
                 setFilterDebounceMs(0);
                 setPaginationNotice('');
                 setProvenanceFilter(e.target.value as ProvenanceFilter);
@@ -343,6 +475,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="min-context-select"
               value={minContext}
               onChange={(e) => {
+                ensureFullCatalog();
                 setFilterDebounceMs(0);
                 setPaginationNotice('');
                 setMinContext(Number(e.target.value));
@@ -361,6 +494,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="preset-select"
               value={presetId}
               onChange={(e) => {
+                ensureFullCatalog();
                 setFilterDebounceMs(0);
                 setPresetId(e.target.value);
               }}
@@ -382,6 +516,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
               id="model-sort-select"
               value={sortBy}
               onChange={(e) => {
+                ensureFullCatalog();
                 setFilterDebounceMs(0);
                 setSortBy(e.target.value as SortKey);
               }}
@@ -431,16 +566,53 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
         announceOnMount={false}
       />
 
+      {catalogStatus === 'loading' && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-catalog-loading
+          className="surface-frame px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-ink-variant"
+        >
+          <span>전체 모델 카탈로그({totalModelCount ?? effectiveTotalCount}종)를 불러오는 중입니다...</span>
+        </div>
+      )}
+
+      {catalogStatus === 'error' && (
+        <div
+          role="alert"
+          data-catalog-error
+          className="surface-frame px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <p className="text-xs text-carbon">
+            전체 모델 카탈로그를 불러오지 못했습니다. 현재 상위 {models.length}종 모델만 표시할 수 있습니다.
+          </p>
+          <button
+            type="button"
+            onClick={ensureFullCatalog}
+            data-catalog-retry
+            className="vr-btn-secondary text-xs px-3 py-2 shrink-0"
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
+
       {filteredModels.length === 0 ? (
-        <EmptyState
-          icon={<Search className="h-6 w-6" />}
-          title="선택한 필터 조건과 일치하는 모델이 없습니다."
-          description="검색어를 지우거나 모달리티·출처 티어 필터를 초기화해 전체 모델을 확인하세요."
-          action={{
-            label: '필터 초기화',
-            onClick: resetFilters,
-          }}
-        />
+        catalogStatus === 'loading' ? (
+          <div className="surface-frame p-10 text-center space-y-2">
+            <p className="text-base text-carbon">전체 모델 카탈로그에서 검색 결과를 불러오는 중입니다...</p>
+          </div>
+        ) : (
+          <EmptyState
+            icon={<Search className="h-6 w-6" />}
+            title="선택한 필터 조건과 일치하는 모델이 없습니다."
+            description="검색어를 지우거나 모달리티·출처 티어 필터를 초기화해 전체 모델을 확인하세요."
+            action={{
+              label: '필터 초기화',
+              onClick: resetFilters,
+            }}
+          />
+        )
       ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
@@ -649,7 +821,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         <SrOnlyContext>{model.name}</SrOnlyContext>
                       </a>
                     )}
-                    {model.sourceUrls[0] !== model.pricingProvenance.pricingSourceUrl && (
+                    {model.sourceUrls?.[0] && model.sourceUrls[0] !== model.pricingProvenance.pricingSourceUrl && (
                       <a
                         href={model.sourceUrls[0]}
                         target="_blank"
@@ -804,7 +976,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                             {PROVENANCE_TIER_SHORT_LABELS[model.pricingProvenance.tier]}
                           </InfoTooltip>
                           <a
-                            href={model.pricingProvenance.pricingSourceUrl ?? model.sourceUrls[0]}
+                            href={model.pricingProvenance.pricingSourceUrl ?? model.sourceUrls?.[0]}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-micro text-ink-variant underline underline-offset-2 hover:text-primary"
@@ -891,7 +1063,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
 
       <PaginationControls
         displayedCount={displayedCount}
-        totalCount={filteredModels.length}
+        totalCount={effectiveTotalCount}
         remainingCount={remainingCount}
         pageSize={pageSize}
         onShowMore={handleShowMore}

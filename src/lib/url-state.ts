@@ -284,8 +284,8 @@ export interface HydratedModelsSearch {
 
 export function parseModelsSearch(
   search: string,
-  models: Model[],
-  presets: TaskPreset[]
+  models: ReadonlyArray<Pick<Model, 'id' | 'name' | 'status'>>,
+  presets: ReadonlyArray<Pick<TaskPreset, 'id'>>
 ): HydratedModelsSearch {
   const params = new URLSearchParams(search);
   const rawModel = params.get('model')?.trim() ?? '';

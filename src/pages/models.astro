@@ -10,19 +10,26 @@ import {
 } from '../lib/data';
 import { ModelsCatalog } from '../components/ModelsCatalog';
 import {
-  projectActivePlanRefs,
-  projectCatalogModels,
-  projectTaskPresets,
+  projectCatalogPlanRefs,
+  projectCatalogTaskPresets,
+  projectInitialCatalogModels,
 } from '../lib/island-props';
+import { DESKTOP_PAGE_SIZE } from '../lib/pagination';
 
 const rawPlans = getVerifiedPlans();
 const rawModels = getVerifiedModels();
+const rawPresets = getTaskPresets();
 const provenance = getModelProvenanceSummary(rawModels);
 const freshness = getFreshnessSummary(rawPlans, rawModels);
 
-const plans = projectActivePlanRefs(rawPlans);
-const models = projectCatalogModels(rawModels);
-const presets = projectTaskPresets(getTaskPresets());
+const nonRetiredModels = rawModels.filter((m) => m.status !== 'retired');
+const totalModelCount = nonRetiredModels.length;
+const totalActiveCount = nonRetiredModels.filter((m) => m.status === 'active').length;
+const totalCautionCount = nonRetiredModels.filter((m) => m.status === 'caution').length;
+
+const plans = projectCatalogPlanRefs(rawPlans);
+const presets = projectCatalogTaskPresets(rawPresets);
+const models = projectInitialCatalogModels(rawModels, rawPresets[0], DESKTOP_PAGE_SIZE);
 ---
 
 <BaseLayout
@@ -50,6 +57,9 @@ const presets = projectTaskPresets(getTaskPresets());
       plans={plans}
       presets={presets}
       referenceTime={freshness.referenceAt}
+      totalModelCount={totalModelCount}
+      totalActiveCount={totalActiveCount}
+      totalCautionCount={totalCautionCount}
     />
   </div>
 </BaseLayout>

@@ -7,6 +7,12 @@ import type {
   TaskPreset,
 } from '../../shared/schema';
 import type { OptimizerModelInput, OptimizerPlanInput } from '../../shared/optimizer';
+import {
+  valueRateBreakdownForPreset,
+  type ValueRateModel,
+  type ValueRatePreset,
+} from '../../shared/pricing';
+import { DESKTOP_PAGE_SIZE } from './pagination';
 
 export type ProjectedTaskPreset = Pick<
   TaskPreset,
@@ -158,6 +164,24 @@ export type CatalogModel = Pick<
   >;
   pricingProvenance: PricingProvenance;
 };
+
+export type InitialCatalogModel = Omit<
+  CatalogModel,
+  'highlights' | 'cautionReason' | 'sourceUrls'
+> & {
+  highlights?: string[];
+  cautionReason?: string | null;
+  sourceUrls?: string[];
+};
+
+export type CatalogPlanRef = Pick<Plan, 'id' | 'name' | 'includedModelIds'> & {
+  status?: Plan['status'];
+};
+
+export type CatalogTaskPreset = Omit<
+  ProjectedTaskPreset,
+  'runsPerMonthLight' | 'runsPerMonthHeavy'
+>;
 
 export function projectTaskPresets(presets: TaskPreset[]): ProjectedTaskPreset[] {
   return presets.map((p) => ({
@@ -414,4 +438,88 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
       },
       pricingProvenance: m.pricingProvenance,
     }));
+}
+
+export function compareCatalogModelsByValueDesc(
+  a: ValueRateModel & { name: string },
+  b: ValueRateModel & { name: string },
+  preset: ValueRatePreset
+): number {
+  const va = valueRateBreakdownForPreset(a, preset).valueScore;
+  const vb = valueRateBreakdownForPreset(b, preset).valueScore;
+  if (va !== null && vb !== null && va !== vb) return vb - va;
+  if ((va === null) !== (vb === null)) return va === null ? 1 : -1;
+  const ca = valueRateBreakdownForPreset(a, preset).costPerTask;
+  const cb = valueRateBreakdownForPreset(b, preset).costPerTask;
+  if (ca !== null && cb !== null && ca !== cb) return ca - cb;
+  return a.name.localeCompare(b.name);
+}
+
+export function projectCatalogTaskPresets(presets: TaskPreset[]): CatalogTaskPreset[] {
+  return presets.map((p) => ({
+    id: p.id,
+    label: p.label,
+    inputTokens: p.inputTokens,
+    cachedInputTokens: p.cachedInputTokens,
+    outputTokens: p.outputTokens,
+    ...(p.audioMinutes != null ? { audioMinutes: p.audioMinutes } : {}),
+    ...(p.imageCount != null ? { imageCount: p.imageCount } : {}),
+    ...(p.videoSeconds != null ? { videoSeconds: p.videoSeconds } : {}),
+    modality: p.modality,
+  }));
+}
+
+export function projectCatalogPlanRefs(plans: Plan[]): CatalogPlanRef[] {
+  return plans
+    .filter((p) => p.status === 'active')
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      includedModelIds: p.includedModelIds,
+    }));
+}
+
+export function projectInitialCatalogModels(
+  models: Model[],
+  defaultPreset: ValueRatePreset,
+  limit: number = DESKTOP_PAGE_SIZE
+): InitialCatalogModel[] {
+  return models
+    .filter((m) => m.status !== 'retired')
+    .sort((a, b) => compareCatalogModelsByValueDesc(a, b, defaultPreset))
+    .slice(0, limit)
+    .map((m) => {
+      const firstSourceUrl = m.sourceUrls[0];
+      const includeSourceUrl =
+        Boolean(firstSourceUrl) && firstSourceUrl !== m.pricingProvenance.pricingSourceUrl;
+      return {
+        id: m.id,
+        apiModelId: m.apiModelId,
+        name: m.name,
+        provider: m.provider,
+        modality: m.modality,
+        status: m.status,
+        performanceTier: m.performanceTier,
+        isReasoning: m.isReasoning,
+        contextWindow: m.contextWindow,
+        summary: m.summary,
+        ...(m.cautionReason != null ? { cautionReason: m.cautionReason } : {}),
+        lastVerifiedAt: m.lastVerifiedAt,
+        ...(includeSourceUrl ? { sourceUrls: [firstSourceUrl] } : {}),
+        benchmarks: {
+          general: m.benchmarks.general,
+          coding: m.benchmarks.coding,
+          reasoning: m.benchmarks.reasoning,
+        },
+        officialPricing: {
+          inputPer1M: m.officialPricing.inputPer1M,
+          cachedInputPer1M: m.officialPricing.cachedInputPer1M,
+          outputPer1M: m.officialPricing.outputPer1M,
+          unitNote: m.officialPricing.unitNote,
+          ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
+          ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
+        },
+        pricingProvenance: m.pricingProvenance,
+      };
+    });
 }
