@@ -20,6 +20,7 @@ import {
   type PresetCostInput,
 } from '../../shared/pricing';
 import {
+  buildRealtimeRoutingPolicy,
   buildRoutingPolicy,
   checkModelTokenLimits,
   createDefaultOptimizerQuery,
@@ -332,19 +333,45 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     [exportFormat]
   );
 
+  const isSynchronousGateway = exportFormat !== 'valuerate';
+
+  const buildPolicyForFormat = (
+    format: RouterExportFormat,
+    generatedAt?: string
+  ) =>
+    format === 'valuerate'
+      ? buildRoutingPolicy({
+          query,
+          mode: exportMode,
+          singleCandidate: result.recommended,
+          twoTierResult: routingResult,
+          generatedAt,
+        })
+      : buildRealtimeRoutingPolicy({
+          models,
+          plans,
+          presets,
+          query,
+          mode: exportMode,
+          singleCandidate: result.recommended,
+          twoTierResult: routingResult,
+          generatedAt,
+        });
+
   const exportArtifact = useMemo(() => {
     if (!showPolicyPreview || !canExportPolicy || !policyTimestamp) return null;
-    const policy = buildRoutingPolicy({
-      query,
-      mode: exportMode,
-      singleCandidate: result.recommended,
-      twoTierResult: routingResult,
-      generatedAt: policyTimestamp,
-    });
-    return policy ? serializeRoutingPolicy(policy, exportFormat) : null;
+    const policy = buildPolicyForFormat(exportFormat, policyTimestamp);
+    return policy
+      ? serializeRoutingPolicy(policy, exportFormat, {
+          batchDiscountRequested: query.useBatchDiscount,
+        })
+      : null;
   }, [
     showPolicyPreview,
     canExportPolicy,
+    models,
+    plans,
+    presets,
     query,
     exportMode,
     result.recommended,
@@ -412,14 +439,11 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   async function handleCopyPolicy() {
     if (!canExportPolicy) return;
-    const freshPolicy = buildRoutingPolicy({
-      query,
-      mode: exportMode,
-      singleCandidate: result.recommended,
-      twoTierResult: routingResult,
-    });
+    const freshPolicy = buildPolicyForFormat(exportFormat);
     if (!freshPolicy) return;
-    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
+    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat, {
+      batchDiscountRequested: query.useBatchDiscount,
+    });
     try {
       await navigator.clipboard.writeText(artifact.content);
       setCopiedKey('policy');
@@ -431,14 +455,11 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   function handleDownloadPolicy() {
     if (!canExportPolicy) return;
-    const freshPolicy = buildRoutingPolicy({
-      query,
-      mode: exportMode,
-      singleCandidate: result.recommended,
-      twoTierResult: routingResult,
-    });
+    const freshPolicy = buildPolicyForFormat(exportFormat);
     if (!freshPolicy) return;
-    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat);
+    const artifact = serializeRoutingPolicy(freshPolicy, exportFormat, {
+      batchDiscountRequested: query.useBatchDiscount,
+    });
     const blob = new Blob([artifact.content], { type: artifact.mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1683,6 +1704,32 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               </button>
             </div>
           </div>
+
+          {query.useBatchDiscount && isSynchronousGateway && (
+            <div
+              role="status"
+              data-testid="export-batch-realtime-notice"
+              className="rounded-btn border border-caution-border bg-signal-tint px-4 py-3 text-xs text-carbon flex items-start gap-2"
+            >
+              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>실시간 API 단가 적용:</strong> {selectedFormatMeta.label}은(는) 동기식 게이트웨이이므로 비동기 Batch API 할인이 적용되지 않습니다. 내보낸 설정에는 표준 실시간 단가가 재계산되어 기록됩니다. 배치 할인 시뮬레이션을 유지하려면 ValueRate JSON을 사용하세요.
+              </span>
+            </div>
+          )}
+
+          {exportMode === 'two-tier' && exportFormat === 'openrouter' && (
+            <div
+              role="status"
+              data-testid="export-openrouter-failover-notice"
+              className="rounded-btn border border-caution-border bg-signal-tint px-4 py-3 text-xs text-carbon flex items-start gap-2"
+            >
+              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>장애 복구(Failover) 전용 안내:</strong> OpenRouter는 가중 트래픽 분할(예: 80/20)을 기본 지원하지 않으며 오류 발생 시 폴백 전환(<code>route: &quot;fallback&quot;</code>)만 수행합니다. 메타데이터에는 <code>routingBehavior: &quot;failover-only&quot;</code>와 개별 실시간 단가가 기록됩니다. 가중 트래픽 분할은 LiteLLM 또는 Portkey 포맷을 사용하세요.
+              </span>
+            </div>
+          )}
 
           {showPolicyPreview && exportArtifact && (
             <div className="space-y-1.5">

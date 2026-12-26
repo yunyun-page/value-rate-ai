@@ -390,12 +390,21 @@ export function isFreeApiModelId(apiModelId: string): boolean {
   return /:free$/i.test(apiModelId);
 }
 
+const UNSAFE_API_MODEL_ID_RE = /[\x00-\x1f\x7f\u0085\u2028\u2029\s]/;
+
+export const ApiModelIdSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !UNSAFE_API_MODEL_ID_RE.test(value), {
+    message: 'apiModelId must not contain control characters or whitespace.',
+  });
+
 export const ModelProviderSchema = z.enum(CANONICAL_MODEL_PROVIDERS);
 
 export const ModelSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9.-]+$/),
-    apiModelId: z.string().min(1),
+    apiModelId: ApiModelIdSchema,
     name: z.string().min(1),
     provider: ModelProviderSchema,
     modality: ModelModalitySchema,
@@ -644,7 +653,7 @@ export type BenchmarkMetric = z.infer<typeof BenchmarkMetricSchema>;
 
 export const RoutingPolicyEndpointSchema = z.object({
   modelId: z.string().min(1),
-  apiModelId: z.string().min(1),
+  apiModelId: ApiModelIdSchema,
   modelName: z.string().min(1),
   provider: z.string().min(1),
   trafficRatio: z.number().min(0).max(1),

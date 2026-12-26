@@ -873,7 +873,10 @@ const OWN_FAMILY_SLUG_PATTERNS: ReadonlyMap<string, RegExp> = new Map([
   ['moonshotai', /^kimi-/i],
 ]);
 
+const UNSAFE_MODEL_SLUG_RE = /[\x00-\x1f\x7f\u0085\u2028\u2029\s]/;
+
 export function isOwnFamilyModelSlug(canonicalProvider: string, slug: string): boolean {
+  if (!slug || UNSAFE_MODEL_SLUG_RE.test(slug)) return false;
   const re = OWN_FAMILY_SLUG_PATTERNS.get(canonicalProvider.toLowerCase());
   return re ? re.test(slug) : false;
 }

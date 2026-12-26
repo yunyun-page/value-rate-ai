@@ -12,6 +12,7 @@ import {
   ModelProviderSchema,
   ModelsDatasetSchema,
   PricingProvenanceSchema,
+  RoutingPolicyEndpointSchema,
   TaskPresetSchema,
   TaskPresetsDatasetSchema,
   findMalformedCurrencyTokens,
@@ -1233,6 +1234,50 @@ describe('off-peak dual pricing schema invariants and #106 model resolutions', (
     assert.equal(dsFlash.officialPricing.outputPer1M, 1.2);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.inputPer1M, 0.15);
     assert.equal(dsFlash.officialPricing.offPeakPricing?.outputPer1M, 0.6);
+  });
+
+  it('rejects newlines, control characters, and whitespace in apiModelId while preserving :free IDs', () => {
+    const baseModel = JSON.parse(JSON.stringify(models[0]));
+    const unsafeIds = [
+      'openai/gpt-5\n...\nmarker',
+      'openai/gpt-5\r\nfoo',
+      'openai/gpt-5\u0085nel',
+      'openai/gpt-5\u2028ls',
+      'openai/gpt-5\u2029ps',
+      'openai/gpt-5\x00null',
+      'openai/gpt-5 with space',
+    ];
+
+    for (const unsafeId of unsafeIds) {
+      const badModel = { ...baseModel, apiModelId: unsafeId };
+      assert.equal(
+        ModelSchema.safeParse(badModel).success,
+        false,
+        `ModelSchema must reject unsafe apiModelId: ${JSON.stringify(unsafeId)}`
+      );
+
+      const badEndpoint = {
+        modelId: 'openai-gpt-5',
+        apiModelId: unsafeId,
+        modelName: 'GPT-5',
+        provider: 'OpenAI',
+        trafficRatio: 1,
+        costPerTaskUsd: 0.001,
+        estimatedMonthlyUsd: 1.5,
+        benchmarkScore: 80,
+        benchmarkMetric: 'coding',
+        usedGeneralFallback: false,
+      };
+      assert.equal(
+        RoutingPolicyEndpointSchema.safeParse(badEndpoint).success,
+        false,
+        `RoutingPolicyEndpointSchema must reject unsafe apiModelId: ${JSON.stringify(unsafeId)}`
+      );
+    }
+
+    const freeModel = models.find((m) => /:free$/i.test(m.apiModelId));
+    assert.ok(freeModel, 'Expected a :free model in data/models.json');
+    assert.equal(ModelSchema.safeParse(freeModel).success, true);
   });
 });
 
