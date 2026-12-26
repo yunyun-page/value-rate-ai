@@ -1717,7 +1717,7 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .66/.98 별도 제공)",
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.66/$1.98 별도 제공)",
       "offPeakPricing": {
         "inputPer1M": 0.66,
         "outputPer1M": 1.98,
@@ -2024,7 +2024,7 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 .75/.75 · 2027-01-01부터 .50/.50, 캐시 .15 인상 예정)"
+      "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 $0.75/$3.75 · 2027-01-01부터 $1.50/$7.50, 캐시 $0.15 인상 예정)"
     },
     "pricingProvenance": {
       "tier": "first-party-doc",
@@ -2073,7 +2073,7 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .15/.60 별도 제공)",
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.15/$0.60 별도 제공)",
       "offPeakPricing": {
         "inputPer1M": 0.15,
         "outputPer1M": 0.6,

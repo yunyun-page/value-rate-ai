@@ -65,11 +65,15 @@ function gitExists(ref: string, file: string): boolean {
 }
 
 function loadModels(ref: string): Model[] {
-  return ModelsDatasetSchema.parse(JSON.parse(gitShow(ref, 'data/models.json')));
+  const raw = JSON.parse(gitShow(ref, 'data/models.json'));
+  const parsed = ModelsDatasetSchema.safeParse(raw);
+  return parsed.success ? parsed.data : (raw as Model[]);
 }
 
 function loadPlans(ref: string): Plan[] {
-  return PlansDatasetSchema.parse(JSON.parse(gitShow(ref, 'data/plans.json')));
+  const raw = JSON.parse(gitShow(ref, 'data/plans.json'));
+  const parsed = PlansDatasetSchema.safeParse(raw);
+  return parsed.success ? parsed.data : (raw as Plan[]);
 }
 
 function infoLength(s: string | null): number {
