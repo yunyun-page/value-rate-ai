@@ -38,7 +38,11 @@ import {
   buildPlanExtractionPrompt,
   collectModelEvidenceRequirements,
   collectPlanEvidenceRequirements,
+  isBoolEqual,
+  isPriceEqual,
+  isTextEqual,
   normalizePositiveInt,
+  resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyDeprecationQuote,
   verifyExtractedQuote,
@@ -3621,7 +3625,13 @@ async function fetchDocumentWithFingerprintSnapshot(
         hostPolicy: firstPartyHostPolicy,
       });
       if (response.status === 304) {
-        return { ok: true, changed: false, text: null };
+        return {
+          ok: true,
+          changed: false,
+          text: null,
+          unchangedFingerprint:
+            prev && prev.lastCheckedAt !== nowIso ? { ...prev, lastCheckedAt: nowIso } : undefined,
+        };
       }
       if (!response.ok) {
         return {
@@ -4214,11 +4224,11 @@ async function runTier2Plans(
   retryTracker: UnverifiedQuoteRetryTracker = { state: {}, changed: false },
   maxUnverifiedQuoteRetries = DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP
 ): Promise<{
-  extractions: Map<string, PlanExtractionWithId>;
+  extractions: Map<string, PlanExtractionWithId[]>;
   fingerprintChanged: boolean;
   updatedFingerprints: SourceFingerprintMap;
 }> {
-  const extractions = new Map<string, PlanExtractionWithId>();
+  const extractions = new Map<string, PlanExtractionWithId[]>();
   const docUrls = [...new Set(plans.flatMap((p) => p.sourceUrls))].filter(isFirstPartyUrl);
   let fingerprintChanged = false;
   let skippedUnchanged = 0;
@@ -4238,6 +4248,7 @@ async function runTier2Plans(
     if (!res.changed || !res.text || !res.pendingFingerprint) {
       if (res.unchangedFingerprint) {
         fingerprints[url] = res.unchangedFingerprint;
+        updatedFingerprints[url] = res.unchangedFingerprint;
         fingerprintChanged = true;
       }
       if (!res.changed) {
@@ -4416,19 +4427,21 @@ async function runTier2Plans(
     page: { url: string; pendingFingerprint: SourceFingerprint },
     evaluation: PageEvaluation
   ): boolean => {
+    if (!evaluation.valid) {
+      return false;
+    }
     for (const entry of evaluation.entries) {
-      extractions.set(entry.planId, entry);
+      const list = extractions.get(entry.planId) ?? [];
+      list.push(entry);
+      extractions.set(entry.planId, list);
     }
-    if (evaluation.valid) {
-      if (evaluation.verifiedCount > 0) {
-        fingerprints[page.url] = page.pendingFingerprint;
-        updatedFingerprints[page.url] = page.pendingFingerprint;
-        fingerprintChanged = true;
-        clearUnverifiedQuoteRetry(retryTracker, page.url);
-      }
-      return true;
+    if (evaluation.verifiedCount > 0) {
+      fingerprints[page.url] = page.pendingFingerprint;
+      updatedFingerprints[page.url] = page.pendingFingerprint;
+      fingerprintChanged = true;
+      clearUnverifiedQuoteRetry(retryTracker, page.url);
     }
-    return false;
+    return true;
   };
 
   const recordUnverifiedPageAttempt = (
@@ -4460,8 +4473,12 @@ async function runTier2Plans(
     }
     if (flError !== undefined) {
       notes.push(`Tier2 FL 추출 실패 — 미들급 폴백 재시도: ${page.url} (${flError})`);
-    } else if (flEval) {
+    } else if (flEval?.valid) {
       applyPageEvaluation(page, flEval);
+      if (flEval.verifiedCount === 0) {
+        recordUnverifiedPageAttempt(page);
+      }
+      continue;
     }
 
     if (midError !== undefined) {
@@ -4478,8 +4495,6 @@ async function runTier2Plans(
       } else if (midEval.verifiedCount === 0) {
         recordUnverifiedPageAttempt(page);
       }
-    } else if (flEval && flEval.verifiedCount === 0) {
-      recordUnverifiedPageAttempt(page);
     }
   }
   return { extractions, fingerprintChanged, updatedFingerprints };
@@ -5593,17 +5608,44 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     Object.assign(fingerprints, t2Res.updatedFingerprints);
 
     const extractions = t2Res.extractions;
-    for (const [planId, extraction] of extractions) {
-      const plan = plans.find((p) => p.id === planId && p.sourceUrls.includes(extraction.url));
+    for (const [planId, rawExtractions] of extractions) {
+      const plan = plans.find((p) => p.id === planId);
       if (!plan) continue;
+      const planExtractions = rawExtractions.filter((e) => plan.sourceUrls.includes(e.url));
+      if (planExtractions.length === 0) continue;
 
-      if (extraction.isDeprecatedOrRetired) {
+      const sourceUrls = [...new Set(planExtractions.map((e) => e.url))];
+      let hasConflict = false;
+      const recordFieldConflict = <T>(
+        field: string,
+        values: ReadonlyArray<{ url: string; value: T }>
+      ): void => {
+        hasConflict = true;
+        const detail = values.map((v) => `${v.url}=${String(v.value)}`).join(', ');
+        tier2Notes.push(`Tier2 다중 URL 충돌로 기존 값 유지: ${plan.id}.${field} (${detail})`);
+      };
+
+      const retiredResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({ url: e.url, value: e.isDeprecatedOrRetired })),
+        isBoolEqual
+      );
+      if (retiredResolved.status === 'conflict') {
+        recordFieldConflict(
+          'isDeprecatedOrRetired',
+          retiredResolved.values.map((v) => ({
+            url: v.url,
+            value: v.value ? 'retired' : 'active',
+          }))
+        );
+      } else if (retiredResolved.status === 'agreed' && retiredResolved.value) {
         if (plan.status !== 'retired') {
           plan.status = 'retired';
           plan.cautionReason = plan.cautionReason ?? '공식 문서 단종 확인 (Tier 2)';
           plan.lastVerifiedAt = nowIso;
           if (!updatedPlanIds.includes(plan.id)) updatedPlanIds.push(plan.id);
-          tier2Notes.push(`retired 전환 후보 감지 (수동 확인 게이트): ${plan.id} via ${extraction.url}`);
+          tier2Notes.push(
+            `retired 전환 후보 감지 (수동 확인 게이트): ${plan.id} via ${sourceUrls.join(', ')}`
+          );
           const bId = `brief-${nowDate}-${plan.id}-retire`;
           if (!existingBriefingIds.has(bId)) {
             existingBriefingIds.add(bId);
@@ -5623,20 +5665,54 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
                 after: 'retired',
               },
               verifiedBy: 'tier2-llm-doc',
-              sourceUrls: [extraction.url],
+              sourceUrls,
             });
           }
         }
         continue;
       }
 
+      const monthlyResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({ url: e.url, value: e.monthlyPriceUsd })),
+        isPriceEqual
+      );
+      const annualResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({ url: e.url, value: e.annualMonthlyPriceUsd })),
+        isPriceEqual
+      );
+      const overageResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({
+          url: e.url,
+          value: e.overagePolicy !== null && e.overagePolicy !== 'unknown' ? e.overagePolicy : null,
+        })),
+        isTextEqual
+      );
+      const creditAllowanceResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({ url: e.url, value: e.monthlyCreditAllowanceUsd })),
+        isPriceEqual
+      );
+      const overageMultResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({ url: e.url, value: e.overageCreditMultiplier })),
+        isPriceEqual
+      );
+      const quotaResolved = resolveFieldAcrossUrls(
+        planExtractions.map((e) => ({
+          url: e.url,
+          value:
+            e.quotaSummary !== null && e.quotaSummary.trim().length > 0
+              ? e.quotaSummary.trim()
+              : null,
+        })),
+        isTextEqual
+      );
+
       if (
-        extraction.monthlyPriceUsd === null &&
-        extraction.annualMonthlyPriceUsd === null &&
-        extraction.quotaSummary === null &&
-        (extraction.overagePolicy === null || extraction.overagePolicy === 'unknown') &&
-        extraction.monthlyCreditAllowanceUsd === null &&
-        extraction.overageCreditMultiplier === null
+        monthlyResolved.status === 'absent' &&
+        annualResolved.status === 'absent' &&
+        quotaResolved.status === 'absent' &&
+        overageResolved.status === 'absent' &&
+        creditAllowanceResolved.status === 'absent' &&
+        overageMultResolved.status === 'absent'
       ) {
         continue;
       }
@@ -5652,66 +5728,82 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       let confirmedCurrentValue = false;
       let structuredQuotaChanged = false;
 
-      if (extraction.monthlyPriceUsd !== null) {
-        if (extraction.monthlyPriceUsd !== before) {
-          if (plan.priceTier === 'free' && extraction.monthlyPriceUsd !== 0) {
-            tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${extraction.monthlyPriceUsd})`);
+      if (monthlyResolved.status === 'conflict') {
+        recordFieldConflict('monthlyPriceUsd', monthlyResolved.values);
+      } else if (monthlyResolved.status === 'agreed') {
+        const docVal = monthlyResolved.value;
+        if (!isPriceEqual(before, docVal)) {
+          if (plan.priceTier === 'free' && docVal !== 0) {
+            tier2Notes.push(`Tier2 무료 플랜 유료 가격 무시: ${plan.id} (${docVal})`);
           } else {
-            plan.monthlyPriceUsd = extraction.monthlyPriceUsd;
+            plan.monthlyPriceUsd = docVal;
             planChanged = true;
           }
         } else {
           confirmedCurrentValue = true;
         }
       }
-      if (extraction.annualMonthlyPriceUsd !== null) {
-        if (extraction.annualMonthlyPriceUsd !== beforeAnnual) {
-          plan.annualMonthlyPriceUsd = extraction.annualMonthlyPriceUsd;
-          planChanged = true;
-        } else {
+      if (annualResolved.status === 'conflict') {
+        recordFieldConflict('annualMonthlyPriceUsd', annualResolved.values);
+      } else if (annualResolved.status === 'agreed') {
+        const docVal = annualResolved.value;
+        if (beforeAnnual !== null && isPriceEqual(beforeAnnual, docVal)) {
           confirmedCurrentValue = true;
+        } else if (plan.priceTier === 'free' && docVal !== 0) {
+          tier2Notes.push(`Tier2 무료 플랜 유료 연간 가격 무시: ${plan.id} (${docVal})`);
+        } else {
+          plan.annualMonthlyPriceUsd = docVal;
+          planChanged = true;
         }
       }
-      if (extraction.overagePolicy !== null && extraction.overagePolicy !== 'unknown') {
-        if (extraction.overagePolicy !== beforeOveragePolicy) {
-          plan.overagePolicy = extraction.overagePolicy;
+      if (overageResolved.status === 'conflict') {
+        recordFieldConflict('overagePolicy', overageResolved.values);
+      } else if (overageResolved.status === 'agreed') {
+        const docVal = overageResolved.value;
+        if (docVal !== beforeOveragePolicy) {
+          plan.overagePolicy = docVal;
           planChanged = true;
           structuredQuotaChanged = true;
         } else {
           confirmedCurrentValue = true;
         }
       }
-      if (extraction.monthlyCreditAllowanceUsd !== null) {
-        if (extraction.monthlyCreditAllowanceUsd !== beforeCredit) {
+      if (creditAllowanceResolved.status === 'conflict') {
+        recordFieldConflict('monthlyCreditAllowanceUsd', creditAllowanceResolved.values);
+      } else if (creditAllowanceResolved.status === 'agreed') {
+        const docVal = creditAllowanceResolved.value;
+        if (beforeCredit !== null && isPriceEqual(beforeCredit, docVal)) {
+          confirmedCurrentValue = true;
+        } else {
           if (plan.quotaType === 'undisclosed') {
             plan.quotaType = 'credits';
           }
-          plan.monthlyCreditAllowanceUsd = extraction.monthlyCreditAllowanceUsd;
+          plan.monthlyCreditAllowanceUsd = docVal;
           planChanged = true;
           structuredQuotaChanged = true;
-        } else {
-          confirmedCurrentValue = true;
         }
       }
-      if (extraction.overageCreditMultiplier !== null) {
-        if (extraction.overageCreditMultiplier !== beforeOverageMult) {
-          plan.overageCreditMultiplier = extraction.overageCreditMultiplier;
+      if (overageMultResolved.status === 'conflict') {
+        recordFieldConflict('overageCreditMultiplier', overageMultResolved.values);
+      } else if (overageMultResolved.status === 'agreed') {
+        const docVal = overageMultResolved.value;
+        if (beforeOverageMult !== null && isPriceEqual(beforeOverageMult, docVal)) {
+          confirmedCurrentValue = true;
+        } else {
+          plan.overageCreditMultiplier = docVal;
           planChanged = true;
           structuredQuotaChanged = true;
-        } else {
-          confirmedCurrentValue = true;
         }
       }
       if (beforeQuotaType !== plan.quotaType) {
         structuredQuotaChanged = true;
       }
 
-      const trimmedQuota =
-        extraction.quotaSummary !== null && extraction.quotaSummary.trim().length > 0
-          ? extraction.quotaSummary.trim()
-          : null;
-      if (trimmedQuota !== null) {
-        if (beforeQuota !== null && trimmedQuota === beforeQuota.trim()) {
+      if (quotaResolved.status === 'conflict') {
+        recordFieldConflict('quotaSummary', quotaResolved.values);
+      } else if (quotaResolved.status === 'agreed') {
+        const trimmedQuota = quotaResolved.value;
+        if (beforeQuota !== null && isTextEqual(trimmedQuota, beforeQuota)) {
           confirmedCurrentValue = true;
         } else if (beforeQuota === null || structuredQuotaChanged) {
           if (plan.quotaType === 'undisclosed') {
@@ -5728,7 +5820,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       }
 
       if (!planChanged) {
-        if (confirmedCurrentValue) {
+        if (confirmedCurrentValue && !hasConflict) {
           plan.lastVerifiedAt = nowIso;
           if (!verifiedPlanIds.includes(plan.id)) verifiedPlanIds.push(plan.id);
         }
@@ -5791,7 +5883,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
                 }
               : quotaDelta,
             verifiedBy: 'tier2-llm-doc',
-            sourceUrls: [extraction.url],
+            sourceUrls,
           });
         }
       }

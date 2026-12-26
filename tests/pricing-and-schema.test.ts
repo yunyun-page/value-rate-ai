@@ -1419,3 +1419,67 @@ describe('currency syntax validation & repaired production prose', () => {
   });
 });
 
+describe('free-plan annualMonthlyPriceUsd schema guard', () => {
+  it('rejects positive annualMonthlyPriceUsd on free plans and allows null or 0', () => {
+    const baseFree = JSON.parse(
+      JSON.stringify(plans.find((p) => p.priceTier === 'free'))
+    );
+    assert.ok(baseFree, 'expected at least one free plan fixture');
+
+    const withNull = { ...baseFree, annualMonthlyPriceUsd: null };
+    assert.equal(PlanSchema.safeParse(withNull).success, true);
+
+    const withZero = { ...baseFree, annualMonthlyPriceUsd: 0 };
+    assert.equal(PlanSchema.safeParse(withZero).success, true);
+
+    const withPositive = { ...baseFree, annualMonthlyPriceUsd: 17 };
+    const failed = PlanSchema.safeParse(withPositive);
+    assert.equal(failed.success, false);
+    assert.ok(
+      failed.error.issues.some((i) => i.path.includes('annualMonthlyPriceUsd')),
+      'expected validation issue on annualMonthlyPriceUsd'
+    );
+
+    const basePaid = JSON.parse(
+      JSON.stringify(plans.find((p) => p.priceTier !== 'free'))
+    );
+    assert.ok(basePaid, 'expected at least one paid plan fixture');
+    assert.equal(
+      PlanSchema.safeParse({ ...basePaid, annualMonthlyPriceUsd: 17 }).success,
+      true
+    );
+  });
+
+  it('loadAndValidateDatasets rejects corrupted free-plan annualMonthlyPriceUsd via PlansDatasetSchema', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-free-annual-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const corruptedPlans = JSON.parse(
+        readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8')
+      );
+      const freePlan = corruptedPlans.find(
+        (p: { priceTier: string }) => p.priceTier === 'free'
+      );
+      assert.ok(freePlan);
+      freePlan.annualMonthlyPriceUsd = 19.99;
+
+      writeFileSync(
+        join(tempDir, 'data/plans.json'),
+        JSON.stringify(corruptedPlans, null, 2)
+      );
+      for (const file of ['models.json', 'briefings.json', 'task-presets.json']) {
+        writeFileSync(
+          join(tempDir, 'data', file),
+          readFileSync(resolve(process.cwd(), 'data', file), 'utf-8')
+        );
+      }
+
+      assert.throws(
+        () => loadAndValidateDatasets(tempDir, new Date(freePlan.lastVerifiedAt).getTime()),
+        /annualMonthlyPriceUsd/
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});

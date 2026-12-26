@@ -706,7 +706,7 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
     }
   });
 
-  it('runs Tier 2 FL LLM extractions concurrently with bounded concurrency, preserves multi-URL last-writer-wins order, and speeds up over serial baseline', async () => {
+  it('runs Tier 2 FL LLM extractions concurrently with bounded concurrency, resolves multi-URL conflicts deterministically, and speeds up over serial baseline', async () => {
     const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
     delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
     const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-tier2-fl-ok-'));
@@ -724,7 +724,7 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
         p.sourceUrls = [urls[i]];
         return p;
       });
-      // Multi-URL plan referencing urls[0] (slower) then urls[1] (faster) to verify last-writer-wins in URL order
+      // Multi-URL plan referencing urls[0] (slower) then urls[1] (faster) to verify deterministic conflict resolution in URL order
       const sharedPlan = clone(basePlans[0]) as Plan;
       sharedPlan.id = 't2-fl-shared';
       sharedPlan.name = 'T2 FL Shared';
@@ -863,8 +863,16 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
         const p = outPlans.find((x) => x.id === `t2-fl-plan-${i}`)!;
         assert.equal(p.monthlyPriceUsd, 21 + i);
       }
-      // Even though urls[0] resolved slower than urls[1], urls[1] is applied after urls[0]
-      assert.equal(outPlans.find((x) => x.id === 't2-fl-shared')!.monthlyPriceUsd, 29);
+      // Conflicting multi-URL extractions (25 on urls[0] vs 29 on urls[1]) preserve existing value and log in deterministic URL order
+      assert.equal(outPlans.find((x) => x.id === 't2-fl-shared')!.monthlyPriceUsd, 20);
+      assert.ok(
+        report.tier2Notes.some(
+          (n) =>
+            n.includes('t2-fl-shared.monthlyPriceUsd') &&
+            n.includes(`${urls[0]}=25, ${urls[1]}=29`)
+        ),
+        `Expected deterministic multi-URL conflict note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
 
       // All 6 Tier 2 URLs should have fingerprints persisted
       const writtenFingerprints = JSON.parse(
@@ -1167,15 +1175,23 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
         `Expected >=2x speedup over serial baseline (${serialBaselineMs}ms), got ${(serialBaselineMs / elapsedMs).toFixed(2)}x (elapsed=${elapsedMs.toFixed(1)}ms)`
       );
 
-      // Verify extractions applied deterministically (including partial valid FL entry on urls[1] and multi-URL last-writer-wins)
+      // Verify extractions applied deterministically (atomic page commit discards partial FL entry on urls[1]; multi-URL conflict preserves existing value on fb-shared)
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-0')!.monthlyPriceUsd, 21);
-      assert.equal(outPlans.find((x) => x.id === 'fb-plan-1a')!.monthlyPriceUsd, 31);
+      assert.equal(outPlans.find((x) => x.id === 'fb-plan-1a')!.monthlyPriceUsd, 20);
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-1b')!.monthlyPriceUsd, 20);
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-2')!.monthlyPriceUsd, 42);
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-3')!.monthlyPriceUsd, 20);
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-4')!.monthlyPriceUsd, 20);
       assert.equal(outPlans.find((x) => x.id === 'fb-plan-5')!.monthlyPriceUsd, 55);
-      assert.equal(outPlans.find((x) => x.id === 'fb-shared')!.monthlyPriceUsd, 33);
+      assert.equal(outPlans.find((x) => x.id === 'fb-shared')!.monthlyPriceUsd, 20);
+      assert.ok(
+        report.tier2Notes.some(
+          (n) =>
+            n.includes('fb-shared.monthlyPriceUsd') &&
+            n.includes(`${urls[0]}=26, ${urls[2]}=33`)
+        ),
+        `Expected deterministic multi-URL conflict note for fb-shared, got: ${JSON.stringify(report.tier2Notes)}`
+      );
 
       // Verify fingerprints: written only for valid verified pages (0, 2, 5); unwritten for mid failures/unverified (1, 3, 4)
       const writtenFingerprints = JSON.parse(

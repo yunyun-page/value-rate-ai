@@ -223,6 +223,17 @@ export const PlanSchema = z
     if (plan.priceTier === 'free' && plan.monthlyPriceUsd !== 0) {
       issue(['monthlyPriceUsd'], 'priceTier=free 인데 monthlyPriceUsd가 0이 아닙니다.');
     }
+    // 무료 플랜은 연간 월환산 요금도 null 또는 0이어야 한다
+    if (
+      plan.priceTier === 'free' &&
+      plan.annualMonthlyPriceUsd !== null &&
+      plan.annualMonthlyPriceUsd !== 0
+    ) {
+      issue(
+        ['annualMonthlyPriceUsd'],
+        'priceTier=free 인데 annualMonthlyPriceUsd가 null 또는 0이 아닙니다.'
+      );
+    }
     // 주의/종료 상태는 사유가 필수
     if (plan.status !== 'active' && !plan.cautionReason) {
       issue(['cautionReason'], 'status가 active가 아닌데 cautionReason이 없습니다.');
