@@ -92,7 +92,7 @@ export type BreakevenPlan = Pick<
   | 'status'
 >;
 
-export type OptimizerModel = OptimizerModelInput;
+export type OptimizerModel = OptimizerModelInput & BreakevenModel;
 export type OptimizerPlan = OptimizerPlanInput;
 
 export type CompareModel = Pick<
