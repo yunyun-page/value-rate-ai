@@ -232,8 +232,7 @@ body {
   }
 
   @media (max-width: 639px) {
-    .vr-preset-tab,
-    .vr-plan-chip {
+    .vr-preset-tab {
       min-height: 44px;
       padding: 0.5rem 0.875rem;
       font-size: 0.8125rem;
@@ -611,21 +610,31 @@ body {
     color: var(--color-carbon);
   }
 
-  /* Plan Chip Link */
+  /* Plan Chip Link — 44px mobile touch target, 28px desktop */
   .vr-plan-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    white-space: nowrap;
+    min-height: 1.75rem;
     border-radius: var(--radius-tag);
     border: 1px solid var(--color-hairline);
     background-color: var(--color-stone-low);
-    padding: 0.125rem 0.5rem;
+    padding: 0.25rem 0.625rem;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-size: 0.75rem;
     line-height: 1rem;
     color: var(--color-carbon);
     transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  @media (max-width: 639px) {
+    .vr-plan-chip {
+      min-height: 44px;
+      padding: 0.5rem 0.875rem;
+      font-size: 0.8125rem;
+    }
   }
 
   .vr-plan-chip:hover {

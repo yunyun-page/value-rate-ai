@@ -16,6 +16,7 @@ import {
   hasAnyOfficialRate,
   isRecordStale,
   MODEL_MODALITY_LABELS,
+  PERFORMANCE_TIER_LABELS,
   PROVENANCE_TIER_BADGE_CLASS,
   PROVENANCE_TIER_DESCRIPTIONS,
   PROVENANCE_TIER_LABELS,
@@ -28,6 +29,7 @@ import {
 } from '../../shared/pricing';
 import { ModelLogo } from './ModelLogo';
 import { SearchInput } from './SearchInput';
+import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
 import { PaginationControls } from './PaginationControls';
@@ -425,16 +427,15 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
       />
 
       {filteredModels.length === 0 ? (
-        <div className="surface-frame p-10 text-center space-y-3">
-          <p className="text-base text-carbon">선택한 필터 조건과 일치하는 모델이 없습니다.</p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="vr-btn-primary text-xs px-4 py-2"
-          >
-            필터 초기화
-          </button>
-        </div>
+        <EmptyState
+          icon={<Search className="h-6 w-6" />}
+          title="선택한 필터 조건과 일치하는 모델이 없습니다."
+          description="검색어를 지우거나 모달리티·출처 티어 필터를 초기화해 전체 모델을 확인하세요."
+          action={{
+            label: '필터 초기화',
+            onClick: resetFilters,
+          }}
+        />
       ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {visibleModels.map((model) => {
@@ -593,10 +594,15 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 {/* Footer Actions */}
                 <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 tnum text-xs text-ink-variant">
-                    <span>
-                      {model.performanceTier}
-                      {model.isReasoning ? ' · 추론' : ''}
+                    <span className="vr-badge vr-badge--soft">
+                      {PERFORMANCE_TIER_LABELS[model.performanceTier]}
                     </span>
+                    {model.isReasoning && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>추론</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span
                       title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
@@ -616,7 +622,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         target="_blank"
                         rel="noopener noreferrer"
                         title={`단가 출처 (${formatProvenanceSources(model.pricingProvenance)}) · ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
-                        className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                        className="vr-btn-sm border border-control-border bg-paper tnum text-ink-variant hover:text-carbon hover:bg-stone-low hover:border-outline-strong"
                       >
                         {model.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서' : '단가 출처'}
                         <SrOnlyContext>{model.name}</SrOnlyContext>
@@ -628,7 +634,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         target="_blank"
                         rel="noopener noreferrer"
                         title={`제조사 공식 참고 페이지 · ${formatUtcDate(model.lastVerifiedAt)}`}
-                        className="rounded-btn border border-hairline bg-paper px-2.5 py-1 tnum text-xs font-medium text-ink-variant hover:text-carbon hover:bg-stone-low transition-colors"
+                        className="vr-btn-sm border border-control-border bg-paper tnum text-ink-variant hover:text-carbon hover:bg-stone-low hover:border-outline-strong"
                       >
                         제조사 참고
                         <SrOnlyContext>{model.name}</SrOnlyContext>
@@ -636,14 +642,14 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     )}
                     <a
                       href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`}
-                      className="rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
+                      className="vr-btn-sm border border-control-border bg-stone-low text-carbon hover:bg-stone-hover hover:border-outline-strong"
                     >
                       비교
                       <SrOnlyContext>{model.name}</SrOnlyContext>
                     </a>
                     <a
                       href="/calculator"
-                      className="rounded-btn bg-primary px-2.5 py-1 text-xs font-semibold text-paper hover:bg-carbon transition-colors"
+                      className="vr-btn-sm bg-primary text-paper hover:bg-carbon"
                     >
                       손익분기
                       <SrOnlyContext>{model.name}</SrOnlyContext>

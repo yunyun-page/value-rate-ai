@@ -11,7 +11,9 @@ export interface TokenViolation {
     | 'dead-css-primitive'
     | 'inline-scrollbar-hack'
     | 'inline-overlay-shadow'
-    | 'hairline-form-control';
+    | 'hairline-form-control'
+    | 'raw-performance-tier'
+    | 'duplicate-empty-state';
   file: string;
   line: number;
   match: string;
@@ -243,6 +245,39 @@ export function auditDesignTokens(rootDir: string): TokenAuditResult {
           match: hit.match,
           message: `Use the shared .vr-${hit.tag} primitive (border-control-border) instead of border-hairline on <${hit.tag}> controls.`,
         });
+      }
+
+      // 9. Raw {*.performanceTier} interpolation in JSX / Astro markup instead of PERFORMANCE_TIER_LABELS
+      const rawTierRe =
+        /\{\s*[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*\??\.performanceTier\s*\}/g;
+      for (const m of content.matchAll(rawTierRe)) {
+        violations.push({
+          rule: 'raw-performance-tier',
+          file: relPath,
+          line: lineNumberAt(content, m.index ?? 0),
+          match: m[0],
+          message:
+            'Map performanceTier through PERFORMANCE_TIER_LABELS from src/lib/format.ts instead of interpolating raw enum keys.',
+        });
+      }
+
+      // 10. Duplicated surface-frame empty-state containers outside src/components/EmptyState.tsx
+      const normalizedRelPath = relPath.split(path.sep).join('/');
+      if (normalizedRelPath !== 'src/components/EmptyState.tsx') {
+        const classAttrRe = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/g;
+        for (const m of content.matchAll(classAttrRe)) {
+          const cls = m[1] ?? m[2] ?? m[3] ?? '';
+          if (/\bsurface-frame\b/.test(cls) && /\btext-center\b/.test(cls) && /\bp-10\b/.test(cls)) {
+            violations.push({
+              rule: 'duplicate-empty-state',
+              file: relPath,
+              line: lineNumberAt(content, m.index ?? 0),
+              match: m[0],
+              message:
+                'Use the shared <EmptyState> component from src/components/EmptyState.tsx instead of duplicating surface-frame empty-state markup.',
+            });
+          }
+        }
       }
     }
   }

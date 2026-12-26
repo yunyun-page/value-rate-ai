@@ -54,6 +54,7 @@ import {
   formatProvenanceSources,
   formatUsdRate,
   formatUtcDate,
+  PERFORMANCE_TIER_LABELS,
   PROVENANCE_TIER_BADGE_CLASS,
   PROVENANCE_TIER_DESCRIPTIONS,
   PROVENANCE_TIER_SHORT_LABELS,
@@ -1824,8 +1825,8 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-carbon truncate">{m.name}</span>
-                              <span className={`${tierBadge} uppercase text-xs py-0 px-1.5`}>
-                                {m.performanceTier}
+                              <span className={`${tierBadge} text-xs py-0 px-1.5`}>
+                                {PERFORMANCE_TIER_LABELS[m.performanceTier]}
                               </span>
                               {row.isPareto && (
                                 <span
