@@ -5,14 +5,23 @@ import { resolve } from 'node:path';
 import {
   buildModelExtractionPrompt,
   buildPlanExtractionPrompt,
+  collectModelEvidenceRequirements,
   collectModelExpectedValues,
+  collectPlanEvidenceRequirements,
   collectPlanExpectedValues,
   isNativePricingEqual,
+  isNativeRateEqual,
+  MAX_QUOTA_SUMMARY_LENGTH,
+  MAX_TIER_QUALIFIER_LENGTH,
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
+  verifyDeprecationQuote,
   verifyExtractedQuote,
+  verifyOveragePolicyQuote,
+  verifyQuotaSummaryQuote,
+  verifyTierQualifierQuote,
 } from '../shared/doc-extraction';
-import { createEvidenceQuoteVerifier } from '../shared/evidence';
+import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
 import { type Model, type Plan } from '../shared/schema';
 
 const rootDir = process.cwd();
@@ -158,6 +167,58 @@ describe('shared/doc-extraction', () => {
     assert.equal(agreed.status, 'agreed');
   });
 
+  it('isNativeRateEqual and isNativePricingEqual catch sub-cent rate changes while tolerating 0.1% noise', () => {
+    // Sub-cent rate shifts previously masked by fixed $0.001 tolerance must be rejected
+    assert.equal(isNativeRateEqual(0.002, 0.003), false);
+    assert.equal(isNativeRateEqual(0.002, 0.001), false);
+    assert.equal(isNativeRateEqual(0.006, 0.007), false);
+    assert.equal(isNativeRateEqual(0.006, 0.005), false);
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.003, tierQualifier: null }
+      ),
+      false
+    );
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.006, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.007, tierQualifier: null }
+      ),
+      false
+    );
+
+    const subCentConflict = resolveFieldAcrossUrls(
+      [
+        {
+          url: 'https://cohere.com/pricing',
+          value: { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        },
+        {
+          url: 'https://docs.cohere.com',
+          value: { unit: 'per_audio_minute', rateUsd: 0.003, tierQualifier: null },
+        },
+      ],
+      isNativePricingEqual
+    );
+    assert.equal(subCentConflict.status, 'conflict');
+
+    // Floating-point noise within 0.1% relative tolerance and zero epsilon 1e-9 are accepted
+    assert.equal(isNativeRateEqual(0.006, 0.006 + 1e-12), true);
+    assert.equal(isNativeRateEqual(0.006, 0.006005), true);
+    assert.equal(isNativeRateEqual(0.006, 0.00601), false);
+    assert.equal(isNativeRateEqual(0, 0), true);
+    assert.equal(isNativeRateEqual(0, 5e-10), true);
+    assert.equal(isNativeRateEqual(0, 1e-6), false);
+    assert.equal(
+      isNativePricingEqual(
+        { unit: 'per_audio_minute', rateUsd: 0.002, tierQualifier: null },
+        { unit: 'per_audio_minute', rateUsd: 0.002001, tierQualifier: null }
+      ),
+      true
+    );
+  });
+
   it('resolveUpdatedUnitNote preserves descriptive non-text notes and falls back only when absent', () => {
     assert.equal(
       resolveUpdatedUnitNote('audio', '표준 STT 전사 분당 공식 단가', 'fallback'),
@@ -166,5 +227,267 @@ describe('shared/doc-extraction', () => {
     assert.equal(resolveUpdatedUnitNote('audio', null, 'fallback'), 'fallback');
     assert.equal(resolveUpdatedUnitNote('image', '   ', 'fallback'), 'fallback');
     assert.equal(resolveUpdatedUnitNote('text', 'old text note', 'fallback'), 'fallback');
+  });
+
+  it('rejects empty expectedValues arrays and empty EvidenceRequirements objects', () => {
+    const page = 'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+    const verifier = createEvidenceQuoteVerifier(page);
+    const activeTextModel = models.find((m) => m.modality === 'text' && m.status === 'active')!;
+    const depExpected = collectModelExpectedValues(
+      {
+        inputPer1M: null,
+        cachedInputPer1M: null,
+        outputPer1M: null,
+        nativePricingRateUsd: null,
+        contextWindow: null,
+        maxOutputTokens: null,
+      },
+      activeTextModel
+    );
+    assert.deepEqual(depExpected, []);
+    assert.equal(
+      verifyExtractedQuote(verifier, 'Official pricing page overview for standard plans.', depExpected),
+      false
+    );
+    assert.equal(
+      verifyExtractedQuote(verifier, 'Official pricing page overview for standard plans.', {}),
+      false
+    );
+    assert.equal(
+      verifyEvidenceQuote(page, 'Official pricing page overview for standard plans.', []),
+      false
+    );
+    // Backward compatibility: omitting expected still verifies verbatim presence
+    assert.equal(
+      verifyEvidenceQuote(page, 'Official pricing page overview for standard plans.'),
+      true
+    );
+  });
+
+  it('verifies isDeprecatedOrRetired quotes in English and Korean and blocks unrelated or shingle-appended quotes', () => {
+    const benignPage = 'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+    const benignVerifier = createEvidenceQuoteVerifier(benignPage);
+    assert.equal(
+      verifyDeprecationQuote(benignVerifier, 'Official pricing page overview for standard plans.'),
+      false
+    );
+    // Shingle-append attack: verbatim 5-word prefix + fabricated deprecation claim
+    assert.equal(
+      verifyDeprecationQuote(
+        benignVerifier,
+        'Official pricing page overview for standard plans. This model is deprecated and retired.'
+      ),
+      false
+    );
+    // Substring boundary check: "creole" must not satisfy "eol"
+    const creolePage = 'Supports French and Creole language translation models at standard rates.';
+    assert.equal(
+      verifyDeprecationQuote(
+        createEvidenceQuoteVerifier(creolePage),
+        'Supports French and Creole language translation models'
+      ),
+      false
+    );
+
+    const enPage = 'Legacy Model X has been deprecated and will be retired on December 31.';
+    assert.equal(
+      verifyDeprecationQuote(
+        createEvidenceQuoteVerifier(enPage),
+        'Legacy Model X has been deprecated and will be retired'
+      ),
+      true
+    );
+
+    const koPage = '구버전 요금제는 공식 단종되었으며 2026년 말 지원 종료 예정입니다.';
+    assert.equal(
+      verifyDeprecationQuote(
+        createEvidenceQuoteVerifier(koPage),
+        '구버전 요금제는 공식 단종되었으며 2026년 말 지원 종료 예정입니다.'
+      ),
+      true
+    );
+  });
+
+  it('verifies overagePolicy enum evidence for all concrete policies (EN + KO) and blocks mismatches', () => {
+    const benignPage = 'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+    const benignVerifier = createEvidenceQuoteVerifier(benignPage);
+    for (const policy of ['hard-cap', 'slow-queue', 'payg-api', 'topup-credits'] as const) {
+      assert.equal(
+        verifyOveragePolicyQuote(
+          benignVerifier,
+          'Official pricing page overview for standard plans.',
+          policy
+        ),
+        false,
+        `expected ${policy} to fail on benign page`
+      );
+    }
+
+    const cases: Array<{
+      policy: 'hard-cap' | 'slow-queue' | 'payg-api' | 'topup-credits';
+      validQuote: string;
+      wrongPolicy: 'hard-cap' | 'slow-queue' | 'payg-api' | 'topup-credits';
+    }> = [
+      {
+        policy: 'hard-cap',
+        validQuote: 'Pro plan enforces a daily message limit and resets every 5 hours',
+        wrongPolicy: 'payg-api',
+      },
+      {
+        policy: 'hard-cap',
+        validQuote: '기본 요금제는 한도 도달 시 초기화까지 사용 제한이 적용됩니다',
+        wrongPolicy: 'topup-credits',
+      },
+      {
+        policy: 'slow-queue',
+        validQuote: 'After fast requests run out, queries continue in the slow queue',
+        wrongPolicy: 'hard-cap',
+      },
+      {
+        policy: 'slow-queue',
+        validQuote: '빠른 요청 소진 후 저속 대기열로 자동 전환됩니다',
+        wrongPolicy: 'payg-api',
+      },
+      {
+        policy: 'payg-api',
+        validQuote: 'Extra usage beyond the included tier is billed pay-as-you-go at API rates',
+        wrongPolicy: 'slow-queue',
+      },
+      {
+        policy: 'payg-api',
+        validQuote: '기본 포함량 초과 시 종량 API 단가로 추가 사용료가 청구됩니다',
+        wrongPolicy: 'hard-cap',
+      },
+      {
+        policy: 'topup-credits',
+        validQuote: 'You can purchase additional credits with top-up packs anytime',
+        wrongPolicy: 'slow-queue',
+      },
+      {
+        policy: 'topup-credits',
+        validQuote: '한도 소진 시 선불 크레딧 충전으로 계속 이용할 수 있습니다',
+        wrongPolicy: 'hard-cap',
+      },
+    ];
+
+    for (const tc of cases) {
+      const verifier = createEvidenceQuoteVerifier(tc.validQuote);
+      assert.equal(verifyOveragePolicyQuote(verifier, tc.validQuote, tc.policy), true, tc.validQuote);
+      assert.equal(
+        verifyOveragePolicyQuote(verifier, tc.validQuote, tc.wrongPolicy),
+        false,
+        `${tc.wrongPolicy} should not match ${tc.validQuote}`
+      );
+    }
+  });
+
+  it('grounds nativePricingTierQualifier and quotaSummary in verified quotes and enforces length bounds', () => {
+    const page =
+      'Audio Transcribe HD 1080p standard rate is $0.006 per minute. Pro plan includes 500 fast requests per month with optional top-up credits.';
+    const verifier = createEvidenceQuoteVerifier(page);
+
+    // Unverified arbitrary markers must be rejected
+    assert.equal(
+      verifyTierQualifierQuote(
+        verifier,
+        'Audio Transcribe HD 1080p standard rate is $0.006 per minute.',
+        'UNVERIFIED_QUALIFIER_MARKER'
+      ),
+      false
+    );
+    assert.equal(
+      verifyQuotaSummaryQuote(
+        verifier,
+        'Pro plan includes 500 fast requests per month with optional top-up credits.',
+        'UNVERIFIED_QUOTA_MARKER'
+      ),
+      false
+    );
+
+    // Oversized strings must be rejected even if tokens overlap
+    assert.equal(
+      verifyTierQualifierQuote(
+        verifier,
+        'Audio Transcribe HD 1080p standard rate is $0.006 per minute.',
+        'Audio '.repeat(Math.ceil((MAX_TIER_QUALIFIER_LENGTH + 10) / 6))
+      ),
+      false
+    );
+    assert.equal(
+      verifyQuotaSummaryQuote(
+        verifier,
+        'Pro plan includes 500 fast requests per month with optional top-up credits.',
+        'Pro plan '.repeat(Math.ceil((MAX_QUOTA_SUMMARY_LENGTH + 10) / 9))
+      ),
+      false
+    );
+
+    // Grounded strings must be accepted
+    assert.equal(
+      verifyTierQualifierQuote(
+        verifier,
+        'Audio Transcribe HD 1080p standard rate is $0.006 per minute.',
+        'HD 1080p standard'
+      ),
+      true
+    );
+    assert.equal(
+      verifyQuotaSummaryQuote(
+        verifier,
+        'Pro plan includes 500 fast requests per month with optional top-up credits.',
+        '500 fast requests per month with top-up credits'
+      ),
+      true
+    );
+
+    // collectModelEvidenceRequirements + collectPlanEvidenceRequirements integration
+    const activeTextModel = models.find((m) => m.modality === 'text' && m.status === 'active')!;
+    const depReqs = collectModelEvidenceRequirements(
+      {
+        inputPer1M: null,
+        cachedInputPer1M: null,
+        outputPer1M: null,
+        nativePricingRateUsd: null,
+        nativePricingTierQualifier: null,
+        contextWindow: null,
+        maxOutputTokens: null,
+        isDeprecatedOrRetired: true,
+      },
+      activeTextModel
+    );
+    assert.equal(
+      verifyExtractedQuote(
+        verifier,
+        'Audio Transcribe HD 1080p standard rate is $0.006 per minute.',
+        depReqs
+      ),
+      false
+    );
+
+    const planReqs = collectPlanEvidenceRequirements({
+      monthlyPriceUsd: null,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: null,
+      overageCreditMultiplier: null,
+      overagePolicy: 'topup-credits',
+      quotaSummary: '500 fast requests per month with top-up credits',
+      isDeprecatedOrRetired: false,
+    });
+    assert.equal(
+      verifyExtractedQuote(
+        verifier,
+        'Pro plan includes 500 fast requests per month with optional top-up credits.',
+        planReqs
+      ),
+      true
+    );
+    assert.equal(
+      verifyExtractedQuote(
+        verifier,
+        'Audio Transcribe HD 1080p standard rate is $0.006 per minute.',
+        planReqs
+      ),
+      false
+    );
   });
 });

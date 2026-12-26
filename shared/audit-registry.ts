@@ -3,36 +3,36 @@ import { isFirstPartyUrl, type Model, type Plan } from './schema';
 /**
  * Provider / vendor alias table mapping display names and slugs to canonical registry keys.
  */
-const PROVIDER_ALIASES: Record<string, string> = {
-  openai: 'openai',
-  anthropic: 'anthropic',
-  google: 'google',
-  'google-deepmind': 'google',
-  'google deepmind': 'google',
-  deepmind: 'google',
-  meta: 'meta',
-  'meta-ai': 'meta',
-  'meta ai': 'meta',
-  xai: 'x-ai',
-  'x-ai': 'x-ai',
-  'x.ai': 'x-ai',
-  moonshot: 'moonshotai',
-  'moonshot-ai': 'moonshotai',
-  'moonshot ai': 'moonshotai',
-  moonshotai: 'moonshotai',
-  deepseek: 'deepseek',
-  qwen: 'qwen',
-  'z-ai': 'z-ai',
-  'z.ai': 'z-ai',
-  zai: 'z-ai',
-  minimax: 'minimax',
-  cohere: 'cohere',
-  mistral: 'mistralai',
-  'mistral-ai': 'mistralai',
-  'mistral ai': 'mistralai',
-  mistralai: 'mistralai',
-  github: 'github',
-};
+const PROVIDER_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['openai', 'openai'],
+  ['anthropic', 'anthropic'],
+  ['google', 'google'],
+  ['google-deepmind', 'google'],
+  ['google deepmind', 'google'],
+  ['deepmind', 'google'],
+  ['meta', 'meta'],
+  ['meta-ai', 'meta'],
+  ['meta ai', 'meta'],
+  ['xai', 'x-ai'],
+  ['x-ai', 'x-ai'],
+  ['x.ai', 'x-ai'],
+  ['moonshot', 'moonshotai'],
+  ['moonshot-ai', 'moonshotai'],
+  ['moonshot ai', 'moonshotai'],
+  ['moonshotai', 'moonshotai'],
+  ['deepseek', 'deepseek'],
+  ['qwen', 'qwen'],
+  ['z-ai', 'z-ai'],
+  ['z.ai', 'z-ai'],
+  ['zai', 'z-ai'],
+  ['minimax', 'minimax'],
+  ['cohere', 'cohere'],
+  ['mistral', 'mistralai'],
+  ['mistral-ai', 'mistralai'],
+  ['mistral ai', 'mistralai'],
+  ['mistralai', 'mistralai'],
+  ['github', 'github'],
+]);
 
 /**
  * Normalizes a model provider or plan vendor string into a canonical registry key.
@@ -40,14 +40,12 @@ const PROVIDER_ALIASES: Record<string, string> = {
  */
 export function normalizeProviderKey(raw: string): string {
   const trimmed = raw.trim().toLowerCase();
-  if (trimmed in PROVIDER_ALIASES) {
-    return PROVIDER_ALIASES[trimmed];
+  const direct = PROVIDER_ALIASES.get(trimmed);
+  if (direct !== undefined) {
+    return direct;
   }
   const slug = trimmed.replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  if (slug in PROVIDER_ALIASES) {
-    return PROVIDER_ALIASES[slug];
-  }
-  return slug;
+  return PROVIDER_ALIASES.get(slug) ?? slug;
 }
 
 /**
@@ -88,12 +86,12 @@ export const PLAN_AUDIT_REGISTRY: Readonly<Record<string, readonly string[]>> = 
 
 export function getModelAuditUrlsForProvider(provider: string): readonly string[] {
   const key = normalizeProviderKey(provider);
-  return MODEL_AUDIT_REGISTRY[key] ?? [];
+  return Object.hasOwn(MODEL_AUDIT_REGISTRY, key) ? MODEL_AUDIT_REGISTRY[key] : [];
 }
 
 export function getPlanAuditUrlsForVendor(vendor: string): readonly string[] {
   const key = normalizeProviderKey(vendor);
-  return PLAN_AUDIT_REGISTRY[key] ?? [];
+  return Object.hasOwn(PLAN_AUDIT_REGISTRY, key) ? PLAN_AUDIT_REGISTRY[key] : [];
 }
 
 export interface AuditRegistryCoverageResult {
@@ -128,7 +126,9 @@ export function validateAuditRegistryCoverage(
   for (const model of models) {
     if (model.status !== 'active') continue;
     const key = normalizeProviderKey(model.provider);
-    const urls = MODEL_AUDIT_REGISTRY[key];
+    const urls = Object.hasOwn(MODEL_AUDIT_REGISTRY, key)
+      ? MODEL_AUDIT_REGISTRY[key]
+      : undefined;
     if (!urls || urls.length === 0) {
       missingModelProvidersSet.add(`${model.provider} (normalized: ${key})`);
     }
@@ -138,7 +138,9 @@ export function validateAuditRegistryCoverage(
   for (const plan of plans) {
     if (plan.status !== 'active') continue;
     const key = normalizeProviderKey(plan.vendor);
-    const urls = PLAN_AUDIT_REGISTRY[key];
+    const urls = Object.hasOwn(PLAN_AUDIT_REGISTRY, key)
+      ? PLAN_AUDIT_REGISTRY[key]
+      : undefined;
     if (!urls || urls.length === 0) {
       missingPlanVendorsSet.add(`${plan.vendor} (normalized: ${key})`);
     }

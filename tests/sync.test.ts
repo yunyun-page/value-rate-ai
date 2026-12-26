@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -13,8 +13,11 @@ import {
   type Plan,
 } from '../shared/schema.ts';
 import {
+  applyQuarantineOverlay,
+  detectOveragePolicyChanges,
   detectPriceJumps,
   detectPlanPriceJumps,
+  detectTierQualifierChanges,
   evaluateReviewGate,
   extractZipFiles,
   generateModelBriefings,
@@ -27,6 +30,8 @@ import {
   meetsDynamicAutoAddCriteria,
   normalizeBenchmarkKey,
   parseEpochBenchmarkData,
+  partitionSyncDatasets,
+  QUARANTINE_OVERLAY_REL_PATH,
   readResponseBufferWithLimit,
   runSync,
   createEvidenceQuoteVerifier,
@@ -36,6 +41,7 @@ import {
   type SourceFingerprintMap,
 } from '../scripts/sync.ts';
 import { normalizeHtmlToText } from '../shared/html.ts';
+import { getModelAuditUrlsForProvider } from '../shared/audit-registry.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -938,7 +944,7 @@ describe('dynamic 1st-party model ingestion rules', () => {
                 quotaSummary: null,
                 overagePolicy: null,
                 isDeprecatedOrRetired: false,
-                evidenceQuote: 'ChatGPT Go ($8/mo) includes expanded message credits',
+                evidenceQuote: 'ChatGPT Free ($99/mo misattributed)',
               },
               {
                 url: 'https://chatgpt.com/pricing',
@@ -963,7 +969,10 @@ describe('dynamic 1st-party model ingestion rules', () => {
       if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
       if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
       if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
-      return new Response('<html><body>ChatGPT Go ($8/mo) includes expanded message credits</body></html>', { status: 200 });
+      return new Response(
+        '<html><body>ChatGPT Free ($99/mo misattributed). ChatGPT Go ($8/mo) includes expanded message credits</body></html>',
+        { status: 200 }
+      );
     };
 
     const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
@@ -2093,6 +2102,93 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     assert.equal(dropBriefings[0].severity, 'signal');
     BriefingsDatasetSchema.parse(dropBriefings);
   });
+
+  it('generateModelBriefings formats native pricing on new non-text models and emits >=10% native rate changes', () => {
+    const baseVideo = clone(models.find((m) => m.id === 'gemini-omni-1.2-flash')!) as Model;
+    const undiscountedUndisclosed = clone(baseVideo) as Model;
+    undiscountedUndisclosed.id = 'synthetic-video-undisclosed';
+    undiscountedUndisclosed.name = 'Synthetic Video Undisclosed';
+    undiscountedUndisclosed.officialPricing.nativePricing = {
+      unit: 'per_video_second',
+      rateUsd: null,
+      tierQualifier: null,
+      sourceUrl: null,
+    };
+
+    // 1. New non-text models: emit native rate + unit, and keep '단가 미공개' when rateUsd is null
+    const newBriefings = generateModelBriefings(
+      [],
+      [baseVideo, undiscountedUndisclosed],
+      [baseVideo.id, undiscountedUndisclosed.id],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(newBriefings.length, 2);
+    const pricedNew = newBriefings.find((b) => b.relatedModelIds.includes(baseVideo.id))!;
+    assert.equal(pricedNew.type, 'new-model');
+    assert.ok(pricedNew.metricsDelta?.after?.includes('$0.15'));
+    assert.ok(pricedNew.metricsDelta?.after?.includes('per_video_second'));
+    assert.notEqual(pricedNew.metricsDelta?.after, '단가 미공개');
+
+    const undisclosedNew = newBriefings.find((b) =>
+      b.relatedModelIds.includes(undiscountedUndisclosed.id)
+    )!;
+    assert.equal(undisclosedNew.metricsDelta?.after, '단가 미공개');
+    BriefingsDatasetSchema.parse(newBriefings);
+
+    // 2. Native price drop (>= 10%) emits price-drop with signal severity
+    const droppedVideo = clone(baseVideo) as Model;
+    droppedVideo.officialPricing.nativePricing!.rateUsd = 0.12; // -20%
+    const nativeDrop = generateModelBriefings(
+      [baseVideo],
+      [droppedVideo],
+      [],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(nativeDrop.length, 1);
+    assert.equal(nativeDrop[0].type, 'price-drop');
+    assert.equal(nativeDrop[0].severity, 'signal');
+    assert.ok(nativeDrop[0].metricsDelta?.before?.includes('$0.15'));
+    assert.ok(nativeDrop[0].metricsDelta?.after?.includes('$0.12'));
+    assert.ok(nativeDrop[0].metricsDelta?.after?.includes('per_video_second'));
+    BriefingsDatasetSchema.parse(nativeDrop);
+
+    // 3. Native price hike (>= 10%) emits price-increase with caution severity
+    const hikedVideo = clone(baseVideo) as Model;
+    hikedVideo.officialPricing.nativePricing!.rateUsd = 0.18; // +20%
+    const nativeHike = generateModelBriefings(
+      [baseVideo],
+      [hikedVideo],
+      [],
+      [],
+      '2026-12-24',
+      '2026-12-24T00:00:00Z'
+    );
+    assert.equal(nativeHike.length, 1);
+    assert.equal(nativeHike[0].type, 'price-increase');
+    assert.equal(nativeHike[0].severity, 'caution');
+    assert.ok(nativeHike[0].title.includes('인상'));
+    BriefingsDatasetSchema.parse(nativeHike);
+
+    // 4. Changes < 10% or unit mismatches do not emit briefings
+    const smallChange = clone(baseVideo) as Model;
+    smallChange.officialPricing.nativePricing!.rateUsd = 0.155; // +3.3%
+    assert.equal(
+      generateModelBriefings([baseVideo], [smallChange], [], [], '2026-12-24', '2026-12-24T00:00:00Z').length,
+      0
+    );
+
+    const unitMismatch = clone(baseVideo) as Model;
+    unitMismatch.officialPricing.nativePricing!.unit = 'per_image';
+    unitMismatch.officialPricing.nativePricing!.rateUsd = 0.05;
+    assert.equal(
+      generateModelBriefings([baseVideo], [unitMismatch], [], [], '2026-12-24', '2026-12-24T00:00:00Z').length,
+      0
+    );
+  });
 });
 
 describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () => {
@@ -2281,6 +2377,99 @@ describe('Tier 1 URL coverage, maxOutputTokens, and Tier 2 overagePolicy', () =>
     assert.equal(outModels.find((m) => m.id === 'model-zero')!.maxOutputTokens, 16384);
     assert.equal(outModels.find((m) => m.id === 'model-neg')!.maxOutputTokens, 16384);
     assert.deepEqual(report.updatedModelIds, ['model-pos']);
+  });
+
+  it('applies positive integer contextWindow and ignores zero or negative values in Tier 1 without failing schema validation', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const sharedUrl = 'https://openai.com/api/pricing/context-window-test';
+    const testModels: Model[] = [
+      { ...clone(baseModel), id: 'ctx-pos', apiModelId: 'openai/ctx-pos', name: 'Ctx Pos', contextWindow: 128000, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'ctx-zero', apiModelId: 'openai/ctx-zero', name: 'Ctx Zero', contextWindow: 128000, sourceUrls: [sharedUrl] },
+      { ...clone(baseModel), id: 'ctx-neg', apiModelId: 'openai/ctx-neg', name: 'Ctx Neg', contextWindow: 128000, sourceUrls: [sharedUrl] },
+    ];
+
+    const quote = 'Official spec lists context window at 262144 tokens for flagship models';
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('per-1M-token USD pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'ctx-pos',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: 262144,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'ctx-zero',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: 0,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+              {
+                modelId: 'ctx-neg',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: -4096,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: 'https://chatgpt.com/pricing',
+                planId: 'chatgpt-free',
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: null,
+                overagePolicy: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: null,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: testModels,
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    assert.equal(outModels.find((m) => m.id === 'ctx-pos')!.contextWindow, 262144);
+    assert.equal(outModels.find((m) => m.id === 'ctx-zero')!.contextWindow, 128000);
+    assert.equal(outModels.find((m) => m.id === 'ctx-neg')!.contextWindow, 128000);
+    assert.deepEqual(report.updatedModelIds, ['ctx-pos']);
   });
 
   it('validates overagePolicy enum, falls back to Mid on invalid FL enum, and enforces evidenceQuote', async () => {
@@ -4078,6 +4267,77 @@ describe('binding all mutated numeric fields to verified quotes', () => {
     assert.deepEqual(report.updatedPlanIds, []);
   });
 
+  it('rejects fabricated spec-only contextWindow and maxOutputTokens when all price fields are null and quote has no numbers', async () => {
+    const baseModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const specUrl = 'https://openai.com/api/pricing/spec-only-quote-test';
+    const testModel: Model = {
+      ...clone(baseModel),
+      id: 'spec-only-model',
+      apiModelId: 'openai/spec-only-model',
+      name: 'Spec Only Model',
+      contextWindow: 128000,
+      maxOutputTokens: 16384,
+      sourceUrls: [specUrl],
+    };
+
+    const numberFreeQuote =
+      'Official model documentation overview for developers without token limit numbers';
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === specUrl) {
+        return new Response(`<html><body>${numberFreeQuote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${specUrl}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: testModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: null,
+                nativePricingRateUsd: null,
+                contextWindow: 999999,
+                maxOutputTokens: 888888,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: numberFreeQuote,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({ results: [] });
+        }
+        return JSON.stringify({ approved: true, issues: [] });
+      },
+    });
+
+    const singlePlan = [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!];
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: singlePlan,
+      models: [testModel],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const outModel = outModels.find((m) => m.id === testModel.id)!;
+    assert.equal(outModel.contextWindow, 128000);
+    assert.equal(outModel.maxOutputTokens, 16384);
+    assert.deepEqual(report.updatedModelIds, []);
+  });
+
   it('accepts valid quotes with K/M token limits, native rate, credit allowance, and x multiplier, and exposes them to final QA review', async () => {
     const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
     audioModel.officialPricing.nativePricing = {
@@ -4259,7 +4519,6 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
     deepseek.officialPricing.inputPer1M = 0.28;
     deepseek.officialPricing.outputPer1M = 0.42;
     deepseek.officialPricing.cachedInputPer1M = 0.028;
-    deepseek.officialPricing.offPeakPricing = null;
     deepseek.pricingProvenance = {
       tier: 'single-catalog',
       sources: ['models.dev'],
@@ -4831,6 +5090,290 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
     assert.equal(outModels.find((m) => m.id === modelB.id)!.pricingProvenance.tier, 'single-catalog');
     assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
   });
+
+  it('reuses prefetched Tier 1 text and strictly enforces maxTier1UnchangedRetries under concurrency=6 (with and without ETag)', async () => {
+    const preferredProviders = ['DeepSeek', 'Z.ai', 'MiniMax', 'xAI', 'Mistral AI', 'Moonshot AI'];
+    const selectedModels: Model[] = [];
+    const usedProviders = new Set<string>();
+    for (const provider of preferredProviders) {
+      const found = clone(models).find((m: Model) => m.status === 'active' && m.provider === provider);
+      if (found) {
+        selectedModels.push(found);
+        usedProviders.add(provider);
+      }
+    }
+    for (const candidate of clone(models) as Model[]) {
+      if (selectedModels.length >= 6) break;
+      if (candidate.status === 'active' && !usedProviders.has(candidate.provider)) {
+        selectedModels.push(candidate);
+        usedProviders.add(candidate.provider);
+      }
+    }
+    assert.equal(selectedModels.length, 6, 'Expected 6 active models from distinct providers');
+
+    const htmlByUrl = new Map<string, string>();
+    const etagByUrl = new Map<string, string>();
+    const orderedTier1Urls: string[] = [];
+    for (const m of selectedModels) {
+      m.pricingProvenance.tier = 'static-seed';
+      const firstPartyUrl =
+        getModelAuditUrlsForProvider(m.provider)[0] ??
+        m.sourceUrls.find(
+          (u) => !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
+        )!;
+      m.sourceUrls = [firstPartyUrl];
+      for (const u of [...getModelAuditUrlsForProvider(m.provider), ...m.sourceUrls]) {
+        if (!orderedTier1Urls.includes(u)) {
+          orderedTier1Urls.push(u);
+          htmlByUrl.set(
+            u,
+            `<html><body>${m.name} input $${m.officialPricing.inputPer1M} output $${m.officialPricing.outputPer1M} per 1M tokens (${u})</body></html>`
+          );
+          etagByUrl.set(u, `"tier1-etag-${orderedTier1Urls.length}"`);
+        }
+      }
+    }
+
+    const tier1Urls = new Set(orderedTier1Urls);
+    assert.ok(tier1Urls.size >= 6, `Expected at least 6 unique Tier 1 URLs, got ${tier1Urls.size}`);
+    const singlePlan = [clone(plans)[0]];
+    const planUrls = new Set(singlePlan.flatMap((p: Plan) => p.sourceUrls));
+
+    for (const withEtag of [false, true]) {
+      const fp: SourceFingerprintMap = {};
+      for (const [url, html] of htmlByUrl.entries()) {
+        fp[url] = {
+          etag: withEtag ? etagByUrl.get(url)! : null,
+          lastModified: null,
+          contentHash: hashNormalizedContent(normalizeHtmlToText(html, 60000)),
+          lastCheckedAt: '2026-12-20T00:00:00Z',
+        };
+      }
+      for (const pUrl of planUrls) {
+        if (!fp[pUrl]) {
+          const planHtml = '<html><body>plan unchanged</body></html>';
+          fp[pUrl] = {
+            etag: null,
+            lastModified: null,
+            contentHash: hashNormalizedContent(normalizeHtmlToText(planHtml, 60000)),
+            lastCheckedAt: '2026-12-20T00:00:00Z',
+          };
+        }
+      }
+
+      const fetchCounts = new Map<string, number>();
+      const conditionalRequests = new Set<string>();
+      const extractedUrls: string[] = [];
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          const match = prompt.match(/Document URL: (\S+)/);
+          if (match && prompt.includes('Target models for this document')) {
+            extractedUrls.push(match[1]);
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const mockFetch: FetchFn = async (url, init) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url.includes('epoch.ai')) return new Response('not found', { status: 404 });
+
+        // Small async delay so concurrency=6 workers overlap in flight
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const headers = new Headers(init?.headers);
+        const ifNoneMatch = headers.get('if-none-match');
+        if (tier1Urls.has(url)) {
+          fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+          if (ifNoneMatch) {
+            conditionalRequests.add(url);
+            if (withEtag && ifNoneMatch === etagByUrl.get(url)) {
+              return new Response(null, { status: 304 });
+            }
+          }
+          return new Response(htmlByUrl.get(url)!, {
+            status: 200,
+            headers: withEtag ? { etag: etagByUrl.get(url)! } : undefined,
+          });
+        }
+        return new Response('<html><body>plan unchanged</body></html>', { status: 200 });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        models: clone(selectedModels),
+        plans: clone(singlePlan),
+        briefings: clone(briefings),
+        fingerprints: fp,
+        geminiClient: mockGemini,
+        concurrency: 6,
+        maxTier1UnchangedRetries: 2,
+        now: new Date('2026-12-21T12:00:00Z'),
+      });
+
+      // Every unique Tier 1 URL must be fetched at most once (no duplicate GETs, no 304+200 round-trip)
+      for (const url of tier1Urls) {
+        assert.equal(
+          fetchCounts.get(url),
+          1,
+          `Expected exactly 1 fetch for ${url} (withEtag=${withEtag}), got ${fetchCounts.get(url)}`
+        );
+      }
+      // Strictly enforces maxTier1UnchangedRetries: 2 even under concurrency=6
+      assert.equal(
+        extractedUrls.length,
+        2,
+        `Expected exactly 2 unchanged retries (withEtag=${withEtag}), got ${extractedUrls.length}`
+      );
+      if (withEtag) {
+        for (const retriedUrl of extractedUrls) {
+          assert.equal(
+            conditionalRequests.has(retriedUrl),
+            false,
+            `Expected pre-selected ETag retry URL ${retriedUrl} to skip conditional 304 round-trip`
+          );
+        }
+        assert.equal(
+          conditionalRequests.size,
+          tier1Urls.size - 2,
+          'Expected non-retried ETag URLs to use conditional If-None-Match requests'
+        );
+      }
+      assert.ok(report.tier2Notes.some((n) => n.includes('재추출 상한 도달')));
+    }
+  });
+
+  it('releases reserved Tier 1 retry slots when a pre-selected URL changes or fails, letting a later ETag URL retry', async () => {
+    const preferredProviders = ['DeepSeek', 'Z.ai', 'MiniMax', 'xAI'];
+    const selectedModels: Model[] = [];
+    for (const provider of preferredProviders) {
+      const found = clone(models).find((m: Model) => m.status === 'active' && m.provider === provider);
+      if (found) selectedModels.push(found);
+    }
+    assert.equal(selectedModels.length, 4, 'Expected 4 active models from distinct providers');
+
+    const htmlByUrl = new Map<string, string>();
+    const etagByUrl = new Map<string, string>();
+    const fp: SourceFingerprintMap = {};
+
+    for (const m of selectedModels) {
+      m.pricingProvenance.tier = 'static-seed';
+      const firstPartyUrl =
+        getModelAuditUrlsForProvider(m.provider)[0] ??
+        m.sourceUrls.find(
+          (u) => !/epoch\.ai|artificialanalysis\.ai|swebench\.com|livebench\.ai|lmarena\.ai|arena\.ai/i.test(u)
+        )!;
+      m.sourceUrls = [firstPartyUrl];
+    }
+    const orderedUrls = [
+      ...new Set([
+        ...selectedModels.flatMap((m) => getModelAuditUrlsForProvider(m.provider)),
+        ...selectedModels.flatMap((m) => m.sourceUrls),
+      ]),
+    ];
+    for (let i = 0; i < orderedUrls.length; i++) {
+      const u = orderedUrls[i];
+      const baseHtml = `<html><body>Model ${i + 1} pricing input $1.00 output $2.00 per 1M tokens (${u})</body></html>`;
+      htmlByUrl.set(u, baseHtml);
+      const etag = `"release-etag-${i + 1}"`;
+      etagByUrl.set(u, etag);
+      fp[u] = {
+        etag,
+        lastModified: null,
+        contentHash: hashNormalizedContent(normalizeHtmlToText(baseHtml, 60000)),
+        lastCheckedAt: '2026-12-20T00:00:00Z',
+      };
+    }
+    assert.ok(orderedUrls.length >= 4, `Expected at least 4 unique Tier 1 URLs, got ${orderedUrls.length}`);
+
+    const [changedUrl, failingUrl, fallbackUrlA, fallbackUrlB] = orderedUrls;
+    const fetchCounts = new Map<string, number>();
+    const extractedUrls: string[] = [];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        const match = prompt.match(/Document URL: (\S+)/);
+        if (match && prompt.includes('Target models for this document')) {
+          extractedUrls.push(match[1]);
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url, init) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url.includes('epoch.ai')) return new Response('not found', { status: 404 });
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      if (htmlByUrl.has(url)) {
+        fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+        if (url === failingUrl) {
+          return new Response('Internal Server Error', { status: 500, statusText: 'Internal Server Error' });
+        }
+        if (url === changedUrl) {
+          return new Response(`${htmlByUrl.get(url)!}<!-- updated --> updated pricing`, {
+            status: 200,
+            headers: { etag: '"changed-etag-new"' },
+          });
+        }
+        const headers = new Headers(init?.headers);
+        if (headers.get('if-none-match') === etagByUrl.get(url)) {
+          return new Response(null, { status: 304 });
+        }
+        return new Response(htmlByUrl.get(url)!, {
+          status: 200,
+          headers: { etag: etagByUrl.get(url)! },
+        });
+      }
+      return new Response('<html><body>other</body></html>', { status: 200 });
+    };
+
+    await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: clone(selectedModels),
+      plans: [clone(plans)[0]],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      geminiClient: mockGemini,
+      concurrency: 6,
+      maxTier1UnchangedRetries: 2,
+      now: new Date('2026-12-21T12:00:00Z'),
+    });
+
+    // changedUrl and failingUrl each fetched once and released their reserved slots
+    assert.equal(fetchCounts.get(changedUrl), 1);
+    assert.equal(fetchCounts.get(failingUrl), 1);
+    // fallbackUrlA and fallbackUrlB received 304 during prefetch and performed 1 fallback unconditional fetch each
+    assert.equal(fetchCounts.get(fallbackUrlA), 2);
+    assert.equal(fetchCounts.get(fallbackUrlB), 2);
+    // changedUrl (changed) + fallbackUrlA + fallbackUrlB (2 unchanged retries) were extracted
+    assert.ok(extractedUrls.includes(changedUrl));
+    assert.ok(extractedUrls.includes(fallbackUrlA));
+    assert.ok(extractedUrls.includes(fallbackUrlB));
+    assert.equal(extractedUrls.length, 3);
+  });
 });
 
 describe('Gemini quota exhaustion fallback guard and unverified quote retry cap', () => {
@@ -5022,5 +5565,1513 @@ describe('Gemini quota exhaustion fallback guard and unverified quote retry cap'
       rmSync(tempDir, { recursive: true, force: true });
       if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
     }
+  });
+});
+
+describe('unchanged verification timestamps and Tier 1 URL scoping', () => {
+  it('refreshes pricingProvenance.verifiedAt on unchanged Stage 4 verifiedByCatalog for multi-catalog and single-catalog models while leaving first-party-doc and static-seed untouched', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+
+    const multiCatalogModel = clone(models).find((m: Model) => m.id === 'deepseek-deepseek-v4-flash')!;
+    multiCatalogModel.status = 'active';
+    multiCatalogModel.lastVerifiedAt = oldIso;
+    multiCatalogModel.officialPricing.inputPer1M = 0.28;
+    multiCatalogModel.officialPricing.outputPer1M = 0.42;
+    multiCatalogModel.officialPricing.cachedInputPer1M = 0.028;
+    multiCatalogModel.officialPricing.offPeakPricing = null;
+    multiCatalogModel.pricingProvenance = {
+      tier: 'multi-catalog',
+      sources: ['models.dev', 'openrouter'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: oldIso,
+    };
+
+    const singleCatalogModel = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    singleCatalogModel.status = 'active';
+    singleCatalogModel.lastVerifiedAt = oldIso;
+    singleCatalogModel.officialPricing.inputPer1M = 0.113;
+    singleCatalogModel.officialPricing.outputPer1M = 0.382;
+    singleCatalogModel.officialPricing.cachedInputPer1M = 0.014;
+    singleCatalogModel.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: oldIso,
+    };
+
+    const firstPartyModel = clone(models).find((m: Model) => m.id === 'minimax-m4')!;
+    firstPartyModel.status = 'active';
+    firstPartyModel.lastVerifiedAt = oldIso;
+    firstPartyModel.officialPricing.inputPer1M = 0.3;
+    firstPartyModel.officialPricing.outputPer1M = 1.2;
+    firstPartyModel.officialPricing.cachedInputPer1M = 0.03;
+    firstPartyModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://platform.minimax.io/docs/pricing/overview',
+      verifiedAt: oldIso,
+    };
+
+    const staticSeedModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+    staticSeedModel.status = 'active';
+    staticSeedModel.lastVerifiedAt = oldIso;
+    staticSeedModel.officialPricing.inputPer1M = 0.1;
+    staticSeedModel.officialPricing.outputPer1M = 0.4;
+    staticSeedModel.officialPricing.cachedInputPer1M = 0.02;
+    staticSeedModel.pricingProvenance = {
+      tier: 'static-seed',
+      sources: ['static-seed'],
+      pricingSourceUrl: null,
+      verifiedAt: oldIso,
+    };
+
+    const modelsDevPayload = {
+      deepseek: {
+        models: {
+          'deepseek-v4-flash': {
+            name: 'DeepSeek V4 Flash',
+            cost: { input: 0.28, output: 0.42, cache_read: 0.028 },
+          },
+        },
+      },
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            cost: { input: 0.113, output: 0.382, cache_read: 0.014 },
+          },
+        },
+      },
+      minimax: {
+        models: {
+          'minimax-m4': {
+            name: 'MiniMax M4',
+            cost: { input: 0.3, output: 1.2, cache_read: 0.03 },
+          },
+        },
+      },
+      zai: {
+        models: {
+          'glm-5.3-flash': {
+            name: 'GLM-5.3 Flash',
+            cost: { input: 0.1, output: 0.4, cache_read: 0.02 },
+          },
+        },
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      models: [multiCatalogModel, singleCatalogModel, firstPartyModel, staticSeedModel],
+      briefings: clone(briefings),
+      now: new Date(targetIso),
+    });
+
+    const outMulti = outModels.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    const outSingle = outModels.find((m) => m.id === 'qwen3.8-flash')!;
+    const outFirstParty = outModels.find((m) => m.id === 'minimax-m4')!;
+    const outSeed = outModels.find((m) => m.id === 'glm-5.3-flash')!;
+
+    assert.equal(outMulti.lastVerifiedAt, targetIso);
+    assert.equal(outMulti.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outMulti.pricingProvenance.tier, 'multi-catalog');
+    assert.ok(!report.updatedModelIds.includes('deepseek-deepseek-v4-flash'));
+
+    assert.equal(outSingle.lastVerifiedAt, targetIso);
+    assert.equal(outSingle.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outSingle.pricingProvenance.tier, 'single-catalog');
+    assert.ok(!report.updatedModelIds.includes('qwen3.8-flash'));
+
+    assert.equal(outFirstParty.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(outFirstParty.pricingProvenance.verifiedAt, oldIso);
+
+    assert.equal(outSeed.pricingProvenance.tier, 'static-seed');
+    assert.equal(outSeed.pricingProvenance.verifiedAt, oldIso);
+  });
+
+  it('scopes unchanged Tier 1 URL refreshes to active first-party-doc models whose pricingSourceUrl matches that URL', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+
+    const haiku = clone(models).find((m: Model) => m.id === 'anthropic-claude-haiku-5-5')!;
+    haiku.status = 'active';
+    haiku.lastVerifiedAt = oldIso;
+    haiku.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://www.anthropic.com/claude/haiku',
+      verifiedAt: oldIso,
+    };
+
+    const opus = clone(models).find((m: Model) => m.id === 'anthropic-claude-opus-5-5')!;
+    opus.status = 'active';
+    opus.lastVerifiedAt = oldIso;
+    opus.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://www.anthropic.com/pricing',
+      verifiedAt: oldIso,
+    };
+
+    const testModels = [haiku, opus];
+    const fp: SourceFingerprintMap = {
+      'https://www.anthropic.com/claude/haiku': {
+        etag: '"haiku-etag"',
+        lastModified: null,
+        contentHash: 'haiku-same-hash',
+        lastCheckedAt: oldIso,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === 'https://www.anthropic.com/claude/haiku') {
+        return new Response(null, { status: 304 });
+      }
+      // Sibling provider URLs fail so only the unchanged haiku URL succeeds
+      return new Response('Service Unavailable', { status: 503 });
+    };
+
+    const { models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: testModels,
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      now: new Date(targetIso),
+    });
+
+    const outHaiku = outModels.find((m) => m.id === 'anthropic-claude-haiku-5-5')!;
+    const outOpus = outModels.find((m) => m.id === 'anthropic-claude-opus-5-5')!;
+
+    assert.equal(outHaiku.lastVerifiedAt, targetIso);
+    assert.equal(outHaiku.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outOpus.lastVerifiedAt, oldIso);
+    assert.equal(outOpus.pricingProvenance.verifiedAt, oldIso);
+  });
+
+  it('refreshes pricingProvenance.verifiedAt on unchanged non-text nativePricing Tier 1 confirmation', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+    const docUrl = 'https://cohere.com/pricing';
+
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    audioModel.status = 'active';
+    audioModel.lastVerifiedAt = oldIso;
+    audioModel.officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.005,
+      tierQualifier: 'Standard STT per minute',
+      sourceUrl: docUrl,
+    };
+    audioModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: docUrl,
+      verifiedAt: oldIso,
+    };
+
+    const quote = 'Cohere Transcribe 2.0 Standard STT per minute $0.005 per audio minute';
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === docUrl) {
+        return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>no pricing</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        if (prompt.includes(`Document URL: ${docUrl}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'cohere-transcribe-2.0',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.005,
+                nativePricingTierQualifier: 'Standard STT per minute',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: [audioModel],
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date(targetIso),
+    });
+
+    const outAudio = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    assert.equal(outAudio.lastVerifiedAt, targetIso);
+    assert.equal(outAudio.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outAudio.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(outAudio.pricingProvenance.pricingSourceUrl, docUrl);
+    assert.ok(!report.updatedModelIds.includes('cohere-transcribe-2.0'));
+  });
+});
+
+describe('non-numeric evidence verification and review visibility in sync', () => {
+  const emptyCatalogResponse = (url: string): Response | null => {
+    if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+    if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+    return null;
+  };
+
+  it('blocks unverified isDeprecatedOrRetired, nativePricingTierQualifier, overagePolicy, and quotaSummary mutations on benign pages', async () => {
+    const activeTextModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    const origQualifier = audioModel.officialPricing.nativePricing?.tierQualifier ?? null;
+    const targetPlan = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    const origOveragePolicy = targetPlan.overagePolicy;
+    const origQuotaSummary = targetPlan.quotaSummary;
+
+    const benignPage =
+      'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${activeTextModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: activeTextModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: true,
+                evidenceQuote: 'Official pricing page overview for standard plans.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.006,
+                nativePricingTierQualifier: 'UNVERIFIED_QUALIFIER_MARKER',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Standard rate is $0.006 per unit.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: targetPlan.sourceUrls[0],
+                planId: targetPlan.id,
+                monthlyPriceUsd: null,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'UNVERIFIED_QUOTA_MARKER',
+                overagePolicy: 'hard-cap',
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: 'Official pricing page overview for standard plans.',
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      return new Response(`<html><body>${benignPage}</body></html>`, { status: 200 });
+    };
+
+    const { models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(targetPlan)],
+      models: [clone(activeTextModel), clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-22T00:00:00Z'),
+    });
+
+    const outText = outModels.find((m) => m.id === activeTextModel.id)!;
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+    assert.notEqual(outText.status, 'retired');
+    assert.notEqual(outAudio.officialPricing.nativePricing?.tierQualifier, 'UNVERIFIED_QUALIFIER_MARKER');
+    assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier ?? null, origQualifier);
+    assert.equal(outPlan.overagePolicy, origOveragePolicy);
+    assert.equal(outPlan.quotaSummary, origQuotaSummary);
+  });
+
+  it('accepts grounded non-numeric mutations and exposes nativePricing.tierQualifier and overagePolicy to review gate and final QA', async () => {
+    const activeTextModel = clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!;
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    audioModel.officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Legacy STT',
+      sourceUrl: audioModel.sourceUrls[0],
+    };
+    const targetPlan = clone(plans).find((p: Plan) => p.id === 'grok-plus')!;
+    targetPlan.overagePolicy = 'unknown';
+
+    const textPage = 'Gemini 3.5 Flash Lite has been deprecated and retired from the API.';
+    const audioPage = 'Cohere Transcribe 2.0 Standard Audio Tier costs $0.006 per audio minute.';
+    const planPage =
+      'Grok Plus costs $8 per month with pay-as-you-go API rates for extra usage beyond included tier.';
+
+    let finalQaPrompt = '';
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes(`Document URL: ${activeTextModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: activeTextModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: true,
+                evidenceQuote: textPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes(`Document URL: ${audioModel.sourceUrls[0]}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: audioModel.id,
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.006,
+                nativePricingTierQualifier: 'Standard Audio Tier',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: audioPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('per-plan subscription pricing facts')) {
+          return JSON.stringify({
+            results: [
+              {
+                url: targetPlan.sourceUrls[0],
+                planId: targetPlan.id,
+                monthlyPriceUsd: 8,
+                annualMonthlyPriceUsd: null,
+                quotaSummary: 'Pay-as-you-go API rates for extra usage beyond included tier',
+                overagePolicy: 'payg-api',
+                monthlyCreditAllowanceUsd: null,
+                overageCreditMultiplier: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: planPage,
+              },
+            ],
+          });
+        }
+        if (prompt.includes('final QA reviewer')) {
+          finalQaPrompt = prompt;
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const mockFetch: FetchFn = async (url) => {
+      const catalogRes = emptyCatalogResponse(url);
+      if (catalogRes) return catalogRes;
+      if (url === activeTextModel.sourceUrls[0]) {
+        return new Response(`<html><body>${textPage}</body></html>`, { status: 200 });
+      }
+      if (url === audioModel.sourceUrls[0]) {
+        return new Response(`<html><body>${audioPage}</body></html>`, { status: 200 });
+      }
+      if (url === targetPlan.sourceUrls[0]) {
+        return new Response(`<html><body>${planPage}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>empty</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels, plans: outPlans } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(targetPlan)],
+      models: [clone(activeTextModel), clone(audioModel)],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date('2026-12-22T00:00:00Z'),
+    });
+
+    const outText = outModels.find((m) => m.id === activeTextModel.id)!;
+    const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+    const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+    assert.equal(outText.status, 'retired');
+    assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier, 'Standard Audio Tier');
+    assert.equal(outPlan.overagePolicy, 'payg-api');
+    assert.equal(outPlan.quotaSummary, 'Pay-as-you-go API rates for extra usage beyond included tier');
+
+    assert.equal(report.requiresReview, true);
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('네이티브 가격 티어 한정어 변경 감지')),
+      `Expected tierQualifier review reason, got: ${report.reviewReasons.join(' | ')}`
+    );
+    assert.ok(
+      report.reviewReasons.some((r) => r.includes('초과 과금 정책 변경 감지')),
+      `Expected overagePolicy review reason, got: ${report.reviewReasons.join(' | ')}`
+    );
+    assert.ok(finalQaPrompt.includes('"overagePolicy":"unknown"'));
+    assert.ok(finalQaPrompt.includes('"overagePolicy":"payg-api"'));
+    assert.ok(finalQaPrompt.includes('"tierQualifier":"Standard Audio Tier"'));
+  });
+
+  it('detectTierQualifierChanges and detectOveragePolicyChanges trigger evaluateReviewGate', () => {
+    const beforeModels = clone([models.find((m: Model) => m.id === 'cohere-transcribe-2.0')!]) as Model[];
+    beforeModels[0].officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.006,
+      tierQualifier: 'Standard',
+      sourceUrl: 'https://cohere.com/pricing',
+    };
+    const afterModels = clone(beforeModels) as Model[];
+    afterModels[0].officialPricing.nativePricing!.tierQualifier = 'HD Batch';
+
+    const tierChanges = detectTierQualifierChanges(beforeModels, afterModels);
+    assert.equal(tierChanges.length, 1);
+    assert.ok(tierChanges[0].includes('cohere-transcribe-2.0'));
+
+    const beforePlans = clone([plans.find((p: Plan) => p.id === 'grok-plus')!]) as Plan[];
+    const afterPlans = clone(beforePlans) as Plan[];
+    afterPlans[0].overagePolicy = 'hard-cap';
+
+    const overageChanges = detectOveragePolicyChanges(beforePlans, afterPlans);
+    assert.equal(overageChanges.length, 1);
+    assert.ok(overageChanges[0].includes('grok-plus'));
+
+    const gate = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      tierQualifierChanges: tierChanges,
+      overagePolicyChanges: overageChanges,
+      changedCount: 1,
+      totalCount: 100,
+    });
+    assert.equal(gate.requiresReview, true);
+    assert.ok(gate.reasons.some((r) => r.includes('네이티브 가격 티어 한정어 변경 감지')));
+    assert.ok(gate.reasons.some((r) => r.includes('초과 과금 정책 변경 감지')));
+  });
+});
+
+describe('entity-scoped anomaly quarantine and additive cache discount exemption', () => {
+  it('exempts valid additive cachedInputPer1M discounts below inputPer1M while still flagging invalid cache prices', () => {
+    const base = clone(models).slice(0, 4) as Model[];
+    const next = clone(base) as Model[];
+
+    // 1. Valid null -> 0.003 with inputPer1M: 0.3 => 0 jumps
+    base[0].officialPricing.inputPer1M = 0.3;
+    base[0].officialPricing.cachedInputPer1M = null;
+    next[0].officialPricing.inputPer1M = 0.3;
+    next[0].officialPricing.cachedInputPer1M = 0.003;
+
+    // 2. Valid 0 -> 0.05 with inputPer1M: 0.3 => 0 jumps
+    base[1].officialPricing.inputPer1M = 0.3;
+    base[1].officialPricing.cachedInputPer1M = 0;
+    next[1].officialPricing.inputPer1M = 0.3;
+    next[1].officialPricing.cachedInputPer1M = 0.05;
+
+    // 3. Invalid null -> 999 (cachedInputPer1M >= inputPer1M) => flagged
+    base[2].officialPricing.inputPer1M = 0.3;
+    base[2].officialPricing.cachedInputPer1M = null;
+    next[2].officialPricing.inputPer1M = 0.3;
+    next[2].officialPricing.cachedInputPer1M = 999;
+
+    // 4. Invalid null -> 0.003 when inputPer1M is null => flagged
+    base[3].officialPricing.inputPer1M = null;
+    base[3].officialPricing.cachedInputPer1M = null;
+    next[3].officialPricing.inputPer1M = null;
+    next[3].officialPricing.cachedInputPer1M = 0.003;
+
+    const jumps = detectPriceJumps(base, next);
+    assert.equal(
+      jumps.some((j) => j.modelId === base[0].id && j.field === 'cachedInputPer1M'),
+      false,
+      'null -> 0.003 below inputPer1M 0.3 must be exempt'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[1].id && j.field === 'cachedInputPer1M'),
+      false,
+      '0 -> 0.05 below inputPer1M 0.3 must be exempt'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[2].id && j.field === 'cachedInputPer1M' && j.after === 999),
+      true,
+      'null -> 999 must still trigger detectPriceJumps'
+    );
+    assert.equal(
+      jumps.some((j) => j.modelId === base[3].id && j.field === 'cachedInputPer1M' && j.after === 0.003),
+      true,
+      'null -> positive cachedInputPer1M with missing inputPer1M must still trigger'
+    );
+
+    // 5. cachedInputPer1M == inputPer1M (not strictly below) and positive -> null must still flag
+    const eqBefore = clone([base[0]]);
+    const eqAfter = clone([base[0]]);
+    eqBefore[0].officialPricing.inputPer1M = 0.3;
+    eqBefore[0].officialPricing.cachedInputPer1M = null;
+    eqAfter[0].officialPricing.inputPer1M = 0.3;
+    eqAfter[0].officialPricing.cachedInputPer1M = 0.3;
+    assert.equal(detectPriceJumps(eqBefore, eqAfter).length, 1);
+
+    const dropBefore = clone([base[0]]);
+    const dropAfter = clone([base[0]]);
+    dropBefore[0].officialPricing.cachedInputPer1M = 0.05;
+    dropAfter[0].officialPricing.cachedInputPer1M = null;
+    assert.equal(detectPriceJumps(dropBefore, dropAfter).length, 1);
+  });
+
+  it('partitions evaluateReviewGate into global gates and entity-scoped gates with quarantined IDs', () => {
+    const entityOnly = evaluateReviewGate({
+      priceJumps: [
+        { modelId: 'deepseek-deepseek-v4-flash', field: 'inputPer1M', before: 0.1, after: 10, changePercent: 9900 },
+      ],
+      planPriceJumps: [
+        { planId: 'claude-pro', field: 'monthlyPriceUsd', before: 20, after: 60, changePercent: 200 },
+      ],
+      quotaChanges: ['chatgpt-plus'],
+      retiredTransitions: ['model-old', 'plan:gemini-pro'],
+      priceConflicts: [
+        {
+          modelId: 'conflict-model',
+          name: 'Conflict Model',
+          modelsDevPrice: { inputPer1M: 1, outputPer1M: 2 },
+          altSource: 'openrouter',
+          altPrice: { inputPer1M: 2, outputPer1M: 4 },
+          blocking: true,
+        },
+      ],
+      changedCount: 5,
+      totalCount: 100,
+    });
+    assert.equal(entityOnly.requiresReview, true);
+    assert.equal(entityOnly.globalBlocked, false);
+    assert.equal(entityOnly.globalReasons.length, 0);
+    assert.ok(entityOnly.entityReasons.length >= 5);
+    assert.deepEqual(
+      entityOnly.quarantinedModelIds.sort(),
+      ['conflict-model', 'deepseek-deepseek-v4-flash', 'model-old'].sort()
+    );
+    assert.deepEqual(
+      entityOnly.quarantinedPlanIds.sort(),
+      ['chatgpt-plus', 'claude-pro', 'gemini-pro'].sort()
+    );
+
+    const globalMassChange = evaluateReviewGate({
+      priceJumps: [],
+      planPriceJumps: [],
+      quotaChanges: [],
+      retiredTransitions: [],
+      changedCount: 31,
+      totalCount: 100,
+    });
+    assert.equal(globalMassChange.requiresReview, true);
+    assert.equal(globalMassChange.globalBlocked, true);
+    assert.equal(globalMassChange.globalReasons.length, 1);
+    assert.equal(globalMassChange.quarantinedModelIds.length, 0);
+  });
+
+  it('splits clean vs quarantined datasets, filters briefings, holds back quarantined-only URL fingerprints, and applies overlay cleanly', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-quarantine-split-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const cleanSeed = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+      const quarantinedSeed = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+      const others = (clone(models) as Model[])
+        .filter((m) => m.id !== cleanSeed.id && m.id !== quarantinedSeed.id)
+        .slice(0, 3);
+      const beforeModels = [cleanSeed, quarantinedSeed, ...others];
+      const beforePlans = clone(plans).slice(0, 3) as Plan[];
+      const beforeBriefings = clone(briefings).slice(0, 2);
+
+      const cleanModelId = beforeModels[0].id;
+      const quarantinedModelId = beforeModels[1].id;
+      const cleanUrl = beforeModels[0].sourceUrls[0];
+      const quarantinedUrl = beforeModels[1].sourceUrls[0];
+
+      const afterModels = clone(beforeModels) as Model[];
+      afterModels[0].officialPricing.inputPer1M = (afterModels[0].officialPricing.inputPer1M ?? 1) * 1.1;
+      afterModels[1].officialPricing.inputPer1M = 999; // anomaly jump
+
+      const cleanBriefing = {
+        ...clone(beforeBriefings[0]),
+        id: 'brief-2026-12-24-clean',
+        relatedModelIds: [cleanModelId],
+        relatedPlanIds: [],
+      };
+      const quarantinedBriefing = {
+        ...clone(beforeBriefings[0]),
+        id: 'brief-2026-12-24-quarantined',
+        relatedModelIds: [quarantinedModelId],
+        relatedPlanIds: [],
+      };
+
+      const initialFingerprints: SourceFingerprintMap = {
+        [cleanUrl]: { contentHash: 'old-clean', lastCheckedAt: '2026-12-23T00:00:00Z' },
+        [quarantinedUrl]: { contentHash: 'old-q', lastCheckedAt: '2026-12-23T00:00:00Z' },
+      };
+      const afterFingerprints: SourceFingerprintMap = {
+        [cleanUrl]: { contentHash: 'new-clean', lastCheckedAt: '2026-12-24T00:00:00Z' },
+        [quarantinedUrl]: { contentHash: 'new-q', lastCheckedAt: '2026-12-24T00:00:00Z' },
+      };
+
+      const split = partitionSyncDatasets({
+        beforeModels,
+        afterModels,
+        beforePlans,
+        afterPlans: clone(beforePlans),
+        beforeBriefings,
+        newBriefings: [cleanBriefing, quarantinedBriefing],
+        addedModelIds: [],
+        updatedModelIds: [cleanModelId, quarantinedModelId],
+        enrichedSummaryModelIds: [],
+        verifiedModelIds: [cleanModelId, quarantinedModelId],
+        updatedPlanIds: [],
+        verifiedPlanIds: [],
+        priceConflicts: [],
+        initialFingerprints,
+        afterFingerprints,
+        quarantinedModelIds: [quarantinedModelId],
+        quarantinedPlanIds: [],
+      });
+
+      // Clean dataset keeps clean model update and reverts quarantined model to baseline
+      assert.equal(
+        split.cleanModels.find((m) => m.id === cleanModelId)?.officialPricing.inputPer1M,
+        afterModels[0].officialPricing.inputPer1M
+      );
+      assert.equal(
+        split.cleanModels.find((m) => m.id === quarantinedModelId)?.officialPricing.inputPer1M,
+        beforeModels[1].officialPricing.inputPer1M
+      );
+
+      // Briefings are mutually consistent with clean vs quarantine
+      assert.deepEqual(split.cleanNewBriefings.map((b) => b.id), ['brief-2026-12-24-clean']);
+      assert.deepEqual(split.quarantinedNewBriefings.map((b) => b.id), ['brief-2026-12-24-quarantined']);
+
+      // Fingerprints: clean URL advances, quarantined-only URL is held back
+      assert.equal(split.cleanFingerprints[cleanUrl].contentHash, 'new-clean');
+      assert.equal(split.cleanFingerprints[quarantinedUrl].contentHash, 'old-q');
+      assert.equal(split.quarantinedFingerprints[quarantinedUrl].contentHash, 'new-q');
+      assert.equal(split.quarantinedFingerprints[cleanUrl], undefined);
+
+      // Write clean state + overlay and verify applyQuarantineOverlay
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(split.cleanModels, null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(split.cleanPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(split.cleanBriefings, null, 2));
+      writeFileSync(
+        join(tempDir, 'data/source-fingerprints.json'),
+        JSON.stringify(split.cleanFingerprints, null, 2)
+      );
+      mkdirSync(join(tempDir, '.sync-state'), { recursive: true });
+      writeFileSync(
+        join(tempDir, QUARANTINE_OVERLAY_REL_PATH),
+        JSON.stringify(
+          {
+            generatedAt: '2026-12-24T00:00:00Z',
+            globalBlocked: false,
+            reviewReasons: ['test jump'],
+            quarantinedModelIds: [quarantinedModelId],
+            quarantinedPlanIds: [],
+            models: split.quarantinedModels,
+            plans: split.quarantinedPlans,
+            briefings: split.quarantinedNewBriefings,
+            fingerprints: split.quarantinedFingerprints,
+          },
+          null,
+          2
+        )
+      );
+
+      applyQuarantineOverlay(tempDir);
+
+      const overlaidModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      const overlaidBriefings = BriefingsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/briefings.json'), 'utf-8'))
+      );
+      const overlaidFp = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as SourceFingerprintMap;
+
+      assert.equal(
+        overlaidModels.find((m) => m.id === cleanModelId)?.officialPricing.inputPer1M,
+        afterModels[0].officialPricing.inputPer1M
+      );
+      assert.equal(
+        overlaidModels.find((m) => m.id === quarantinedModelId)?.officialPricing.inputPer1M,
+        999
+      );
+      assert.ok(overlaidBriefings.some((b) => b.id === 'brief-2026-12-24-clean'));
+      assert.ok(overlaidBriefings.some((b) => b.id === 'brief-2026-12-24-quarantined'));
+      assert.equal(overlaidFp[quarantinedUrl].contentHash, 'new-q');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('runSync isolates single-model price jump into quarantine overlay while persisting clean model update to data/', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-runsync-quarantine-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const seedModels = clone(models).slice(0, 12) as Model[];
+      const qwen = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+      const glm = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+      const filteredSeed = seedModels.filter((m) => m.id !== qwen.id && m.id !== glm.id);
+      const cleanModel = qwen;
+      const anomalyModel = glm;
+
+      // Make both eligible for structured catalog updates
+      cleanModel.officialPricing.inputPer1M = 0.2;
+      cleanModel.officialPricing.outputPer1M = 0.6;
+      cleanModel.officialPricing.cachedInputPer1M = null;
+      cleanModel.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-10T00:00:00Z',
+      };
+      anomalyModel.officialPricing.inputPer1M = 0.2;
+      anomalyModel.officialPricing.outputPer1M = 0.6;
+      anomalyModel.officialPricing.cachedInputPer1M = null;
+      anomalyModel.pricingProvenance = {
+        tier: 'single-catalog',
+        sources: ['models.dev'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-10T00:00:00Z',
+      };
+
+      const finalSeedModels = [cleanModel, anomalyModel, ...filteredSeed];
+      const seedPlans = clone(plans).slice(0, 2);
+      const seedBriefings = clone(briefings).slice(0, 2);
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(finalSeedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify(seedPlans, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(seedBriefings, null, 2));
+
+      const modelsDevPayload = {
+        alibaba: {
+          models: {
+            'qwen3.8-flash': {
+              name: cleanModel.name,
+              cost: { input: 0.18, output: 0.55 }, // clean -10% update
+            },
+          },
+        },
+        zai: {
+          models: {
+            'glm-5.3-flash': {
+              name: anomalyModel.name,
+              cost: { input: 0.5, output: 1.5 }, // +150% price jump (>= 50%)
+            },
+          },
+        },
+      };
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url === 'https://models.dev/api.json') {
+          return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+        }
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response('<html><body>ok</body></html>', { status: 200 });
+      };
+
+      let qaPromptSeen = '';
+      const approvingGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            qaPromptSeen = prompt;
+            return JSON.stringify({ approved: true, issues: [] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: cleanOutModels, quarantine } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: approvingGemini,
+        now: new Date('2026-12-24T10:00:00Z'),
+      });
+
+      assert.equal(report.requiresReview, true);
+      assert.equal(report.globalBlocked, false);
+      assert.deepEqual(report.quarantinedModelIds, [anomalyModel.id]);
+      assert.ok(quarantine !== null);
+      assert.deepEqual(quarantine.quarantinedModelIds, [anomalyModel.id]);
+      assert.equal(quarantine.models.length, 1);
+      assert.equal(quarantine.models[0].id, anomalyModel.id);
+      assert.equal(quarantine.models[0].officialPricing.inputPer1M, 0.5);
+
+      // Final QA reviewed only the clean diff (not the quarantined anomaly)
+      assert.ok(qaPromptSeen.includes(cleanModel.id));
+      assert.equal(qaPromptSeen.includes(anomalyModel.id), false);
+
+      // Persisted clean data/models.json has clean update and baseline for anomaly model
+      const savedCleanModels = ModelsDatasetSchema.parse(
+        JSON.parse(readFileSync(join(tempDir, 'data/models.json'), 'utf-8'))
+      );
+      assert.equal(savedCleanModels.find((m) => m.id === cleanModel.id)?.officialPricing.inputPer1M, 0.18);
+      assert.equal(savedCleanModels.find((m) => m.id === anomalyModel.id)?.officialPricing.inputPer1M, 0.2);
+      assert.equal(cleanOutModels.find((m) => m.id === anomalyModel.id)?.officialPricing.inputPer1M, 0.2);
+
+      // Quarantine overlay file was written
+      assert.equal(existsSync(join(tempDir, QUARANTINE_OVERLAY_REL_PATH)), true);
+
+      // Case 2: Global-gate fallback when mid-tier QA rejects clean diff
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(finalSeedModels, null, 2));
+      const rejectingGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('final QA reviewer')) {
+            return JSON.stringify({ approved: false, issues: ['suspicious clean diff'] });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const rejectedRes = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: rejectingGemini,
+        now: new Date('2026-12-24T11:00:00Z'),
+      });
+      assert.equal(rejectedRes.report.requiresReview, true);
+      assert.equal(rejectedRes.report.globalBlocked, true);
+      assert.equal(rejectedRes.quarantine, null);
+      assert.equal(existsSync(join(tempDir, QUARANTINE_OVERLAY_REL_PATH)), false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Tier 2 plan sync guards, multi-URL conflicts, atomic page commit, and unchanged fingerprint persistence', () => {
+  it('ignores non-zero annualMonthlyPriceUsd on free plans and records a warning in tier2Notes', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const chatgptFree = clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!;
+      chatgptFree.monthlyPriceUsd = 0;
+      chatgptFree.annualMonthlyPriceUsd = null;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+      const pageUrl = chatgptFree.sourceUrls[0];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        return new Response(
+          '<html><body>ChatGPT Free $0/mo; Plus $20/mo or $17/mo billed annually</body></html>',
+          { status: 200 }
+        );
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: pageUrl,
+                  planId: 'chatgpt-free',
+                  monthlyPriceUsd: 0,
+                  annualMonthlyPriceUsd: 17,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Free $0/mo; Plus $20/mo or $17/mo billed annually',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [chatgptFree],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outFree = outPlans.find((p) => p.id === 'chatgpt-free')!;
+      assert.equal(outFree.monthlyPriceUsd, 0);
+      assert.equal(outFree.annualMonthlyPriceUsd, null);
+      assert.equal(report.updatedPlanIds.includes('chatgpt-free'), false);
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('무료 플랜 유료 연간 가격 무시') && n.includes('chatgpt-free')
+        ),
+        `Expected free-plan annual price guard note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('preserves conflicting monthlyPriceUsd and annualMonthlyPriceUsd across multi-URL extractions while applying non-conflicting fields', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    try {
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      assert.ok(chatgptPlus.sourceUrls.length >= 2, 'Expected chatgpt-plus to track 2+ first-party URLs');
+      const [urlA, urlB] = chatgptPlus.sourceUrls;
+      chatgptPlus.monthlyPriceUsd = 20;
+      chatgptPlus.annualMonthlyPriceUsd = null;
+      chatgptPlus.overagePolicy = 'hard-cap';
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === urlA) {
+          return new Response(
+            '<html><body>ChatGPT Plus $20/mo or $16/mo annual with slow queue fallback</body></html>',
+            { status: 200 }
+          );
+        }
+        if (url === urlB) {
+          return new Response(
+            '<html><body>ChatGPT Plus $25/mo or $18/mo annual with slow queue fallback</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`--- URL: ${urlA} ---`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: urlA,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: 16,
+                  quotaSummary: null,
+                  overagePolicy: 'slow-queue',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $20/mo or $16/mo annual with slow queue fallback',
+                },
+              ],
+            });
+          }
+          if (prompt.includes(`--- URL: ${urlB} ---`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  url: urlB,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 25,
+                  annualMonthlyPriceUsd: 18,
+                  quotaSummary: null,
+                  overagePolicy: 'slow-queue',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $25/mo or $18/mo annual with slow queue fallback',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [chatgptPlus],
+        models: seedModels,
+        briefings: clone(briefings),
+        geminiClient: mockGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outPlus = outPlans.find((p) => p.id === 'chatgpt-plus')!;
+      assert.equal(outPlus.monthlyPriceUsd, 20, 'Conflicting monthlyPriceUsd must remain unchanged');
+      assert.equal(outPlus.annualMonthlyPriceUsd, null, 'Conflicting annualMonthlyPriceUsd must remain unchanged');
+      assert.equal(outPlus.overagePolicy, 'slow-queue', 'Non-conflicting agreed field should still apply');
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('다중 URL 충돌') && n.includes('chatgpt-plus.monthlyPriceUsd')
+        ),
+        `Expected monthlyPriceUsd conflict note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+      assert.ok(
+        report.tier2Notes.some(
+          (n) => n.includes('다중 URL 충돌') && n.includes('chatgpt-plus.annualMonthlyPriceUsd')
+        ),
+        `Expected annualMonthlyPriceUsd conflict note, got: ${JSON.stringify(report.tier2Notes)}`
+      );
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('discards partial Flash-Lite entries and skips fingerprint when FL fails quote verification and mid retry throws', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-atomic-t2-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const chatgptFree = clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!;
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      const sharedUrl = chatgptFree.sourceUrls[0];
+      chatgptPlus.sourceUrls = [sharedUrl];
+      chatgptPlus.monthlyPriceUsd = 20;
+      const beforeFreeQuota = chatgptFree.quotaSummary;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([chatgptFree, chatgptPlus], null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const mockFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === sharedUrl) {
+          return new Response(
+            '<html><body>ChatGPT Free $0/mo; ChatGPT Plus $25/mo</body></html>',
+            { status: 200 }
+          );
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const partialFlFailingMidGemini = new GeminiClient({
+        apiKey: 'test',
+        flModels: [{ id: 'gemini-3.5-flash-lite', rpm: 10, rpd: 500, tpm: 250_000 }],
+        midModels: [{ id: 'gemini-4-hydrogen', rpm: 5, rpd: 20, tpm: 250_000 }],
+        sleepFn: async () => {},
+        invokeFn: async (model, prompt) => {
+          if (prompt.includes(`--- URL: ${sharedUrl} ---`)) {
+            if (model === 'gemini-3.5-flash-lite') {
+              // chatgpt-plus has a valid quote, but chatgpt-free has an unverified quote -> flEval.valid=false
+              return JSON.stringify({
+                results: [
+                  {
+                    url: sharedUrl,
+                    planId: 'chatgpt-plus',
+                    monthlyPriceUsd: 25,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: null,
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'ChatGPT Plus $25/mo',
+                  },
+                  {
+                    url: sharedUrl,
+                    planId: 'chatgpt-free',
+                    monthlyPriceUsd: null,
+                    annualMonthlyPriceUsd: null,
+                    quotaSummary: '999 fabricated messages per day',
+                    overagePolicy: null,
+                    monthlyCreditAllowanceUsd: null,
+                    overageCreditMultiplier: null,
+                    isDeprecatedOrRetired: false,
+                    evidenceQuote: 'quote that does not exist on the page',
+                  },
+                ],
+              });
+            }
+            throw new Error('mid fallback unavailable');
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, plans: outPlans } = await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: mockFetch,
+        geminiClient: partialFlFailingMidGemini,
+        now: new Date('2026-12-23T05:00:00Z'),
+      });
+
+      const outPlus = outPlans.find((p) => p.id === 'chatgpt-plus')!;
+      const outFree = outPlans.find((p) => p.id === 'chatgpt-free')!;
+      assert.equal(outPlus.monthlyPriceUsd, 20, 'Partial FL entry must not leak onto chatgpt-plus');
+      assert.equal(outFree.quotaSummary, beforeFreeQuota, 'Unverified FL entry must not mutate chatgpt-free');
+      assert.deepEqual(report.updatedPlanIds, []);
+      assert.ok(
+        report.failures.some((f) => f.source === 'tier2-llm' && f.url === sharedUrl),
+        'Expected tier2-llm failure for mid retry error'
+      );
+
+      let savedFp: Record<string, unknown> = {};
+      try {
+        savedFp = JSON.parse(readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8'));
+      } catch {
+        savedFp = {};
+      }
+      assert.equal(savedFp[sharedUrl], undefined, 'Failed page fingerprint must not be persisted');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+
+  it('persists refreshed lastCheckedAt for unchanged Tier 2 URLs (both 304 and matching hash) into data/source-fingerprints.json', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-t2-unchanged-fp-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const chatgptPlus = clone(plans).find((p: Plan) => p.id === 'chatgpt-plus')!;
+      assert.ok(chatgptPlus.sourceUrls.length >= 2);
+      const [url304, urlHash] = chatgptPlus.sourceUrls;
+      const seedModels = [clone(models).find((m: Model) => m.id === 'gemini-3.5-flash-lite')!];
+
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([chatgptPlus], null, 2));
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify(seedModels, null, 2));
+      writeFileSync(join(tempDir, 'data/briefings.json'), JSON.stringify(clone(briefings), null, 2));
+
+      const unchangedBody = '<html><body>ChatGPT Plus $20/mo official pricing</body></html>';
+      const firstRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === url304 || url === urlHash) {
+          return new Response(unchangedBody, { status: 200, headers: { etag: `"etag-${url.length}"` } });
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const seedGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('per-plan subscription pricing facts')) {
+            const urlMatch = prompt.match(/--- URL: (https?:\/\/[^\s]+) ---/);
+            const pageUrl = urlMatch?.[1] ?? '';
+            return JSON.stringify({
+              results: [
+                {
+                  url: pageUrl,
+                  planId: 'chatgpt-plus',
+                  monthlyPriceUsd: 20,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: null,
+                  overagePolicy: null,
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'ChatGPT Plus $20/mo official pricing',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: firstRunFetch,
+        geminiClient: seedGemini,
+        now: new Date('2026-12-20T00:00:00.000Z'),
+      });
+
+      const secondRunFetch: FetchFn = async (url) => {
+        if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+        if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+        if (url === url304) {
+          return new Response(null, { status: 304 });
+        }
+        if (url === urlHash) {
+          return new Response(unchangedBody, { status: 200 });
+        }
+        return new Response('<html><body>default</body></html>', { status: 200 });
+      };
+
+      const targetIso = '2026-12-23T05:07:05Z';
+      await runSync({
+        dryRun: false,
+        rootDir: tempDir,
+        fetchFn: secondRunFetch,
+        now: new Date(targetIso),
+      });
+
+      const savedFp = JSON.parse(
+        readFileSync(join(tempDir, 'data/source-fingerprints.json'), 'utf-8')
+      ) as Record<string, { contentHash: string; lastCheckedAt: string }>;
+      assert.ok(savedFp[url304], 'Expected unchanged 304 Tier 2 URL fingerprint to exist');
+      assert.equal(savedFp[url304].lastCheckedAt, targetIso);
+      assert.ok(savedFp[urlHash], 'Expected unchanged matching-hash Tier 2 URL fingerprint to exist');
+      assert.equal(savedFp[urlHash].lastCheckedAt, targetIso);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+    }
+  });
+});
+
+describe('five-catalog cache-write pricing ingestion', () => {
+  it('parses and persists cacheWriteInputPer1M and longContextCacheWriteInputPer1M from models.dev, OpenRouter, LiteLLM, Vercel AI Gateway, and pydantic/genai-prices', async () => {
+    const template = clone(models).find((m: Model) => m.id === 'openai-gpt-5-6-sol')!;
+
+    const makeSeed = (id: string, apiModelId: string, name: string, provider: Model['provider']): Model => ({
+      ...clone(template),
+      id,
+      apiModelId,
+      name,
+      provider,
+      officialPricing: {
+        ...clone(template.officialPricing),
+        inputPer1M: 2,
+        outputPer1M: 10,
+        cachedInputPer1M: 0.2,
+        cacheWriteInputPer1M: null,
+        longContextThreshold: 200_000,
+        longContextInputPer1M: 4,
+        longContextCachedInputPer1M: 0.4,
+        longContextCacheWriteInputPer1M: null,
+        longContextOutputPer1M: 15,
+      },
+      pricingProvenance: {
+        tier: 'multi-catalog',
+        sources: ['models.dev', 'openrouter'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-19T00:00:00Z',
+      },
+    });
+
+    const seedModels: Model[] = [
+      makeSeed('seed-md-cw', 'anthropic/claude-seed-md', 'Claude Seed MD', 'Anthropic'),
+      makeSeed('seed-or-cw', 'anthropic/claude-seed-or', 'Claude Seed OR', 'Anthropic'),
+      makeSeed('seed-lm-cw', 'anthropic/claude-seed-lm', 'Claude Seed LM', 'Anthropic'),
+      makeSeed('seed-vg-cw', 'anthropic/claude-seed-vg', 'Claude Seed VG', 'Anthropic'),
+      makeSeed('seed-gp-cw', 'anthropic/claude-seed-gp', 'Claude Seed GP', 'Anthropic'),
+    ];
+
+    const modelsDevPayload = {
+      anthropic: {
+        models: {
+          'claude-seed-md': {
+            name: 'Claude Seed MD',
+            cost: { input: 2, output: 10, cache_read: 0.2, cache_write: 2.5 },
+            limit: { context: 1_000_000, output: 64_000 },
+          },
+        },
+      },
+    };
+
+    const openRouterPayload = {
+      data: [
+        {
+          id: 'anthropic/claude-seed-or',
+          name: 'Claude Seed OR',
+          context_length: 1_000_000,
+          pricing: {
+            prompt: '0.000002',
+            completion: '0.00001',
+            input_cache_read: '0.0000002',
+            input_cache_write: '0.00000375',
+          },
+        },
+      ],
+    };
+
+    const litellmPayload = {
+      'anthropic/claude-seed-lm': {
+        litellm_provider: 'anthropic',
+        input_cost_per_token: 0.000002,
+        output_cost_per_token: 0.00001,
+        cache_read_input_token_cost: 0.0000002,
+        cache_creation_input_token_cost: 0.0000025,
+        input_cost_per_token_above_200k_tokens: 0.000004,
+        output_cost_per_token_above_200k_tokens: 0.000015,
+        cache_read_input_token_cost_above_200k_tokens: 0.0000004,
+        cache_creation_input_token_cost_above_200k_tokens: 0.000005,
+      },
+    };
+
+    const vercelPayload = {
+      data: [
+        {
+          id: 'anthropic/claude-seed-vg',
+          owned_by: 'anthropic',
+          name: 'Claude Seed VG',
+          context_window: 1_000_000,
+          max_tokens: 64_000,
+          pricing: {
+            input: '0.000002',
+            output: '0.00001',
+            input_cache_read: '0.0000002',
+            input_cache_write: '0.000004',
+          },
+        },
+      ],
+    };
+
+    const genaiPricesPayload = [
+      {
+        id: 'anthropic',
+        models: [
+          {
+            id: 'claude-seed-gp',
+            name: 'Claude Seed GP',
+            prices: {
+              input_mtok: { base: 2, tiers: [{ start: 200_000, price: 4 }] },
+              output_mtok: { base: 10, tiers: [{ start: 200_000, price: 15 }] },
+              cache_read_mtok: { base: 0.2, tiers: [{ start: 200_000, price: 0.4 }] },
+              cache_write_mtok: { base: 2.75, tiers: [{ start: 200_000, price: 5.5 }] },
+            },
+          },
+        ],
+      },
+    ];
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify(openRouterPayload), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify(vercelPayload), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify(genaiPricesPayload), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const md = outModels.find((m) => m.id === 'seed-md-cw')!;
+    const or = outModels.find((m) => m.id === 'seed-or-cw')!;
+    const lm = outModels.find((m) => m.id === 'seed-lm-cw')!;
+    const vg = outModels.find((m) => m.id === 'seed-vg-cw')!;
+    const gp = outModels.find((m) => m.id === 'seed-gp-cw')!;
+
+    assert.equal(md.officialPricing.cacheWriteInputPer1M, 2.5);
+    assert.equal(or.officialPricing.cacheWriteInputPer1M, 3.75);
+    assert.equal(lm.officialPricing.cacheWriteInputPer1M, 2.5);
+    assert.equal(lm.officialPricing.longContextCacheWriteInputPer1M, 5);
+    assert.equal(vg.officialPricing.cacheWriteInputPer1M, 4);
+    assert.equal(gp.officialPricing.cacheWriteInputPer1M, 2.75);
+    assert.equal(gp.officialPricing.longContextCacheWriteInputPer1M, 5.5);
+
+    // Every synced model must pass ModelsDatasetSchema validation
+    assert.equal(ModelsDatasetSchema.safeParse(outModels).success, true);
   });
 });

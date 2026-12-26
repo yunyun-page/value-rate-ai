@@ -4,6 +4,8 @@ import {
   BriefingDeltaSchema,
   BriefingSchema,
   BriefingsDatasetSchema,
+  ChangeEventSchema,
+  ChangesDataSchema,
   IsoDateTimeSchema,
   ModelBenchmarksSchema,
   ModelModalitySchema,
@@ -12,25 +14,36 @@ import {
   ModelsDatasetSchema,
   NativePricingSchema,
   OffPeakPricingSchema,
+  OffPeakScheduleWindowSchema,
   OfficialPricingSchema,
   PlanSchema,
   PlansDatasetSchema,
+  PresetImpactSchema,
   PricingProvenanceSchema,
+  StructuredPriceChangeSchema,
+  StructuredPriceDeltaPercentSchema,
+  StructuredPriceRatesSchema,
   TaskPresetSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
+  type ChangeEvent,
+  type ChangesData,
   type Model,
   type ModelPerformanceTier,
+  type OffPeakPricing,
+  type OffPeakScheduleWindow,
   type Plan,
   type PricingProvenance,
   type TaskPreset,
 } from '../../shared/schema';
 import {
   allowedModalitiesForPreset,
+  batchCostPerTaskFromPreset,
   batchCostPerTaskUsd,
   costPerTaskFromPreset,
   intelligenceForPreset,
   markParetoOptimal,
+  offPeakCostPerTaskUsd,
   presetTotalTokens,
   valueRateBreakdownForPreset,
 } from '../../shared/pricing';
@@ -77,7 +90,7 @@ export function getOverallLatestVerifiedAt(
   briefings: Briefing[] = getVerifiedBriefings()
 ): string {
   return computeLatestVerifiedAt([
-    ...models.map((m) => m.lastVerifiedAt),
+    ...models.map((m) => m.pricingProvenance.verifiedAt),
     ...plans.map((p) => p.lastVerifiedAt),
     ...briefings.map((b) => b.detectedAt),
   ]);
@@ -141,6 +154,8 @@ export interface RankingEntry {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
+  offPeakCostPerTaskUsd: number | null;
+  offPeakPricing: OffPeakPricing | null;
   effectiveRatePer1M: number | null;
   metric: 'coding' | 'reasoning' | 'general' | null;
   usedGeneralFallback: boolean;
@@ -162,6 +177,9 @@ export interface PresetRankings {
     outputTokens: number;
     totalTokens: number;
   };
+  audioMinutes: number | null;
+  imageCount: number | null;
+  videoSeconds: number | null;
   paretoModelIds: string[];
   rankings: RankingEntry[];
 }
@@ -181,6 +199,9 @@ export interface RouterPolicyCandidate {
   costPerTask: number | null;
   costPerTaskUsd: number | null;
   batchCostPerTaskUsd: number | null;
+  offPeakCostPerTaskUsd: number | null;
+  offPeakPricing: OffPeakPricing | null;
+  offPeakScheduleUtc: OffPeakScheduleWindow[] | null;
   valueScore: number | null;
   performanceScore: number | null;
   costScore: number | null;
@@ -232,6 +253,7 @@ export interface PresetRouterPolicy {
   fallbackChain: RouterPolicyCandidate[];
   byTier: Record<ModelPerformanceTier, RouterPolicyCandidate | null>;
   batchPolicy: BatchRouterPolicy | null;
+  offPeakPolicy: BatchRouterPolicy | null;
   twoTierPolicies: TwoTierPolicyEntry[];
   unbenchmarkedPriced: RouterPolicyCandidate[];
 }
@@ -255,6 +277,8 @@ export const RankingEntrySchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakPricing: OffPeakPricingSchema.nullable(),
   effectiveRatePer1M: z.number().min(0).nullable(),
   metric: BenchmarkMetricSchema.nullable(),
   usedGeneralFallback: z.boolean(),
@@ -276,6 +300,9 @@ export const PresetRankingsSchema = z.object({
     outputTokens: z.number().int().nonnegative(),
     totalTokens: z.number().int().nonnegative(),
   }),
+  audioMinutes: z.number().positive().nullable(),
+  imageCount: z.number().int().positive().nullable(),
+  videoSeconds: z.number().positive().nullable(),
   paretoModelIds: z.array(z.string().min(1)),
   rankings: z.array(RankingEntrySchema),
 });
@@ -295,6 +322,9 @@ export const RouterPolicyCandidateSchema = z.object({
   costPerTask: z.number().min(0).nullable(),
   costPerTaskUsd: z.number().min(0).nullable(),
   batchCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakCostPerTaskUsd: z.number().min(0).nullable(),
+  offPeakPricing: OffPeakPricingSchema.nullable(),
+  offPeakScheduleUtc: z.array(OffPeakScheduleWindowSchema).nullable(),
   valueScore: z.number().min(0).max(100).nullable(),
   performanceScore: z.number().min(0).max(100).nullable(),
   costScore: z.number().min(0).max(100).nullable(),
@@ -354,6 +384,7 @@ export const PresetRouterPolicySchema = z.object({
     economy: RouterPolicyCandidateSchema.nullable(),
   }),
   batchPolicy: BatchRouterPolicySchema.nullable(),
+  offPeakPolicy: BatchRouterPolicySchema.nullable(),
   twoTierPolicies: z.array(TwoTierPolicyEntrySchema),
   unbenchmarkedPriced: z.array(RouterPolicyCandidateSchema),
 });
@@ -366,6 +397,7 @@ export const ModelsApiResponseSchema = createApiEnvelopeSchema(ModelsDatasetSche
 export const PlansApiResponseSchema = createApiEnvelopeSchema(PlansDatasetSchema);
 export const PresetsApiResponseSchema = createApiEnvelopeSchema(TaskPresetsDatasetSchema);
 export const BriefingsApiResponseSchema = createApiEnvelopeSchema(BriefingsDatasetSchema);
+export const ChangesApiResponseSchema = createApiEnvelopeSchema(ChangesDataSchema);
 export const RankingsApiResponseSchema = createApiEnvelopeSchema(RankingsDataSchema);
 export const RouterPolicyApiResponseSchema = createApiEnvelopeSchema(RouterPolicyDataSchema);
 
@@ -375,7 +407,7 @@ export function buildModelsPayload(
 ): ApiEnvelope<Model[]> {
   return createApiEnvelope(
     models,
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }
@@ -400,7 +432,7 @@ export function buildPresetsPayload(
   return createApiEnvelope(
     presets,
     computeLatestVerifiedAt([
-      ...models.map((m) => m.lastVerifiedAt),
+      ...models.map((m) => m.pricingProvenance.verifiedAt),
       ...plans.map((p) => p.lastVerifiedAt),
     ]),
     generatedAt
@@ -414,6 +446,46 @@ export function buildBriefingsPayload(
   return createApiEnvelope(
     briefings,
     computeLatestVerifiedAt(briefings.map((b) => b.detectedAt)),
+    generatedAt
+  );
+}
+
+export function buildChangesPayload(
+  briefings: Briefing[] = getVerifiedBriefings(),
+  generatedAt?: string
+): ApiEnvelope<ChangesData> {
+  const changes: ChangeEvent[] = [...briefings]
+    .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt))
+    .filter(
+      (b) =>
+        b.type === 'price-drop' ||
+        b.type === 'price-increase' ||
+        (b.metricsDelta?.priceChanges && b.metricsDelta.priceChanges.length > 0) ||
+        (b.metricsDelta?.presetImpacts && b.metricsDelta.presetImpacts.length > 0)
+    )
+    .map((b) => ({
+      id: b.id,
+      date: b.date,
+      detectedAt: b.detectedAt,
+      type: b.type,
+      severity: b.severity,
+      title: b.title,
+      summary: b.summary,
+      relatedModelIds: b.relatedModelIds,
+      relatedPlanIds: b.relatedPlanIds,
+      verifiedBy: b.verifiedBy,
+      sourceUrls: b.sourceUrls,
+      priceChanges: b.metricsDelta?.priceChanges ?? [],
+      presetImpacts: b.metricsDelta?.presetImpacts ?? [],
+    }));
+
+  return createApiEnvelope(
+    { changes },
+    computeLatestVerifiedAt(
+      changes.length > 0
+        ? changes.map((c) => c.detectedAt)
+        : briefings.map((b) => b.detectedAt)
+    ),
     generatedAt
   );
 }
@@ -456,18 +528,19 @@ export function computePresetRankings(
     (m) => intelligenceForPreset(m, preset.id)
   );
 
-  const isTextPreset = preset.modality === 'text';
-  const taskInput = isTextPreset
-    ? {
-        inputTokens: preset.inputTokens,
-        cachedInputTokens: preset.cachedInputTokens,
-        outputTokens: preset.outputTokens,
-      }
-    : null;
+  const taskInput =
+    preset.modality === 'text'
+      ? {
+          inputTokens: preset.inputTokens,
+          cachedInputTokens: preset.cachedInputTokens,
+          outputTokens: preset.outputTokens,
+        }
+      : null;
 
   const unsorted: RankingEntry[] = eligible.map((model) => {
     const breakdown = valueRateBreakdownForPreset(model, preset);
     const batchCost = taskInput ? batchCostPerTaskUsd(model, taskInput) : null;
+    const offPeakCost = taskInput ? offPeakCostPerTaskUsd(model, taskInput) : null;
     return {
       rank: null,
       modelId: model.id,
@@ -483,6 +556,8 @@ export function computePresetRankings(
       costPerTask: breakdown.costPerTask,
       costPerTaskUsd: breakdown.costPerTask,
       batchCostPerTaskUsd: batchCost,
+      offPeakCostPerTaskUsd: offPeakCost,
+      offPeakPricing: model.officialPricing.offPeakPricing ?? null,
       effectiveRatePer1M: breakdown.effectiveRatePer1M,
       metric: breakdown.metric,
       usedGeneralFallback: breakdown.usedGeneralFallback,
@@ -516,6 +591,9 @@ export function computePresetRankings(
       outputTokens: preset.outputTokens,
       totalTokens: presetTotalTokens(preset),
     },
+    audioMinutes: preset.audioMinutes ?? null,
+    imageCount: preset.imageCount ?? null,
+    videoSeconds: preset.videoSeconds ?? null,
     paretoModelIds,
     rankings,
   };
@@ -529,12 +607,13 @@ export function buildRankingsPayload(
   const presetRankings = presets.map((preset) => computePresetRankings(models, preset));
   return createApiEnvelope(
     { presets: presetRankings },
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }
 
 function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandidate {
+  const offPeakPricing = model.officialPricing.offPeakPricing ?? null;
   return {
     modelId: entry.modelId,
     apiModelId: entry.apiModelId,
@@ -546,6 +625,9 @@ function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandi
     costPerTask: entry.costPerTask,
     costPerTaskUsd: entry.costPerTaskUsd,
     batchCostPerTaskUsd: entry.batchCostPerTaskUsd,
+    offPeakCostPerTaskUsd: entry.offPeakCostPerTaskUsd,
+    offPeakPricing,
+    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
     valueScore: entry.valueScore,
     performanceScore: entry.performanceScore,
     costScore: entry.costScore,
@@ -562,8 +644,10 @@ function toRouterCandidate(entry: RankingEntry, model: Model): RouterPolicyCandi
 function evaluatedToRouterCandidate(
   ev: EvaluatedModel,
   model: Model,
-  batchCost: number | null
+  batchCost: number | null,
+  offPeakCost: number | null
 ): RouterPolicyCandidate {
+  const offPeakPricing = model.officialPricing.offPeakPricing ?? null;
   return {
     modelId: model.id,
     apiModelId: model.apiModelId,
@@ -575,6 +659,9 @@ function evaluatedToRouterCandidate(
     costPerTask: ev.baseCostPerTaskUsd,
     costPerTaskUsd: ev.baseCostPerTaskUsd,
     batchCostPerTaskUsd: batchCost,
+    offPeakCostPerTaskUsd: offPeakCost,
+    offPeakPricing,
+    offPeakScheduleUtc: offPeakPricing?.scheduleUtc ?? null,
     valueScore: ev.compositeScore,
     performanceScore: ev.benchmarkScore,
     costScore: ev.costEfficiencyScore,
@@ -618,11 +705,14 @@ function orderWithProviderDiversity(
   return ordered;
 }
 
+const MAX_FALLBACK_CHAIN_LENGTH = 10;
+
 function buildTextPresetPolicySection(
   models: Model[],
   presets: TaskPreset[],
   preset: TaskPreset,
-  useBatchDiscount: boolean
+  useBatchDiscount: boolean,
+  useOffPeakPricing = false
 ): {
   bestValue: RouterPolicyCandidate | null;
   lowestCost: RouterPolicyCandidate | null;
@@ -639,6 +729,7 @@ function buildTextPresetPolicySection(
     outputTokens: preset.outputTokens,
     monthlyRuns: preset.runsPerMonthHeavy,
     useBatchDiscount,
+    useOffPeakPricing,
     minScore: null,
     maxMonthlyBudgetUsd: null,
     directBenchmarkOnly: false,
@@ -673,7 +764,11 @@ function buildTextPresetPolicySection(
     const batchCost = useBatchDiscount
       ? ev.costPerTaskUsd
       : batchCostPerTaskUsd(fullModel, taskInput);
-    return evaluatedToRouterCandidate(ev, fullModel, batchCost);
+    const offPeakCost =
+      useOffPeakPricing && ev.appliedOffPeak
+        ? ev.costPerTaskUsd
+        : offPeakCostPerTaskUsd(fullModel, taskInput);
+    return evaluatedToRouterCandidate(ev, fullModel, batchCost, offPeakCost);
   };
 
   const compositeCandidates = compositeResult.feasible.map(toCandidate);
@@ -682,10 +777,11 @@ function buildTextPresetPolicySection(
   );
 
   const paretoFrontier = compositeCandidates.filter((c) => c.isPareto);
+  const fallbackChainLimit = Math.max(MAX_FALLBACK_CHAIN_LENGTH, paretoFrontier.length);
   const fallbackChain = orderWithProviderDiversity([
     ...paretoFrontier,
     ...compositeCandidates,
-  ]);
+  ]).slice(0, fallbackChainLimit);
 
   const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null =>
     compositeCandidates.find((c) => c.performanceTier === tier) ?? null;
@@ -805,14 +901,24 @@ export function buildRouterPolicyPayload(
 ): ApiEnvelope<RouterPolicyData> {
   const policyByPreset: Record<string, PresetRouterPolicy> = {};
   const modelById = new Map<string, Model>(models.map((m) => [m.id, m]));
+  const batchEligibleModels = models.filter(
+    (m) =>
+      m.officialPricing.batchDiscountPercent !== null &&
+      m.officialPricing.batchDiscountPercent > 0
+  );
 
   for (const preset of presets) {
     const allowedModalities = allowedModalitiesForPreset(preset);
 
     if (preset.modality === 'text') {
-      const standard = buildTextPresetPolicySection(models, presets, preset, false);
-      const batch = buildTextPresetPolicySection(models, presets, preset, true);
-      const hasBatchCandidates = batch.fallbackChain.length > 0;
+      const standard = buildTextPresetPolicySection(models, presets, preset, false, false);
+      const batch =
+        batchEligibleModels.length > 0
+          ? buildTextPresetPolicySection(batchEligibleModels, presets, preset, true, false)
+          : null;
+      const offPeak = buildTextPresetPolicySection(models, presets, preset, false, true);
+      const hasBatchCandidates = batch !== null && batch.fallbackChain.length > 0;
+      const hasOffPeakCandidates = offPeak.fallbackChain.length > 0;
 
       const { rankings } = computePresetRankings(models, preset);
       const unbenchmarkedPriced = rankings
@@ -836,14 +942,25 @@ export function buildRouterPolicyPayload(
         paretoFrontier: standard.paretoFrontier,
         fallbackChain: standard.fallbackChain,
         byTier: standard.byTier,
-        batchPolicy: hasBatchCandidates
+        batchPolicy:
+          hasBatchCandidates && batch
+            ? {
+                bestValue: batch.bestValue,
+                lowestCost: batch.lowestCost,
+                highestPerformance: batch.highestPerformance,
+                paretoFrontier: batch.paretoFrontier,
+                fallbackChain: batch.fallbackChain,
+                byTier: batch.byTier,
+              }
+            : null,
+        offPeakPolicy: hasOffPeakCandidates
           ? {
-              bestValue: batch.bestValue,
-              lowestCost: batch.lowestCost,
-              highestPerformance: batch.highestPerformance,
-              paretoFrontier: batch.paretoFrontier,
-              fallbackChain: batch.fallbackChain,
-              byTier: batch.byTier,
+              bestValue: offPeak.bestValue,
+              lowestCost: offPeak.lowestCost,
+              highestPerformance: offPeak.highestPerformance,
+              paretoFrontier: offPeak.paretoFrontier,
+              fallbackChain: offPeak.fallbackChain,
+              byTier: offPeak.byTier,
             }
           : null,
         twoTierPolicies,
@@ -852,8 +969,8 @@ export function buildRouterPolicyPayload(
       continue;
     }
 
-    // Non-text presets (audio, image, video): use native unit pricing from computePresetRankings
-    // and cleanly omit batchPolicy / twoTierPolicies without zero-token calculations.
+    // Non-text presets (audio, image, video): use native unit pricing from computePresetRankings.
+    // Emit batchPolicy whenever at least one eligible model discloses a batch discount.
     const { rankings } = computePresetRankings(models, preset);
     const toCandidate = (entry: RankingEntry) =>
       toRouterCandidate(entry, modelById.get(entry.modelId)!);
@@ -878,11 +995,12 @@ export function buildRouterPolicyPayload(
       );
 
     const paretoFrontier = rankings.filter((r) => r.isPareto).map(toCandidate);
+    const fallbackChainLimit = Math.max(MAX_FALLBACK_CHAIN_LENGTH, paretoFrontier.length);
     const fallbackChain = orderWithProviderDiversity([
-      ...rankings.filter((r) => r.isPareto).map(toCandidate),
+      ...paretoFrontier,
       ...scored.map(toCandidate),
       ...priced.map(toCandidate),
-    ]);
+    ]).slice(0, fallbackChainLimit);
 
     const pickByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null => {
       const match =
@@ -891,6 +1009,70 @@ export function buildRouterPolicyPayload(
         null;
       return match ? toCandidate(match) : null;
     };
+
+    const hasNonTextBatchDiscount = rankings.some((r) => r.batchCostPerTaskUsd !== null);
+    let batchPolicy: BatchRouterPolicy | null = null;
+    if (hasNonTextBatchDiscount) {
+      const effectiveBatchCost = (entry: RankingEntry): number | null =>
+        entry.batchCostPerTaskUsd ?? entry.costPerTaskUsd;
+      const eligibleModels = models.filter(
+        (m) => m.status === 'active' && allowedModalities.includes(m.modality)
+      );
+      const batchParetoMap = markParetoOptimal(
+        eligibleModels,
+        preset,
+        (m) => batchCostPerTaskFromPreset(m, preset) ?? costPerTaskFromPreset(m, preset),
+        (m) => intelligenceForPreset(m, preset.id)
+      );
+      const batchPriced = [...rankings]
+        .filter((r) => effectiveBatchCost(r) !== null)
+        .sort(
+          (a, b) =>
+            (effectiveBatchCost(a) as number) - (effectiveBatchCost(b) as number) ||
+            (b.performanceScore ?? -1) - (a.performanceScore ?? -1) ||
+            a.name.localeCompare(b.name)
+        );
+      const batchBenchmarked = [...rankings]
+        .filter((r) => r.performanceScore !== null)
+        .sort(
+          (a, b) =>
+            (b.performanceScore as number) - (a.performanceScore as number) ||
+            (effectiveBatchCost(a) ?? Number.POSITIVE_INFINITY) -
+              (effectiveBatchCost(b) ?? Number.POSITIVE_INFINITY) ||
+            a.name.localeCompare(b.name)
+        );
+      const toBatchCandidate = (entry: RankingEntry): RouterPolicyCandidate => ({
+        ...toCandidate(entry),
+        isPareto: batchParetoMap.get(entry.modelId) ?? false,
+      });
+      const batchParetoFrontier = batchPriced
+        .filter((r) => batchParetoMap.get(r.modelId))
+        .map(toBatchCandidate);
+      const batchFallbackChain = orderWithProviderDiversity([
+        ...batchParetoFrontier,
+        ...scored.map(toBatchCandidate),
+        ...batchPriced.map(toBatchCandidate),
+      ]);
+      const pickBatchByTier = (tier: ModelPerformanceTier): RouterPolicyCandidate | null => {
+        const match =
+          scored.find((r) => r.performanceTier === tier) ??
+          batchPriced.find((r) => r.performanceTier === tier) ??
+          null;
+        return match ? toBatchCandidate(match) : null;
+      };
+      batchPolicy = {
+        bestValue: scored[0] ? toBatchCandidate(scored[0]) : null,
+        lowestCost: batchPriced[0] ? toBatchCandidate(batchPriced[0]) : null,
+        highestPerformance: batchBenchmarked[0] ? toBatchCandidate(batchBenchmarked[0]) : null,
+        paretoFrontier: batchParetoFrontier,
+        fallbackChain: batchFallbackChain,
+        byTier: {
+          frontier: pickBatchByTier('frontier'),
+          balanced: pickBatchByTier('balanced'),
+          economy: pickBatchByTier('economy'),
+        },
+      };
+    }
 
     policyByPreset[preset.id] = {
       presetId: preset.id,
@@ -906,7 +1088,8 @@ export function buildRouterPolicyPayload(
         balanced: pickByTier('balanced'),
         economy: pickByTier('economy'),
       },
-      batchPolicy: null,
+      batchPolicy,
+      offPeakPolicy: null,
       twoTierPolicies: [],
       unbenchmarkedPriced: [],
     };
@@ -914,7 +1097,7 @@ export function buildRouterPolicyPayload(
 
   return createApiEnvelope(
     { presets: policyByPreset },
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }
@@ -926,8 +1109,10 @@ const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
     'Official 1st-party API pricing per 1M tokens in USD (and optional native unit pricing). Any undisclosed rate is strictly null.',
   NativePricing:
     'Native per-unit pricing for non-text modalities (audio minutes, images, video seconds) or token rates.',
+  OffPeakScheduleWindow:
+    'Structured UTC off-peak schedule rule (daysOfWeek 0-6, startMinuteUtc 0-1439, endMinuteUtc 1-1440; supports midnight wrap-around when startMinuteUtc > endMinuteUtc).',
   OffPeakPricing:
-    'Optional off-peak discounted API pricing per 1M tokens in USD alongside the active UTC schedule window.',
+    'Optional off-peak discounted API pricing per 1M tokens in USD alongside the active UTC schedule window and structured scheduleUtc rules.',
   PricingProvenance:
     'Pricing verification tier, catalog/document sources, pricing source URL, and verification timestamp.',
   ModelBenchmarks: 'Normalized 0-100 benchmark scores. Unmeasured scores are strictly null.',
@@ -939,6 +1124,13 @@ const OPENAPI_COMPONENT_DESCRIPTIONS: Record<string, string> = {
   PlansEnvelope: 'Verified plans response envelope.',
   PresetsEnvelope: 'Task presets response envelope.',
   BriefingsEnvelope: 'Verified briefings response envelope.',
+  StructuredPriceRates: 'Numeric before/after per-1M token pricing rates in USD (null if undisclosed).',
+  StructuredPriceDeltaPercent: 'Signed percentage deltas between before and after rates (null if baseline is 0 or undisclosed).',
+  StructuredPriceChange: 'Structured numeric model price change record with currency, unit, before/after rates, and signed percent deltas.',
+  PresetImpact: 'Computed task preset cost delta percent and previous/new Pareto leader shift caused by a pricing event.',
+  ChangeEvent: 'Structured machine-readable pricing drift event with numeric priceChanges and presetImpacts.',
+  ChangesData: 'List of structured pricing drift change events sorted newest-first.',
+  ChangesEnvelope: 'Structured pricing drift changes response envelope.',
   RankingsEnvelope: 'Precomputed rankings response envelope.',
   RouterPolicyEnvelope: 'Precomputed router policy response envelope.',
 };
@@ -999,6 +1191,7 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   const registry = z.registry<{ id: string }>();
 
   registry.add(NativePricingSchema, { id: 'NativePricing' });
+  registry.add(OffPeakScheduleWindowSchema, { id: 'OffPeakScheduleWindow' });
   registry.add(OffPeakPricingSchema, { id: 'OffPeakPricing' });
   registry.add(OfficialPricingSchema, { id: 'OfficialPricing' });
   registry.add(PricingProvenanceSchema, { id: 'PricingProvenance' });
@@ -1006,8 +1199,14 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(ModelSchema, { id: 'Model' });
   registry.add(PlanSchema, { id: 'Plan' });
   registry.add(TaskPresetSchema, { id: 'TaskPreset' });
+  registry.add(StructuredPriceRatesSchema, { id: 'StructuredPriceRates' });
+  registry.add(StructuredPriceDeltaPercentSchema, { id: 'StructuredPriceDeltaPercent' });
+  registry.add(StructuredPriceChangeSchema, { id: 'StructuredPriceChange' });
+  registry.add(PresetImpactSchema, { id: 'PresetImpact' });
   registry.add(BriefingDeltaSchema, { id: 'BriefingDelta' });
   registry.add(BriefingSchema, { id: 'Briefing' });
+  registry.add(ChangeEventSchema, { id: 'ChangeEvent' });
+  registry.add(ChangesDataSchema, { id: 'ChangesData' });
   registry.add(RankingEntrySchema, { id: 'RankingEntry' });
   registry.add(PresetRankingsSchema, { id: 'PresetRankings' });
   registry.add(RankingsDataSchema, { id: 'RankingsData' });
@@ -1024,6 +1223,7 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(PlansApiResponseSchema, { id: 'PlansEnvelope' });
   registry.add(PresetsApiResponseSchema, { id: 'PresetsEnvelope' });
   registry.add(BriefingsApiResponseSchema, { id: 'BriefingsEnvelope' });
+  registry.add(ChangesApiResponseSchema, { id: 'ChangesEnvelope' });
   registry.add(RankingsApiResponseSchema, { id: 'RankingsEnvelope' });
   registry.add(RouterPolicyApiResponseSchema, { id: 'RouterPolicyEnvelope' });
 
@@ -1139,8 +1339,14 @@ export function buildOpenApiDocument(
       '/api/v1/briefings.json': jsonGetOp(
         'getBriefings',
         'List pricing and catalog change briefings',
-        'Returns pricing and catalog change briefings with verifiedBy provenance metadata (tier1-api, tier2-llm-doc, seed-audit), sorted newest-first by detectedAt.',
+        'Returns pricing and catalog change briefings with verifiedBy provenance metadata (tier1-api, tier2-llm-doc, seed-audit) and optional structured priceChanges/presetImpacts, sorted newest-first by detectedAt.',
         '#/components/schemas/BriefingsEnvelope'
+      ),
+      '/api/v1/changes.json': jsonGetOp(
+        'getChanges',
+        'List structured pricing drift change events',
+        'Returns machine-readable pricing drift records with numeric before/after rates, signed percent deltas (priceChanges), and per-preset cost and Pareto leader impacts (presetImpacts), sorted newest-first by detectedAt.',
+        '#/components/schemas/ChangesEnvelope'
       ),
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
@@ -1205,6 +1411,59 @@ export function buildRssXml(
       const itemLink = `${SITE_URL}/briefings#${encodeURIComponent(b.id)}`;
       const pubDate = new Date(b.detectedAt).toUTCString();
 
+      const priceChanges = b.metricsDelta?.priceChanges ?? [];
+      const presetImpacts = b.metricsDelta?.presetImpacts ?? [];
+      const driftLines: string[] = [];
+      if (priceChanges.length > 0 || presetImpacts.length > 0) {
+        driftLines.push(
+          '      <vr:drift xmlns:vr="https://valuerate-ai.yunyun.page/ns/drift/1.0">'
+        );
+        for (const pc of priceChanges) {
+          const attrs = [
+            `modelId="${escapeXml(pc.modelId)}"`,
+            `currency="${escapeXml(pc.currency)}"`,
+            `unit="${escapeXml(pc.unit)}"`,
+            pc.before.inputPer1M !== null ? `beforeInputPer1M="${pc.before.inputPer1M}"` : null,
+            pc.after.inputPer1M !== null ? `afterInputPer1M="${pc.after.inputPer1M}"` : null,
+            pc.deltaPercent.input !== null ? `inputDeltaPercent="${pc.deltaPercent.input}"` : null,
+            pc.before.cachedInputPer1M !== null
+              ? `beforeCachedInputPer1M="${pc.before.cachedInputPer1M}"`
+              : null,
+            pc.after.cachedInputPer1M !== null
+              ? `afterCachedInputPer1M="${pc.after.cachedInputPer1M}"`
+              : null,
+            pc.deltaPercent.cachedInput !== null
+              ? `cachedInputDeltaPercent="${pc.deltaPercent.cachedInput}"`
+              : null,
+            pc.before.outputPer1M !== null ? `beforeOutputPer1M="${pc.before.outputPer1M}"` : null,
+            pc.after.outputPer1M !== null ? `afterOutputPer1M="${pc.after.outputPer1M}"` : null,
+            pc.deltaPercent.output !== null ? `outputDeltaPercent="${pc.deltaPercent.output}"` : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          driftLines.push(`        <vr:priceChange ${attrs} />`);
+        }
+        for (const impact of presetImpacts) {
+          const attrs = [
+            `presetId="${escapeXml(impact.presetId)}"`,
+            impact.costDeltaPercent !== null
+              ? `costDeltaPercent="${impact.costDeltaPercent}"`
+              : null,
+            impact.previousParetoLeader !== null
+              ? `previousParetoLeader="${escapeXml(impact.previousParetoLeader)}"`
+              : null,
+            impact.newParetoLeader !== null
+              ? `newParetoLeader="${escapeXml(impact.newParetoLeader)}"`
+              : null,
+            `paretoLeaderChanged="${impact.paretoLeaderChanged}"`,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          driftLines.push(`        <vr:presetImpact ${attrs} />`);
+        }
+        driftLines.push('      </vr:drift>');
+      }
+
       return [
         '    <item>',
         `      <title>${escapeXml(b.title)}</title>`,
@@ -1214,6 +1473,7 @@ export function buildRssXml(
         `      <category>${escapeXml(b.type)}</category>`,
         `      <category>${escapeXml(b.severity)}</category>`,
         `      <description>${escapeXml(fullDescription)}</description>`,
+        ...driftLines,
         '    </item>',
       ].join('\n');
     })
@@ -1260,6 +1520,7 @@ export function buildLlmsTxt(
     `- [Verified Subscription Plans (${plans.length} total, ${activePlansCount} active)](${SITE_URL}/api/v1/plans.json): Monthly/annual prices, quota types, credit allowances, overage policies, and included models.`,
     `- [Task Presets (${presets.length} workloads)](${SITE_URL}/api/v1/presets.json): Canonical workload profiles (tokens and native modality units, light/heavy monthly runs) for: ${presetIds}.`,
     `- [Verified Briefings (${briefings.length} entries)](${SITE_URL}/api/v1/briefings.json): Automated price drops, price increases, new models, plan updates, quota changes, and deprecations sorted newest-first.`,
+    `- [Structured Drift Changes](${SITE_URL}/api/v1/changes.json): Machine-readable numeric \`priceChanges\` and \`presetImpacts\` (cost delta percent and Pareto leader shifts) for automated budget and drift governance.`,
     `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`costPerTask\`, \`costPerTaskUsd\`, \`valueScore\`, \`performanceScore\`, \`costScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
     `- [LLM Router Policy](${SITE_URL}/api/v1/router-policy.json): Per-preset \`bestValue\`, \`lowestCost\`, \`highestPerformance\`, \`paretoFrontier\`, \`fallbackChain\`, and tier picks for automated routing.`,
     `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete Zod-generated machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
@@ -1338,6 +1599,12 @@ export function buildDatasetJsonLd(
         name: 'Pricing & Catalog Briefings (JSON)',
         encodingFormat: 'application/json',
         contentUrl: `${SITE_URL}/api/v1/briefings.json`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Structured Pricing Drift & Preset Impacts (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/v1/changes.json`,
       },
       {
         '@type': 'DataDownload',

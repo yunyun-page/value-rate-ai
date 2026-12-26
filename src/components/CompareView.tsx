@@ -6,6 +6,7 @@ import {
   costPerTaskFromPreset,
   isModalityCompatible,
   valueRateBreakdownForPreset,
+  type PricingWindow,
   type ValueRateBreakdown,
 } from '../../shared/pricing';
 import {
@@ -41,7 +42,9 @@ import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
-import { SrOnlyContext, ToggleGroup } from './a11y';
+import { ScrollablePillStrip } from './ScrollablePillStrip';
+import { SrOnlyContext } from './a11y';
+import { InfoTooltip } from './InfoTooltip';
 
 interface CompareViewProps {
   plans: ComparePlan[];
@@ -57,9 +60,13 @@ function parseIds(raw: string | null): string[] {
 function BoolCell({ value }: { value: boolean | null }) {
   if (value === null) {
     return (
-      <span title="공식 문서 미확인 (데이터 기준 null)" className="tnum text-xs text-caution-ink">
+      <InfoTooltip
+        content="공식 문서 미확인 (데이터 기준 null)"
+        ariaLabel="미공개 — 공식 문서 미확인 설명"
+        className="rounded-tag bg-transparent px-1 tnum text-xs text-caution-ink underline decoration-dotted underline-offset-2 cursor-pointer"
+      >
         미공개
-      </span>
+      </InfoTooltip>
     );
   }
   return value ? (
@@ -78,6 +85,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
   const [planIds, setPlanIds] = useState<string[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [presetId, setPresetId] = useState<string | undefined>(presets[0]?.id);
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [pickerExpanded, setPickerExpanded] = useState<boolean>(false);
@@ -191,22 +199,29 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     [selectedModels]
   );
 
+  const effectiveInputOf = (m: CompareModel): number | null => {
+    if (pricingWindow === 'off-peak' && m.officialPricing.offPeakPricing?.inputPer1M != null) {
+      return m.officialPricing.offPeakPricing.inputPer1M;
+    }
+    return m.officialPricing.inputPer1M;
+  };
+
   const cheapestModelInput = useMemo(() => {
     if (!allSelectedModelsText) return null;
     const vals = selectedModels
-      .map((m) => m.officialPricing.inputPer1M)
+      .map((m) => effectiveInputOf(m))
       .filter((v): v is number => v !== null);
     return vals.length ? Math.min(...vals) : null;
-  }, [selectedModels, allSelectedModelsText]);
+  }, [selectedModels, allSelectedModelsText, pricingWindow]);
 
   const breakdownsByModelId = useMemo(() => {
     const map = new Map<string, ValueRateBreakdown>();
     if (!activePreset) return map;
     for (const m of selectedModels) {
-      map.set(m.id, valueRateBreakdownForPreset(m, activePreset));
+      map.set(m.id, valueRateBreakdownForPreset(m, activePreset, undefined, { pricingWindow }));
     }
     return map;
-  }, [selectedModels, activePreset]);
+  }, [selectedModels, activePreset, pricingWindow]);
 
   const showPresetCostRow = useMemo(
     () =>
@@ -349,16 +364,38 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
             </div>
           );
         }
+        const offPeak = m.officialPricing.offPeakPricing ?? null;
+        const useOffPeak =
+          pricingWindow === 'off-peak' &&
+          offPeak !== null &&
+          (offPeak.inputPer1M !== null || offPeak.outputPer1M !== null);
+        const displayIn = useOffPeak ? (offPeak.inputPer1M ?? m.officialPricing.inputPer1M) : m.officialPricing.inputPer1M;
+        const displayCached = useOffPeak
+          ? (offPeak.cachedInputPer1M ?? m.officialPricing.cachedInputPer1M)
+          : m.officialPricing.cachedInputPer1M;
+        const displayOut = useOffPeak ? (offPeak.outputPer1M ?? m.officialPricing.outputPer1M) : m.officialPricing.outputPer1M;
         const isCheapest =
           allSelectedModelsText &&
           selectedModels.length > 1 &&
-          m.officialPricing.inputPer1M !== null &&
-          m.officialPricing.inputPer1M === cheapestModelInput;
+          displayIn !== null &&
+          displayIn === cheapestModelInput;
         return (
-          <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
-            {formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}
-            {isCheapest ? ' · 최저 입력' : ''}
-          </span>
+          <div className="space-y-1">
+            <span className={isCheapest ? 'font-semibold text-accent-ink' : ''}>
+              {formatUsdRate(displayIn)} / {formatUsdRate(displayCached)} / {formatUsdRate(displayOut)}
+              {isCheapest ? ' · 최저 입력' : ''}
+            </span>
+            {useOffPeak && offPeak && (
+              <div>
+                <span
+                  className="vr-badge vr-badge--accent text-2xs py-0 px-1.5"
+                  title={offPeak.windowUtc}
+                >
+                  Off-Peak{offPeak.discountPercent !== null ? ` -${offPeak.discountPercent}%` : ''}
+                </span>
+              </div>
+            )}
+          </div>
         );
       },
     },
@@ -410,12 +447,13 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       label: '단가 출처 티어',
       render: (m) => (
         <div className="space-y-1">
-          <span
-            className={PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]}
-            title={PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]}
+          <InfoTooltip
+            content={PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]}
+            ariaLabel={`${PROVENANCE_TIER_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 티어 설명`}
+            className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} vr-badge-btn vr-badge--interactive`}
           >
             {PROVENANCE_TIER_LABELS[m.pricingProvenance.tier]}
-          </span>
+          </InfoTooltip>
           <div className="text-micro text-ink-variant">
             {formatProvenanceSources(m.pricingProvenance)} · {formatUtcDate(m.pricingProvenance.verifiedAt)}
           </div>
@@ -431,7 +469,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               href={m.pricingProvenance.pricingSourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-tag border border-hairline bg-paper px-1.5 py-0.5 text-micro font-medium text-primary hover:bg-stone-low"
+              className="vr-control-outline rounded-tag bg-paper px-1.5 py-0.5 text-micro font-medium text-primary hover:bg-stone-low"
             >
               {m.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서 ↗' : '단가 출처 ↗'}
             </a>
@@ -441,7 +479,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               href={m.sourceUrls[0]}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-tag border border-hairline bg-stone-low px-1.5 py-0.5 text-micro text-ink-variant hover:text-carbon"
+              className="vr-control-outline rounded-tag bg-stone-low px-1.5 py-0.5 text-micro text-ink-variant hover:text-carbon"
             >
               제조사 참고 ↗
             </a>
@@ -555,9 +593,16 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
 
   return (
     <div className="space-y-2 sm:space-y-6">
-      <section aria-label="비교 대상 선택" className="surface-frame p-3 sm:p-5 space-y-2 sm:space-y-4">
+      <section aria-label="비교 대상 선택" className="surface-frame p-2.5 sm:p-5 space-y-1.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <ToggleGroup className="pill-scroller" aria-label="비교 유형 선택">
+          <ScrollablePillStrip
+            ariaLabel="비교 유형 선택"
+            prevLabel="이전 비교 유형 보기"
+            nextLabel="다음 비교 유형 보기"
+            prevTestId="compare-type-scroll-prev"
+            nextTestId="compare-type-scroll-next"
+            wrapperClassName="min-w-0 max-w-full"
+          >
             <button
               type="button"
               aria-pressed={type === 'plans'}
@@ -590,14 +635,31 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
             >
               AI 모델 비교
             </button>
-          </ToggleGroup>
-          <span className="tnum text-xs text-ink-variant">
-            선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
-          </span>
+          </ScrollablePillStrip>
+          <div className="flex flex-wrap items-center gap-2">
+            {type === 'models' && (
+              <button
+                type="button"
+                aria-pressed={pricingWindow === 'off-peak'}
+                onClick={() =>
+                  setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+                }
+                title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                className={`vr-pill vr-pill--sm ${
+                  pricingWindow === 'off-peak' ? 'vr-pill--selected' : 'vr-pill--outline'
+                }`}
+              >
+                Off-Peak {pricingWindow === 'off-peak' ? '적용' : '미적용'}
+              </button>
+            )}
+            <span className="tnum text-xs text-ink-variant">
+              선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
+            </span>
+          </div>
         </div>
 
         {activeItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-3 border-t border-hairline">
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 sm:pt-3 border-t border-hairline">
             <span className="ledger-label mr-1">선택됨:</span>
             {activeItems.map((item) => (
               <span
@@ -618,7 +680,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
           </div>
         )}
 
-        <div className="pt-2 border-t border-hairline sm:hidden">
+        <div className="pt-1.5 border-t border-hairline sm:hidden">
           <button
             type="button"
             aria-expanded={pickerExpanded}
@@ -633,7 +695,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
               );
               setSelectionNoticeKey((k) => k + 1);
             }}
-            className="flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn border border-hairline bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer"
+            className="vr-control-outline flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low cursor-pointer"
           >
             <span>
               {pickerExpanded

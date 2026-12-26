@@ -537,7 +537,6 @@ describe('island prop projections — field stripping & status filtering regress
       'sourceUrls',
       'lastVerifiedAt',
       'cautionReason',
-      'isReasoning',
     ];
     const forbiddenOptimizerPricingKeys = ['unitNote'];
     const forbiddenOptimizerPlanKeys = [
@@ -553,6 +552,17 @@ describe('island prop projections — field stripping & status filtering regress
       for (const key of forbiddenOptimizerModelKeys) {
         assert.equal(key in m, false, `OptimizerModel leaked "${key}"`);
       }
+      assert.equal(typeof m.isReasoning, 'boolean', 'OptimizerModel must preserve isReasoning');
+      assert.equal(
+        'cacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.cacheWriteInputPer1M'
+      );
+      assert.equal(
+        'longContextCacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.longContextCacheWriteInputPer1M'
+      );
       assert.equal('sourceUrl' in m.benchmarks, false, 'OptimizerModel leaked benchmarks.sourceUrl');
       assert.equal(
         'pricingSourceUrl' in (m.pricingProvenance ?? {}),
@@ -638,5 +648,28 @@ describe('island prop projections — field stripping & status filtering regress
       projectComparePlans(mixedPlans).map((p) => p.id),
       [paidPlan.id, freePlan.id, cautionPlan.id]
     );
+  });
+
+  it('preserves offPeakPricing across leaderboard, breakeven, optimizer, and compare projections', () => {
+    const expectedIds = ['deepseek-deepseek-v4-pro', 'deepseek-deepseek-v4-flash'];
+    const projections = [
+      ['leaderboard', projectLeaderboardModels(models)],
+      ['breakeven', projectBreakevenModels(models)],
+      ['optimizer', projectOptimizerModels(models)],
+      ['compare', projectCompareModels(models)],
+    ] as const;
+
+    for (const [label, projected] of projections) {
+      for (const id of expectedIds) {
+        const source = models.find((m) => m.id === id)!;
+        const item = projected.find((m) => m.id === id)!;
+        assert.ok(item, `${label} missing ${id}`);
+        assert.deepEqual(
+          item.officialPricing.offPeakPricing,
+          source.officialPricing.offPeakPricing,
+          `${label} stripped or mutated offPeakPricing for ${id}`
+        );
+      }
+    }
   });
 });

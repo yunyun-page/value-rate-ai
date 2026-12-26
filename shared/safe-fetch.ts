@@ -13,14 +13,22 @@
  * - Full `AbortSignal` propagation across DNS lookups and redirect hops
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
+import type { LookupAddress, LookupOptions } from 'node:dns';
 import { isIP } from 'node:net';
+import {
+  Agent,
+  fetch as undiciFetch,
+  type RequestInit as UndiciRequestInit,
+} from 'undici';
 import { isFirstPartyUrl } from './schema';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
+export type DnsRecord = { address: string; family: number };
+
 export type DnsLookupFn = (
   hostname: string
-) => Promise<Array<{ address: string; family: number }>>;
+) => Promise<Array<DnsRecord>>;
 
 export type HostPolicy = (url: URL) => boolean;
 
@@ -321,6 +329,98 @@ async function resolveWithSignal(
   }
 }
 
+function normalizeHostname(rawHostname: string): string {
+  return stripBracketsAndZone(rawHostname).toLowerCase().replace(/\.+$/, '');
+}
+
+type NodeLookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address?: string | LookupAddress[],
+  family?: number
+) => void;
+
+type PinnedLookupFn = (
+  hostname: string,
+  options: LookupOptions | number | NodeLookupCallback,
+  callback?: NodeLookupCallback
+) => void;
+
+function createPinnedLookup(
+  expectedHostname: string,
+  records: readonly DnsRecord[]
+): PinnedLookupFn {
+  const expected = normalizeHostname(expectedHostname);
+
+  return (hostname, optionsOrCb, maybeCb) => {
+    let options: LookupOptions;
+    let callback: NodeLookupCallback;
+
+    if (typeof optionsOrCb === 'function') {
+      options = {};
+      callback = optionsOrCb;
+    } else if (typeof optionsOrCb === 'number') {
+      options = { family: optionsOrCb };
+      callback = maybeCb!;
+    } else {
+      options = optionsOrCb ?? {};
+      callback = maybeCb!;
+    }
+
+    const requested = normalizeHostname(hostname);
+    if (requested !== expected) {
+      const err: NodeJS.ErrnoException = new Error(
+        `Blocked unexpected DNS lookup for host: ${hostname} (expected ${expected})`
+      );
+      err.code = 'ERR_UNEXPECTED_HOSTNAME';
+      callback(err);
+      return;
+    }
+
+    const requestedFamily =
+      options.family === 4 || options.family === 6 ? options.family : 0;
+    const matched =
+      requestedFamily === 0
+        ? records
+        : records.filter((record) => record.family === requestedFamily);
+
+    if (matched.length === 0) {
+      const err: NodeJS.ErrnoException = new Error(
+        `Pinned DNS lookup has no matching address for host: ${hostname} (family ${requestedFamily})`
+      );
+      err.code = 'ENOTFOUND';
+      callback(err);
+      return;
+    }
+
+    if (options.all) {
+      callback(
+        null,
+        matched.map((record) => ({
+          address: record.address,
+          family: record.family,
+        }))
+      );
+      return;
+    }
+
+    callback(null, matched[0].address, matched[0].family);
+  };
+}
+
+function createPinnedAgent(hostname: string, records: readonly DnsRecord[]): Agent {
+  const lookup = createPinnedLookup(hostname, records);
+  return new Agent({
+    connections: 1,
+    connect: {
+      lookup: lookup as NonNullable<
+        NonNullable<ConstructorParameters<typeof Agent>[0]>['connect']
+      > extends { lookup?: infer L }
+        ? L
+        : never,
+    },
+  });
+}
+
 export interface ValidateTargetUrlOptions {
   hostPolicy?: HostPolicy;
   resolveDns?: boolean;
@@ -328,14 +428,16 @@ export interface ValidateTargetUrlOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Validates a target URL against HTTPS-only, blocked hostname/IP, hostPolicy,
- * and optional DNS resolution checks.
- */
-export async function validateTargetUrl(
+interface ValidatedTarget {
+  url: URL;
+  hostname: string;
+  addresses: DnsRecord[];
+}
+
+async function validateTargetUrlWithRecords(
   rawUrl: string,
   options: ValidateTargetUrlOptions = {}
-): Promise<URL> {
+): Promise<ValidatedTarget> {
   if (options.signal?.aborted) {
     throw createAbortError(options.signal);
   }
@@ -364,6 +466,7 @@ export async function validateTargetUrl(
     throw new Error(`Blocked URL outside allowed host policy: ${parsed.origin}`);
   }
 
+  const validatedAddresses: DnsRecord[] = [];
   const shouldResolveDns = options.lookupFn !== undefined || options.resolveDns === true;
   if (shouldResolveDns && isIP(host) === 0) {
     const lookupFn: DnsLookupFn =
@@ -374,15 +477,37 @@ export async function validateTargetUrl(
       throw new Error(`DNS resolution returned no addresses for host: ${host}`);
     }
     for (const record of records) {
-      if (isBlockedIpAddress(record.address)) {
+      const cleanAddress = stripBracketsAndZone(record.address);
+      const ipVersion = isIP(cleanAddress);
+      if (ipVersion === 0 || isBlockedIpAddress(cleanAddress)) {
         throw new Error(
           `Blocked DNS resolution to private or internal IP (${record.address}) for host: ${host}`
         );
       }
+      validatedAddresses.push({
+        address: cleanAddress,
+        family: record.family === 4 || record.family === 6 ? record.family : ipVersion,
+      });
     }
   }
 
-  return parsed;
+  return {
+    url: parsed,
+    hostname: normalizeHostname(host),
+    addresses: validatedAddresses,
+  };
+}
+
+/**
+ * Validates a target URL against HTTPS-only, blocked hostname/IP, hostPolicy,
+ * and optional DNS resolution checks.
+ */
+export async function validateTargetUrl(
+  rawUrl: string,
+  options: ValidateTargetUrlOptions = {}
+): Promise<URL> {
+  const validated = await validateTargetUrlWithRecords(rawUrl, options);
+  return validated.url;
 }
 
 export interface SafeFetchOptions {
@@ -399,19 +524,21 @@ export interface SafeFetchOptions {
 
 /**
  * Performs an HTTP fetch with `redirect: 'manual'`, validating the initial URL
- * and every redirect hop against SSRF and host allowlist rules, capping hops,
- * and stripping sensitive headers across origin boundaries.
+ * and every redirect hop against SSRF and host allowlist rules, pinning validated
+ * DNS addresses on outbound connections, capping hops, and stripping sensitive
+ * headers across origin boundaries.
  */
 export async function safeFetch(
   url: string,
   options: SafeFetchOptions = {}
 ): Promise<Response> {
   const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
+  const isDefaultFetch = fetchFn === globalThis.fetch;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const resolveDns =
-    options.resolveDns ?? (options.lookupFn !== undefined || fetchFn === globalThis.fetch);
+    options.resolveDns ?? (options.lookupFn !== undefined || isDefaultFetch);
 
-  let currentUrl = await validateTargetUrl(url, {
+  let currentTarget = await validateTargetUrlWithRecords(url, {
     hostPolicy: options.hostPolicy,
     resolveDns,
     lookupFn: options.lookupFn,
@@ -436,19 +563,51 @@ export async function safeFetch(
     if (currentMethod !== undefined) requestInit.method = currentMethod;
     if (currentBody !== undefined) requestInit.body = currentBody;
 
-    const response = await fetchFn(currentRequestUrl, requestInit);
+    let pinnedAgent: Agent | null = null;
+    let response: Response;
+
+    if (isDefaultFetch && currentTarget.addresses.length > 0) {
+      pinnedAgent = createPinnedAgent(currentTarget.hostname, currentTarget.addresses);
+      try {
+        const undiciInit: UndiciRequestInit = {
+          ...(requestInit as unknown as UndiciRequestInit),
+          dispatcher: pinnedAgent,
+        };
+        response = (await undiciFetch(
+          currentRequestUrl,
+          undiciInit
+        )) as unknown as Response;
+      } catch (err) {
+        await pinnedAgent.destroy().catch(() => {});
+        throw err;
+      }
+    } else {
+      response = await fetchFn(currentRequestUrl, requestInit);
+    }
 
     if (!REDIRECT_STATUSES.has(response.status)) {
+      if (pinnedAgent) {
+        // Gracefully close the per-hop agent once the response body finishes
+        // or is canceled, preventing keep-alive socket leaks without cutting
+        // off streaming responses.
+        void pinnedAgent.close().catch(() => {});
+      }
       return response;
     }
 
-    // Drain/cancel redirect body to avoid holding sockets open
-    if (response.body) {
-      await response.body.cancel().catch(() => {});
+    // Drain/cancel redirect body and close per-hop pinned agent to avoid holding sockets open
+    try {
+      if (response.body) {
+        await response.body.cancel().catch(() => {});
+      }
+    } finally {
+      if (pinnedAgent) {
+        await pinnedAgent.close().catch(() => {});
+      }
     }
 
     if (hop >= maxRedirects) {
-      throw new Error(`Too many redirects (max ${maxRedirects}) from ${currentUrl.origin}`);
+      throw new Error(`Too many redirects (max ${maxRedirects}) from ${currentTarget.url.origin}`);
     }
 
     const location = response.headers.get('location');
@@ -458,19 +617,19 @@ export async function safeFetch(
 
     let resolvedNext: URL;
     try {
-      resolvedNext = new URL(location, currentUrl);
+      resolvedNext = new URL(location, currentTarget.url);
     } catch {
       throw new Error(`Invalid redirect Location header: ${location}`);
     }
 
-    const validatedNext = await validateTargetUrl(resolvedNext.toString(), {
+    const validatedNext = await validateTargetUrlWithRecords(resolvedNext.toString(), {
       hostPolicy: options.hostPolicy,
       resolveDns,
       lookupFn: options.lookupFn,
       signal: options.signal,
     });
 
-    if (validatedNext.origin !== currentUrl.origin) {
+    if (validatedNext.url.origin !== currentTarget.url.origin) {
       currentHeaders = stripSensitiveHeaders(currentHeaders);
     }
 
@@ -484,8 +643,8 @@ export async function safeFetch(
       currentBody = undefined;
     }
 
-    currentUrl = validatedNext;
-    currentRequestUrl = validatedNext.toString();
+    currentTarget = validatedNext;
+    currentRequestUrl = validatedNext.url.toString();
   }
 
   throw new Error(`Too many redirects (max ${maxRedirects})`);
