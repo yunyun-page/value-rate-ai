@@ -37,6 +37,20 @@ import { EXIT_OK, EXIT_THRESHOLD_VIOLATION, runCli } from '../packages/sdk/src/c
 const rootDir = process.cwd();
 const dummyContext = {} as APIContext;
 
+/** Windows에서는 npm이 npm.cmd 래퍼이므로 cmd.exe 경유로 실행합니다. */
+function npmCommand(args: string[]): [string, string[]] {
+  return process.platform === 'win32'
+    ? [process.env.comspec ?? 'cmd.exe', ['/c', 'npm.cmd', ...args]]
+    : ['npm', args];
+}
+
+/** Windows에서는 .cmd 래퍼를 cmd.exe 경유로 실행합니다. */
+function binCommand(path: string, args: string[]): [string, string[]] {
+  if (process.platform !== 'win32') return [path, args];
+  const cmdPath = existsSync(`${path}.cmd`) ? `${path}.cmd` : path;
+  return [process.env.comspec ?? 'cmd.exe', ['/c', cmdPath, ...args]];
+}
+
 const rawModels = ModelsDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(rootDir, 'data/models.json'), 'utf-8'))
 );
@@ -442,16 +456,24 @@ describe('@value-rate/sdk snapshot loader and value-rate CLI', () => {
   it('built @value-rate/sdk ESM and .d.ts artifacts pass Node execution and tsc typecheck outside the repository tree', () => {
     const sdkDistEntry = resolve(rootDir, 'packages/sdk/dist/packages/sdk/src/index.js');
     if (!existsSync(sdkDistEntry)) {
-      execFileSync('npm', ['run', 'build:sdk'], { cwd: rootDir, stdio: 'pipe' });
+      {
+        const [npmBin2, npmArgs2] = npmCommand(['run', 'build:sdk']);
+        execFileSync(npmBin2, npmArgs2, { cwd: rootDir, stdio: 'pipe' });
+      }
     }
 
     const externalDir = mkdtempSync(join(tmpdir(), 'vr-sdk-external-'));
     try {
-      const packOutput = execFileSync(
-        'npm',
-        ['pack', '--pack-destination', externalDir, '--silent'],
-        { cwd: resolve(rootDir, 'packages/sdk'), encoding: 'utf-8' }
-      ).trim();
+      const [npmPackBin, npmPackArgs] = npmCommand([
+        'pack',
+        '--pack-destination',
+        externalDir,
+        '--silent',
+      ]);
+      const packOutput = execFileSync(npmPackBin, npmPackArgs, {
+        cwd: resolve(rootDir, 'packages/sdk'),
+        encoding: 'utf-8',
+      }).trim();
       const tarballName = packOutput.split('\n').at(-1)!.trim();
       const tarballPath = join(externalDir, tarballName);
 
@@ -471,10 +493,15 @@ describe('@value-rate/sdk snapshot loader and value-rate CLI', () => {
         )
       );
 
-      execFileSync('npm', ['install', '--offline', '--no-audit', '--no-fund'], {
-        cwd: externalDir,
-        stdio: 'pipe',
-      });
+      {
+        const [npmInstallBin, npmInstallArgs] = npmCommand([
+          'install',
+          '--offline',
+          '--no-audit',
+          '--no-fund',
+        ]);
+        execFileSync(npmInstallBin, npmInstallArgs, { cwd: externalDir, stdio: 'pipe' });
+      }
 
       // Confirm zero transitive runtime dependencies installed alongside @value-rate/sdk
       const consumerTs = `
@@ -555,11 +582,11 @@ console.log(JSON.stringify({ recommended: result.recommended.model.id, mode: pol
       );
 
       // Typecheck external TS consumer using repo's tsc binary (zero zod in externalDir/node_modules!)
-      const tscBin = resolve(rootDir, 'node_modules/.bin/tsc');
-      execFileSync(tscBin, ['-p', join(externalDir, 'tsconfig.json')], {
-        cwd: externalDir,
-        stdio: 'pipe',
-      });
+      const [tscBin, tscArgs] = binCommand(resolve(rootDir, 'node_modules/.bin/tsc'), [
+        '-p',
+        join(externalDir, 'tsconfig.json'),
+      ]);
+      execFileSync(tscBin, tscArgs, { cwd: externalDir, stdio: 'pipe' });
 
       // Execute pure ESM JS consumer directly in Node.js (zero build tools, zero zod)
       const consumerMjs = `
@@ -588,12 +615,14 @@ console.log(JSON.stringify({ recommended: result.recommended?.model.id ?? null }
       assert.ok(nodeJson.recommended, 'external ESM execution must return recommended model');
 
       // Execute installed CLI binary from node_modules/.bin/value-rate
-      const cliBin = join(externalDir, 'node_modules/.bin/value-rate');
-      const cliOut = execFileSync(
-        cliBin,
-        ['optimize', '--snapshot-dir', resolve(rootDir, 'data'), '--preset', 'coding'],
-        { cwd: externalDir, encoding: 'utf-8' }
-      );
+      const [cliBin, cliArgs] = binCommand(join(externalDir, 'node_modules/.bin/value-rate'), [
+        'optimize',
+        '--snapshot-dir',
+        resolve(rootDir, 'data'),
+        '--preset',
+        'coding',
+      ]);
+      const cliOut = execFileSync(cliBin, cliArgs, { cwd: externalDir, encoding: 'utf-8' });
       const cliJson = JSON.parse(cliOut) as { ok: boolean; recommended: { model: { id: string } } };
       assert.equal(cliJson.ok, true);
       assert.ok(cliJson.recommended?.model.id);

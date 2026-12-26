@@ -32,6 +32,31 @@ import { GeminiClient } from '../scripts/gemini-client.ts';
 
 const ROOT_DIR = resolve(process.cwd());
 
+/** Windows에서 openssl.exe가 PATH에 없으면 Git 번들 경로를 후보로 추가해 반환합니다. */
+function resolveOpensslBin(): string {
+  if (process.platform !== 'win32') return 'openssl';
+  try {
+    execFileSync('openssl', ['version'], { stdio: 'pipe' });
+    return 'openssl';
+  } catch {
+    const candidates = [
+      join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'usr', 'bin', 'openssl.exe'),
+      join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Git', 'usr', 'bin', 'openssl.exe'),
+    ];
+    for (const candidate of candidates) {
+      try {
+        execFileSync(candidate, ['version'], { stdio: 'pipe' });
+        return candidate;
+      } catch {
+        continue;
+      }
+    }
+    return 'openssl';
+  }
+}
+
+const OPENSSL_BIN = resolveOpensslBin();
+
 function loadFixtures(): { models: Model[]; plans: Plan[]; briefings: Briefing[] } {
   const models = ModelsDatasetSchema.parse(
     JSON.parse(readFileSync(resolve(ROOT_DIR, 'data/models.json'), 'utf-8'))
@@ -584,7 +609,7 @@ function generateSelfSignedCert(commonName: string): {
   const keyPath = join(certDir, 'key.pem');
   const certPath = join(certDir, 'cert.pem');
   execFileSync(
-    'openssl',
+    OPENSSL_BIN,
     [
       'req',
       '-x509',

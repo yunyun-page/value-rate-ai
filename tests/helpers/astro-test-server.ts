@@ -67,7 +67,8 @@ async function acquireStartupLock(cwd: string, timeoutMs = STALE_LOCK_MS): Promi
       };
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
-      if (code !== 'EEXIST') throw err;
+      // Windows에서 파일이 잠겨 있으면 EPERM이 반환될 수 있어 재시도로 처리합니다.
+      if (code !== 'EEXIST' && code !== 'EPERM') throw err;
 
       try {
         const info = await stat(lockPath);
@@ -144,7 +145,8 @@ export async function startAstroTestServer(options?: { timeoutMs?: number }): Pr
   let stderrTail = '';
   let proc: ChildProcess | undefined;
 
-  const releaseLock = await acquireStartupLock(cwd);
+  // Windows처럼 Astro dev 시작이 느린 환경에서 테스트 파일 간 직렬화 대기 시간을 확보합니다.
+  const releaseLock = await acquireStartupLock(cwd, 300_000);
   try {
     proc = spawn(process.execPath, [astroBin, 'dev', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'], {
       cwd,
