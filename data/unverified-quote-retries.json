@@ -1,32 +1,47 @@
 {
   "https://learn.chatgpt.com/docs/pricing": {
     "contentHash": "c77f625e14d9e9d2edb7866b389bedc79691390b0577fab503cd059e71414a0d",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
   },
   "https://cohere.com/pricing": {
-    "contentHash": "b1592450db3b6aaa841e14602cff10109d137f05d77e08b31aa3189e1709f794",
+    "contentHash": "a585f5ffc31c93cc19cb24728b1cda10801d434eeeee8f2a5c9f42764b14e424",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
-  },
-  "https://platform.openai.com/docs/models": {
-    "contentHash": "f03ddac73667c09c8026b387accd42d4dbe26649f397e2203a24c43051f5cda6",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
   },
   "https://mistral.ai/pricing": {
     "contentHash": "d78ce1c026dfa3b1efafc725920d711a65933ff87fc4ec5b0a1ef0bd539aa335",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
   },
   "https://huggingface.co/Qwen": {
-    "contentHash": "f6c76fe81c441bc905173d0045cb454bf09063c5f4da07b65837cbb7ee3069fd",
+    "contentHash": "0e7c827dfa67eca55decc1d1dc5226404262f06e679fe489caaba8707c160491",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
   },
   "https://www.anthropic.com/claude/opus": {
     "contentHash": "f43b746a8a5a014124c34c99f159df9f632d912ce72db56d50f8c2ea13b8e43a",
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
+  },
+  "https://www.llama.com/models/": {
+    "contentHash": "8f9711a7cf343397552d3447642d5b1e3d87b574a175fb8ea69896feeed2d499",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-23T05:07:05Z"
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
+  },
+  "https://api-docs.deepseek.com/quick_start/pricing": {
+    "contentHash": "0d4ccd7ce5825db506277136d76b768c135f7ff13f41e6a857def098bb73a03b",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
+  },
+  "https://docs.mistral.ai": {
+    "contentHash": "24abebe83a05ab341dd00564ea70d78da00a33824ec1c2e1e03411b1afe655d7",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
+  },
+  "https://platform.moonshot.ai/docs/pricing/chat": {
+    "contentHash": "8992ad7e385e3d3cacaecb0ea400c422a35c2b53f490968ec5a4fa19b664444b",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-26T19:12:34Z"
   }
 }
