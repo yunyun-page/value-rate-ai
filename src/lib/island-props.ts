@@ -111,7 +111,16 @@ export type CompareModel = Pick<
   benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
   officialPricing: Pick<
     OfficialPricing,
-    'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing' | 'offPeakPricing'
+    | 'inputPer1M'
+    | 'cachedInputPer1M'
+    | 'outputPer1M'
+    | 'longContextThreshold'
+    | 'longContextInputPer1M'
+    | 'longContextCachedInputPer1M'
+    | 'longContextOutputPer1M'
+    | 'batchDiscountPercent'
+    | 'nativePricing'
+    | 'offPeakPricing'
   >;
   pricingProvenance: PricingProvenance;
 };
@@ -125,6 +134,8 @@ export type ComparePlan = Pick<
   | 'priceTier'
   | 'monthlyPriceUsd'
   | 'annualMonthlyPriceUsd'
+  | 'monthlyCreditAllowanceUsd'
+  | 'overageCreditMultiplier'
   | 'quotaType'
   | 'quotaSummary'
   | 'overagePolicy'
@@ -386,6 +397,11 @@ export function projectCompareModels(models: Model[]): CompareModel[] {
       inputPer1M: m.officialPricing.inputPer1M,
       cachedInputPer1M: m.officialPricing.cachedInputPer1M,
       outputPer1M: m.officialPricing.outputPer1M,
+      longContextThreshold: m.officialPricing.longContextThreshold,
+      longContextInputPer1M: m.officialPricing.longContextInputPer1M,
+      longContextCachedInputPer1M: m.officialPricing.longContextCachedInputPer1M,
+      longContextOutputPer1M: m.officialPricing.longContextOutputPer1M,
+      batchDiscountPercent: m.officialPricing.batchDiscountPercent,
       ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
     },
@@ -402,6 +418,8 @@ export function projectComparePlans(plans: Plan[]): ComparePlan[] {
     priceTier: p.priceTier,
     monthlyPriceUsd: p.monthlyPriceUsd,
     annualMonthlyPriceUsd: p.annualMonthlyPriceUsd,
+    monthlyCreditAllowanceUsd: p.monthlyCreditAllowanceUsd,
+    overageCreditMultiplier: p.overageCreditMultiplier,
     quotaType: p.quotaType,
     quotaSummary: p.quotaSummary,
     overagePolicy: p.overagePolicy,

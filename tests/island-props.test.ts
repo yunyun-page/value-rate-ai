@@ -14,6 +14,7 @@ import {
 } from '../shared/schema.ts';
 import {
   allowedModalitiesForPreset,
+  batchCostPerTaskUsd,
   computeValueRateScore,
   costPerTaskFromPreset,
   costPerTaskUsd,
@@ -184,39 +185,80 @@ describe('island prop projections — behavioral equivalence', () => {
     }
   });
 
-  it('CompareView projections preserve all records, coding scores, and plan source counts', () => {
+  it('CompareView projections preserve all records, preset breakdowns, pricing tiers, credit pools, and plan source counts', () => {
     const projectedModels = projectCompareModels(models);
     const projectedPlans = projectComparePlans(plans);
+    const projectedPresets = projectTaskPresets(presets);
 
     assert.equal(projectedModels.length, models.length);
     assert.equal(projectedPlans.length, plans.length);
-
-    const codingTask = { inputTokens: 8000, cachedInputTokens: 6000, outputTokens: 1200 };
-    const codingTotal = 15200;
+    assert.equal(projectedPresets.length, presets.length);
 
     for (let i = 0; i < models.length; i++) {
       const full = models[i];
       const proj = projectedModels[i];
-      const fullScore = computeValueRateScore(
-        intelligenceForPreset(full, 'coding'),
-        costPerTaskUsd(full, codingTask),
-        codingTotal
-      );
-      const projScore = computeValueRateScore(
-        intelligenceForPreset(proj, 'coding'),
-        costPerTaskUsd(proj, codingTask),
-        codingTotal
-      );
-      assert.equal(projScore, fullScore);
       assert.equal(proj.contextWindow, full.contextWindow);
       assert.equal(proj.maxOutputTokens, full.maxOutputTokens);
       assert.equal(proj.isReasoning, full.isReasoning);
+      assert.equal(
+        proj.officialPricing.longContextThreshold,
+        full.officialPricing.longContextThreshold
+      );
+      assert.equal(
+        proj.officialPricing.longContextInputPer1M,
+        full.officialPricing.longContextInputPer1M
+      );
+      assert.equal(
+        proj.officialPricing.longContextCachedInputPer1M,
+        full.officialPricing.longContextCachedInputPer1M
+      );
+      assert.equal(
+        proj.officialPricing.longContextOutputPer1M,
+        full.officialPricing.longContextOutputPer1M
+      );
+      assert.equal(
+        proj.officialPricing.batchDiscountPercent,
+        full.officialPricing.batchDiscountPercent
+      );
+
+      for (let pIdx = 0; pIdx < presets.length; pIdx++) {
+        const fullPreset = presets[pIdx];
+        const projPreset = projectedPresets[pIdx];
+        assert.deepEqual(
+          valueRateBreakdownForPreset(proj, projPreset),
+          valueRateBreakdownForPreset(full, fullPreset),
+          `CompareModel breakdown mismatch for ${full.id} on preset ${fullPreset.id}`
+        );
+        if (fullPreset.modality === 'text' && full.modality === 'text') {
+          const task = {
+            inputTokens: fullPreset.inputTokens,
+            cachedInputTokens: fullPreset.cachedInputTokens,
+            outputTokens: fullPreset.outputTokens,
+          };
+          assert.equal(
+            batchCostPerTaskUsd(proj, task),
+            batchCostPerTaskUsd(full, task),
+            `CompareModel batch cost mismatch for ${full.id} on preset ${fullPreset.id}`
+          );
+        }
+      }
     }
+
+    const creditPlans = projectedPlans.filter((p) => p.monthlyCreditAllowanceUsd !== null);
+    assert.ok(creditPlans.length >= 5, 'Expected credit-bearing plans to retain monthlyCreditAllowanceUsd');
 
     for (let i = 0; i < plans.length; i++) {
       assert.equal(projectedPlans[i].sourceCount, plans[i].sourceUrls.length);
       assert.deepEqual(projectedPlans[i].includedModelIds, plans[i].includedModelIds);
       assert.deepEqual(projectedPlans[i].bestForTasks, plans[i].bestForTasks);
+      assert.equal(
+        projectedPlans[i].monthlyCreditAllowanceUsd,
+        plans[i].monthlyCreditAllowanceUsd
+      );
+      assert.equal(
+        projectedPlans[i].overageCreditMultiplier,
+        plans[i].overageCreditMultiplier
+      );
     }
 
     const planIndex = projectComparePlanIndex(plans);

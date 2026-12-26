@@ -43,6 +43,54 @@ export function formatMonthlyUsd(value: number | null): string {
   return MONTHLY_USD_FORMATTER.format(value);
 }
 
+export function formatTaskCostUsd(value: number | null): string {
+  if (value === null || Number.isNaN(value)) {
+    return '미공개';
+  }
+  if (value === 0) {
+    return '$0.0000';
+  }
+  const rounded = Math.round((value + Number.EPSILON) * 10_000) / 10_000;
+  return `$${rounded.toFixed(4)}`;
+}
+
+export function formatThresholdTokens(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    const m = tokens / 1_000_000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (tokens >= 1_000) {
+    const k = tokens / 1_000;
+    return `${Number.isInteger(k) ? k : Math.round(k)}K`;
+  }
+  return `${tokens}`;
+}
+
+export function formatLongContextSurcharge(
+  pricing: Pick<
+    OfficialPricing,
+    'longContextThreshold' | 'longContextInputPer1M' | 'longContextOutputPer1M'
+  >
+): string | null {
+  if (pricing.longContextThreshold == null) {
+    return null;
+  }
+  const threshold = formatThresholdTokens(pricing.longContextThreshold);
+  if (pricing.longContextInputPer1M == null && pricing.longContextOutputPer1M == null) {
+    return `>${threshold} · 미공개`;
+  }
+  const inRate = formatUsdRate(pricing.longContextInputPer1M);
+  const outRate = formatUsdRate(pricing.longContextOutputPer1M);
+  return `>${threshold} · ${inRate} / ${outRate}`;
+}
+
+export function formatOverageCreditMultiplier(multiplier: number | null): string | null {
+  if (multiplier === null || Number.isNaN(multiplier)) {
+    return null;
+  }
+  return `${multiplier}x`;
+}
+
 export function formatFeeDeltaLabel(extraFeesUsd: number): string {
   if (extraFeesUsd < -0.001) {
     return `공식가 대비 ${formatMonthlyUsd(-extraFeesUsd)} 저렴`;
