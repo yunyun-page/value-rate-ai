@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type {
-  ActivePlanRef,
   LeaderboardModel,
   ProjectedTaskPreset,
 } from '../lib/island-props';
@@ -32,10 +31,9 @@ import { ScrollablePillStrip } from './ScrollablePillStrip';
 
 interface TaskCostLeaderboardProps {
   models: LeaderboardModel[];
-  plans: ActivePlanRef[];
   presets: ProjectedTaskPreset[];
   activeModelCount?: number;
-  activePlanCount?: number;
+  activePlanCount: number;
 }
 
 type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
@@ -85,7 +83,6 @@ function fixedCost(value: number | null): string {
 
 export function TaskCostLeaderboard({
   models,
-  plans,
   presets,
   activeModelCount,
   activePlanCount,
@@ -102,12 +99,11 @@ export function TaskCostLeaderboard({
   }, [presetId, tierFilter, onlyComplete]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
-  const totalActiveModels = activeModelCount ?? models.filter((m) => m.status === 'active').length;
-  const totalActivePlans = activePlanCount ?? plans.filter((p) => p.status === 'active').length;
+  const totalActiveModels = activeModelCount ?? models.length;
+  const totalActivePlans = activePlanCount;
 
   const rows = useMemo(() => {
     return models
-      .filter((m) => m.status === 'active')
       .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
       .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
       .map((m) => {

@@ -14,7 +14,6 @@ import {
 import { summarizePlanBreakeven } from '../../shared/calculator';
 import { TaskCostLeaderboard } from '../components/TaskCostLeaderboard';
 import {
-  projectActivePlanRefs,
   projectLeaderboardModels,
   projectTaskPresets,
 } from '../lib/island-props';
@@ -26,7 +25,6 @@ const presets = getTaskPresets();
 
 const projectedPresets = projectTaskPresets(presets);
 const leaderboardModels = projectLeaderboardModels(models);
-const leaderboardPlans = projectActivePlanRefs(plans);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
@@ -64,7 +62,6 @@ function formatShortDate(iso: string): string {
       <TaskCostLeaderboard
         client:load
         models={leaderboardModels}
-        plans={leaderboardPlans}
         presets={projectedPresets}
         activeModelCount={activeModels.length}
         activePlanCount={activePlans.length}
