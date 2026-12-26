@@ -1344,7 +1344,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
             />
           </div>
 
-          <div className={`lg:col-span-3 space-y-1.5 ${isCostOnlyMode ? 'opacity-50' : ''}`}>
+          <div className="lg:col-span-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="opt-perf-weight" className="ledger-label">
                 성능 / 비용 가중치
