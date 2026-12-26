@@ -66,8 +66,10 @@ export function buildCatalogProvenance(
   const primary = uniqueSources[0] ?? 'models.dev';
   const tier: PricingProvenanceTier =
     uniqueSources.length >= 2 ? 'multi-catalog' : 'single-catalog';
-  const displayNames = uniqueSources.map(
-    (s) => CATALOG_SOURCE_DISPLAY_NAMES[s] ?? s
+  const displayNames = uniqueSources.map((s) =>
+    Object.hasOwn(CATALOG_SOURCE_DISPLAY_NAMES, s)
+      ? CATALOG_SOURCE_DISPLAY_NAMES[s]
+      : s
   );
   const unitNote =
     tier === 'multi-catalog'

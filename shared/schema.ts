@@ -30,6 +30,7 @@ export const FIRST_PARTY_DOMAINS = [
   'claude.com',
   'ai.meta.com',
   'developer.meta.com',
+  'dev.meta.ai',
   'llama.com',
   'cohere.com',
   'docs.cohere.com',
@@ -129,6 +130,30 @@ export const IsoDateTimeSchema = z
   .string()
   .datetime({ offset: true, message: 'ISO-8601 UTC 타임스탬프 형식이어야 합니다.' });
 
+/**
+ * 셸 변수 확장($0, $1, $3 등)으로 정수부와 '$' 기호가 유실된 잘린 통화 표기(.75, .50, .98, .075 등)를 탐지한다.
+ * 모델 버전(3.8), 도메인(ai.google.dev), 확장자(.json), 말줄임표(...), 정상 통화($0.75)는 허용한다.
+ */
+export const ORPHANED_DECIMAL_CURRENCY_RE = /(?<![\w$.])\.\d+/g;
+
+export function findMalformedCurrencyTokens(text: string): string[] {
+  return text.match(ORPHANED_DECIMAL_CURRENCY_RE) ?? [];
+}
+
+export function hasMalformedCurrencyText(text: string): boolean {
+  return findMalformedCurrencyTokens(text).length > 0;
+}
+
+function validateCurrencyProse(value: string, ctx: z.RefinementCtx): void {
+  const tokens = findMalformedCurrencyTokens(value);
+  if (tokens.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `잘린 통화 표기(${tokens.join(', ')})가 포함되어 있습니다. '$' 기호와 정수부를 함께 표기해야 합니다.`,
+    });
+  }
+}
+
 export const RecordStatusSchema = z.enum(['active', 'caution', 'retired']);
 export type RecordStatus = z.infer<typeof RecordStatusSchema>;
 
@@ -197,6 +222,17 @@ export const PlanSchema = z
     // 무료 플랜은 월 요금이 확정 0이어야 한다
     if (plan.priceTier === 'free' && plan.monthlyPriceUsd !== 0) {
       issue(['monthlyPriceUsd'], 'priceTier=free 인데 monthlyPriceUsd가 0이 아닙니다.');
+    }
+    // 무료 플랜은 연간 월환산 요금도 null 또는 0이어야 한다
+    if (
+      plan.priceTier === 'free' &&
+      plan.annualMonthlyPriceUsd !== null &&
+      plan.annualMonthlyPriceUsd !== 0
+    ) {
+      issue(
+        ['annualMonthlyPriceUsd'],
+        'priceTier=free 인데 annualMonthlyPriceUsd가 null 또는 0이 아닙니다.'
+      );
     }
     // 주의/종료 상태는 사유가 필수
     if (plan.status !== 'active' && !plan.cautionReason) {
@@ -326,12 +362,37 @@ export const NativePricingSchema = z.object({
 });
 export type NativePricing = z.infer<typeof NativePricingSchema>;
 
+export const OffPeakScheduleWindowSchema = z
+  .object({
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1),
+    startMinuteUtc: z.number().int().min(0).max(1439),
+    endMinuteUtc: z.number().int().min(1).max(1440),
+  })
+  .superRefine((win, ctx) => {
+    if (win.startMinuteUtc === win.endMinuteUtc) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endMinuteUtc'],
+        message: 'startMinuteUtc와 endMinuteUtc는 같을 수 없습니다.',
+      });
+    }
+    if (new Set(win.daysOfWeek).size !== win.daysOfWeek.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['daysOfWeek'],
+        message: 'daysOfWeek에 중복된 요일이 포함되어 있습니다.',
+      });
+    }
+  });
+export type OffPeakScheduleWindow = z.infer<typeof OffPeakScheduleWindowSchema>;
+
 export const OffPeakPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable().default(null),
   windowUtc: z.string().min(1),
   discountPercent: z.number().min(0).max(100).nullable().default(null),
+  scheduleUtc: z.array(OffPeakScheduleWindowSchema).min(1).optional(),
 });
 export type OffPeakPricing = z.infer<typeof OffPeakPricingSchema>;
 
@@ -339,12 +400,14 @@ export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable(),
+  cacheWriteInputPer1M: z.number().min(0).nullable().default(null),
   longContextThreshold: z.number().min(0).nullable(),
   longContextInputPer1M: z.number().min(0).nullable().default(null),
   longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
+  longContextCacheWriteInputPer1M: z.number().min(0).nullable().default(null),
   longContextOutputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
-  unitNote: z.string().nullable(),
+  unitNote: z.string().superRefine(validateCurrencyProse).nullable(),
   nativePricing: NativePricingSchema.nullable().optional(),
   offPeakPricing: OffPeakPricingSchema.nullable().optional(),
 });
@@ -354,12 +417,21 @@ export function isFreeApiModelId(apiModelId: string): boolean {
   return /:free$/i.test(apiModelId);
 }
 
+const UNSAFE_API_MODEL_ID_RE = /[\x00-\x1f\x7f\u0085\u2028\u2029\s]/;
+
+export const ApiModelIdSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !UNSAFE_API_MODEL_ID_RE.test(value), {
+    message: 'apiModelId must not contain control characters or whitespace.',
+  });
+
 export const ModelProviderSchema = z.enum(CANONICAL_MODEL_PROVIDERS);
 
 export const ModelSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9.-]+$/),
-    apiModelId: z.string().min(1),
+    apiModelId: ApiModelIdSchema,
     name: z.string().min(1),
     provider: ModelProviderSchema,
     modality: ModelModalitySchema,
@@ -386,7 +458,13 @@ export const ModelSchema = z
     }
     // :free 변형 모델은 0보다 큰 유료 단가를 가질 수 없다 (null 미공개 또는 0만 허용)
     if (isFreeApiModelId(model.apiModelId)) {
-      const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+      const {
+        inputPer1M,
+        outputPer1M,
+        cachedInputPer1M,
+        cacheWriteInputPer1M,
+        longContextCacheWriteInputPer1M,
+      } = model.officialPricing;
       if (inputPer1M !== null && inputPer1M > 0) {
         issue(['officialPricing', 'inputPer1M'], ':free 변형 모델인데 officialPricing.inputPer1M이 0보다 큽니다.');
       }
@@ -395,6 +473,12 @@ export const ModelSchema = z
       }
       if (cachedInputPer1M !== null && cachedInputPer1M > 0) {
         issue(['officialPricing', 'cachedInputPer1M'], ':free 변형 모델인데 officialPricing.cachedInputPer1M이 0보다 큽니다.');
+      }
+      if (cacheWriteInputPer1M !== null && cacheWriteInputPer1M > 0) {
+        issue(['officialPricing', 'cacheWriteInputPer1M'], ':free 변형 모델인데 officialPricing.cacheWriteInputPer1M이 0보다 큽니다.');
+      }
+      if (longContextCacheWriteInputPer1M !== null && longContextCacheWriteInputPer1M > 0) {
+        issue(['officialPricing', 'longContextCacheWriteInputPer1M'], ':free 변형 모델인데 officialPricing.longContextCacheWriteInputPer1M이 0보다 큽니다.');
       }
     }
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
@@ -423,6 +507,7 @@ export const ModelSchema = z
       model.officialPricing.longContextThreshold === null &&
       (model.officialPricing.longContextInputPer1M !== null ||
         model.officialPricing.longContextCachedInputPer1M !== null ||
+        model.officialPricing.longContextCacheWriteInputPer1M !== null ||
         model.officialPricing.longContextOutputPer1M !== null)
     ) {
       issue(
@@ -479,6 +564,40 @@ export const ModelSchema = z
           'offPeakPricing.outputPer1M은 기본(peak) outputPer1M을 초과할 수 없습니다.'
         );
       }
+      if (offPeak.discountPercent !== null) {
+        if (
+          offPeak.inputPer1M !== null &&
+          model.officialPricing.inputPer1M !== null &&
+          model.officialPricing.inputPer1M > 0
+        ) {
+          const impliedInputDiscount =
+            ((model.officialPricing.inputPer1M - offPeak.inputPer1M) /
+              model.officialPricing.inputPer1M) *
+            100;
+          if (Math.abs(offPeak.discountPercent - impliedInputDiscount) > 1) {
+            issue(
+              ['officialPricing', 'offPeakPricing', 'discountPercent'],
+              `offPeakPricing.discountPercent(${offPeak.discountPercent}%)가 입력 단가 할인율(${impliedInputDiscount.toFixed(1)}%)과 1%p 이상 불일치합니다.`
+            );
+          }
+        }
+        if (
+          offPeak.outputPer1M !== null &&
+          model.officialPricing.outputPer1M !== null &&
+          model.officialPricing.outputPer1M > 0
+        ) {
+          const impliedOutputDiscount =
+            ((model.officialPricing.outputPer1M - offPeak.outputPer1M) /
+              model.officialPricing.outputPer1M) *
+            100;
+          if (Math.abs(offPeak.discountPercent - impliedOutputDiscount) > 1) {
+            issue(
+              ['officialPricing', 'offPeakPricing', 'discountPercent'],
+              `offPeakPricing.discountPercent(${offPeak.discountPercent}%)가 출력 단가 할인율(${impliedOutputDiscount.toFixed(1)}%)과 1%p 이상 불일치합니다.`
+            );
+          }
+        }
+      }
     }
     // 공식 단가가 모두 null(미공개)인 모델은 검증된 단가 출처 티어를 가질 수 없다 (명시적 0 단가는 허용)
     const hasNumericPrice =
@@ -504,6 +623,10 @@ export const TaskPresetSchema = z
     inputTokens: z.number().int().min(0).default(0),
     cachedInputTokens: z.number().int().min(0).default(0),
     outputTokens: z.number().int().min(0).default(0),
+    turnsPerRun: z.number().int().min(1).optional(),
+    contextGrowthPerTurn: z.number().int().min(0).optional(),
+    cacheWriteTokens: z.number().int().min(0).optional(),
+    reasoningTokenMultiplier: z.number().min(1).optional(),
     audioMinutes: z.number().positive().nullable().optional(),
     imageCount: z.number().int().positive().nullable().optional(),
     videoSeconds: z.number().positive().nullable().optional(),
@@ -550,11 +673,47 @@ export type BriefingType = z.infer<typeof BriefingTypeSchema>;
 export const BriefingSeveritySchema = z.enum(['signal', 'info', 'caution']);
 export type BriefingSeverity = z.infer<typeof BriefingSeveritySchema>;
 
+export const StructuredPriceRatesSchema = z.object({
+  inputPer1M: z.number().min(0).nullable(),
+  cachedInputPer1M: z.number().min(0).nullable(),
+  outputPer1M: z.number().min(0).nullable(),
+});
+export type StructuredPriceRates = z.infer<typeof StructuredPriceRatesSchema>;
+
+export const StructuredPriceDeltaPercentSchema = z.object({
+  input: z.number().nullable(),
+  cachedInput: z.number().nullable(),
+  output: z.number().nullable(),
+});
+export type StructuredPriceDeltaPercent = z.infer<typeof StructuredPriceDeltaPercentSchema>;
+
+export const StructuredPriceChangeSchema = z.object({
+  modelId: z.string().min(1),
+  currency: z.literal('USD').default('USD'),
+  unit: NativePricingUnitSchema.default('per_1m_tokens'),
+  before: StructuredPriceRatesSchema,
+  after: StructuredPriceRatesSchema,
+  deltaPercent: StructuredPriceDeltaPercentSchema,
+});
+export type StructuredPriceChange = z.infer<typeof StructuredPriceChangeSchema>;
+
+export const PresetImpactSchema = z.object({
+  presetId: z.string().min(1),
+  costDeltaPercent: z.number().nullable(),
+  previousParetoLeader: z.string().min(1).nullable(),
+  newParetoLeader: z.string().min(1).nullable(),
+  paretoLeaderChanged: z.boolean(),
+});
+export type PresetImpact = z.infer<typeof PresetImpactSchema>;
+
 export const BriefingDeltaSchema = z.object({
   label: z.string().min(1),
-  before: z.string().nullable(),
-  after: z.string().min(1),
+  before: z.string().superRefine(validateCurrencyProse).nullable(),
+  after: z.string().min(1).superRefine(validateCurrencyProse),
+  priceChanges: z.array(StructuredPriceChangeSchema).optional(),
+  presetImpacts: z.array(PresetImpactSchema).optional(),
 });
+export type BriefingDelta = z.infer<typeof BriefingDeltaSchema>;
 
 export const BriefingSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -563,7 +722,7 @@ export const BriefingSchema = z.object({
   type: BriefingTypeSchema,
   severity: BriefingSeveritySchema,
   title: z.string().min(1),
-  summary: z.string().min(1),
+  summary: z.string().min(1).superRefine(validateCurrencyProse),
   relatedPlanIds: z.array(z.string()),
   relatedModelIds: z.array(z.string()),
   metricsDelta: BriefingDeltaSchema.nullable(),
@@ -571,6 +730,28 @@ export const BriefingSchema = z.object({
   sourceUrls: z.array(FirstPartyUrlSchema).min(1),
 });
 export type Briefing = z.infer<typeof BriefingSchema>;
+
+export const ChangeEventSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  detectedAt: IsoDateTimeSchema,
+  type: BriefingTypeSchema,
+  severity: BriefingSeveritySchema,
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  relatedModelIds: z.array(z.string()),
+  relatedPlanIds: z.array(z.string()),
+  verifiedBy: z.enum(['tier1-api', 'tier2-llm-doc', 'seed-audit']),
+  sourceUrls: z.array(FirstPartyUrlSchema).min(1),
+  priceChanges: z.array(StructuredPriceChangeSchema),
+  presetImpacts: z.array(PresetImpactSchema),
+});
+export type ChangeEvent = z.infer<typeof ChangeEventSchema>;
+
+export const ChangesDataSchema = z.object({
+  changes: z.array(ChangeEventSchema),
+});
+export type ChangesData = z.infer<typeof ChangesDataSchema>;
 
 export const PlansDatasetSchema = z.array(PlanSchema).min(1);
 export const ModelsDatasetSchema = z.array(ModelSchema).min(1);
@@ -608,7 +789,7 @@ export type BenchmarkMetric = z.infer<typeof BenchmarkMetricSchema>;
 
 export const RoutingPolicyEndpointSchema = z.object({
   modelId: z.string().min(1),
-  apiModelId: z.string().min(1),
+  apiModelId: ApiModelIdSchema,
   modelName: z.string().min(1),
   provider: z.string().min(1),
   trafficRatio: z.number().min(0).max(1),
@@ -620,6 +801,20 @@ export const RoutingPolicyEndpointSchema = z.object({
 });
 export type RoutingPolicyEndpoint = z.infer<typeof RoutingPolicyEndpointSchema>;
 
+export const RoutingPolicyPortfolioAllocationSchema = z.object({
+  workloadId: z.string().min(1),
+  presetId: z.string().min(1),
+  label: z.string().min(1),
+  monthlyRuns: z.number().int().positive(),
+  minScore: z.number().min(0).max(100).nullable(),
+  weight: z.number().positive(),
+  useBatchDiscount: z.boolean(),
+  endpoint: RoutingPolicyEndpointSchema,
+});
+export type RoutingPolicyPortfolioAllocation = z.infer<
+  typeof RoutingPolicyPortfolioAllocationSchema
+>;
+
 export const RoutingPolicySchema = z
   .object({
     schemaVersion: z.literal('1.0.0'),
@@ -629,11 +824,16 @@ export const RoutingPolicySchema = z
       inputTokens: z.number().int().min(0),
       cachedInputTokens: z.number().int().min(0),
       outputTokens: z.number().int().min(0),
+      cacheWriteTokens: z.number().int().min(0).optional(),
+      turnsPerRun: z.number().int().min(1).optional(),
+      contextGrowthPerTurn: z.number().int().min(0).optional(),
+      reasoningTokenMultiplier: z.number().min(1).optional(),
       audioMinutes: z.number().positive().nullable().optional(),
       imageCount: z.number().int().positive().nullable().optional(),
       videoSeconds: z.number().positive().nullable().optional(),
       monthlyRuns: z.number().int().positive(),
       useBatchDiscount: z.boolean(),
+      useOffPeakPricing: z.boolean().default(false),
     }),
     constraints: z.object({
       objective: OptimizationObjectiveSchema,
@@ -642,10 +842,22 @@ export const RoutingPolicySchema = z
       directBenchmarkOnly: z.boolean(),
       performanceWeight: z.number().min(0).max(1),
       costWeight: z.number().min(0).max(1),
+      allowedProviders: z.array(z.string().min(1)).optional(),
+      blockedProviders: z.array(z.string().min(1)).optional(),
+      minProvenanceTier: PricingProvenanceTierSchema.nullable().optional(),
+      excludeReasoningModels: z.boolean().optional(),
+      requireDistinctFallbackProvider: z.boolean().optional(),
     }),
-    mode: z.enum(['single', 'two-tier']),
+    mode: z.enum(['single', 'two-tier', 'portfolio']),
     primary: RoutingPolicyEndpointSchema,
     fallback: RoutingPolicyEndpointSchema.nullable(),
+    portfolio: z
+      .object({
+        sharedMonthlyBudgetUsd: z.number().min(0).nullable(),
+        totalMonthlyApiUsd: z.number().min(0),
+        workloads: z.array(RoutingPolicyPortfolioAllocationSchema).min(1),
+      })
+      .optional(),
     summary: z.object({
       blendedCostPerTaskUsd: z.number().min(0),
       blendedMonthlyUsd: z.number().min(0),
@@ -670,7 +882,7 @@ export const RoutingPolicySchema = z
       if (Math.abs(policy.primary.trafficRatio - 1) > 1e-4) {
         issue(['primary', 'trafficRatio'], 'primary.trafficRatio must equal 1 when mode is single.');
       }
-    } else {
+    } else if (policy.mode === 'two-tier') {
       if (policy.fallback === null) {
         issue(['fallback'], 'fallback is required when mode is two-tier.');
       } else {
@@ -678,6 +890,22 @@ export const RoutingPolicySchema = z
         if (Math.abs(ratioSum - 1) > 1e-4) {
           issue(['primary', 'trafficRatio'], 'primary and fallback trafficRatio must sum to 1.');
         }
+        if (
+          policy.constraints.requireDistinctFallbackProvider === true &&
+          policy.primary.provider === policy.fallback.provider
+        ) {
+          issue(
+            ['fallback', 'provider'],
+            'fallback.provider must differ from primary.provider when requireDistinctFallbackProvider is true.'
+          );
+        }
+      }
+    } else if (policy.mode === 'portfolio') {
+      if (policy.fallback !== null) {
+        issue(['fallback'], 'fallback must be null when mode is portfolio.');
+      }
+      if (!policy.portfolio || policy.portfolio.workloads.length === 0) {
+        issue(['portfolio', 'workloads'], 'portfolio.workloads is required when mode is portfolio.');
       }
     }
   });

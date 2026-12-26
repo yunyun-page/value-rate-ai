@@ -209,7 +209,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                   <a
                     key={id}
                     href={buildModelUrl(id)}
-                    className="rounded-tag border border-hairline bg-stone-low px-2.5 py-1 tnum text-xs text-carbon hover:border-primary transition-colors"
+                    className="vr-plan-chip"
                   >
                     {id}
                   </a>
@@ -230,7 +230,7 @@ export function PlanDetailDrawer({ plan, onClose }: PlanDetailDrawerProps) {
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 rounded-btn border border-hairline bg-stone-low px-3.5 py-2.5 tnum text-xs text-primary hover:bg-stone-hover transition-colors"
+                      className="vr-control-outline flex items-center justify-between gap-2 rounded-btn bg-stone-low px-3.5 py-2.5 tnum text-xs text-primary hover:bg-stone-hover"
                     >
                       <span className="truncate">{url}</span>
                       <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

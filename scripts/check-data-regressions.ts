@@ -65,11 +65,15 @@ function gitExists(ref: string, file: string): boolean {
 }
 
 function loadModels(ref: string): Model[] {
-  return ModelsDatasetSchema.parse(JSON.parse(gitShow(ref, 'data/models.json')));
+  const raw = JSON.parse(gitShow(ref, 'data/models.json'));
+  const parsed = ModelsDatasetSchema.safeParse(raw);
+  return parsed.success ? parsed.data : (raw as Model[]);
 }
 
 function loadPlans(ref: string): Plan[] {
-  return PlansDatasetSchema.parse(JSON.parse(gitShow(ref, 'data/plans.json')));
+  const raw = JSON.parse(gitShow(ref, 'data/plans.json'));
+  const parsed = PlansDatasetSchema.safeParse(raw);
+  return parsed.success ? parsed.data : (raw as Plan[]);
 }
 
 function infoLength(s: string | null): number {
@@ -104,7 +108,7 @@ function main(): void {
 
   const failures: string[] = [];
 
-  // 가드 1: longContext* 유실
+  // 가드 1: longContext* 유실 및 offPeakPricing 유실
   for (const model of currentModels) {
     const base = baseModelById.get(model.id);
     if (!base) continue;
@@ -116,6 +120,11 @@ function main(): void {
           `[longContext 유실] ${model.id}.${field}: ${before} → null (baseline ${baselineRef})`
         );
       }
+    }
+    if (base.officialPricing.offPeakPricing != null && model.officialPricing.offPeakPricing == null) {
+      failures.push(
+        `[offPeakPricing 유실] ${model.id}.offPeakPricing: ${base.officialPricing.offPeakPricing.inputPer1M}/${base.officialPricing.offPeakPricing.outputPer1M} → null (baseline ${baselineRef})`
+      );
     }
   }
 

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import {
   BriefingsDatasetSchema,
   isFirstPartyUrl,
@@ -69,6 +70,7 @@ function makeSyntheticModel(overrides: Partial<Model> = {}): Model {
 
 describe('benchmark domain whitelist and per-metric provenance schema', () => {
   it('whitelists public fallback benchmark leaderboard domains while blocking 2nd-party blogs', () => {
+    assert.equal(isFirstPartyUrl('https://dev.meta.ai/models/'), true);
     assert.equal(isFirstPartyUrl('https://www.swebench.com/'), true);
     assert.equal(isFirstPartyUrl('https://swebench.com/leaderboards.json'), true);
     assert.equal(isFirstPartyUrl('https://livebench.ai/'), true);
@@ -174,6 +176,46 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
     assert.equal(idx.has('invalid score model'), false);
   });
 
+  it('parses SWE-bench HTML embedded leaderboard-data JSON array and indexes model_display alongside name', () => {
+    const html = `<!doctype html>
+      <html>
+        <head><title>SWE-bench</title></head>
+        <body>
+          <script type="application/json" id="leaderboard-data">
+            [
+              {
+                "name": "Lite",
+                "results": [
+                  { "name": "Scaffold + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 52.3 }
+                ]
+              },
+              {
+                "name": "Verified",
+                "results": [
+                  { "name": "Agent A + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 78.6 },
+                  { "name": "Agent B + Synthetic Frontier 1", "model_display": "Synthetic Frontier 1", "resolved": 71.2 },
+                  { "name": "Only Name Model", "resolved": 64.5 }
+                ]
+              }
+            ]
+          </script>
+        </body>
+      </html>`;
+    const idx = parseSweBenchData(html);
+    const hitByDisplay = idx.get('synthetic frontier 1');
+    assert.ok(hitByDisplay);
+    assert.equal(hitByDisplay.coding, 78.6);
+    assert.equal(hitByDisplay.general, null);
+    assert.equal(hitByDisplay.reasoning, null);
+    assert.equal(hitByDisplay.source, 'swebench');
+
+    const hitByName = idx.get('only name model');
+    assert.ok(hitByName);
+    assert.equal(hitByName.coding, 64.5);
+
+    assert.equal(parseSweBenchData('<html><body>no embedded script</body></html>').size, 0);
+  });
+
   it('parses LiveBench CSV and JSON without imputing missing columns', () => {
     const csv = [
       'model,Global Average,Reasoning Average,Coding Average',
@@ -246,6 +288,233 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
     assert.equal(hit2.general, 79.5);
     assert.equal(hit2.coding, null);
     assert.equal(hit2.reasoning, null);
+  });
+
+  it('assigns distant scores in single-target mode even beyond maxWindowChars', () => {
+    const textModel = makeSyntheticModel({
+      id: 'openai-solo-1',
+      apiModelId: 'openai/solo-1',
+      name: 'Solo Model',
+    });
+    const imageModel = makeSyntheticModel({
+      id: 'openai-solo-img',
+      apiModelId: 'openai/solo-img',
+      name: 'Solo Image',
+      modality: 'image',
+    });
+    const text = `Solo Model overview. ${'x'.repeat(500)} SWE-bench Verified: 76.8% and MMLU-Pro: 83.4%.`;
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [textModel, imageModel]
+    );
+    assert.equal(res.size, 1);
+    const hit = res.get('openai-solo-1');
+    assert.ok(hit);
+    assert.equal(hit.coding, 76.8);
+    assert.equal(hit.general, 83.4);
+    assert.equal(hit.reasoning, null);
+  });
+
+  it('breaks multi-model preceding ties in favor of the first model in targetModels order', () => {
+    const gpt5 = makeSyntheticModel({
+      id: 'openai-gpt-5',
+      apiModelId: 'openai/gpt-5',
+      name: 'GPT-5',
+    });
+    const gpt5Pro = makeSyntheticModel({
+      id: 'openai-gpt-5-pro',
+      apiModelId: 'openai/gpt-5-pro',
+      name: 'GPT-5 Pro',
+    });
+    const text = 'GPT-5 Pro achieves SWE-bench Verified: 78.4% and GPQA Diamond: 88.2%.';
+
+    const forward = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5, gpt5Pro]
+    );
+    assert.equal(forward.get('openai-gpt-5')?.coding, 78.4);
+    assert.equal(forward.get('openai-gpt-5')?.reasoning, 88.2);
+    assert.equal(forward.has('openai-gpt-5-pro'), false);
+
+    const reversed = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5Pro, gpt5]
+    );
+    assert.equal(reversed.get('openai-gpt-5-pro')?.coding, 78.4);
+    assert.equal(reversed.get('openai-gpt-5-pro')?.reasoning, 88.2);
+    assert.equal(reversed.has('openai-gpt-5'), false);
+  });
+
+  it('awards fallback nearest-following ties to all models tied at minimum distance within window', () => {
+    const gpt5 = makeSyntheticModel({
+      id: 'openai-gpt-5',
+      apiModelId: 'openai/gpt-5',
+      name: 'GPT-5',
+    });
+    const gpt5Pro = makeSyntheticModel({
+      id: 'openai-gpt-5-pro',
+      apiModelId: 'openai/gpt-5-pro',
+      name: 'GPT-5 Pro',
+    });
+    const other = makeSyntheticModel({
+      id: 'openai-other',
+      apiModelId: 'openai/other-model',
+      name: 'Other Model',
+    });
+    const text = 'SWE-bench Verified: 81.5% is achieved by GPT-5 Pro, ahead of Other Model.';
+
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gpt5, gpt5Pro, other]
+    );
+    assert.equal(res.get('openai-gpt-5')?.coding, 81.5);
+    assert.equal(res.get('openai-gpt-5-pro')?.coding, 81.5);
+    assert.equal(res.has('openai-other'), false);
+  });
+
+  it('enforces exact 240-character maxWindowChars boundaries for preceding and following mentions', () => {
+    const alpha = makeSyntheticModel({
+      id: 'openai-alpha-1',
+      apiModelId: 'openai/alpha-1',
+      name: 'Alpha 1',
+    });
+    const beta = makeSyntheticModel({
+      id: 'openai-beta-2',
+      apiModelId: 'openai/beta-2',
+      name: 'Beta 2',
+    });
+
+    // Preceding mention at exact distance 240 -> included
+    const precAt240 = `Alpha 1${' '.repeat(240 - 'Alpha 1'.length)}MMLU-Pro: 80.0%${' '.repeat(300)}Beta 2`;
+    const resPrec240 = parseFirstPartyModelCardBenchmarks(
+      precAt240,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resPrec240.get('openai-alpha-1')?.general, 80.0);
+    assert.equal(resPrec240.has('openai-beta-2'), false);
+
+    // Preceding mention at distance 241 -> excluded
+    const precAt241 = `Alpha 1${' '.repeat(241 - 'Alpha 1'.length)}MMLU-Pro: 80.0%${' '.repeat(300)}Beta 2`;
+    const resPrec241 = parseFirstPartyModelCardBenchmarks(
+      precAt241,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resPrec241.size, 0);
+
+    // Following mention at exact distance 240 (matchIdx=0, mention at index 240) -> included via fallback
+    const scoreText = 'MMLU-Pro: 82.0%';
+    const follAt240 = `${scoreText}${' '.repeat(240 - scoreText.length)}Alpha 1${' '.repeat(300)}Beta 2`;
+    const resFoll240 = parseFirstPartyModelCardBenchmarks(
+      follAt240,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resFoll240.get('openai-alpha-1')?.general, 82.0);
+    assert.equal(resFoll240.has('openai-beta-2'), false);
+
+    // Following mention at distance 241 -> excluded
+    const follAt241 = `${scoreText}${' '.repeat(241 - scoreText.length)}Alpha 1${' '.repeat(300)}Beta 2`;
+    const resFoll241 = parseFirstPartyModelCardBenchmarks(
+      follAt241,
+      'https://platform.openai.com/docs/models',
+      [alpha, beta]
+    );
+    assert.equal(resFoll241.size, 0);
+  });
+
+  it('handles unsorted multi-term mentions (slug before name) accurately', () => {
+    const gamma = makeSyntheticModel({
+      id: 'openai-gamma-1',
+      apiModelId: 'openai/gamma-slug-1',
+      name: 'Gamma One',
+    });
+    const delta = makeSyntheticModel({
+      id: 'openai-delta-2',
+      apiModelId: 'openai/delta-slug-2',
+      name: 'Delta Two',
+    });
+    // Slug appears before display name so raw findModelMentions output is unsorted
+    const text = [
+      'gamma-slug-1 reaches SWE-bench Verified: 72.0%.',
+      ' '.repeat(260),
+      'Delta Two reaches SWE-bench Verified: 65.0%.',
+      ' '.repeat(260),
+      'Gamma One reaches GPQA Diamond: 84.5%.',
+    ].join('');
+
+    const res = parseFirstPartyModelCardBenchmarks(
+      text,
+      'https://platform.openai.com/docs/models',
+      [gamma, delta]
+    );
+    assert.equal(res.get('openai-gamma-1')?.coding, 72.0);
+    assert.equal(res.get('openai-gamma-1')?.reasoning, 84.5);
+    assert.equal(res.get('openai-delta-2')?.coding, 65.0);
+    assert.equal(res.get('openai-delta-2')?.reasoning, null);
+  });
+
+  it('scales efficiently on 60 KB (13 models) and 120 KB (50 models) multi-model documents', () => {
+    const buildMultiModelDoc = (modelCount: number, targetChars: number) => {
+      const models = Array.from({ length: modelCount }, (_, i) => {
+        const tag = String(i + 1).padStart(3, '0');
+        return makeSyntheticModel({
+          id: `openai-scale-${tag}`,
+          apiModelId: `openai/scale-model-${tag}`,
+          name: `Scale Model ${tag}`,
+        });
+      });
+      const chunks: string[] = [];
+      let idx = 0;
+      while (chunks.join('\n').length < targetChars) {
+        const m = models[idx % modelCount];
+        const coding = (60 + (idx % 20)).toFixed(1);
+        const reasoning = (70 + (idx % 20)).toFixed(1);
+        const general = (75 + (idx % 20)).toFixed(1);
+        chunks.push(
+          `${m.name} (${m.apiModelId.split('/')[1]}) overview: ` +
+            `SWE-bench Verified: ${coding}% GPQA Diamond: ${reasoning}% MMLU-Pro: ${general}%. ` +
+            'Documentation filler for realistic multi-model card spacing. '.repeat(3)
+        );
+        idx++;
+      }
+      return { models, text: chunks.join('\n').slice(0, targetChars) };
+    };
+
+    const doc60 = buildMultiModelDoc(13, 60_000);
+    const t60Start = performance.now();
+    const res60 = parseFirstPartyModelCardBenchmarks(
+      doc60.text,
+      'https://platform.openai.com/docs/models',
+      doc60.models
+    );
+    const elapsed60Ms = performance.now() - t60Start;
+    assert.equal(res60.size, 13);
+    assert.deepEqual(
+      [...res60.keys()],
+      doc60.models.map((m) => m.id)
+    );
+    assert.ok(elapsed60Ms < 250, `Expected 60 KB / 13 models parse < 250ms, got ${elapsed60Ms.toFixed(2)}ms`);
+
+    const doc120 = buildMultiModelDoc(50, 120_000);
+    const t120Start = performance.now();
+    const res120 = parseFirstPartyModelCardBenchmarks(
+      doc120.text,
+      'https://platform.openai.com/docs/models',
+      doc120.models
+    );
+    const elapsed120Ms = performance.now() - t120Start;
+    assert.equal(res120.size, 50);
+    assert.deepEqual(
+      [...res120.keys()],
+      doc120.models.map((m) => m.id)
+    );
+    assert.ok(elapsed120Ms < 500, `Expected 120 KB / 50 models parse < 500ms, got ${elapsed120Ms.toFixed(2)}ms`);
   });
 });
 
@@ -428,7 +697,11 @@ describe('free-tier pricing provenance hygiene', () => {
 describe('end-to-end multi-source ingestion, unscored reporting, rankings, and optimizer', () => {
   it('populates frontier and coding-fallback models via AA + public fallbacks, isolates failures, ranks in APIs, and reduces directBenchmarkOnly exclusions', async () => {
     const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
     process.env.ARTIFICIAL_ANALYSIS_API_KEY = 'test-aa-key';
+    process.env.LIVEBENCH_TABLE_URL = 'https://livebench.ai/table_latest.csv';
+    process.env.ARENA_LEADERBOARD_URL = 'https://lmarena.ai/api/leaderboard';
     try {
       const unscoredFrontier = makeSyntheticModel({
         id: 'openai-gpt-6-2-astra-pro',
@@ -523,15 +796,19 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
         }
         if (url.includes('swebench.com')) {
           return new Response(
-            JSON.stringify({
-              leaderboards: [
-                {
-                  name: 'Verified',
-                  results: [{ name: 'Mistral 5 Flash', resolved: 71.8 }],
-                },
-              ],
-            }),
-            { status: 200 }
+            `<html><body><script type="application/json" id="leaderboard-data">${JSON.stringify([
+              {
+                name: 'Verified',
+                results: [
+                  {
+                    name: 'Agent + Mistral 5 Flash',
+                    model_display: 'Mistral 5 Flash',
+                    resolved: 71.8,
+                  },
+                ],
+              },
+            ])}</script></body></html>`,
+            { status: 200, headers: { 'content-type': 'text/html' } }
           );
         }
         // Simulate isolated LiveBench outage
@@ -583,8 +860,9 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
         now: new Date('2026-12-20T00:00:00Z'),
       });
 
-      // LiveBench outage is isolated
-      assert.ok(report.failures.some((f) => f.source === 'tier1-livebench'));
+      // LiveBench outage is isolated and downgraded to warnings (not failures)
+      assert.equal(report.failures.some((f) => f.source === 'tier1-livebench'), false);
+      assert.ok(report.warnings.some((w) => w.includes('tier1-livebench')));
 
       // AA scored GPT-6.2 Astra Pro
       const astra = outModels.find((m) => m.id === 'openai-gpt-6-2-astra-pro')!;
@@ -645,6 +923,85 @@ describe('end-to-end multi-source ingestion, unscored reporting, rankings, and o
       } else {
         process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
       }
+      if (prevLiveBenchUrl === undefined) {
+        delete process.env.LIVEBENCH_TABLE_URL;
+      } else {
+        process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      }
+      if (prevArenaUrl === undefined) {
+        delete process.env.ARENA_LEADERBOARD_URL;
+      } else {
+        process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+      }
     }
   });
+
+  it('skips LiveBench and LMArena by default when env URLs are unset and records SWE-bench outages in warnings', async () => {
+    const prevAaKey = process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    const prevLiveBenchUrl = process.env.LIVEBENCH_TABLE_URL;
+    const prevArenaUrl = process.env.ARENA_LEADERBOARD_URL;
+    delete process.env.ARTIFICIAL_ANALYSIS_API_KEY;
+    delete process.env.LIVEBENCH_TABLE_URL;
+    delete process.env.ARENA_LEADERBOARD_URL;
+    try {
+      const requestedUrls: string[] = [];
+      const unscored = makeSyntheticModel({
+        id: 'openai-unscored-default-test',
+        apiModelId: 'openai/unscored-default-test',
+        name: 'Unscored Default Test',
+      });
+
+      const mockFetch: FetchFn = async (url) => {
+        requestedUrls.push(url);
+        if (url.includes('swebench.com')) {
+          return new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
+        }
+        if (url.includes('models.dev') || url.includes('litellm')) {
+          return new Response('{}', { status: 200 });
+        }
+        if (url.includes('openrouter.ai') || url.includes('ai-gateway.vercel.sh')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (url.includes('genai-prices')) {
+          return new Response('[]', { status: 200 });
+        }
+        return new Response('not found', { status: 404, statusText: 'Not Found' });
+      };
+
+      const { report } = await runSync({
+        dryRun: true,
+        fetchFn: mockFetch,
+        plans: [clone(livePlans[0])],
+        models: [unscored],
+        briefings: clone(liveBriefings),
+        now: new Date('2026-12-20T00:00:00Z'),
+      });
+
+      assert.ok(requestedUrls.some((u) => u === 'https://www.swebench.com/'));
+      assert.equal(requestedUrls.some((u) => u.includes('livebench.ai')), false);
+      assert.equal(requestedUrls.some((u) => u.includes('lmarena.ai') || u.includes('arena.ai')), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-swebench'), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-livebench'), false);
+      assert.equal(report.failures.some((f) => f.source === 'tier1-arena'), false);
+      assert.ok(report.warnings.some((w) => w.includes('tier1-swebench')));
+    } finally {
+      if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
+      if (prevLiveBenchUrl !== undefined) process.env.LIVEBENCH_TABLE_URL = prevLiveBenchUrl;
+      if (prevArenaUrl !== undefined) process.env.ARENA_LEADERBOARD_URL = prevArenaUrl;
+    }
+  });
+
+  it(
+    'live endpoint contract: fetches https://www.swebench.com/ and parses embedded leaderboard-data',
+    { skip: process.env.RUN_LIVE_FEED_TESTS !== '1' },
+    async () => {
+      const res = await fetch('https://www.swebench.com/', {
+        headers: { Accept: 'text/html,application/json', 'User-Agent': 'ValueRateAI-ContractTest/1.0' },
+      });
+      assert.equal(res.ok, true, `Expected HTTP 200 from swebench.com, got ${res.status}`);
+      const html = await res.text();
+      const idx = parseSweBenchData(html);
+      assert.ok(idx.size > 0, 'Expected non-empty SWE-bench leaderboard entries from live HTML');
+    }
+  );
 });

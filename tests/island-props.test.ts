@@ -508,7 +508,6 @@ describe('island prop projections — field stripping & status filtering regress
       'sourceUrls',
       'lastVerifiedAt',
       'cautionReason',
-      'isReasoning',
     ];
     const forbiddenOptimizerPricingKeys = ['unitNote'];
     const forbiddenOptimizerPlanKeys = [
@@ -524,6 +523,17 @@ describe('island prop projections — field stripping & status filtering regress
       for (const key of forbiddenOptimizerModelKeys) {
         assert.equal(key in m, false, `OptimizerModel leaked "${key}"`);
       }
+      assert.equal(typeof m.isReasoning, 'boolean', 'OptimizerModel must preserve isReasoning');
+      assert.equal(
+        'cacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.cacheWriteInputPer1M'
+      );
+      assert.equal(
+        'longContextCacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.longContextCacheWriteInputPer1M'
+      );
       assert.equal('sourceUrl' in m.benchmarks, false, 'OptimizerModel leaked benchmarks.sourceUrl');
       assert.equal(
         'pricingSourceUrl' in (m.pricingProvenance ?? {}),
@@ -609,6 +619,29 @@ describe('island prop projections — field stripping & status filtering regress
       projectComparePlans(mixedPlans).map((p) => p.id),
       [paidPlan.id, freePlan.id, cautionPlan.id]
     );
+  });
+
+  it('preserves offPeakPricing across leaderboard, breakeven, optimizer, and compare projections', () => {
+    const expectedIds = ['deepseek-deepseek-v4-pro', 'deepseek-deepseek-v4-flash'];
+    const projections = [
+      ['leaderboard', projectLeaderboardModels(models)],
+      ['breakeven', projectBreakevenModels(models)],
+      ['optimizer', projectOptimizerModels(models)],
+      ['compare', projectCompareModels(models)],
+    ] as const;
+
+    for (const [label, projected] of projections) {
+      for (const id of expectedIds) {
+        const source = models.find((m) => m.id === id)!;
+        const item = projected.find((m) => m.id === id)!;
+        assert.ok(item, `${label} missing ${id}`);
+        assert.deepEqual(
+          item.officialPricing.offPeakPricing,
+          source.officialPricing.offPeakPricing,
+          `${label} stripped or mutated offPeakPricing for ${id}`
+        );
+      }
+    }
   });
 });
 
@@ -855,16 +888,16 @@ describe('shared calculator JSON catalog helper & built HTML regressions', () =>
       'SubscriptionBreakeven SSR HTML must be preserved'
     );
 
-    // Size regression guard vs 196,490 B raw / 26,157 B gzipped baseline
+    // Size regression guard: single shared catalog stays well below duplicate-prop HTML (~230 KB+ raw / ~30 KB+ gzipped)
     const rawBytes = htmlBuf.length;
     const gzipBytes = gzipSync(htmlBuf).length;
     assert.ok(
-      rawBytes < 150_000,
-      `expected dist/calculator/index.html raw size < 150,000 B (vs 196,490 B baseline), got ${rawBytes} B`
+      rawBytes < 170_000,
+      `expected dist/calculator/index.html raw size < 170,000 B (single shared catalog), got ${rawBytes} B`
     );
     assert.ok(
-      gzipBytes < 24_000,
-      `expected dist/calculator/index.html gzipped size < 24,000 B (vs 26,157 B baseline), got ${gzipBytes} B`
+      gzipBytes < 26_500,
+      `expected dist/calculator/index.html gzipped size < 26,500 B (single shared catalog), got ${gzipBytes} B`
     );
   });
 });

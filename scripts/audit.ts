@@ -28,18 +28,22 @@ import {
   PlanDocExtractionBatchSchema,
   buildModelExtractionPrompt,
   buildPlanExtractionPrompt,
-  collectModelExpectedValues,
-  collectPlanExpectedValues,
+  collectModelEvidenceRequirements,
+  collectPlanEvidenceRequirements,
   isBoolEqual,
   isIntEqual,
   isNativePricingEqual,
+  isNativeRateEqual,
   isPriceEqual,
   isTextEqual,
   normalizePositiveInt,
   parseOveragePolicy,
+  reconcileOffPeakPricing,
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
+  verifyTierQualifierQuote,
+  type ExtractedOffPeakPricing,
   type VerifiedNativePricing,
 } from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier } from '../shared/evidence';
@@ -154,6 +158,7 @@ export interface VerifiedDocPricing {
   contextWindow: number | null;
   maxOutputTokens: number | null;
   nativePricing?: VerifiedNativePricing | null;
+  offPeakPricing?: ExtractedOffPeakPricing | null;
 }
 
 export interface VerifiedPlanDoc {
@@ -347,11 +352,21 @@ export async function runDocAudit(
             hasNative &&
             (!m.officialPricing.nativePricing ||
               m.officialPricing.nativePricing.rateUsd === null ||
-              !isPriceEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
-          const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
-          if (!hasNative || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+              !isNativeRateEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
+          const expectedRequirements = collectModelEvidenceRequirements(doc, m, {
+            includeChangedSpecs: true,
+          });
+          if (!hasNative || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)) {
             return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
+          const rawQualifier = doc.nativePricingTierQualifier?.trim() || null;
+          const existingQualifier = m.officialPricing.nativePricing?.tierQualifier ?? null;
+          const verifiedQualifier =
+            rawQualifier &&
+            (rawQualifier === existingQualifier ||
+              verifyTierQualifierQuote(verifyQuote, doc.evidenceQuote, rawQualifier))
+              ? rawQualifier
+              : null;
           verified.push({
             modelId: m.id,
             pricing: {
@@ -364,7 +379,7 @@ export async function runDocAudit(
               nativePricing: {
                 unit: expectedUnit!,
                 rateUsd: doc.nativePricingRateUsd!,
-                tierQualifier: doc.nativePricingTierQualifier?.trim() || null,
+                tierQualifier: verifiedQualifier,
               },
             },
           });
@@ -385,8 +400,20 @@ export async function runDocAudit(
         const docStr = hasAnyValue
           ? `${doc.inputPer1M}/${doc.cachedInputPer1M}/${doc.outputPer1M} ctx=${docContextWindow} out=${docMaxOutputTokens}`
           : null;
-        const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
-        if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+        const hasRequiredEvidence =
+          doc.inputPer1M !== null ||
+          doc.outputPer1M !== null ||
+          doc.cachedInputPer1M !== null ||
+          (docContextWindow !== null && docContextWindow !== m.contextWindow) ||
+          (docMaxOutputTokens !== null && docMaxOutputTokens !== m.maxOutputTokens) ||
+          doc.isDeprecatedOrRetired;
+        const expectedRequirements = collectModelEvidenceRequirements(doc, m, {
+          includeChangedSpecs: true,
+        });
+        const quoteOk = hasRequiredEvidence
+          ? verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)
+          : verifyQuote(doc.evidenceQuote);
+        if (!hasAnyValue || !quoteOk) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }
         verified.push({
@@ -398,6 +425,17 @@ export async function runDocAudit(
             cachedInputPer1M: doc.cachedInputPer1M,
             contextWindow: docContextWindow,
             maxOutputTokens: docMaxOutputTokens,
+            ...(doc.offPeakInputPer1M !== null || doc.offPeakOutputPer1M !== null
+              ? {
+                  offPeakPricing: {
+                    inputPer1M: doc.offPeakInputPer1M ?? null,
+                    outputPer1M: doc.offPeakOutputPer1M ?? null,
+                    cachedInputPer1M: doc.offPeakCachedInputPer1M ?? null,
+                    windowUtc: doc.offPeakWindowUtc ?? null,
+                    discountPercent: doc.offPeakDiscountPercent ?? null,
+                  },
+                }
+              : {}),
           },
         });
         const mismatch =
@@ -576,8 +614,8 @@ export async function runPlanDocAudit(
           const docStr = hasAnyValue
             ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
             : null;
-          const expectedValues = collectPlanExpectedValues(doc);
-          if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+          const expectedRequirements = collectPlanEvidenceRequirements(doc, p);
+          if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)) {
             return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           const entry: VerifiedPlanDoc = {
@@ -744,7 +782,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           !curNp ||
           curNp.unit !== docNp.unit ||
           curNp.rateUsd === null ||
-          !isPriceEqual(curNp.rateUsd, docNp.rateUsd)
+          !isNativeRateEqual(curNp.rateUsd, docNp.rateUsd)
         ) {
           mismatches.push({
             field: 'nativePricing',
@@ -793,6 +831,14 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
           }
         }
       }
+      if (fix && !offline) {
+        const extractedOffPeak = verifiedList.find((v) => v.offPeakPricing)?.offPeakPricing ?? null;
+        const offPeakRec = reconcileOffPeakPricing(model, extractedOffPeak);
+        if (offPeakRec.changed) {
+          modelChanged = true;
+          pricingChanged = true;
+        }
+      }
     }
     const specFields = ['contextWindow', 'maxOutputTokens'] as const;
     for (const field of specFields) {
@@ -821,18 +867,21 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       !offline &&
       hasVerifiedDocPrice &&
       verifiedPricingUrl &&
-      conflicts.filter((c) => PRICING_CONFLICT_FIELDS.has(c.field)).length === 0 &&
-      (modelChanged ||
-        model.pricingProvenance.tier !== 'first-party-doc' ||
-        model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl)
+      conflicts.filter((c) => PRICING_CONFLICT_FIELDS.has(c.field)).length === 0
     ) {
+      const provenanceNeedsUpgrade =
+        modelChanged ||
+        model.pricingProvenance.tier !== 'first-party-doc' ||
+        model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl;
       model.pricingProvenance = buildFirstPartyDocProvenance(verifiedPricingUrl, nowIso);
       model.lastVerifiedAt = nowIso;
-      p.unitNote = resolveUpdatedUnitNote(
-        model.modality,
-        p.unitNote,
-        '주간 공식 문서 감사 인용 검증 단가'
-      );
+      if (provenanceNeedsUpgrade) {
+        p.unitNote = resolveUpdatedUnitNote(
+          model.modality,
+          p.unitNote,
+          '주간 공식 문서 감사 인용 검증 단가'
+        );
+      }
       modelChanged = true;
     }
 
@@ -1099,6 +1148,9 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   };
 
   if (fix && !offline && modelsModified) {
+    for (const model of models) {
+      reconcileOffPeakPricing(model);
+    }
     ModelsDatasetSchema.parse(models);
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/models.json'), `${JSON.stringify(models, null, 2)}\n`, 'utf-8');

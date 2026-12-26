@@ -6,6 +6,10 @@
     "inputTokens": 8000,
     "cachedInputTokens": 6000,
     "outputTokens": 1200,
+    "turnsPerRun": 1,
+    "contextGrowthPerTurn": 0,
+    "cacheWriteTokens": 0,
+    "reasoningTokenMultiplier": 1,
     "runsPerMonthLight": 300,
     "runsPerMonthHeavy": 1500,
     "modality": "text"
@@ -17,6 +21,10 @@
     "inputTokens": 20000,
     "cachedInputTokens": 15000,
     "outputTokens": 1500,
+    "turnsPerRun": 1,
+    "contextGrowthPerTurn": 0,
+    "cacheWriteTokens": 0,
+    "reasoningTokenMultiplier": 1,
     "runsPerMonthLight": 200,
     "runsPerMonthHeavy": 2000,
     "modality": "text"
@@ -28,6 +36,10 @@
     "inputTokens": 5000,
     "cachedInputTokens": 2000,
     "outputTokens": 3000,
+    "turnsPerRun": 1,
+    "contextGrowthPerTurn": 0,
+    "cacheWriteTokens": 0,
+    "reasoningTokenMultiplier": 1,
     "runsPerMonthLight": 100,
     "runsPerMonthHeavy": 800,
     "modality": "text"
@@ -39,6 +51,10 @@
     "inputTokens": 1500,
     "cachedInputTokens": 500,
     "outputTokens": 500,
+    "turnsPerRun": 1,
+    "contextGrowthPerTurn": 0,
+    "cacheWriteTokens": 0,
+    "reasoningTokenMultiplier": 1,
     "runsPerMonthLight": 1000,
     "runsPerMonthHeavy": 10000,
     "modality": "text"
