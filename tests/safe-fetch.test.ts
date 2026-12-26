@@ -1,7 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createHttpsServer } from 'node:https';
+import net, { type AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +15,7 @@ import {
   isBlockedHostname,
   isBlockedIpAddress,
   safeFetch,
+  validateTargetUrl,
   type FetchFn,
 } from '../shared/safe-fetch.ts';
 import {
@@ -568,6 +571,327 @@ describe('end-to-end SSRF redirect protection with local HTTP servers', () => {
       await new Promise<void>((resolveClose) => redirectorServer.close(() => resolveClose()));
       await new Promise<void>((resolveClose) => targetServer.close(() => resolveClose()));
       rmSync(tempAuditDir, { recursive: true, force: true });
+    }
+  });
+});
+
+function generateSelfSignedCert(commonName: string): {
+  key: Buffer;
+  cert: Buffer;
+  cleanup: () => void;
+} {
+  const certDir = mkdtempSync(join(tmpdir(), 'valuerate-safe-fetch-cert-'));
+  const keyPath = join(certDir, 'key.pem');
+  const certPath = join(certDir, 'cert.pem');
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      keyPath,
+      '-out',
+      certPath,
+      '-days',
+      '1',
+      '-subj',
+      `/CN=${commonName}`,
+    ],
+    { stdio: 'pipe' }
+  );
+  return {
+    key: readFileSync(keyPath),
+    cert: readFileSync(certPath),
+    cleanup: () => rmSync(certDir, { recursive: true, force: true }),
+  };
+}
+
+describe('DNS pinning and rebinding protection', () => {
+  it('preserves validateTargetUrl return type and backward compatibility', async () => {
+    const parsed = await validateTargetUrl('https://openai.com/pricing', {
+      hostPolicy: firstPartyHostPolicy,
+      lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+    });
+    assert.ok(parsed instanceof URL);
+    assert.equal(parsed.href, 'https://openai.com/pricing');
+  });
+
+  it('pins validated DNS IP on initial request and blocks rebinding to 127.0.0.1', async () => {
+    const { key, cert, cleanup } = generateSelfSignedCert('rebind-test.example.test');
+    let canaryHits = 0;
+    const canaryServer = createHttpsServer({ key, cert }, (_req, res) => {
+      canaryHits += 1;
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('INTERNAL_LOOPBACK_CANARY_REACHED');
+    });
+
+    await new Promise<void>((resolveListen) => canaryServer.listen(0, '127.0.0.1', resolveListen));
+    const port = (canaryServer.address() as AddressInfo).port;
+
+    const observed: Array<{
+      host: string | undefined;
+      servername: string | undefined;
+      hasLookup: boolean;
+      resolvedAddresses: Array<{ address: string; family: number }>;
+      unexpectedHostRejected: boolean;
+      unmatchedFamilyRejected: boolean;
+    }> = [];
+
+    const originalConnect = net.Socket.prototype.connect;
+    const prevRejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+    try {
+      net.Socket.prototype.connect = function patchedConnect(...args: unknown[]) {
+        const opts =
+          typeof args[0] === 'object' && args[0] !== null
+            ? (args[0] as Record<string, unknown>)
+            : null;
+        if (opts && opts.host === 'rebind-test.example.test') {
+          const customLookup = opts.lookup as
+            | ((
+                hostname: string,
+                options: { all?: boolean; family?: number },
+                cb: (
+                  err: NodeJS.ErrnoException | null,
+                  addr?: string | Array<{ address: string; family: number }>,
+                  family?: number
+                ) => void
+              ) => void)
+            | undefined;
+
+          if (typeof customLookup !== 'function') {
+            // Unpinned lookup: simulate DNS rebinding to loopback
+            return originalConnect.apply(this, [
+              { ...opts, host: '127.0.0.1', lookup: undefined },
+              ...args.slice(1),
+            ] as unknown as Parameters<typeof originalConnect>);
+          }
+
+          let resolvedAddresses: Array<{ address: string; family: number }> = [];
+          let unexpectedHostRejected = false;
+          let unmatchedFamilyRejected = false;
+
+          customLookup('rebind-test.example.test', { all: true }, (err, addrs) => {
+            if (!err && Array.isArray(addrs)) {
+              resolvedAddresses = addrs;
+            }
+          });
+          customLookup('other-host.example.test', { all: true }, (err) => {
+            unexpectedHostRejected = Boolean(err && err.code === 'ERR_UNEXPECTED_HOSTNAME');
+          });
+          customLookup('rebind-test.example.test', { family: 6 }, (err) => {
+            unmatchedFamilyRejected = Boolean(err && err.code === 'ENOTFOUND');
+          });
+
+          observed.push({
+            host: opts.host as string | undefined,
+            servername: opts.servername as string | undefined,
+            hasLookup: true,
+            resolvedAddresses,
+            unexpectedHostRejected,
+            unmatchedFamilyRejected,
+          });
+
+          if (resolvedAddresses.some((r) => r.address === '93.184.216.34')) {
+            const egressErr = new Error('EGRESS_BLOCKED_PINNED_IP_93_184_216_34');
+            queueMicrotask(() => this.destroy(egressErr));
+            return this;
+          }
+        }
+        return originalConnect.apply(this, args as Parameters<typeof originalConnect>);
+      };
+
+      await assert.rejects(
+        () =>
+          safeFetch(`https://rebind-test.example.test:${port}/probe`, {
+            hostPolicy: createDomainHostPolicy(['example.test']),
+            lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+          }),
+        (err: unknown) => {
+          const message = err instanceof Error ? `${err.message} ${String((err as { cause?: unknown }).cause ?? '')}` : String(err);
+          return message.includes('EGRESS_BLOCKED_PINNED_IP_93_184_216_34');
+        }
+      );
+
+      assert.equal(canaryHits, 0, 'Loopback HTTPS canary must never be contacted');
+      assert.equal(observed.length, 1);
+      assert.equal(observed[0].host, 'rebind-test.example.test');
+      assert.equal(observed[0].servername, 'rebind-test.example.test');
+      assert.equal(observed[0].hasLookup, true);
+      assert.deepEqual(observed[0].resolvedAddresses, [{ address: '93.184.216.34', family: 4 }]);
+      assert.equal(observed[0].unexpectedHostRejected, true);
+      assert.equal(observed[0].unmatchedFamilyRejected, true);
+    } finally {
+      net.Socket.prototype.connect = originalConnect;
+      if (prevRejectUnauthorized === undefined) {
+        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      } else {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevRejectUnauthorized;
+      }
+      await new Promise<void>((resolveClose) => canaryServer.close(() => resolveClose()));
+      cleanup();
+    }
+  });
+
+  it('pins validated DNS IP on 3xx redirect hops and blocks rebinding to 127.0.0.1', async () => {
+    const { key, cert, cleanup } = generateSelfSignedCert('hop1.example.test');
+    let hop1Hits = 0;
+    let canaryHits = 0;
+    let serverPort = 0;
+
+    const httpsServer = createHttpsServer({ key, cert }, (req, res) => {
+      if (req.url === '/redirect-start') {
+        hop1Hits += 1;
+        res.writeHead(302, {
+          Location: `https://rebind-hop2.example.test:${serverPort}/canary`,
+        });
+        res.end();
+        return;
+      }
+      canaryHits += 1;
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('INTERNAL_LOOPBACK_CANARY_REACHED');
+    });
+
+    await new Promise<void>((resolveListen) => httpsServer.listen(0, '127.0.0.1', resolveListen));
+    serverPort = (httpsServer.address() as AddressInfo).port;
+
+    const hop1Observed: Array<{ servername: string | undefined; pinnedIp: string | null }> = [];
+    const hop2Observed: Array<{
+      servername: string | undefined;
+      pinnedIp: string | null;
+      hop1HostRejected: boolean;
+    }> = [];
+
+    const originalConnect = net.Socket.prototype.connect;
+    const prevRejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+    try {
+      net.Socket.prototype.connect = function patchedConnect(...args: unknown[]) {
+        const opts =
+          typeof args[0] === 'object' && args[0] !== null
+            ? (args[0] as Record<string, unknown>)
+            : null;
+        if (!opts) {
+          return originalConnect.apply(this, args as Parameters<typeof originalConnect>);
+        }
+
+        const customLookup = opts.lookup as
+          | ((
+              hostname: string,
+              options: { all?: boolean },
+              cb: (
+                err: NodeJS.ErrnoException | null,
+                addr?: string | Array<{ address: string; family: number }>,
+                family?: number
+              ) => void
+            ) => void)
+          | undefined;
+
+        if (opts.host === 'hop1.example.test') {
+          let pinnedIp: string | null = null;
+          if (typeof customLookup === 'function') {
+            customLookup('hop1.example.test', { all: true }, (err, addrs) => {
+              if (!err && Array.isArray(addrs) && addrs.length > 0) {
+                pinnedIp = addrs[0].address;
+              }
+            });
+          }
+          hop1Observed.push({
+            servername: opts.servername as string | undefined,
+            pinnedIp,
+          });
+          // Route hop 1 to our local HTTPS redirector so it returns the 302
+          return originalConnect.apply(this, [
+            { ...opts, host: '127.0.0.1', lookup: undefined },
+            ...args.slice(1),
+          ] as unknown as Parameters<typeof originalConnect>);
+        }
+
+        if (opts.host === 'rebind-hop2.example.test') {
+          if (typeof customLookup !== 'function') {
+            // Unpinned lookup on redirect hop: simulate DNS rebinding to loopback
+            return originalConnect.apply(this, [
+              { ...opts, host: '127.0.0.1', lookup: undefined },
+              ...args.slice(1),
+            ] as unknown as Parameters<typeof originalConnect>);
+          }
+
+          let pinnedIp: string | null = null;
+          let hop1HostRejected = false;
+          customLookup('rebind-hop2.example.test', { all: true }, (err, addrs) => {
+            if (!err && Array.isArray(addrs) && addrs.length > 0) {
+              pinnedIp = addrs[0].address;
+            }
+          });
+          customLookup('hop1.example.test', { all: true }, (err) => {
+            hop1HostRejected = Boolean(err && err.code === 'ERR_UNEXPECTED_HOSTNAME');
+          });
+          hop2Observed.push({
+            servername: opts.servername as string | undefined,
+            pinnedIp,
+            hop1HostRejected,
+          });
+
+          if (pinnedIp === '198.51.100.42') {
+            const egressErr = new Error('EGRESS_BLOCKED_PINNED_HOP2_IP_198_51_100_42');
+            queueMicrotask(() => this.destroy(egressErr));
+            return this;
+          }
+        }
+
+        return originalConnect.apply(this, args as Parameters<typeof originalConnect>);
+      };
+
+      const lookupCalls: string[] = [];
+      await assert.rejects(
+        () =>
+          safeFetch(`https://hop1.example.test:${serverPort}/redirect-start`, {
+            hostPolicy: createDomainHostPolicy(['example.test']),
+            lookupFn: async (hostname) => {
+              lookupCalls.push(hostname);
+              if (hostname === 'hop1.example.test') {
+                return [{ address: '93.184.216.34', family: 4 }];
+              }
+              if (hostname === 'rebind-hop2.example.test') {
+                return [{ address: '198.51.100.42', family: 4 }];
+              }
+              return [];
+            },
+          }),
+        (err: unknown) => {
+          const message = err instanceof Error ? `${err.message} ${String((err as { cause?: unknown }).cause ?? '')}` : String(err);
+          return message.includes('EGRESS_BLOCKED_PINNED_HOP2_IP_198_51_100_42');
+        }
+      );
+
+      assert.equal(hop1Hits, 1, 'Expected hop 1 redirector to be reached once');
+      assert.equal(canaryHits, 0, 'Loopback canary on hop 2 must never be contacted');
+      assert.deepEqual(lookupCalls, ['hop1.example.test', 'rebind-hop2.example.test']);
+      assert.deepEqual(hop1Observed, [
+        { servername: 'hop1.example.test', pinnedIp: '93.184.216.34' },
+      ]);
+      assert.deepEqual(hop2Observed, [
+        {
+          servername: 'rebind-hop2.example.test',
+          pinnedIp: '198.51.100.42',
+          hop1HostRejected: true,
+        },
+      ]);
+    } finally {
+      net.Socket.prototype.connect = originalConnect;
+      if (prevRejectUnauthorized === undefined) {
+        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      } else {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevRejectUnauthorized;
+      }
+      await new Promise<void>((resolveClose) => httpsServer.close(() => resolveClose()));
+      cleanup();
     }
   });
 });
