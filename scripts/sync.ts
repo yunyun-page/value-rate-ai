@@ -1607,6 +1607,34 @@ function findModelMentions(textLower: string, model: Pick<Model, 'name' | 'apiMo
   return positions;
 }
 
+function upperBound(sorted: readonly number[], target: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid] <= target) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+function nearestMentionDistances(
+  sortedPositions: readonly number[],
+  matchIdx: number
+): { precedingDist: number; overallDist: number } {
+  const ub = upperBound(sortedPositions, matchIdx);
+  const precedingDist = ub > 0 ? matchIdx - sortedPositions[ub - 1] : Number.POSITIVE_INFINITY;
+  const followingDist =
+    ub < sortedPositions.length ? sortedPositions[ub] - matchIdx : Number.POSITIVE_INFINITY;
+  return {
+    precedingDist,
+    overallDist: precedingDist < followingDist ? precedingDist : followingDist,
+  };
+}
+
 /**
  * 1차 공식 모델 카드(HTML/텍스트)에서 명시적으로 표기된 표준 벤치마크 점수를
  * 결정적으로 추출한다 (0~100% 또는 /100 명시 표기만 인정, 추측·보간 금지).
@@ -1627,76 +1655,80 @@ export function parseFirstPartyModelCardBenchmarks(
   const mentionsByModelId = new Map<string, number[]>();
   for (const model of textModels) {
     const pos = findModelMentions(textLower, model);
-    if (pos.length > 0) mentionsByModelId.set(model.id, pos);
+    if (pos.length > 0) {
+      pos.sort((a, b) => a - b);
+      mentionsByModelId.set(model.id, pos);
+    }
   }
   if (mentionsByModelId.size === 0) return out;
 
   const singleTargetMode = textModels.length === 1;
   const maxWindowChars = 240;
 
-  for (const model of textModels) {
-    const modelPositions = mentionsByModelId.get(model.id);
-    if (!modelPositions || modelPositions.length === 0) continue;
-
-    const scoresByMetric: Record<BenchmarkMetric, number[]> = {
+  const scoresByModelId = new Map<string, Record<BenchmarkMetric, number[]>>();
+  for (const modelId of mentionsByModelId.keys()) {
+    scoresByModelId.set(modelId, {
       general: [],
       coding: [],
       reasoning: [],
-    };
+    });
+  }
+  const singleTargetScores = singleTargetMode
+    ? (scoresByModelId.get(textModels[0].id) ?? null)
+    : null;
 
-    for (const metric of ['general', 'coding', 'reasoning'] as const) {
-      for (const pattern of FIRST_PARTY_CARD_BENCHMARK_PATTERNS[metric]) {
-        const re = new RegExp(pattern.source, pattern.flags);
-        let match: RegExpExecArray | null;
-        while ((match = re.exec(text)) !== null) {
-          const calibrated = calibratePercentageScore(match[1], false);
-          if (calibrated === null) continue;
-          const matchIdx = match.index;
+  for (const metric of ['general', 'coding', 'reasoning'] as const) {
+    for (const pattern of FIRST_PARTY_CARD_BENCHMARK_PATTERNS[metric]) {
+      const re = new RegExp(pattern.source, pattern.flags);
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(text)) !== null) {
+        const calibrated = calibratePercentageScore(match[1], false);
+        if (calibrated === null) continue;
 
-          if (!singleTargetMode) {
-            const precedingDist = (positions: number[]): number => {
-              let best = Number.POSITIVE_INFINITY;
-              for (const p of positions) {
-                if (p <= matchIdx && matchIdx - p < best) {
-                  best = matchIdx - p;
-                }
-              }
-              return best;
-            };
-            let bestPrecedingOwner: string | null = null;
-            let bestPrecedingDist = Number.POSITIVE_INFINITY;
-            for (const [mId, positions] of mentionsByModelId) {
-              const d = precedingDist(positions);
-              if (d <= maxWindowChars && d < bestPrecedingDist) {
-                bestPrecedingDist = d;
-                bestPrecedingOwner = mId;
-              }
-            }
-            if (bestPrecedingOwner !== null) {
-              if (bestPrecedingOwner !== model.id) continue;
-            } else {
-              const ownDist = Math.min(...modelPositions.map((p) => Math.abs(matchIdx - p)));
-              if (ownDist > maxWindowChars) continue;
-              let closerOther = false;
-              for (const [otherId, otherPositions] of mentionsByModelId) {
-                if (otherId === model.id) continue;
-                const otherDist = Math.min(...otherPositions.map((p) => Math.abs(matchIdx - p)));
-                if (otherDist < ownDist) {
-                  closerOther = true;
-                  break;
-                }
-              }
-              if (closerOther) continue;
+        if (singleTargetScores) {
+          singleTargetScores[metric].push(calibrated);
+          continue;
+        }
+
+        const matchIdx = match.index;
+        let bestPrecedingOwner: string | null = null;
+        let bestPrecedingDist = Number.POSITIVE_INFINITY;
+        let bestOverallDist = Number.POSITIVE_INFINITY;
+        let bestOverallOwners: string[] = [];
+
+        for (const [mId, positions] of mentionsByModelId) {
+          const { precedingDist, overallDist } = nearestMentionDistances(positions, matchIdx);
+          if (precedingDist <= maxWindowChars && precedingDist < bestPrecedingDist) {
+            bestPrecedingDist = precedingDist;
+            bestPrecedingOwner = mId;
+          }
+          if (bestPrecedingOwner === null && overallDist <= maxWindowChars) {
+            if (overallDist < bestOverallDist) {
+              bestOverallDist = overallDist;
+              bestOverallOwners = [mId];
+            } else if (overallDist === bestOverallDist) {
+              bestOverallOwners.push(mId);
             }
           }
+        }
 
-          scoresByMetric[metric].push(calibrated);
+        if (bestPrecedingOwner !== null) {
+          scoresByModelId.get(bestPrecedingOwner)![metric].push(calibrated);
+        } else {
+          for (const ownerId of bestOverallOwners) {
+            scoresByModelId.get(ownerId)![metric].push(calibrated);
+          }
         }
       }
     }
+  }
 
-    const avg = (vals: number[]): number | null =>
-      vals.length > 0 ? round1(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+  const avg = (vals: number[]): number | null =>
+    vals.length > 0 ? round1(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+
+  for (const model of textModels) {
+    const scoresByMetric = scoresByModelId.get(model.id);
+    if (!scoresByMetric) continue;
 
     const general = avg(scoresByMetric.general);
     const coding = avg(scoresByMetric.coding);
