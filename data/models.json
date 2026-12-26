@@ -12,7 +12,19 @@
       "general": 71.8,
       "coding": null,
       "reasoning": 80.2,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
@@ -58,10 +70,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 62.1,
+      "general": 62,
       "coding": 46.5,
       "reasoning": 60.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -82,7 +111,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -94,7 +123,7 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "glm-5.4-economy",
@@ -178,7 +207,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.alibabacloud.com/help/en/model-studio/models",
-      "verifiedAt": "2026-12-23T09:00:00Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -191,7 +220,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "deepseek-v4.1-flash",
@@ -206,7 +235,24 @@
       "general": 69.6,
       "coding": 78.8,
       "reasoning": 72.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -239,7 +285,7 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "minimax-m4",
@@ -275,7 +321,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.minimax.io/docs/pricing/overview",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -287,7 +333,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "gemini-3.5-flash-lite",
@@ -302,7 +348,24 @@
       "general": 50.8,
       "coding": 33.1,
       "reasoning": 33.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -337,7 +400,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "cohere-transcribe-2.0",
@@ -572,7 +635,24 @@
       "general": 66.9,
       "coding": 49.8,
       "reasoning": 73.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -593,7 +673,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -606,7 +686,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-5-6-sol",
@@ -621,7 +701,24 @@
       "general": 75.6,
       "coding": 64,
       "reasoning": 85.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -656,7 +753,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-3-astra",
@@ -671,7 +768,24 @@
       "general": 92.4,
       "coding": 90.1,
       "reasoning": 93.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -692,7 +806,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "추론 모델",
@@ -705,7 +819,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-2-sol",
@@ -720,7 +834,24 @@
       "general": 84.8,
       "coding": 71.2,
       "reasoning": 86.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -741,7 +872,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "추론 모델",
@@ -754,7 +885,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-1-terra",
@@ -769,7 +900,24 @@
       "general": 82.2,
       "coding": 75.4,
       "reasoning": 87.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -790,7 +938,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "시각적 추론 및 컴퓨터 제어",
@@ -803,7 +951,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-2-astra-pro",
@@ -852,7 +1000,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-2-sol-pro",
@@ -901,7 +1049,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-2-astra",
@@ -916,7 +1064,24 @@
       "general": 87.2,
       "coding": 73.3,
       "reasoning": 91.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -950,7 +1115,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-1-sol-pro",
@@ -999,7 +1164,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-sonnet-5-5",
@@ -1014,7 +1179,24 @@
       "general": 80,
       "coding": 88.4,
       "reasoning": 84.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1035,7 +1217,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/sonnet",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "추론 기능 지원",
@@ -1048,7 +1230,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-haiku-5-5",
@@ -1063,7 +1245,24 @@
       "general": 71.5,
       "coding": 69.8,
       "reasoning": 69.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1084,7 +1283,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/haiku",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "적응형 추론",
@@ -1097,7 +1296,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-opus-5-5",
@@ -1112,7 +1311,24 @@
       "general": 83.3,
       "coding": 88.6,
       "reasoning": 91.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1133,7 +1349,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "에이전트 코딩",
@@ -1146,7 +1362,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-fable-5-2",
@@ -1161,7 +1377,24 @@
       "general": 88.7,
       "coding": 93.5,
       "reasoning": 94.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1182,7 +1415,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "상시 적응형 사고",
@@ -1195,7 +1428,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-mythos-5-2",
@@ -1231,7 +1464,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/mythos",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "100만 컨텍스트 윈도우",
@@ -1244,7 +1477,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "x-ai-grok-4-7",
@@ -1259,7 +1492,24 @@
       "general": 66,
       "coding": 63.5,
       "reasoning": 63.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 500000,
     "maxOutputTokens": 500000,
@@ -1280,7 +1530,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.x.ai/docs/models",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "50만 컨텍스트 윈도우",
@@ -1292,7 +1542,7 @@
     "sourceUrls": [
       "https://docs.x.ai/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-4-neon",
@@ -1307,7 +1557,24 @@
       "general": 87,
       "coding": 79,
       "reasoning": 92.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -1342,7 +1609,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-4-carbon",
@@ -1357,7 +1624,24 @@
       "general": 85.2,
       "coding": 89.1,
       "reasoning": 92.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 32768,
@@ -1392,7 +1676,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-4-hydrogen",
@@ -1407,7 +1691,24 @@
       "general": 79.5,
       "coding": 72.2,
       "reasoning": 90.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -1442,7 +1743,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-4-argon",
@@ -1457,7 +1758,24 @@
       "general": 80.7,
       "coding": 76.7,
       "reasoning": 87.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 32768,
@@ -1492,7 +1810,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "mistralai-mistral-5-flash",
@@ -1504,10 +1822,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 71.7,
+      "general": 71.6,
       "coding": null,
       "reasoning": 80.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
@@ -1541,7 +1871,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "meta-muse-wonder",
@@ -1556,7 +1886,24 @@
       "general": 73.8,
       "coding": 57.7,
       "reasoning": 80.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -1590,7 +1937,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "z-ai-glm-5.4",
@@ -1605,7 +1952,24 @@
       "general": 67.9,
       "coding": 70,
       "reasoning": 72.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
@@ -1626,7 +1990,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "Loop Transformer",
@@ -1639,7 +2003,7 @@
       "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "qwen-qwen3.8-max-0902",
@@ -1654,7 +2018,24 @@
       "general": 65.2,
       "coding": 35,
       "reasoning": 67.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
@@ -1704,7 +2085,24 @@
       "general": 65.3,
       "coding": 45,
       "reasoning": 64.8,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
@@ -1745,7 +2143,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6.1-sol",
@@ -1760,7 +2158,24 @@
       "general": 82.9,
       "coding": 71.2,
       "reasoning": 91.6,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -1796,7 +2211,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-sol",
@@ -1808,10 +2223,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 76.8,
+      "general": 76.9,
       "coding": 64.6,
       "reasoning": 86.9,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -1847,7 +2279,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6-astra",
@@ -1862,7 +2294,24 @@
       "general": 84.9,
       "coding": 79.5,
       "reasoning": 92.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1050000,
     "maxOutputTokens": 128000,
@@ -1898,7 +2347,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-fable-5-1",
@@ -1910,10 +2359,27 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 80.3,
+      "general": 80.4,
       "coding": 85.4,
       "reasoning": 88,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -1934,7 +2400,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "장기 에이전트 코딩",
@@ -1947,7 +2413,7 @@
       "https://www.anthropic.com/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-helium",
@@ -1959,10 +2425,22 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 81,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 89,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -1996,7 +2474,7 @@
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "google-gemini-3.8-flash",
@@ -2008,10 +2486,27 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 68.9,
+      "general": 68.8,
       "coding": 52,
       "reasoning": 73.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
@@ -2032,7 +2527,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-23T09:00:00Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -2045,7 +2540,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "deepseek-deepseek-v4-flash",
@@ -2053,21 +2548,38 @@
     "name": "DeepSeek V4 Flash 0731",
     "provider": "DeepSeek",
     "modality": "text",
-    "status": "active",
+    "status": "retired",
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
       "general": 63,
       "coding": 32.7,
       "reasoning": 62.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
       "inputPer1M": 0.3,
       "outputPer1M": 1.2,
-      "cachedInputPer1M": null,
+      "cachedInputPer1M": 0.003,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
@@ -2091,17 +2603,17 @@
       "verifiedAt": "2026-12-23T09:00:00Z"
     },
     "highlights": [
-      "Epoch ECI 154.3",
-      "코딩 벤치 32.7",
-      "1049K Context"
+      "104만 토큰 컨텍스트",
+      "추론 모델 지원",
+      "오프피크 할인 제공"
     ],
-    "summary": "DeepSeek V4 Flash 0731. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
-    "cautionReason": null,
+    "summary": "DeepSeek V4 Flash는 104만 토큰의 컨텍스트 윈도우와 추론 기능을 지원하는 텍스트 모델입니다.",
+    "cautionReason": "공식 문서 단종 확인 (Tier 1)",
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "qwen-qwen4-max",
@@ -2116,7 +2628,24 @@
       "general": 70.8,
       "coding": 61,
       "reasoning": 77.7,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 262144,
@@ -2141,17 +2670,17 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "Epoch ECI 159.9",
-      "코딩 벤치 61.0",
-      "1000K Context"
+      "100만 토큰 컨텍스트",
+      "추론 기능 탑재",
+      "강력한 코딩 능력"
     ],
-    "summary": "Qwen4-Max. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Qwen4-Max는 복잡한 코딩과 지식 작업에 최적화된 추론 지원 텍스트 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "qwen-qwen4-35b-a3b",
@@ -2166,7 +2695,19 @@
       "general": 58.4,
       "coding": null,
       "reasoning": 55.1,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 262144,
@@ -2190,17 +2731,17 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "Epoch ECI 151.3",
-      "종합 성능 검증",
-      "1000K Context"
+      "오픈웨이트 MoE 모델",
+      "100만 토큰 컨텍스트",
+      "기본 추론 기능"
     ],
-    "summary": "Qwen4-35B-A3B. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Qwen4-35B-A3B는 알리바바의 오픈웨이트 혼합 전문가 모델로 추론과 100만 토큰의 컨텍스트를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "meta-muse-spark-1.3",
@@ -2215,7 +2756,24 @@
       "general": 68.8,
       "coding": 51.2,
       "reasoning": 73.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 131072,
@@ -2240,17 +2798,17 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "Epoch ECI 158.3",
-      "코딩 벤치 51.2",
-      "1049K Context"
+      "멀티모달 추론",
+      "100만 토큰 컨텍스트",
+      "안정적인 도구 호출"
     ],
-    "summary": "Muse Spark 1.3. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Spark 1.3은 장기 에이전트 및 코딩 워크플로우를 위해 설계된 메타의 멀티모달 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "meta-muse-ember-1.0",
@@ -2265,7 +2823,24 @@
       "general": 68.7,
       "coding": 55.5,
       "reasoning": 69,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 524288,
@@ -2290,17 +2865,17 @@
       "verifiedAt": "2026-12-20T10:34:06Z"
     },
     "highlights": [
-      "Epoch ECI 158.3",
-      "코딩 벤치 55.5",
-      "1049K Context"
+      "멀티모달 대화",
+      "100만 토큰 컨텍스트",
+      "프롬프트 캐싱 지원"
     ],
-    "summary": "Muse Ember. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Ember는 대화 및 추론용 멀티모달 언어 모델로 100만 토큰의 컨텍스트 창을 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "mistralai-mistral-large-4",
@@ -2315,7 +2890,24 @@
       "general": 60.7,
       "coding": 55.1,
       "reasoning": 61.8,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 262144,
@@ -2340,17 +2932,17 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "Epoch ECI 153.0",
-      "코딩 벤치 55.1",
-      "1049K Context"
+      "네이티브 멀티모달",
+      "104만 토큰 컨텍스트",
+      "추론 모델 지원"
     ],
-    "summary": "Mistral Large 4 Preview. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Mistral Large 4 Preview는 네이티브 멀티모달 오픈웨이트 모델로 다양한 산업 영역에서 강점을 지닙니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "mistralai-mistral-5-nano",
@@ -2362,10 +2954,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 67.4,
+      "general": 67.8,
       "coding": null,
-      "reasoning": 82.4,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "reasoning": 74.7,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
@@ -2389,16 +2993,16 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "신규 공식 출시",
-      "추론 지원",
-      "1049K Context"
+      "소형 MoE 모델",
+      "100만 토큰 컨텍스트",
+      "가변형 추론"
     ],
-    "summary": "Mistral 5 Nano. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Mistral 5 Nano는 저·고강도 추론 조절이 가능한 100만 토큰 컨텍스트 지원 소형 혼합 전문가 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "moonshotai-kimi-k3.1-pro",
@@ -2413,7 +3017,24 @@
       "general": 73,
       "coding": 57.8,
       "reasoning": 81,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 1048576,
@@ -2434,20 +3055,20 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.moonshot.ai/docs/pricing/chat",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
-      "Epoch ECI 161.1",
-      "코딩 벤치 57.8",
-      "1049K Context"
+      "복잡한 추론 지원",
+      "104만 토큰 컨텍스트",
+      "비전 및 도구 사용"
     ],
-    "summary": "Kimi K3.1 Pro. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Kimi K3.1 Pro는 복잡한 추론과 코딩, 에이전트 워크플로우를 지원하는 문샷 AI의 프론티어 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "meta-muse-glimmer-1.5",
@@ -2459,10 +3080,22 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 66.2,
+      "general": 66.9,
       "coding": null,
-      "reasoning": 75.5,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "reasoning": 74,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -2486,16 +3119,16 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "신규 공식 출시",
-      "추론 지원",
-      "1049K Context"
+      "30B 오픈웨이트",
+      "멀티모달 입력",
+      "104만 토큰 컨텍스트"
     ],
-    "summary": "Muse Glimmer 1.5. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Muse Glimmer 1.5는 에이전트 코딩과 도구 사용을 위해 설계된 메타의 300억 파라미터 오픈웨이트 멀티모달 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "meta-muse-spark-open",
@@ -2510,7 +3143,24 @@
       "general": 64.6,
       "coding": 37.7,
       "reasoning": 65.3,
-      "sourceUrl": "https://epoch.ai/data/eci"
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
@@ -2534,17 +3184,17 @@
       "verifiedAt": "2026-12-20T10:05:00Z"
     },
     "highlights": [
-      "Epoch ECI 155.6",
-      "코딩 벤치 37.7",
-      "1049K Context"
+      "대규모 MoE 구조",
+      "100만 토큰 컨텍스트",
+      "코드 생성 및 추론"
     ],
-    "summary": "Muse Spark Open. Epoch AI Benchmarking Hub 성능 데이터와 검증된 API 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Muse Spark Open은 코딩 및 에이전트 워크플로우를 위한 메타의 대규모 오픈웨이트 추론 모델입니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-sonnet-5-6",
@@ -2556,10 +3206,22 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 84.2,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 90.7,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -2580,7 +3242,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -2592,7 +3254,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "anthropic-claude-opus-5-6",
@@ -2604,10 +3266,22 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 92.4,
       "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "reasoning": 94,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
@@ -2628,7 +3302,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -2640,7 +3314,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "openai-gpt-6.2-cyber",
@@ -2676,7 +3350,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-23T05:07:05Z"
+      "verifiedAt": "2026-12-26T04:56:17Z"
     },
     "highlights": [
       "신규 모델 등재",
@@ -2688,6 +3362,117 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
+  },
+  {
+    "id": "meta-muse-ember-1.1-paid",
+    "apiModelId": "meta/muse-ember-1.1",
+    "name": "Muse Ember 1.1",
+    "provider": "Meta AI",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": 71.8,
+      "coding": null,
+      "reasoning": 80.2,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-26T04:56:17Z"
+        }
+      }
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 524288,
+    "officialPricing": {
+      "inputPer1M": 0.07,
+      "outputPer1M": 0.35,
+      "cachedInputPer1M": 0.002,
+      "longContextThreshold": null,
+      "longContextInputPer1M": null,
+      "longContextCachedInputPer1M": null,
+      "longContextOutputPer1M": null,
+      "batchDiscountPercent": null,
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter · Vercel AI Gateway)"
+    },
+    "pricingProvenance": {
+      "tier": "multi-catalog",
+      "sources": [
+        "models.dev",
+        "openrouter",
+        "vercel-ai-gateway"
+      ],
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-26T04:56:17Z"
+    },
+    "highlights": [
+      "Epoch ECI 160.3",
+      "종합 성능 검증",
+      "1049K Context"
+    ],
+    "summary": "Muse Ember 1.1. Epoch AI Benchmarking Hub 성능 데이터와 공개 API 카탈로그 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.llama.com/models/",
+      "https://epoch.ai/data/eci"
+    ],
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
+  },
+  {
+    "id": "moonshotai-kimi-k3.2-flash",
+    "apiModelId": "moonshotai/kimi-k3.2-flash",
+    "name": "Kimi K3.2 Flash",
+    "provider": "Moonshot AI",
+    "modality": "text",
+    "status": "active",
+    "performanceTier": "economy",
+    "isReasoning": true,
+    "benchmarks": {
+      "general": null,
+      "coding": null,
+      "reasoning": null,
+      "sourceUrl": null
+    },
+    "contextWindow": 1048576,
+    "maxOutputTokens": 1048576,
+    "officialPricing": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006,
+      "longContextThreshold": null,
+      "longContextInputPer1M": null,
+      "longContextCachedInputPer1M": null,
+      "longContextOutputPer1M": null,
+      "batchDiscountPercent": null,
+      "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
+    },
+    "pricingProvenance": {
+      "tier": "first-party-doc",
+      "sources": [
+        "first-party-doc"
+      ],
+      "pricingSourceUrl": "https://platform.moonshot.ai/docs/pricing/chat",
+      "verifiedAt": "2026-12-26T04:56:17Z"
+    },
+    "highlights": [
+      "신규 모델 등재",
+      "추론 지원",
+      "1049K Context"
+    ],
+    "summary": "Kimi K3.2 Flash. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://platform.moonshot.ai/docs/pricing/chat"
+    ],
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   }
 ]

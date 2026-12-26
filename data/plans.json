@@ -25,7 +25,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "chatgpt-go",
@@ -53,7 +53,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "chatgpt-plus",
@@ -85,7 +85,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "chatgpt-pro-100",
@@ -116,7 +116,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -145,7 +145,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -175,7 +175,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "claude-free",
@@ -203,7 +203,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "claude-pro",
@@ -234,7 +234,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "claude-max",
@@ -265,7 +265,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "claude-ultra",
@@ -297,7 +297,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "copilot-free",
@@ -326,7 +326,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "copilot-pro",
@@ -355,7 +355,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "copilot-pro-plus",
@@ -385,7 +385,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "copilot-max",
@@ -417,7 +417,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "grok-free",
@@ -443,7 +443,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "grok-plus",
@@ -470,7 +470,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "grok-premium",
@@ -498,7 +498,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "grok-super",
@@ -525,7 +525,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   },
   {
     "id": "grok-ultra",
@@ -552,6 +552,6 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-26T04:56:17Z"
   }
 ]
