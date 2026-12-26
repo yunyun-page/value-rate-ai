@@ -50,50 +50,50 @@ export interface RouterExportArtifact {
   content: string;
 }
 
-const LITELLM_PROVIDER_PREFIX: Record<string, string> = {
-  OpenAI: 'openai',
-  Anthropic: 'anthropic',
-  'Google DeepMind': 'gemini',
-  'Meta AI': 'meta_llama',
-  DeepSeek: 'deepseek',
-  Qwen: 'dashscope',
-  'Z.ai': 'zai',
-  xAI: 'xai',
-  Cohere: 'cohere',
-  MiniMax: 'minimax',
-  'Mistral AI': 'mistral',
-  'Moonshot AI': 'moonshot',
-};
+const LITELLM_PROVIDER_PREFIX: ReadonlyMap<string, string> = new Map([
+  ['OpenAI', 'openai'],
+  ['Anthropic', 'anthropic'],
+  ['Google DeepMind', 'gemini'],
+  ['Meta AI', 'meta_llama'],
+  ['DeepSeek', 'deepseek'],
+  ['Qwen', 'dashscope'],
+  ['Z.ai', 'zai'],
+  ['xAI', 'xai'],
+  ['Cohere', 'cohere'],
+  ['MiniMax', 'minimax'],
+  ['Mistral AI', 'mistral'],
+  ['Moonshot AI', 'moonshot'],
+]);
 
-const OPENROUTER_PROVIDER_SLUG: Record<string, string> = {
-  OpenAI: 'openai',
-  Anthropic: 'anthropic',
-  'Google DeepMind': 'google',
-  'Meta AI': 'meta-llama',
-  DeepSeek: 'deepseek',
-  Qwen: 'qwen',
-  'Z.ai': 'z-ai',
-  xAI: 'x-ai',
-  Cohere: 'cohere',
-  MiniMax: 'minimax',
-  'Mistral AI': 'mistralai',
-  'Moonshot AI': 'moonshotai',
-};
+const OPENROUTER_PROVIDER_SLUG: ReadonlyMap<string, string> = new Map([
+  ['OpenAI', 'openai'],
+  ['Anthropic', 'anthropic'],
+  ['Google DeepMind', 'google'],
+  ['Meta AI', 'meta-llama'],
+  ['DeepSeek', 'deepseek'],
+  ['Qwen', 'qwen'],
+  ['Z.ai', 'z-ai'],
+  ['xAI', 'x-ai'],
+  ['Cohere', 'cohere'],
+  ['MiniMax', 'minimax'],
+  ['Mistral AI', 'mistralai'],
+  ['Moonshot AI', 'moonshotai'],
+]);
 
-const PORTKEY_PROVIDER_SLUG: Record<string, string> = {
-  OpenAI: 'openai',
-  Anthropic: 'anthropic',
-  'Google DeepMind': 'google',
-  'Meta AI': 'meta-llama',
-  DeepSeek: 'deepseek',
-  Qwen: 'qwen',
-  'Z.ai': 'z-ai',
-  xAI: 'x-ai',
-  Cohere: 'cohere',
-  MiniMax: 'minimax',
-  'Mistral AI': 'mistral-ai',
-  'Moonshot AI': 'moonshot',
-};
+const PORTKEY_PROVIDER_SLUG: ReadonlyMap<string, string> = new Map([
+  ['OpenAI', 'openai'],
+  ['Anthropic', 'anthropic'],
+  ['Google DeepMind', 'google'],
+  ['Meta AI', 'meta-llama'],
+  ['DeepSeek', 'deepseek'],
+  ['Qwen', 'qwen'],
+  ['Z.ai', 'z-ai'],
+  ['xAI', 'x-ai'],
+  ['Cohere', 'cohere'],
+  ['MiniMax', 'minimax'],
+  ['Mistral AI', 'mistral-ai'],
+  ['Moonshot AI', 'moonshot'],
+]);
 
 function slugifyProvider(provider: string): string {
   return provider
@@ -109,7 +109,7 @@ function stripProviderPrefix(apiModelId: string): string {
 }
 
 function toLiteLlmModelString(endpoint: RoutingPolicyEndpoint): string {
-  const prefix = LITELLM_PROVIDER_PREFIX[endpoint.provider] ?? slugifyProvider(endpoint.provider);
+  const prefix = LITELLM_PROVIDER_PREFIX.get(endpoint.provider) ?? slugifyProvider(endpoint.provider);
   const bareModel = stripProviderPrefix(endpoint.apiModelId);
   return `${prefix}/${bareModel}`;
 }
@@ -118,16 +118,16 @@ function toOpenRouterModelString(endpoint: RoutingPolicyEndpoint): string {
   if (endpoint.apiModelId.includes('/')) {
     return endpoint.apiModelId;
   }
-  const slug = OPENROUTER_PROVIDER_SLUG[endpoint.provider] ?? slugifyProvider(endpoint.provider);
+  const slug = OPENROUTER_PROVIDER_SLUG.get(endpoint.provider) ?? slugifyProvider(endpoint.provider);
   return `${slug}/${endpoint.apiModelId}`;
 }
 
 function toOpenRouterProviderSlug(provider: string): string {
-  return OPENROUTER_PROVIDER_SLUG[provider] ?? slugifyProvider(provider);
+  return OPENROUTER_PROVIDER_SLUG.get(provider) ?? slugifyProvider(provider);
 }
 
 function toPortkeyProviderSlug(provider: string): string {
-  return PORTKEY_PROVIDER_SLUG[provider] ?? slugifyProvider(provider);
+  return PORTKEY_PROVIDER_SLUG.get(provider) ?? slugifyProvider(provider);
 }
 
 function yamlScalar(value: string): string {
