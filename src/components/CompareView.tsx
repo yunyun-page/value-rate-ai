@@ -991,7 +991,7 @@ export function CompareView({
 
       {type === 'models' && activePreset && (
         <div
-          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5"
+          className="max-[360px]:hidden flex flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5"
           data-testid="compare-active-preset"
         >
           <span className="vr-badge vr-badge--soft font-semibold text-carbon">
