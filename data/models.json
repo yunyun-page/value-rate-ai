@@ -1717,13 +1717,25 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .66/.98 별도 제공)",
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.66/$1.98 별도 제공)",
       "offPeakPricing": {
         "inputPer1M": 0.66,
         "outputPer1M": 1.98,
         "cachedInputPer1M": null,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": 50
+        "discountPercent": 50,
+        "scheduleUtc": [
+          {
+            "daysOfWeek": [1, 2, 3, 4, 5],
+            "startMinuteUtc": 600,
+            "endMinuteUtc": 60
+          },
+          {
+            "daysOfWeek": [0, 6],
+            "startMinuteUtc": 0,
+            "endMinuteUtc": 1440
+          }
+        ]
       }
     },
     "pricingProvenance": {
@@ -2024,7 +2036,7 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 .75/.75 · 2027-01-01부터 .50/.50, 캐시 .15 인상 예정)"
+      "unitNote": "1차 공식 문서 확인 단가 (2026-12-31까지 $0.75/$3.75 · 2027-01-01부터 $1.50/$7.50, 캐시 $0.15 인상 예정)"
     },
     "pricingProvenance": {
       "tier": "first-party-doc",
@@ -2073,13 +2085,25 @@
       "longContextCachedInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 .15/.60 별도 제공)",
+      "unitNote": "1차 공식 문서 확인 단가 (Peak 기준 · Off-Peak 50% 할인 $0.15/$0.60 별도 제공)",
       "offPeakPricing": {
         "inputPer1M": 0.15,
         "outputPer1M": 0.6,
         "cachedInputPer1M": null,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": 50
+        "discountPercent": 50,
+        "scheduleUtc": [
+          {
+            "daysOfWeek": [1, 2, 3, 4, 5],
+            "startMinuteUtc": 600,
+            "endMinuteUtc": 60
+          },
+          {
+            "daysOfWeek": [0, 6],
+            "startMinuteUtc": 0,
+            "endMinuteUtc": 1440
+          }
+        ]
       }
     },
     "pricingProvenance": {

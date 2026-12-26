@@ -1982,5 +1982,165 @@ describe('shared URL caching and error handling in runAudit', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('refreshes pricingProvenance.verifiedAt on unchanged ok verdict with --fix when tier and pricingSourceUrl already match', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-ok-refresh-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const oldIso = '2026-12-10T00:00:00Z';
+      const targetIso = '2026-12-22T12:00:00Z';
+      const docUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
+
+      const target = JSON.parse(JSON.stringify(models.find((m) => m.id === 'qwen3.8-flash')!)) as Model;
+      target.lastVerifiedAt = oldIso;
+      target.pricingProvenance = {
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: docUrl,
+        verifiedAt: oldIso,
+      };
+      const curIn = target.officialPricing.inputPer1M!;
+      const curOut = target.officialPricing.outputPer1M!;
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([target], null, 2));
+
+      const quote = `Qwen3.8 Flash input $${curIn} output $${curOut} per 1M tokens`;
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`Document URL: ${docUrl}`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'qwen3.8-flash',
+                  inputPer1M: curIn,
+                  outputPer1M: curOut,
+                  cachedInputPer1M: null,
+                  evidenceQuote: quote,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [target],
+        geminiClient: mockGemini,
+        now: new Date(targetIso),
+        fetchFn: async (url) => {
+          if (url === docUrl) {
+            return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+          }
+          return new Response('<html><body>no pricing here</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.fixApplied, true);
+      assert.equal(report.results[0].verdict, 'ok');
+      assert.equal(outModels[0].lastVerifiedAt, targetIso);
+      assert.equal(outModels[0].pricingProvenance.tier, 'first-party-doc');
+      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, docUrl);
+      assert.equal(outModels[0].pricingProvenance.verifiedAt, targetIso);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
 
+describe('non-numeric evidence verification in runAudit --fix', () => {
+  it('blocks unverified tierQualifier, overagePolicy, quotaSummary, and retirement mutations on benign pages', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-non-numeric-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const audioModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)
+      ) as Model;
+      audioModel.officialPricing.nativePricing = {
+        unit: 'per_audio_minute',
+        rateUsd: 0.008,
+        tierQualifier: 'Original Qualifier',
+        sourceUrl: 'https://cohere.com/pricing',
+      };
+      const targetPlan = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'grok-plus')!)
+      ) as Plan;
+      const origOveragePolicy = targetPlan.overagePolicy;
+      const origQuotaSummary = targetPlan.quotaSummary;
+
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([audioModel], null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([targetPlan], null, 2));
+
+      const benignPage =
+        'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: audioModel.id,
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.006,
+                  nativePricingTierQualifier: 'UNVERIFIED_QUALIFIER_MARKER',
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Standard rate is $0.006 per unit.',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://grok.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: targetPlan.id,
+                  monthlyPriceUsd: null,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: 'UNVERIFIED_QUOTA_MARKER',
+                  overagePolicy: 'hard-cap',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: true,
+                  evidenceQuote: 'Official pricing page overview for standard plans.',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { models: outModels, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-22T00:00:00Z'),
+        rootDir: tempDir,
+        models: [audioModel],
+        plans: [targetPlan],
+        geminiClient: mockGemini,
+        fetchFn: async () => new Response(`<html><body>${benignPage}</body></html>`, { status: 200 }),
+      });
+
+      const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+      const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+      // Numeric rate update is verified, but ungrounded tierQualifier must NOT overwrite Original Qualifier
+      assert.equal(outAudio.officialPricing.nativePricing?.rateUsd, 0.006);
+      assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier, 'Original Qualifier');
+      // Unverified plan retirement, overagePolicy, and quotaSummary must all be blocked
+      assert.notEqual(outPlan.status, 'retired');
+      assert.equal(outPlan.overagePolicy, origOveragePolicy);
+      assert.equal(outPlan.quotaSummary, origQuotaSummary);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});

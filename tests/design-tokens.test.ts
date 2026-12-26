@@ -28,12 +28,25 @@ describe('design token static audit', () => {
       fs.mkdirSync(path.join(tmpDir, 'src', 'styles'), { recursive: true });
 
       fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'EmptyState.tsx'),
+        [
+          'export function EmptyState() {',
+          '  return <div className="surface-frame p-10 text-center space-y-3">Empty</div>;',
+          '}',
+        ].join('\n')
+      );
+
+      fs.writeFileSync(
         path.join(tmpDir, 'src', 'components', 'Sample.tsx'),
         [
-          'export function Sample() {',
+          'const PERFORMANCE_TIER_LABELS = { frontier: "프론티어" };',
+          'export function Sample({ model }: { model: { performanceTier: "frontier" } }) {',
           '  return (',
           '    <div className="rounded-[6px] text-[11px] [scrollbar-width:none] border border-hairline" style={{ boxShadow: \'var(--shadow-overlay)\' }}>',
           '      <svg><path stroke="#944B00" /></svg>',
+          '      <span>{model.performanceTier}</span>',
+          '      <span>{PERFORMANCE_TIER_LABELS[model.performanceTier]}</span>',
+          '      <div className="surface-frame p-10 text-center space-y-3">Duplicate empty</div>',
           '      <input',
           '        type="number"',
           '        onChange={(e) => console.log(e.target.value)}',
@@ -48,6 +61,16 @@ describe('design token static audit', () => {
           '  );',
           '}',
         ].join('\n')
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'Sample.astro'),
+        '<span>{item.performanceTier}</span>\n'
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'types.ts'),
+        'export const rawAllowedInTs = (m: { performanceTier: string }) => ({ performanceTier: m.performanceTier });\n'
       );
 
       fs.writeFileSync(
@@ -70,12 +93,109 @@ describe('design token static audit', () => {
       assert.ok(rules.has('raw-css-color'), 'should flag #123456 outside @theme/:root');
       assert.ok(rules.has('dead-css-primitive'), 'should flag unused .vr-unused-widget');
 
-      const hairlineControlHits = result.violations.filter((v) => v.rule === 'hairline-form-control');
+      const hairlineControlHits = result.violations.filter(
+        (v) => v.rule === 'hairline-interactive-control'
+      );
       assert.equal(
         hairlineControlHits.length,
         2,
         `should flag both multi-line <input> and <select> with border-hairline (and ignore <div> and .vr-input), got ${hairlineControlHits.length}`
       );
+
+      const rawTierHits = result.violations.filter((v) => v.rule === 'raw-performance-tier');
+      assert.equal(
+        rawTierHits.length,
+        2,
+        `should flag raw {*.performanceTier} in .tsx and .astro (and ignore PERFORMANCE_TIER_LABELS[...] and .ts), got ${rawTierHits.length}`
+      );
+
+      const duplicateEmptyHits = result.violations.filter((v) => v.rule === 'duplicate-empty-state');
+      assert.equal(
+        duplicateEmptyHits.length,
+        1,
+        `should flag duplicated surface-frame empty-state outside EmptyState.tsx, got ${duplicateEmptyHits.length}`
+      );
+      assert.ok(
+        duplicateEmptyHits[0].file.endsWith('Sample.tsx'),
+        `expected duplicate-empty-state hit in Sample.tsx, got ${duplicateEmptyHits[0].file}`
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('flags hairline borders on interactive controls and interactive .vr-* primitives while allowing decorative hairlines', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vr-interactive-hairline-'));
+    try {
+      fs.mkdirSync(path.join(tmpDir, 'src', 'components'), { recursive: true });
+      fs.mkdirSync(path.join(tmpDir, 'src', 'styles'), { recursive: true });
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'components', 'Controls.tsx'),
+        [
+          'export function Controls() {',
+          '  return (',
+          '    <header className="border-b border-hairline">',
+          '      <div className="border border-hairline">',
+          '        <table><tbody><tr className="border-b border-hairline"><td>Row</td></tr></tbody></table>',
+          '      </div>',
+          '      {/* Failing interactive controls */}',
+          '      <input type="text" className="rounded-btn border border-hairline bg-paper" />',
+          '      <select className="rounded-btn border border-hairline bg-paper" />',
+          '      <button type="button" onClick={() => {}} className="rounded-btn border border-hairline bg-stone">Toggle</button>',
+          '      <details>',
+          '        <summary className="rounded-btn border border-hairline bg-stone-low">Menu</summary>',
+          '      </details>',
+          '      <a href="/compare" className="rounded-btn border border-hairline bg-paper">Compare</a>',
+          '      {/* Passing interactive controls and static badges */}',
+          '      <a href="/models" className="text-primary underline">Plain link</a>',
+          '      <a href="/plans" className="vr-control-outline rounded-btn bg-paper">Outlined link</a>',
+          '      <a href="/plans" className="vr-plan-chip">Plan chip</a>',
+          '      <button type="button" className="vr-icon-btn rounded-full">Top</button>',
+          '      <button type="button" className="vr-custom-trigger">Custom</button>',
+          '      <span className="vr-badge--soft vr-badge--outline vr-inline-code ledger-card">Static</span>',
+          '    </header>',
+          '  );',
+          '}',
+        ].join('\n')
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, 'src', 'styles', 'global.css'),
+        [
+          '@theme {',
+          '  --color-hairline: #DDD0BA;',
+          '  --color-control-border: #7A705F;',
+          '}',
+          '@layer components {',
+          '  .vr-plan-chip { border: 1px solid var(--color-hairline); }',
+          '  .vr-control-outline { border: 1px solid var(--color-hairline); }',
+          '  .vr-custom-trigger { cursor: pointer; border: 1px solid var(--color-hairline); }',
+          '  .vr-icon-btn { border: 1px solid var(--color-control-border); }',
+          '  .vr-badge--soft { border-color: var(--color-hairline); }',
+          '  .vr-badge--outline { border-color: var(--color-hairline); }',
+          '  .vr-inline-code { border: 1px solid var(--color-hairline); }',
+          '}',
+          '.ledger-card { border: 1px solid var(--color-hairline); }',
+        ].join('\n')
+      );
+
+      const result = auditDesignTokens(tmpDir);
+      const hairlineHits = result.violations.filter(
+        (v) => v.rule === 'hairline-interactive-control'
+      );
+      const matches = hairlineHits.map((v) => v.match).sort();
+
+      assert.deepEqual(matches, [
+        '.vr-control-outline (--color-hairline)',
+        '.vr-custom-trigger (--color-hairline)',
+        '.vr-plan-chip (--color-hairline)',
+        '<a ... border-hairline>',
+        '<button ... border-hairline>',
+        '<input ... border-hairline>',
+        '<select ... border-hairline>',
+        '<summary ... border-hairline>',
+      ]);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

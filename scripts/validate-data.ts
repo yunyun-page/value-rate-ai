@@ -5,6 +5,7 @@ import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
+  findMalformedCurrencyTokens,
   type Model,
 } from '../shared/schema';
 import { assertAuditRegistryCoverage } from '../shared/audit-registry';
@@ -27,11 +28,12 @@ function claimsPer1MPricing(text: string): boolean {
 }
 
 function hasNonZeroOfficialPricing(model: Model): boolean {
-  const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+  const { inputPer1M, outputPer1M, cachedInputPer1M, cacheWriteInputPer1M } = model.officialPricing;
   return (
     (inputPer1M !== null && inputPer1M > 0) ||
     (outputPer1M !== null && outputPer1M > 0) ||
-    (cachedInputPer1M !== null && cachedInputPer1M > 0)
+    (cachedInputPer1M !== null && cachedInputPer1M > 0) ||
+    (cacheWriteInputPer1M !== null && cacheWriteInputPer1M > 0)
   );
 }
 
@@ -60,6 +62,82 @@ export function assertPricingProvenanceHygiene(models: ReadonlyArray<Model>): vo
   }
 }
 
+function checkCurrencyProseField(
+  kind: string,
+  recordId: string,
+  field: string,
+  value: unknown
+): void {
+  if (typeof value !== 'string') return;
+  const tokens = findMalformedCurrencyTokens(value);
+  if (tokens.length > 0) {
+    throw new Error(
+      `${kind} "${recordId}"의 ${field} 필드에 잘린 통화 표기(${tokens.join(', ')})가 포함되어 있습니다: "${value}"`
+    );
+  }
+}
+
+/**
+ * 셸 변수 확장 등으로 달러 기호와 정수부가 잘린 통화 표기(.75, .98 등)가
+ * 데이터셋 문자열 필드에 포함되지 않았는지 검증하고 레코드 ID·필드명·토큰을 보고한다.
+ */
+export function assertNoMalformedCurrencyText(
+  modelsRaw: unknown,
+  briefingsRaw: unknown,
+  plansRaw?: unknown
+): void {
+  if (Array.isArray(modelsRaw)) {
+    for (const item of modelsRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id : '<unknown>';
+      const pricing =
+        rec.officialPricing && typeof rec.officialPricing === 'object'
+          ? (rec.officialPricing as Record<string, unknown>)
+          : null;
+      if (pricing) {
+        checkCurrencyProseField('모델', id, 'officialPricing.unitNote', pricing.unitNote);
+      }
+      checkCurrencyProseField('모델', id, 'summary', rec.summary);
+      checkCurrencyProseField('모델', id, 'cautionReason', rec.cautionReason);
+      if (Array.isArray(rec.highlights)) {
+        rec.highlights.forEach((highlight, idx) => {
+          checkCurrencyProseField('모델', id, `highlights[${idx}]`, highlight);
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(briefingsRaw)) {
+    for (const item of briefingsRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id : '<unknown>';
+      checkCurrencyProseField('브리핑', id, 'title', rec.title);
+      checkCurrencyProseField('브리핑', id, 'summary', rec.summary);
+      const delta =
+        rec.metricsDelta && typeof rec.metricsDelta === 'object'
+          ? (rec.metricsDelta as Record<string, unknown>)
+          : null;
+      if (delta) {
+        checkCurrencyProseField('브리핑', id, 'metricsDelta.label', delta.label);
+        checkCurrencyProseField('브리핑', id, 'metricsDelta.before', delta.before);
+        checkCurrencyProseField('브리핑', id, 'metricsDelta.after', delta.after);
+      }
+    }
+  }
+
+  if (Array.isArray(plansRaw)) {
+    for (const item of plansRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const id = typeof rec.id === 'string' ? rec.id : '<unknown>';
+      checkCurrencyProseField('플랜', id, 'quotaSummary', rec.quotaSummary);
+      checkCurrencyProseField('플랜', id, 'cautionReason', rec.cautionReason);
+    }
+  }
+}
+
 export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs = Date.now()) {
   const plansRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/plans.json'), 'utf-8')
@@ -73,6 +151,8 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   const presetsRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/task-presets.json'), 'utf-8')
   );
+
+  assertNoMalformedCurrencyText(modelsRaw, briefingsRaw, plansRaw);
 
   const plans = PlansDatasetSchema.parse(plansRaw);
   const models = ModelsDatasetSchema.parse(modelsRaw);
@@ -225,6 +305,22 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   }
 
   assertPricingProvenanceHygiene(models);
+  for (const model of models) {
+    const offPeak = model.officialPricing.offPeakPricing;
+    if (!offPeak) continue;
+    if (!offPeak.scheduleUtc || offPeak.scheduleUtc.length === 0) {
+      throw new Error(
+        `모델 "${model.id}"에 offPeakPricing이 설정되어 있지만 구조화된 scheduleUtc가 누락되었습니다.`
+      );
+    }
+    for (const [idx, win] of offPeak.scheduleUtc.entries()) {
+      if (win.startMinuteUtc < 0 || win.startMinuteUtc > 1439 || win.endMinuteUtc < 1 || win.endMinuteUtc > 1440 || win.startMinuteUtc === win.endMinuteUtc) {
+        throw new Error(
+          `모델 "${model.id}"의 offPeakPricing.scheduleUtc[${idx}] 시간 범위가 올바르지 않습니다 (${win.startMinuteUtc}..${win.endMinuteUtc}).`
+        );
+      }
+    }
+  }
   assertAuditRegistryCoverage(models, plans);
 
   return { plans, models, briefings, presets };

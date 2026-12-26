@@ -3,10 +3,14 @@
   "type": "module",
   "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "description": "ValueRate AI — Cost-per-task AI model comparison & subscription plan ledger directory",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:sdk": "npm --workspace @value-rate/sdk run build",
     "preview": "astro preview",
     "check": "tsc --noEmit",
     "check:tokens": "tsx scripts/check-tokens.ts",
@@ -29,6 +33,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.0",
+    "undici": "^8.14.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
