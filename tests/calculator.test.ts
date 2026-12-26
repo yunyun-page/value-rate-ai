@@ -17,7 +17,13 @@ import {
   summarizePlanBreakeven,
   taskInputForBreakeven,
 } from '../shared/calculator.ts';
-import { costPerTaskFromPreset, resolveTaskCost } from '../shared/pricing.ts';
+import {
+  checkModelTokenLimits,
+  costPerTaskFromPreset,
+  isModelFeasibleForTask,
+  resolveTaskCost,
+} from '../shared/pricing.ts';
+import { checkModelTokenLimits as optimizerCheckModelTokenLimits } from '../shared/optimizer.ts';
 import { formatMonthlyUsd } from '../src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
@@ -540,6 +546,158 @@ describe('breakevenForPlan precomputedCostPerTask', () => {
       },
     };
     assert.deepEqual(breakevenForPlan(zeroModel, paidPlan, input), zeroRes);
+  });
+});
+
+describe('shared token limit checks & infeasible breakeven verdicts', () => {
+  it('re-exports identical checkModelTokenLimits from shared/optimizer.ts and shared/pricing.ts', () => {
+    assert.strictEqual(optimizerCheckModelTokenLimits, checkModelTokenLimits);
+  });
+
+  it('returns null verdict and infeasibleCount=1 for grok-plus at 600,000 prompt tokens on coding', () => {
+    const grokPlus = plans.find((p) => p.id === 'grok-plus')!;
+    const summary = summarizePlanBreakeven(models, grokPlus, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+      promptContextTokens: 600_000,
+    });
+
+    assert.equal(summary.includedRows.length, 1);
+    assert.equal(summary.includedRows[0].exceedsContextWindow, true);
+    assert.equal(summary.includedRows[0].isFeasible, false);
+    assert.ok(
+      summary.includedRows[0].costPerTask !== null && summary.includedRows[0].monthlyApiUsd !== null,
+      'infeasible row should keep costPerTask and monthlyApiUsd populated for table inspection'
+    );
+    assert.equal(summary.cheapest, null);
+    assert.equal(summary.bestDiff, null);
+    assert.equal(summary.pricedCount, 0);
+    assert.equal(summary.apiCheaperCount, 0);
+    assert.equal(summary.subCheaperCount, 0);
+    assert.equal(summary.capExhaustedCount, 0);
+    assert.equal(summary.infeasibleCount, 1);
+    assert.equal(summary.quotaCaveat, false);
+  });
+
+  it('ranks only feasible 1,050,000-context models for copilot-pro at 1,020,000 prompt tokens and excludes anthropic-claude-haiku-5-5', () => {
+    const copilotPro = plans.find((p) => p.id === 'copilot-pro')!;
+    const summary = summarizePlanBreakeven(models, copilotPro, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+      promptContextTokens: 1_020_000,
+    });
+
+    const haikuRow = summary.includedRows.find((r) => r.modelId === 'anthropic-claude-haiku-5-5');
+    assert.ok(haikuRow, 'anthropic-claude-haiku-5-5 should remain visible in includedRows');
+    assert.equal(haikuRow.exceedsContextWindow, true);
+    assert.equal(haikuRow.isFeasible, false);
+
+    assert.ok(summary.cheapest !== null, 'expected a feasible 1,050,000-context model to be selected');
+    assert.notEqual(summary.cheapest.modelId, 'anthropic-claude-haiku-5-5');
+    assert.equal(summary.cheapest.isFeasible, true);
+    const cheapestModel = models.find((m) => m.id === summary.cheapest!.modelId)!;
+    assert.ok(
+      cheapestModel.contextWindow !== null && cheapestModel.contextWindow >= 1_050_000,
+      `expected cheapest model ${cheapestModel.id} to have >= 1,050,000 context window`
+    );
+    assert.ok(summary.infeasibleCount >= 1);
+    assert.equal(summary.apiCheaperCount + summary.subCheaperCount, summary.pricedCount);
+  });
+
+  it('agrees between computePresetModelCosts and checkModelTokenLimits at boundary 500,000 prompt tokens on coding and reasoning', () => {
+    const reasoningPreset = presets.find((p) => p.id === 'reasoning')!;
+    const grok47 = models.find((m) => m.id === 'x-ai-grok-4-7')!;
+
+    for (const preset of [codingPreset, reasoningPreset]) {
+      const promptContextTokens = 500_000;
+      const task = taskInputForBreakeven(preset, promptContextTokens);
+      const limitCheck = checkModelTokenLimits(grok47, task, preset);
+      const rows = computePresetModelCosts(models, preset, { promptContextTokens });
+      const grokRow = rows.find((r) => r.modelId === 'x-ai-grok-4-7')!;
+
+      assert.equal(limitCheck.exceedsContextWindow, true, `${preset.id}: optimizer limit check should flag grok 4.7`);
+      assert.equal(grokRow.exceedsContextWindow, true, `${preset.id}: calculator should flag grok 4.7`);
+      assert.equal(grokRow.exceedsMaxOutput, limitCheck.exceedsMaxOutput);
+      assert.equal(grokRow.isFeasible, false);
+      assert.equal(isModelFeasibleForTask(grok47, task, preset), false);
+
+      // Verify full parity across all active text models for this boundary workload
+      for (const row of rows) {
+        const model = models.find((m) => m.id === row.modelId)!;
+        const expected = checkModelTokenLimits(model, task, preset);
+        assert.equal(row.exceedsContextWindow, expected.exceedsContextWindow, `${preset.id} ${model.id}`);
+        assert.equal(row.exceedsMaxOutput, expected.exceedsMaxOutput, `${preset.id} ${model.id}`);
+        assert.equal(row.isFeasible, isModelFeasibleForTask(model, task, preset), `${preset.id} ${model.id}`);
+      }
+    }
+  });
+
+  it('flags models exceeding maxOutputTokens and excludes them from breakeven verdicts', () => {
+    const templateModel = models.find((m) => m.status === 'active' && m.modality === 'text')!;
+    const templatePlan = plans.find((p) => p.status === 'active' && p.monthlyPriceUsd > 0)!;
+
+    const smallOutputCheap: Model = {
+      ...structuredClone(templateModel),
+      id: 'synth-small-output',
+      name: 'Synth Small Output',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 500,
+      officialPricing: {
+        ...templateModel.officialPricing,
+        inputPer1M: 0.1,
+        cachedInputPer1M: 0.05,
+        outputPer1M: 0.2,
+      },
+    };
+    const adequateOutputModel: Model = {
+      ...structuredClone(templateModel),
+      id: 'synth-adequate-output',
+      name: 'Synth Adequate Output',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 8_000,
+      officialPricing: {
+        ...templateModel.officialPricing,
+        inputPer1M: 2.0,
+        cachedInputPer1M: 1.0,
+        outputPer1M: 8.0,
+      },
+    };
+    const synthPlan = {
+      ...structuredClone(templatePlan),
+      id: 'synth-output-plan',
+      monthlyPriceUsd: 20,
+      annualMonthlyPriceUsd: null,
+      monthlyCreditAllowanceUsd: null,
+      includedModelIds: [smallOutputCheap.id, adequateOutputModel.id],
+    };
+
+    // codingPreset has outputTokens = 1,200 > 500
+    const summary = summarizePlanBreakeven([smallOutputCheap, adequateOutputModel], synthPlan, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+    });
+
+    const smallRow = summary.includedRows.find((r) => r.modelId === smallOutputCheap.id)!;
+    assert.equal(smallRow.exceedsContextWindow, false);
+    assert.equal(smallRow.exceedsMaxOutput, true);
+    assert.equal(smallRow.isFeasible, false);
+    assert.ok(smallRow.costPerTask !== null && smallRow.monthlyApiUsd !== null);
+
+    assert.equal(summary.infeasibleCount, 1);
+    assert.equal(summary.pricedCount, 1);
+    assert.equal(summary.cheapest?.modelId, adequateOutputModel.id);
+
+    // Also verify all-infeasible when only the small-output model is included
+    const onlySmallPlan = { ...synthPlan, includedModelIds: [smallOutputCheap.id] };
+    const allInfeasibleSummary = summarizePlanBreakeven([smallOutputCheap], onlySmallPlan, {
+      preset: codingPreset,
+      monthlyRuns: 300,
+    });
+    assert.equal(allInfeasibleSummary.cheapest, null);
+    assert.equal(allInfeasibleSummary.bestDiff, null);
+    assert.equal(allInfeasibleSummary.infeasibleCount, 1);
+    assert.equal(allInfeasibleSummary.apiCheaperCount, 0);
+    assert.equal(allInfeasibleSummary.subCheaperCount, 0);
   });
 });
 

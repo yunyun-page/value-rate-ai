@@ -46,6 +46,7 @@ export type BreakevenModel = Pick<
   | 'status'
   | 'performanceTier'
   | 'contextWindow'
+  | 'maxOutputTokens'
 > & {
   officialPricing: Pick<
     OfficialPricing,
@@ -218,6 +219,7 @@ export function projectBreakevenModels(models: Model[]): BreakevenModel[] {
       status: m.status,
       performanceTier: m.performanceTier,
       contextWindow: m.contextWindow,
+      maxOutputTokens: m.maxOutputTokens,
       officialPricing: {
         inputPer1M: m.officialPricing.inputPer1M,
         cachedInputPer1M: m.officialPricing.cachedInputPer1M,
