@@ -791,7 +791,7 @@ export function CompareView({
 
   return (
     <div className="space-y-2 sm:space-y-6">
-      <section aria-label="비교 대상 선택" className="surface-frame p-3 sm:p-5 space-y-2 sm:space-y-4">
+      <section aria-label="비교 대상 선택" className="surface-frame p-2.5 sm:p-5 space-y-1.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <ScrollablePillStrip
             ariaLabel="비교 유형 선택"
@@ -878,7 +878,7 @@ export function CompareView({
           </div>
         )}
 
-        <div className="pt-2 border-t border-hairline sm:hidden">
+        <div className="pt-1.5 border-t border-hairline sm:hidden">
           <button
             type="button"
             aria-expanded={pickerExpanded}
