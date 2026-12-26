@@ -33,6 +33,7 @@ import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
 import { PaginationControls } from './PaginationControls';
+import { ScrollablePillStrip } from './ScrollablePillStrip';
 import { SrOnlyContext, ToggleGroup } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
 import { useProgressivePagination } from '../lib/useProgressivePagination';
@@ -210,10 +211,13 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
       {/* Unified Filter & Sort Toolbar */}
       <section aria-label="모델 필터 및 정렬" className="surface-frame p-3 sm:p-4 space-y-2.5 sm:space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
-          <div
-            className="pill-scroller min-w-0 focus-safe-scroller"
-            role="group"
-            aria-label="모달리티 필터"
+          <ScrollablePillStrip
+            ariaLabel="모달리티 필터"
+            prevLabel="이전 모달리티 필터 보기"
+            nextLabel="다음 모달리티 필터 보기"
+            prevTestId="modality-scroll-prev"
+            nextTestId="modality-scroll-next"
+            wrapperClassName="min-w-0"
           >
             {(
               [
@@ -241,7 +245,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 </button>
               );
             })}
-          </div>
+          </ScrollablePillStrip>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
             <SearchInput
               value={searchQuery}
@@ -457,9 +461,9 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                 <div className="space-y-3">
                   {/* Header: Logo + Name + Composite Score */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       <ModelLogo model={model} size="sm" boxed />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="tnum text-xs text-ink-variant">
                             {model.provider} · {MODEL_MODALITY_LABELS[model.modality]}
@@ -468,7 +472,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                             · CTX {formatContextTokens(model.contextWindow)}
                           </span>
                         </div>
-                        <h2 className="text-lg font-semibold tracking-[-0.01em] text-carbon truncate mt-0.5">
+                        <h2 className="text-lg font-semibold leading-snug tracking-[-0.01em] text-carbon line-clamp-2 break-words mt-0.5">
                           {model.name}
                         </h2>
                       </div>

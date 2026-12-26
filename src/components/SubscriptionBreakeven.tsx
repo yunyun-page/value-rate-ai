@@ -1076,7 +1076,7 @@ export function SubscriptionBreakeven({
         <span className="ledger-label block">빠른 구독 기준선 참고</span>
         <ToggleGroup
           aria-label="빠른 월간 구독 기준선 선택"
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3"
         >
           {paidPlans.slice(0, compactPreview ? 4 : 8).map((plan) => {
             const selected = plan.id === comparePlan.id;
@@ -1087,16 +1087,18 @@ export function SubscriptionBreakeven({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setComparePlanId(plan.id)}
-                className={`cursor-pointer rounded-card p-4 flex items-center justify-between gap-2 text-left transition-colors ${
+                className={`cursor-pointer rounded-card p-3.5 sm:p-4 flex items-start sm:items-center justify-between gap-3 text-left transition-colors ${
                   selected
                     ? 'bg-paper border-2 border-primary'
                     : 'bg-paper border border-control-border hover:border-outline-strong'
                 }`}
               >
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-carbon truncate">{plan.name}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold leading-snug text-carbon break-words">
+                    {plan.name}
+                  </div>
                   <div
-                    className={`tnum text-xs truncate ${
+                    className={`tnum text-xs leading-snug break-words mt-0.5 ${
                       selected ? 'text-primary font-medium' : 'text-ink-variant'
                     }`}
                   >

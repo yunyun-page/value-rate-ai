@@ -36,7 +36,8 @@ import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
-import { SrOnlyContext, ToggleGroup } from './a11y';
+import { ScrollablePillStrip } from './ScrollablePillStrip';
+import { SrOnlyContext } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
 
 interface CompareViewProps {
@@ -440,7 +441,14 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
     <div className="space-y-4 sm:space-y-6">
       <section aria-label="비교 대상 선택" className="surface-frame p-3.5 sm:p-5 space-y-2.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <ToggleGroup className="pill-scroller" aria-label="비교 유형 선택">
+          <ScrollablePillStrip
+            ariaLabel="비교 유형 선택"
+            prevLabel="이전 비교 유형 보기"
+            nextLabel="다음 비교 유형 보기"
+            prevTestId="compare-type-scroll-prev"
+            nextTestId="compare-type-scroll-next"
+            wrapperClassName="min-w-0 max-w-full"
+          >
             <button
               type="button"
               aria-pressed={type === 'plans'}
@@ -473,7 +481,7 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
             >
               AI 모델 비교
             </button>
-          </ToggleGroup>
+          </ScrollablePillStrip>
           <div className="flex flex-wrap items-center gap-2">
             {type === 'models' && (
               <button
