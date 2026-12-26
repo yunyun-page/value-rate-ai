@@ -354,7 +354,86 @@ export const BRIEFING_TYPE_LABELS: Record<BriefingType, string> = {
   'plan-price-change': '구독료 변동',
   'quota-change': '한도 · 정책 변경',
   deprecation: '서비스 종료 · 주의',
+  'promotion-start': '프로모션 시작',
+  'promotion-end': '프로모션 종료',
 };
+
+export const QUOTA_WINDOW_LABELS: Record<string, string> = {
+  '5h': '5시간',
+  daily: '일간',
+  weekly: '주간',
+  monthly: '월간',
+};
+
+export const QUOTA_UNIT_LABELS: Record<string, string> = {
+  requests: '요청',
+  tokens: '토큰',
+  credits: '크레딧',
+  usd: 'USD',
+  energy_kwh: 'kWh',
+};
+
+export function formatQuotaWindowLabel(windowKey: string, unit: string): string {
+  return `${QUOTA_WINDOW_LABELS[windowKey] ?? windowKey} ${unit}`;
+}
+
+export function formatCapacityValue(capacity: number | null): string {
+  if (capacity === null || Number.isNaN(capacity)) return '미확인';
+  if (capacity >= 1000) {
+    return `${Math.round(capacity).toLocaleString('en-US')}회/월`;
+  }
+  return `${capacity.toFixed(1)}회/월`;
+}
+
+export function formatLastVerified(iso: string | null | undefined): string {
+  if (!iso) return '미확인';
+  return formatUtcDate(iso);
+}
+
+export function formatPromotionLabel(plan: {
+  monthlyPriceUsd: number;
+  promotionPriceUsd?: number | null;
+  promotionEndsAt?: string | null;
+}): string | null {
+  if (plan.promotionPriceUsd == null) return null;
+  const price = formatMonthlyUsd(plan.promotionPriceUsd);
+  return plan.promotionEndsAt
+    ? `프로모션 ${price}/월 · ${plan.promotionEndsAt}까지`
+    : `프로모션 ${price}/월`;
+}
+
+export interface VerdictSentenceInput {
+  planName: string;
+  verdict: 'api-cheaper' | 'subscription-cheaper' | 'cost-parity' | 'undisclosed';
+  effectiveMonthlyPlanUsd: number | null;
+  monthlyApiUsd: number | null;
+  hasQuotaLimit?: boolean;
+  quotaCaveat?: boolean;
+}
+
+/**
+ * 계산 결과를 사용자가 바로 이해할 수 있는 한 문장으로 요약한다(계산기 클러스터 패턴).
+ */
+export function formatVerdictSentence(input: VerdictSentenceInput): string {
+  const { planName, verdict, effectiveMonthlyPlanUsd, monthlyApiUsd } = input;
+  if (verdict === 'undisclosed' || monthlyApiUsd === null || effectiveMonthlyPlanUsd === null) {
+    return `${planName}: API 비용 또는 플랜 가격이 미공개라 판정할 수 없습니다.`;
+  }
+  const planCost = formatMonthlyUsd(effectiveMonthlyPlanUsd);
+  const apiCost = formatMonthlyUsd(monthlyApiUsd);
+  if (verdict === 'cost-parity') {
+    return `${planName}: 구독 ${planCost}/월과 API ${apiCost}/월이 사실상 동일합니다.`;
+  }
+  if (verdict === 'subscription-cheaper') {
+    const diff = formatMonthlyUsd(effectiveMonthlyPlanUsd - monthlyApiUsd);
+    const quotaNote = input.hasQuotaLimit
+      ? ' 단, 포함 한도·롤링 창 초과 시 추가 비용이 발생할 수 있습니다.'
+      : '';
+    return `${planName}: 구독 ${planCost}/월이 API ${apiCost}/월보다 ${diff}/월 저렴합니다.${quotaNote}`;
+  }
+  const diff = formatMonthlyUsd(monthlyApiUsd - effectiveMonthlyPlanUsd);
+  return `${planName}: API ${apiCost}/월이 구독 ${planCost}/월보다 ${diff}/월 저렴합니다.`;
+}
 
 export const PROVENANCE_TIER_LABELS: Record<PricingProvenanceTier, string> = {
   'first-party-doc': '1차 문서 검증',

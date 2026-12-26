@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   BriefingsDatasetSchema,
+  CorrectionsDatasetSchema,
   ModelsDatasetSchema,
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
@@ -151,6 +152,10 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   const presetsRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/task-presets.json'), 'utf-8')
   );
+  const correctionsPath = resolve(rootDir, 'data/corrections.json');
+  const correctionsRaw = existsSync(correctionsPath)
+    ? JSON.parse(readFileSync(correctionsPath, 'utf-8'))
+    : [];
 
   assertNoMalformedCurrencyText(modelsRaw, briefingsRaw, plansRaw);
 
@@ -158,6 +163,7 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   const models = ModelsDatasetSchema.parse(modelsRaw);
   const briefings = BriefingsDatasetSchema.parse(briefingsRaw);
   const presets = TaskPresetsDatasetSchema.parse(presetsRaw);
+  const corrections = CorrectionsDatasetSchema.parse(correctionsRaw);
 
   // 교차 참조 무결성 검증: 플랜의 includedModelIds, 브리핑의 relatedPlanIds/relatedModelIds 확인
   const planIds = new Set(plans.map((p) => p.id));
@@ -253,6 +259,26 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
     }
   }
 
+  const correctionIds = corrections.map((c) => c.id);
+  if (new Set(correctionIds).size !== correctionIds.length) {
+    throw new Error('data/corrections.json 내 중복된 correction id가 존재합니다.');
+  }
+  for (const correction of corrections) {
+    if (correction.targetType === 'model' && !modelIds.has(correction.targetId)) {
+      throw new Error(
+        `정정 "${correction.id}"의 targetId "${correction.targetId}"가 models.json에 없습니다.`
+      );
+    }
+    if (correction.targetType === 'plan' && !planIds.has(correction.targetId)) {
+      throw new Error(
+        `정정 "${correction.id}"의 targetId "${correction.targetId}"가 plans.json에 없습니다.`
+      );
+    }
+    if (new Date(correction.detectedAt).getTime() > nowMs + oneDayMs) {
+      throw new Error(`정정 "${correction.id}"의 detectedAt이 미래입니다.`);
+    }
+  }
+
   // 무료 단가($0/$0·무료) 브리핑이 유료 단가 모델과 모순되는지,
   // 또는 per 1M 토큰 단가 브리핑이 비토큰 nativePricing 모델과 모순되는지 교차 검증
   for (const brief of briefings) {
@@ -323,14 +349,14 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
   }
   assertAuditRegistryCoverage(models, plans);
 
-  return { plans, models, briefings, presets };
+  return { plans, models, briefings, presets, corrections };
 }
 
 if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
-  const { plans, models, briefings, presets } = loadAndValidateDatasets();
+  const { plans, models, briefings, presets, corrections } = loadAndValidateDatasets();
   const provenanceSummary = formatProvenanceSummaryLine(summarizePricingProvenance(models));
   console.log(
-    `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}`
+    `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}, Corrections=${corrections.length}`
   );
   console.log(`[OK] ${provenanceSummary}`);
 }

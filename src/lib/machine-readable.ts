@@ -1,13 +1,19 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   BenchmarkMetricSchema,
   BriefingDeltaSchema,
   BriefingSchema,
   BriefingsDatasetSchema,
+  CacheWriteTtlSchema,
   ChangeEventSchema,
   ChangesDataSchema,
+  CorrectionEntrySchema,
+  CorrectionsDatasetSchema,
+  EmpiricalProfileSchema,
   IsoDateTimeSchema,
   ModelBenchmarksSchema,
+  ModelHostPricingSchema,
   ModelModalitySchema,
   ModelPerformanceTierSchema,
   ModelSchema,
@@ -16,10 +22,13 @@ import {
   OffPeakPricingSchema,
   OffPeakScheduleWindowSchema,
   OfficialPricingSchema,
+  PlanQuotaWindowSchema,
   PlanSchema,
   PlansDatasetSchema,
   PresetImpactSchema,
+  PriceHistoryEntrySchema,
   PricingProvenanceSchema,
+  ServiceTierPricingSchema,
   StructuredPriceChangeSchema,
   StructuredPriceDeltaPercentSchema,
   StructuredPriceRatesSchema,
@@ -28,6 +37,7 @@ import {
   type Briefing,
   type ChangeEvent,
   type ChangesData,
+  type CorrectionEntry,
   type Model,
   type ModelPerformanceTier,
   type OffPeakPricing,
@@ -53,15 +63,17 @@ import {
   type EvaluatedModel,
 } from '../../shared/optimizer';
 import {
+  getMedianLeadTimeHours,
   getModelProvenanceSummary,
   getTaskPresets,
   getVerifiedBriefings,
+  getVerifiedCorrections,
   getVerifiedModels,
   getVerifiedPlans,
 } from './data';
 
 export const SITE_URL = 'https://valuerate-ai.yunyun.page';
-export const API_SCHEMA_VERSION = '1.0.0';
+export const API_SCHEMA_VERSION = '1.1.0';
 
 export interface ApiEnvelope<T> {
   schemaVersion: string;
@@ -398,6 +410,51 @@ export const PlansApiResponseSchema = createApiEnvelopeSchema(PlansDatasetSchema
 export const PresetsApiResponseSchema = createApiEnvelopeSchema(TaskPresetsDatasetSchema);
 export const BriefingsApiResponseSchema = createApiEnvelopeSchema(BriefingsDatasetSchema);
 export const ChangesApiResponseSchema = createApiEnvelopeSchema(ChangesDataSchema);
+
+export const HistoryDataSchema = z.object({
+  models: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      provider: z.string().min(1),
+      entries: z.array(PriceHistoryEntrySchema),
+    })
+  ),
+  plans: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      vendor: z.string().min(1),
+      entries: z.array(PriceHistoryEntrySchema),
+    })
+  ),
+});
+export type HistoryData = z.infer<typeof HistoryDataSchema>;
+export const HistoryApiResponseSchema = createApiEnvelopeSchema(HistoryDataSchema);
+export const CorrectionsApiResponseSchema = createApiEnvelopeSchema(CorrectionsDatasetSchema);
+
+export const IndexDatasetEntrySchema = z.object({
+  id: z.string().min(1),
+  path: z.string().min(1),
+  hash: z.string().min(8),
+  bytes: z.number().int().min(0),
+  recordCount: z.number().int().min(0),
+  latestVerifiedAt: IsoDateTimeSchema,
+});
+export const IndexManifestDataSchema = z.object({
+  datasets: z.array(IndexDatasetEntrySchema),
+  medianLeadTimeHours: z.number().min(0).nullable(),
+  provenanceSummary: z.object({
+    total: z.number().int().min(0),
+    firstPartyDoc: z.number().int().min(0),
+    multiCatalog: z.number().int().min(0),
+    singleCatalog: z.number().int().min(0),
+    staticSeed: z.number().int().min(0),
+  }),
+});
+export type IndexManifestData = z.infer<typeof IndexManifestDataSchema>;
+export const IndexApiResponseSchema = createApiEnvelopeSchema(IndexManifestDataSchema);
+
 export const RankingsApiResponseSchema = createApiEnvelopeSchema(RankingsDataSchema);
 export const RouterPolicyApiResponseSchema = createApiEnvelopeSchema(RouterPolicyDataSchema);
 
@@ -448,6 +505,109 @@ export function buildBriefingsPayload(
     computeLatestVerifiedAt(briefings.map((b) => b.detectedAt)),
     generatedAt
   );
+}
+
+export function buildHistoryPayload(
+  models: Model[] = getVerifiedModels(),
+  plans: Plan[] = getVerifiedPlans(),
+  generatedAt?: string
+): ApiEnvelope<HistoryData> {
+  const data: HistoryData = {
+    models: models.map((m) => ({
+      id: m.id,
+      name: m.name,
+      provider: m.provider,
+      entries: m.priceHistory ?? [],
+    })),
+    plans: plans.map((p) => ({
+      id: p.id,
+      name: p.name,
+      vendor: p.vendor,
+      entries: p.priceHistory ?? [],
+    })),
+  };
+  return createApiEnvelope(
+    data,
+    computeLatestVerifiedAt([
+      ...models.map((m) => m.pricingProvenance.verifiedAt),
+      ...plans.map((p) => p.lastVerifiedAt),
+    ]),
+    generatedAt
+  );
+}
+
+export function buildCorrectionsPayload(
+  corrections: CorrectionEntry[] = getVerifiedCorrections(),
+  generatedAt?: string
+): ApiEnvelope<CorrectionEntry[]> {
+  return createApiEnvelope(
+    corrections,
+    computeLatestVerifiedAt(corrections.map((c) => c.resolvedAt ?? c.detectedAt)),
+    generatedAt
+  );
+}
+
+function sha256Prefix(value: string, length = 16): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex').slice(0, length);
+}
+
+function datasetManifestEntry(
+  id: string,
+  path: string,
+  payload: unknown,
+  recordCount: number,
+  latestVerifiedAt: string
+): IndexManifestData['datasets'][number] {
+  const body = JSON.stringify(payload);
+  return {
+    id,
+    path,
+    hash: sha256Prefix(body),
+    bytes: Buffer.byteLength(body, 'utf8'),
+    recordCount,
+    latestVerifiedAt,
+  };
+}
+
+export function buildIndexPayload(
+  models: Model[] = getVerifiedModels(),
+  plans: Plan[] = getVerifiedPlans(),
+  presets: TaskPreset[] = getTaskPresets(),
+  briefings: Briefing[] = getVerifiedBriefings(),
+  corrections: CorrectionEntry[] = getVerifiedCorrections(),
+  generatedAt?: string
+): ApiEnvelope<IndexManifestData> {
+  const modelsPayload = buildModelsPayload(models);
+  const plansPayload = buildPlansPayload(plans);
+  const presetsPayload = buildPresetsPayload(presets, models, plans);
+  const briefingsPayload = buildBriefingsPayload(briefings);
+  const changesPayload = buildChangesPayload(briefings);
+  const historyPayload = buildHistoryPayload(models, plans);
+  const correctionsPayload = buildCorrectionsPayload(corrections);
+  const provenance = getModelProvenanceSummary(models);
+  const latestVerifiedAt = getOverallLatestVerifiedAt(models, plans, briefings);
+
+  const data: IndexManifestData = {
+    datasets: [
+      datasetManifestEntry('models', '/api/v1/models.json', modelsPayload, models.length, modelsPayload.latestVerifiedAt),
+      datasetManifestEntry('plans', '/api/v1/plans.json', plansPayload, plans.length, plansPayload.latestVerifiedAt),
+      datasetManifestEntry('presets', '/api/v1/presets.json', presetsPayload, presets.length, presetsPayload.latestVerifiedAt),
+      datasetManifestEntry('briefings', '/api/v1/briefings.json', briefingsPayload, briefings.length, briefingsPayload.latestVerifiedAt),
+      datasetManifestEntry('changes', '/api/v1/changes.json', changesPayload, changesPayload.data.changes.length, changesPayload.latestVerifiedAt),
+      datasetManifestEntry('history', '/api/v1/history.json', historyPayload, historyPayload.data.models.length + historyPayload.data.plans.length, historyPayload.latestVerifiedAt),
+      datasetManifestEntry('corrections', '/api/v1/corrections.json', correctionsPayload, corrections.length, correctionsPayload.latestVerifiedAt),
+    ],
+    medianLeadTimeHours: getMedianLeadTimeHours(models),
+    provenanceSummary: {
+      total: provenance.total,
+      firstPartyDoc: provenance['first-party-doc'],
+      multiCatalog: provenance['multi-catalog'],
+      singleCatalog: provenance['single-catalog'],
+      staticSeed: provenance['static-seed'],
+    },
+  };
+
+  return createApiEnvelope(data, latestVerifiedAt, generatedAt);
 }
 
 export function buildChangesPayload(
@@ -1199,7 +1359,14 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(NativePricingSchema, { id: 'NativePricing' });
   registry.add(OffPeakScheduleWindowSchema, { id: 'OffPeakScheduleWindow' });
   registry.add(OffPeakPricingSchema, { id: 'OffPeakPricing' });
+  registry.add(ServiceTierPricingSchema, { id: 'ServiceTierPricing' });
+  registry.add(CacheWriteTtlSchema, { id: 'CacheWriteTtl' });
   registry.add(OfficialPricingSchema, { id: 'OfficialPricing' });
+  registry.add(ModelHostPricingSchema, { id: 'ModelHostPricing' });
+  registry.add(EmpiricalProfileSchema, { id: 'EmpiricalProfile' });
+  registry.add(PriceHistoryEntrySchema, { id: 'PriceHistoryEntry' });
+  registry.add(PlanQuotaWindowSchema, { id: 'PlanQuotaWindow' });
+  registry.add(CorrectionEntrySchema, { id: 'CorrectionEntry' });
   registry.add(PricingProvenanceSchema, { id: 'PricingProvenance' });
   registry.add(ModelBenchmarksSchema, { id: 'ModelBenchmarks' });
   registry.add(ModelSchema, { id: 'Model' });
@@ -1230,6 +1397,9 @@ function generateOpenApiComponentSchemas(): Record<string, JsonSchemaObject> {
   registry.add(PresetsApiResponseSchema, { id: 'PresetsEnvelope' });
   registry.add(BriefingsApiResponseSchema, { id: 'BriefingsEnvelope' });
   registry.add(ChangesApiResponseSchema, { id: 'ChangesEnvelope' });
+  registry.add(HistoryApiResponseSchema, { id: 'HistoryEnvelope' });
+  registry.add(CorrectionsApiResponseSchema, { id: 'CorrectionsEnvelope' });
+  registry.add(IndexApiResponseSchema, { id: 'IndexEnvelope' });
   registry.add(RankingsApiResponseSchema, { id: 'RankingsEnvelope' });
   registry.add(RouterPolicyApiResponseSchema, { id: 'RouterPolicyEnvelope' });
 
@@ -1353,6 +1523,24 @@ export function buildOpenApiDocument(
         'List structured pricing drift change events',
         'Returns machine-readable pricing drift records with numeric before/after rates, signed percent deltas (priceChanges), and per-preset cost and Pareto leader impacts (presetImpacts), sorted newest-first by detectedAt.',
         '#/components/schemas/ChangesEnvelope'
+      ),
+      '/api/v1/history.json': jsonGetOp(
+        'getHistory',
+        'Get model and plan price history timeline entries',
+        'Returns half-open [from, to) price history spans for models and plans when recorded (empty arrays otherwise).',
+        '#/components/schemas/HistoryEnvelope'
+      ),
+      '/api/v1/corrections.json': jsonGetOp(
+        'getCorrections',
+        'List public pricing/data corrections',
+        'Returns publicly logged corrections and conflict resolutions with official source links.',
+        '#/components/schemas/CorrectionsEnvelope'
+      ),
+      '/api/v1/index.json': jsonGetOp(
+        'getIndexManifest',
+        'Get dataset manifest with hashes and provenance summary',
+        'Returns per-dataset SHA-256 hash prefixes, byte sizes, record counts, median new-model lead time, and provenance tier counts for conditional cache revalidation.',
+        '#/components/schemas/IndexEnvelope'
       ),
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
@@ -1502,6 +1690,125 @@ export function buildRssXml(
   ].join('\n');
 }
 
+export function buildAtomFeedXml(
+  briefings: Briefing[] = getVerifiedBriefings(),
+  corrections: CorrectionEntry[] = getVerifiedCorrections(),
+  buildDate: Date = new Date()
+): string {
+  const updatedSource = [
+    ...briefings.map((b) => b.detectedAt),
+    ...corrections.map((c) => c.resolvedAt ?? c.detectedAt),
+  ]
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const updated = updatedSource ? new Date(updatedSource) : buildDate;
+
+  const briefingEntries = briefings.map((b) => {
+    const link = `${SITE_URL}/briefings#${encodeURIComponent(b.id)}`;
+    return [
+      '  <entry>',
+      `    <title>${escapeXml(b.title)}</title>`,
+      `    <id>${escapeXml(link)}</id>`,
+      `    <link href="${escapeXml(link)}" />`,
+      `    <updated>${escapeXml(new Date(b.detectedAt).toISOString())}</updated>`,
+      `    <category term="${escapeXml(b.type)}" />`,
+      `    <summary>${escapeXml(`${b.summary} | Sources: ${b.sourceUrls.join(', ')}`)}</summary>`,
+      '  </entry>',
+    ].join('\n');
+  });
+
+  const correctionEntries = corrections.map((c) => {
+    const link = `${SITE_URL}/corrections#${encodeURIComponent(c.id)}`;
+    const body = `${c.targetType}:${c.targetId} ${c.field} — ${c.reportedValue} → ${c.officialValue} (${c.status})`;
+    return [
+      '  <entry>',
+      `    <title>${escapeXml(`Correction: ${c.targetId} ${c.field}`)}</title>`,
+      `    <id>${escapeXml(link)}</id>`,
+      `    <link href="${escapeXml(link)}" />`,
+      `    <updated>${escapeXml(new Date(c.resolvedAt ?? c.detectedAt).toISOString())}</updated>`,
+      '    <category term="correction" />',
+      `    <summary>${escapeXml(body)}</summary>`,
+      '  </entry>',
+    ].join('\n');
+  });
+
+  const entries = [...briefingEntries, ...correctionEntries].join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom">',
+    '  <title>ValueRate AI — Pricing Changes &amp; Corrections</title>',
+    `  <link href="${SITE_URL}/feed.xml" rel="self" />`,
+    `  <link href="${SITE_URL}/briefings" />`,
+    `  <updated>${escapeXml(updated.toISOString())}</updated>`,
+    '  <id>urn:valuerate-ai:feed</id>',
+    '  <author><name>ValueRate AI</name></author>',
+    entries,
+    '</feed>',
+    '',
+  ].join('\n');
+}
+
+export function buildSitemapXml(
+  models: Model[] = getVerifiedModels(),
+  plans: Plan[] = getVerifiedPlans(),
+  presets: TaskPreset[] = getTaskPresets()
+): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const staticPaths = [
+    '/',
+    '/models',
+    '/plans',
+    '/calculator',
+    '/compare',
+    '/briefings',
+    '/trust',
+    '/corrections',
+    '/en/',
+  ];
+  const detailPaths = [
+    ...models.filter((m) => m.status !== 'retired').map((m) => `/models/${m.id}`),
+    ...plans.map((p) => `/plans/${p.id}`),
+  ];
+  const activeTextModels = models.filter((m) => m.status === 'active' && m.modality === 'text');
+  const textPresets = presets.filter((p) => p.modality === 'text');
+  const pairPaths: string[] = [];
+  const seenPairs = new Set<string>();
+  for (const preset of textPresets) {
+    const ranked = [...activeTextModels].sort((a, b) => {
+      const va = valueRateBreakdownForPreset(a, preset).valueScore ?? -1;
+      const vb = valueRateBreakdownForPreset(b, preset).valueScore ?? -1;
+      if (vb !== va) return vb - va;
+      return a.name.localeCompare(b.name);
+    });
+    const top = ranked.slice(0, 4);
+    for (let i = 0; i < top.length; i++) {
+      for (let j = i + 1; j < top.length; j++) {
+        const ids = [top[i].id, top[j].id].sort();
+        const key = `${ids[0]}-vs-${ids[1]}`;
+        if (!seenPairs.has(key)) {
+          seenPairs.add(key);
+          pairPaths.push(`/compare/${key}`);
+        }
+      }
+    }
+  }
+  const urls = [...staticPaths, ...detailPaths, ...pairPaths]
+    .map(
+      (path) =>
+        `  <url><loc>${escapeXml(`${SITE_URL}${path}`)}</loc><lastmod>${today}</lastmod></url>`
+    )
+    .join('\n');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    urls,
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
 export function buildLlmsTxt(
   models: Model[] = getVerifiedModels(),
   plans: Plan[] = getVerifiedPlans(),
@@ -1529,6 +1836,9 @@ export function buildLlmsTxt(
     `- [Structured Drift Changes](${SITE_URL}/api/v1/changes.json): Machine-readable numeric \`priceChanges\` and \`presetImpacts\` (cost delta percent and Pareto leader shifts) for automated budget and drift governance.`,
     `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`costPerTask\`, \`costPerTaskUsd\`, \`valueScore\`, \`performanceScore\`, \`costScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
     `- [LLM Router Policy](${SITE_URL}/api/v1/router-policy.json): Per-preset \`bestValue\`, \`lowestCost\`, \`highestPerformance\`, \`paretoFrontier\`, \`fallbackChain\`, and tier picks for automated routing.`,
+    `- [Price History](${SITE_URL}/api/v1/history.json): Half-open [from, to) price history spans for models and plans.`,
+    `- [Public Corrections](${SITE_URL}/api/v1/corrections.json): Publicly logged pricing/data corrections with official source URLs.`,
+    `- [Dataset Manifest](${SITE_URL}/api/v1/index.json): Per-dataset SHA-256 hash prefixes, byte sizes, record counts, median new-model lead time, and provenance summary for conditional caching.`,
     `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete Zod-generated machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
     '',
     '## Client-Side Optimization & Routing Policy',
@@ -1559,6 +1869,16 @@ export function buildLlmsTxt(
     `- [Breakeven Calculator & WorkloadOptimizer](${SITE_URL}/calculator)`,
     `- [Model Compare](${SITE_URL}/compare)`,
     `- [Daily Briefings](${SITE_URL}/briefings)`,
+    `- [Trust & Provenance Dashboard](${SITE_URL}/trust)`,
+    `- [Public Corrections Log](${SITE_URL}/corrections)`,
+    `- [English Overview](${SITE_URL}/en/)`,
+    `- [Sitemap](${SITE_URL}/sitemap.xml)`,
+    '',
+    '## Agent & Developer Surfaces',
+    '',
+    `- MCP server: \`packages/mcp\` (@value-rate/mcp) exposes search_models, get_task_cost, compare_plans, breakeven, solve_workload, and get_changes using the same shared engine as the web app.`,
+    `- SDK & CLI: \`packages/sdk\` (@value-rate/sdk, \`value-rate\` bin) for snapshot loading, pricing, breakeven, optimizer, drift, and router export.`,
+    `- CSV: ${SITE_URL}/api/v1/models.csv, ${SITE_URL}/api/v1/plans.csv.`,
     '',
   ].join('\n');
 }
@@ -1635,6 +1955,30 @@ export function buildDatasetJsonLd(
         name: 'Pricing & Model Briefings Feed (RSS 2.0)',
         encodingFormat: 'application/rss+xml',
         contentUrl: `${SITE_URL}/rss.xml`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Price History (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/v1/history.json`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Public Corrections (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/v1/corrections.json`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Dataset Manifest (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: `${SITE_URL}/api/v1/index.json`,
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'Model CSV',
+        encodingFormat: 'text/csv',
+        contentUrl: `${SITE_URL}/api/v1/models.csv`,
       },
     ],
   };

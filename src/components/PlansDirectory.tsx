@@ -22,6 +22,8 @@ import { LiveStatus } from './LiveStatus';
 import { ScrollablePillStrip } from './ScrollablePillStrip';
 import { SrOnlyContext } from './a11y';
 import { CompareDock } from './CompareDock';
+import { ErrorBoundary } from './ErrorBoundary';
+import { AssumptionsDisclosure } from './AssumptionsDisclosure';
 
 type TabFilter =
   | 'all'
@@ -49,7 +51,15 @@ const PILL_TABS: { id: TabFilter; label: string }[] = [
   { id: 'team', label: PLAN_CATEGORY_LABELS.team },
 ];
 
-export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
+export function PlansDirectory(props: PlansDirectoryProps) {
+  return (
+    <ErrorBoundary label="구독 플랜 디렉토리">
+      <PlansDirectoryInner {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function PlansDirectoryInner({ plans, kpis }: PlansDirectoryProps) {
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [includeCautionRetired, setIncludeCautionRetired] = useState(false);
@@ -323,6 +333,13 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
                                     {STATUS_LABELS[plan.status]}
                                   </span>
                                 )}
+                                <a
+                                  href={`/plans/${plan.id}`}
+                                  className="vr-touch-link text-xs px-1.5"
+                                  aria-label={`${plan.name} 상세 페이지`}
+                                >
+                                  상세
+                                </a>
                               </div>
                               <p className="tnum text-xs text-ink-variant mt-0.5 truncate">
                                 {plan.vendor}
@@ -416,6 +433,18 @@ export function PlansDirectory({ plans, kpis }: PlansDirectoryProps) {
           setCompareNotice('비교함 선택이 모두 해제되었습니다.');
           setCompareNoticeKey((k) => k + 1);
         }}
+      />
+
+      <AssumptionsDisclosure
+        scope="구독 요금제 원장 (월/연 요금·한도 유형·초과 과금·포함 모델)"
+        latestVerifiedAt={kpis.latestVerifiedAt}
+        recordCount={kpis.totalCount}
+        extra={[
+          {
+            label: '가격 기준',
+            value: '각 벤더 공식 페이지 기준 USD 월 요금. 프로모션 가격은 별도 필드로만 표기하며 기본 비교에는 정가 사용',
+          },
+        ]}
       />
 
       <PlanDetailDrawer plan={selectedPlan} onClose={() => setSelectedPlan(null)} />

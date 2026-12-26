@@ -1,4 +1,14 @@
-import type { Model, OveragePolicy, Plan, QuotaType, TaskPreset } from './types.js';
+import type {
+  Model,
+  OveragePolicy,
+  Plan,
+  PlanQuotaWindow,
+  QuotaBasis,
+  QuotaType,
+  QuotaUnit,
+  QuotaWindow,
+  TaskPreset,
+} from './types.js';
 import {
   allowedModalitiesForPreset,
   checkModelTokenLimits,
@@ -47,7 +57,18 @@ export type CalculatorPlan = Pick<
   | 'quotaType'
   | 'quotaSummary'
   | 'overagePolicy'
->;
+> &
+  Partial<
+    Pick<
+      Plan,
+      | 'quotaWindows'
+      | 'sharedQuota'
+      | 'promotionPriceUsd'
+      | 'promotionEndsAt'
+      | 'listPriceUsd'
+      | 'lastVerifiedAt'
+    >
+  >;
 
 export interface BreakevenInput {
   preset: CalculatorPreset;
@@ -142,6 +163,195 @@ export interface PlanBreakeven {
   quotaCaveat: boolean;
   hasQuotaWarning: boolean;
   quotaWarningType: PlanQuotaWarningType;
+  effectiveMonthlyCapacity: number | null;
+  bindingWindow: QuotaWindow | null;
+  quotaBasis: QuotaBasis | 'none';
+  rankability: 'comparable' | 'benchmark-only' | 'unranked';
+}
+
+export const QUOTA_WINDOW_MONTHLY_MULTIPLIER: Record<QuotaWindow, number> = {
+  '5h': 35.2,
+  daily: 22,
+  weekly: 4.4,
+  monthly: 1,
+};
+
+export interface PlanQuotaWindowCapacity {
+  window: QuotaWindow;
+  unit: QuotaUnit;
+  limit: number;
+  basis: QuotaBasis;
+  monthlyCapacity: number | null;
+  shared: boolean;
+}
+
+export interface PlanQuotaCapacity {
+  effectiveMonthlyCapacity: number | null;
+  bindingWindow: QuotaWindow | null;
+  quotaBasis: QuotaBasis | 'none';
+  rankability: 'comparable' | 'benchmark-only' | 'unranked';
+  windows: PlanQuotaWindowCapacity[];
+}
+
+/**
+ * 구독 요금제의 창별(5h/daily/weekly/monthly) 쿼터를 월 환산 용량으로 변환한다.
+ * - requests: 한도 자체가 요청 수
+ * - tokens: 한도 ÷ 프리셋 총 토큰 수
+ * - usd: 한도 ÷ 작업당 비용
+ * - credits / energy_kwh: 일반화된 환산 계수가 없으므로 null (추측 금지)
+ * effectiveMonthlyCapacity는 모든 양수 창 용량 중 최소값(min)이며,
+ * 대응하는 창을 bindingWindow로 기록한다(calculate-ai-cost 패턴).
+ */
+export function computePlanQuotaCapacity(
+  plan: Partial<Pick<CalculatorPlan, 'quotaWindows' | 'sharedQuota' | 'quotaType' | 'monthlyCreditAllowanceUsd'>>,
+  preset: Pick<
+    CalculatorPreset,
+    'inputTokens' | 'cachedInputTokens' | 'outputTokens'
+  > &
+    Partial<Pick<CalculatorPreset, 'modality'>>,
+  costPerTaskUsd: number | null
+): PlanQuotaCapacity {
+  const quotaWindows: PlanQuotaWindow[] = plan.quotaWindows ?? [];
+  const totalTokens =
+    preset.inputTokens + preset.cachedInputTokens + preset.outputTokens;
+
+  const windows: PlanQuotaWindowCapacity[] = quotaWindows.map((win) => {
+    let base: number | null = null;
+    if (win.unit === 'requests') {
+      base = win.limit;
+    } else if (win.unit === 'tokens') {
+      base = totalTokens > 0 ? win.limit / totalTokens : null;
+    } else if (win.unit === 'usd') {
+      base = costPerTaskUsd !== null && costPerTaskUsd > 0 ? win.limit / costPerTaskUsd : null;
+    }
+    const multiplier = QUOTA_WINDOW_MONTHLY_MULTIPLIER[win.window];
+    return {
+      window: win.window,
+      unit: win.unit,
+      limit: win.limit,
+      basis: win.basis,
+      monthlyCapacity: base === null ? null : base * multiplier,
+      shared: win.shared === true || plan.sharedQuota === true,
+    };
+  });
+
+  let effectiveMonthlyCapacity: number | null = null;
+  let bindingWindow: QuotaWindow | null = null;
+  for (const win of windows) {
+    if (win.monthlyCapacity === null || win.monthlyCapacity <= 0) continue;
+    if (effectiveMonthlyCapacity === null || win.monthlyCapacity < effectiveMonthlyCapacity) {
+      effectiveMonthlyCapacity = win.monthlyCapacity;
+      bindingWindow = win.window;
+    }
+  }
+
+  let quotaBasis: QuotaBasis | 'none' = 'none';
+  if (windows.length > 0) {
+    quotaBasis = windows.some((w) => w.basis === 'estimated') ? 'estimated' : 'published';
+  }
+
+  let rankability: PlanQuotaCapacity['rankability'] = 'unranked';
+  if (effectiveMonthlyCapacity !== null) {
+    rankability = 'comparable';
+  } else if (
+    (plan.quotaType !== undefined && plan.quotaType !== 'undisclosed') ||
+    (plan.monthlyCreditAllowanceUsd !== undefined && plan.monthlyCreditAllowanceUsd !== null)
+  ) {
+    rankability = 'benchmark-only';
+  }
+
+  return {
+    effectiveMonthlyCapacity,
+    bindingWindow,
+    quotaBasis,
+    rankability,
+    windows,
+  };
+}
+
+export interface TeamScenarioInput {
+  seats: number;
+  activePercent: number;
+  tasksPerActivePersonPerDay: number;
+  workingDaysPerMonth: number;
+  peakTasksPerHour: number;
+  limitWindowHours: number;
+  tasksPerWindow: number | null;
+  monthlyPricePerSeatUsd: number;
+  costPerTaskUsd?: number | null;
+}
+
+export interface TeamScenarioResult {
+  monthlyTasks: number;
+  peakTasksPerWindow: number;
+  subscriptionsPerActivePerson: number;
+  totalSubscriptions: number;
+  monthlySubscriptionCostUsd: number;
+  apiMonthlyCostUsd: number | null;
+  subscriptionCheaper: boolean | null;
+}
+
+/**
+ * measuredlab 패턴의 팀 시나리오: 활성 좌석·피크 시간대·한도 창으로 필요 구독 수(한도 벽)를 계산한다.
+ * tasksPerWindow 미공개(추측 금지) 시 활성 좌석 1인당 1구독으로 계산한다.
+ */
+export function computeTeamScenario(input: TeamScenarioInput): TeamScenarioResult {
+  const seats = Math.max(0, input.seats);
+  const activeRatio = Math.max(0, Math.min(1, input.activePercent / 100));
+  const activeSeats = seats * activeRatio;
+  const inactiveSeats = Math.max(0, seats - activeSeats);
+  const tasksPerDay = Math.max(0, input.tasksPerActivePersonPerDay);
+  const workingDays = Math.max(0, input.workingDaysPerMonth);
+  const monthlyTasks =
+    (activeSeats * tasksPerDay + inactiveSeats * tasksPerDay * 0.15) * workingDays;
+  const peakTasksPerWindow =
+    Math.max(0, input.peakTasksPerHour) * Math.max(0, input.limitWindowHours);
+  const subscriptionsPerActivePerson =
+    input.tasksPerWindow !== null && input.tasksPerWindow > 0
+      ? Math.max(1, Math.ceil(peakTasksPerWindow / input.tasksPerWindow))
+      : 1;
+  const totalSubscriptions =
+    Math.ceil(activeSeats) * subscriptionsPerActivePerson + Math.ceil(inactiveSeats);
+  const monthlySubscriptionCostUsd =
+    totalSubscriptions * Math.max(0, input.monthlyPricePerSeatUsd);
+  const apiMonthlyCostUsd =
+    input.costPerTaskUsd !== undefined && input.costPerTaskUsd !== null
+      ? monthlyTasks * input.costPerTaskUsd
+      : null;
+  const subscriptionCheaper =
+    apiMonthlyCostUsd === null ? null : monthlySubscriptionCostUsd < apiMonthlyCostUsd;
+  return {
+    monthlyTasks,
+    peakTasksPerWindow,
+    subscriptionsPerActivePerson,
+    totalSubscriptions,
+    monthlySubscriptionCostUsd,
+    apiMonthlyCostUsd,
+    subscriptionCheaper,
+  };
+}
+
+export const VALUE_TIE_WASTE_USD = 0.5;
+
+/**
+ * 인접 플랜의 가치 차이가 월 $0.50 미만이면 동률로 처리한다(calculate-ai-cost 패턴).
+ */
+export function computeValueTieWasteUsd(
+  cheaperMonthlyCostUsd: number,
+  cheaperValue: number,
+  betterValue: number
+): number | null {
+  if (!(betterValue > 0) || !(cheaperValue > 0) || cheaperMonthlyCostUsd < 0) return null;
+  return cheaperMonthlyCostUsd * (1 - cheaperValue / betterValue);
+}
+
+export function isValueTie(
+  cheaperMonthlyCostUsd: number,
+  cheaperValue: number,
+  betterValue: number
+): boolean {
+  const waste = computeValueTieWasteUsd(cheaperMonthlyCostUsd, cheaperValue, betterValue);
+  return waste !== null && waste < VALUE_TIE_WASTE_USD;
 }
 
 export interface PlanBreakevenSummary {
@@ -561,6 +771,7 @@ export function breakevenForPlan(
   }
 
   const hasQuotaLimit = plan.quotaType !== 'unlimited';
+  const quotaCapacity = computePlanQuotaCapacity(plan, input.preset, perTask);
 
   return {
     planId: plan.id,
@@ -590,6 +801,10 @@ export function breakevenForPlan(
     quotaCaveat: subscriptionCheaper && hasQuotaLimit,
     hasQuotaWarning: quotaWarningType !== null,
     quotaWarningType,
+    effectiveMonthlyCapacity: quotaCapacity.effectiveMonthlyCapacity,
+    bindingWindow: quotaCapacity.bindingWindow,
+    quotaBasis: quotaCapacity.quotaBasis,
+    rankability: quotaCapacity.rankability,
   };
 }
 

@@ -234,6 +234,19 @@ jobs:
           echo "::error::Review snapshot failed one or more automated verification checks. See PR body and logs above."
           exit 1
 
+      - name: Send Slack alert (optional, when SLACK_WEBHOOK_URL configured)
+        if: >-
+          always() &&
+          inputs.dry_run != true &&
+          (failure() || steps.sync.outcome == 'failure') &&
+          secrets.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -s -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"ValueRate AI daily-sync failure or error on ${{ github.repository }} run ${{ github.run_id }}\"}" \
+            "$SLACK_WEBHOOK_URL" || echo "Slack alert skipped"
+
       - name: Open issue on repeated source failure
         if: >-
           always() &&

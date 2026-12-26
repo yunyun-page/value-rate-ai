@@ -118,7 +118,13 @@ export type OptimizerModelInput = Pick<
       Partial<
         Pick<
           OfficialPricing,
-          'cacheWriteInputPer1M' | 'longContextCacheWriteInputPer1M' | 'nativePricing' | 'offPeakPricing'
+          | 'cacheWriteInputPer1M'
+          | 'longContextCacheWriteInputPer1M'
+          | 'nativePricing'
+          | 'offPeakPricing'
+          | 'serviceTiers'
+          | 'cacheWriteByTtl'
+          | 'cacheStoragePerHourUsd'
         >
       >;
     pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;

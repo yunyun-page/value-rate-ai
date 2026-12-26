@@ -23,6 +23,9 @@ export type PricedModel = {
         | 'batchDiscountPercent'
         | 'nativePricing'
         | 'offPeakPricing'
+        | 'serviceTiers'
+        | 'cacheWriteByTtl'
+        | 'cacheStoragePerHourUsd'
       >
     >;
 };
@@ -72,6 +75,7 @@ export interface TaskCostInput {
   cachedInputTokens: number;
   outputTokens: number;
   cacheWriteTokens?: number;
+  cacheTtl?: string;
   turnsPerRun?: number;
   contextGrowthPerTurn?: number;
   reasoningTokenMultiplier?: number;
@@ -81,6 +85,7 @@ export interface TaskCostOptions {
   executionMode?: ExecutionMode;
   pricingWindow?: PricingWindow;
   promptContextTokens?: number | null;
+  serviceTier?: string | null;
 }
 
 export interface ResolvedTaskCost {
@@ -91,6 +96,8 @@ export interface ResolvedTaskCost {
   appliedBatchDiscountPercent: number | null;
   appliedOffPeak: boolean;
   appliedOffPeakDiscountPercent: number | null;
+  appliedServiceTier: string | null;
+  appliedCacheTtl: string | null;
 }
 
 /**
@@ -255,9 +262,22 @@ export function resolveTaskCost(
       ? options.promptContextTokens
       : task.inputTokens + task.cachedInputTokens + cacheWriteTokens;
 
-  const baseInputRate = p.inputPer1M;
-  const baseCachedRate = effectiveCachedInputRate(model);
-  const baseOutputRate = p.outputPer1M;
+  const requestedServiceTier = options.serviceTier ?? null;
+  const tierEntry = requestedServiceTier
+    ? (p.serviceTiers?.find((entry) => entry.tier === requestedServiceTier) ?? null)
+    : null;
+
+  const baseInputRate = tierEntry ? tierEntry.inputPer1M : p.inputPer1M;
+  const baseCachedRate = tierEntry
+    ? (tierEntry.cachedInputPer1M ?? tierEntry.inputPer1M)
+    : effectiveCachedInputRate(model);
+  const baseOutputRate = tierEntry ? tierEntry.outputPer1M : p.outputPer1M;
+
+  const cacheTtl = task.cacheTtl ?? null;
+  const ttlWriteRate = cacheTtl
+    ? (p.cacheWriteByTtl?.find((entry) => entry.ttl === cacheTtl)?.pricePer1M ?? null)
+    : null;
+  const configuredCacheWriteRate = ttlWriteRate ?? p.cacheWriteInputPer1M ?? null;
 
   let appliedLongContext = false;
   let longContextRatesUndisclosed = false;
@@ -282,7 +302,7 @@ export function resolveTaskCost(
 
     let inputRate: number | null = baseInputRate;
     let cachedRate: number | null = baseCachedRate;
-    let cacheWriteRate: number | null = p.cacheWriteInputPer1M ?? baseInputRate;
+    let cacheWriteRate: number | null = configuredCacheWriteRate ?? baseInputRate;
     let outputRate: number | null = baseOutputRate;
     let turnAppliedOffPeak = false;
 
@@ -302,7 +322,7 @@ export function resolveTaskCost(
         }
       } else {
         longContextRatesUndisclosed = true;
-        if (cacheWriteTokens > 0 && p.cacheWriteInputPer1M == null) {
+        if (cacheWriteTokens > 0 && configuredCacheWriteRate == null) {
           cacheWriteRatesUndisclosed = true;
         }
       }
@@ -317,17 +337,17 @@ export function resolveTaskCost(
         } else {
           cachedRate = inputRate;
         }
-        cacheWriteRate = p.cacheWriteInputPer1M ?? inputRate;
+        cacheWriteRate = configuredCacheWriteRate ?? inputRate;
       } else {
         cachedRate = null;
         cacheWriteRate = null;
       }
-      if (cacheWriteTokens > 0 && p.cacheWriteInputPer1M == null) {
+      if (cacheWriteTokens > 0 && configuredCacheWriteRate == null) {
         cacheWriteRatesUndisclosed = true;
       }
       appliedOffPeak = true;
       turnAppliedOffPeak = true;
-    } else if (cacheWriteTokens > 0 && p.cacheWriteInputPer1M == null) {
+    } else if (cacheWriteTokens > 0 && configuredCacheWriteRate == null) {
       cacheWriteRatesUndisclosed = true;
     }
 
@@ -340,6 +360,8 @@ export function resolveTaskCost(
         appliedBatchDiscountPercent: null,
         appliedOffPeak: false,
         appliedOffPeakDiscountPercent: null,
+        appliedServiceTier: tierEntry ? tierEntry.tier : null,
+        appliedCacheTtl: ttlWriteRate !== null ? cacheTtl : null,
       };
     }
 
@@ -350,14 +372,14 @@ export function resolveTaskCost(
     const outputUsd = effectiveOutputTokens * outputRate;
     totalCost += (inputUsd + cachedUsd + cacheWriteUsd + outputUsd) / 1_000_000;
 
-    if (turnAppliedOffPeak && p.inputPer1M !== null && p.outputPer1M !== null) {
-      const peakCached = effectiveCachedInputRate(model) ?? p.inputPer1M;
-      const peakCacheWrite = p.cacheWriteInputPer1M ?? p.inputPer1M;
+    if (turnAppliedOffPeak && baseInputRate !== null && baseOutputRate !== null) {
+      const peakCached = baseCachedRate ?? baseInputRate;
+      const peakCacheWrite = configuredCacheWriteRate ?? baseInputRate;
       peakTotalCost +=
-        (turnInputTokens * p.inputPer1M +
+        (turnInputTokens * baseInputRate +
           task.cachedInputTokens * peakCached +
           cacheWriteTokens * peakCacheWrite +
-          effectiveOutputTokens * p.outputPer1M) /
+          effectiveOutputTokens * baseOutputRate) /
         1_000_000;
     }
   }
@@ -389,6 +411,8 @@ export function resolveTaskCost(
     appliedBatchDiscountPercent,
     appliedOffPeak,
     appliedOffPeakDiscountPercent,
+    appliedServiceTier: tierEntry ? tierEntry.tier : null,
+    appliedCacheTtl: ttlWriteRate !== null ? cacheTtl : null,
   };
 }
 
@@ -405,16 +429,23 @@ export function resolvePresetTaskCost(
   preset: PresetCostInput,
   options: TaskCostOptions = {}
 ): ResolvedTaskCost {
+  const emptyResolved = (
+    appliedServiceTier: string | null,
+    appliedCacheTtl: string | null
+  ): ResolvedTaskCost => ({
+    costPerTask: null,
+    appliedLongContext: false,
+    longContextRatesUndisclosed: false,
+    cacheWriteRatesUndisclosed: false,
+    appliedBatchDiscountPercent: null,
+    appliedOffPeak: false,
+    appliedOffPeakDiscountPercent: null,
+    appliedServiceTier,
+    appliedCacheTtl,
+  });
+
   if (!isModalityCompatible(model, preset)) {
-    return {
-      costPerTask: null,
-      appliedLongContext: false,
-      longContextRatesUndisclosed: false,
-      cacheWriteRatesUndisclosed: false,
-      appliedBatchDiscountPercent: null,
-      appliedOffPeak: false,
-      appliedOffPeakDiscountPercent: null,
-    };
+    return emptyResolved(null, null);
   }
 
   if (preset.modality === 'text') {
@@ -438,15 +469,7 @@ export function resolvePresetTaskCost(
   // 비텍스트 모달리티는 네이티브 과금 단위로만 계산하며 cachedInputPer1M 폴백을 적용하지 않는다.
   const np = model.officialPricing.nativePricing;
   if (!np || np.rateUsd === null || np.unit !== expectedNativeUnitForModality(preset.modality)) {
-    return {
-      costPerTask: null,
-      appliedLongContext: false,
-      longContextRatesUndisclosed: false,
-      cacheWriteRatesUndisclosed: false,
-      appliedBatchDiscountPercent: null,
-      appliedOffPeak: false,
-      appliedOffPeakDiscountPercent: null,
-    };
+    return emptyResolved(null, null);
   }
 
   let quantity: number | null | undefined = null;
@@ -459,15 +482,7 @@ export function resolvePresetTaskCost(
   }
 
   if (quantity == null || quantity <= 0) {
-    return {
-      costPerTask: null,
-      appliedLongContext: false,
-      longContextRatesUndisclosed: false,
-      cacheWriteRatesUndisclosed: false,
-      appliedBatchDiscountPercent: null,
-      appliedOffPeak: false,
-      appliedOffPeakDiscountPercent: null,
-    };
+    return emptyResolved(null, null);
   }
 
   let cost = np.rateUsd * quantity;
@@ -488,6 +503,8 @@ export function resolvePresetTaskCost(
     appliedBatchDiscountPercent,
     appliedOffPeak: false,
     appliedOffPeakDiscountPercent: null,
+    appliedServiceTier: null,
+    appliedCacheTtl: null,
   };
 }
 
@@ -832,5 +849,93 @@ export function markParetoOptimal<M extends Pick<ModelT, 'id'>>(
     result.set(target.id, !dominated);
   }
   return result;
+}
+
+export interface HostPricingSummary {
+  hostId: string;
+  hostName: string;
+  hostType: 'first-party' | 'cloud' | 'gateway' | 'reseller';
+  available: boolean;
+  inputPer1M: number | null;
+  outputPer1M: number | null;
+  cachedInputPer1M: number | null;
+  contextWindow: number | null;
+  blendedRatePer1M: number | null;
+  provenanceTier: string | null;
+  pricingSourceUrl: string | null;
+  verifiedAt: string;
+}
+
+/**
+ * 호스트별 단가를 blended ratio(input×0.75 + output×0.25) 기준으로 정렬해 요약한다.
+ * 입력/출력 중 하나라도 미공개면 blendedRatePer1M=null로 보존한다(추측 금지).
+ */
+export function summarizeHostPricing(
+  model: Pick<ModelT, 'hosts'>
+): HostPricingSummary[] {
+  const hosts = model.hosts ?? [];
+  const summaries = hosts.map((host) => {
+    const blendedRatePer1M =
+      host.inputPer1M !== null && host.outputPer1M !== null
+        ? host.inputPer1M * 0.75 + host.outputPer1M * 0.25
+        : null;
+    return {
+      hostId: host.hostId,
+      hostName: host.hostName,
+      hostType: host.hostType,
+      available: host.available,
+      inputPer1M: host.inputPer1M,
+      outputPer1M: host.outputPer1M,
+      cachedInputPer1M: host.cachedInputPer1M,
+      contextWindow: host.contextWindow ?? null,
+      blendedRatePer1M,
+      provenanceTier: host.provenanceTier ?? null,
+      pricingSourceUrl: host.pricingSourceUrl ?? null,
+      verifiedAt: host.verifiedAt,
+    };
+  });
+  return summaries.sort((a, b) => {
+    if (a.available !== b.available) return a.available ? -1 : 1;
+    if (a.blendedRatePer1M !== null && b.blendedRatePer1M !== null && a.blendedRatePer1M !== b.blendedRatePer1M) {
+      return a.blendedRatePer1M - b.blendedRatePer1M;
+    }
+    if ((a.blendedRatePer1M === null) !== (b.blendedRatePer1M === null)) {
+      return a.blendedRatePer1M === null ? 1 : -1;
+    }
+    return a.hostName.localeCompare(b.hostName);
+  });
+}
+
+export function cheapestHostPricing(
+  model: Pick<ModelT, 'hosts'>
+): HostPricingSummary | null {
+  const available = summarizeHostPricing(model).filter(
+    (host) => host.available && host.blendedRatePer1M !== null
+  );
+  return available[0] ?? null;
+}
+
+export interface EmpiricalComparison {
+  modeledUsd: number | null;
+  empiricalUsd: number | null;
+  deltaPercent: number | null;
+}
+
+/**
+ * 가정 기반 작업당 비용과 실측 프로파일(예: Artificial Analysis Cost per Task)을 병행 비교한다.
+ */
+export function compareEmpiricalAndModeled(
+  modeledUsd: number | null,
+  empiricalProfile: { taskCostUsd: number | null } | null | undefined
+): EmpiricalComparison {
+  const empiricalUsd = empiricalProfile?.taskCostUsd ?? null;
+  if (modeledUsd === null || empiricalUsd === null || empiricalUsd === 0) {
+    return { modeledUsd, empiricalUsd, deltaPercent: null };
+  }
+  return {
+    modeledUsd,
+    empiricalUsd,
+    deltaPercent: Math.round(((empiricalUsd - modeledUsd) / empiricalUsd) * 1000) / 10,
+  };
 }
 

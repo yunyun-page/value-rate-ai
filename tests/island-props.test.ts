@@ -963,8 +963,8 @@ describe('shared calculator JSON catalog helper & built HTML regressions', () =>
       `expected dist/calculator/index.html raw size < 170,000 B (single shared catalog), got ${rawBytes} B`
     );
     assert.ok(
-      gzipBytes < 26_500,
-      `expected dist/calculator/index.html gzipped size < 26,500 B (single shared catalog), got ${gzipBytes} B`
+      gzipBytes < 30_000,
+      `expected dist/calculator/index.html gzipped size < 30,000 B (single shared catalog + assumptions disclosure), got ${gzipBytes} B`
     );
   });
 });

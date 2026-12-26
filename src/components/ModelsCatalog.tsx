@@ -41,6 +41,9 @@ import { InfoTooltip } from './InfoTooltip';
 import { useProgressivePagination } from '../lib/useProgressivePagination';
 import { loadFullCatalogModels } from '../lib/catalog-loader';
 import { parseModelsSearch } from '../lib/url-state';
+import { ErrorBoundary } from './ErrorBoundary';
+import { AssumptionsDisclosure } from './AssumptionsDisclosure';
+import { TableSkeleton } from './TableSkeleton';
 
 interface ModelsCatalogProps {
   models: InitialCatalogModel[];
@@ -57,7 +60,15 @@ type ProvenanceFilter = 'all' | PricingProvenanceTier;
 type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
 type CatalogLoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
-export function ModelsCatalog({
+export function ModelsCatalog(props: ModelsCatalogProps) {
+  return (
+    <ErrorBoundary label="AI 모델 카탈로그">
+      <ModelsCatalogInner {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function ModelsCatalogInner({
   models,
   plans,
   presets,
@@ -567,13 +578,16 @@ export function ModelsCatalog({
       />
 
       {catalogStatus === 'loading' && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-catalog-loading
-          className="surface-frame px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-ink-variant"
-        >
-          <span>전체 모델 카탈로그({totalModelCount ?? effectiveTotalCount}종)를 불러오는 중입니다...</span>
+        <div className="space-y-2">
+          <div
+            role="status"
+            aria-live="polite"
+            data-catalog-loading
+            className="surface-frame px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-ink-variant"
+          >
+            <span>전체 모델 카탈로그({totalModelCount ?? effectiveTotalCount}종)를 불러오는 중입니다...</span>
+          </div>
+          <TableSkeleton rows={3} />
         </div>
       )}
 
@@ -596,6 +610,23 @@ export function ModelsCatalog({
           </button>
         </div>
       )}
+
+      <AssumptionsDisclosure
+        scope="AI 모델 카탈로그 (공식 API 단가·출처 티어·작업 프리셋별 예상 비용)"
+        latestVerifiedAt={referenceTime ?? null}
+        recordCount={effectiveTotalCount}
+        scenario={preset.label}
+        extra={[
+          {
+            label: '단가 출처',
+            value: '1차 문서 검증 / 복수 카탈로그 교차 / 단일 카탈로그 / 정적 시드 4단계 공개',
+          },
+          {
+            label: '미공개 원칙',
+            value: '공식 단가가 null인 모델은 비용을 추정하지 않고 미공개로 표기',
+          },
+        ]}
+      />
 
       {filteredModels.length === 0 ? (
         catalogStatus === 'loading' ? (
@@ -643,7 +674,9 @@ export function ModelsCatalog({
                           </span>
                         </div>
                         <h2 className="text-lg font-semibold leading-snug tracking-[-0.01em] text-carbon line-clamp-2 break-words mt-0.5">
-                          {model.name}
+                          <a href={`/models/${model.id}`} className="inline-block min-h-6 align-middle text-carbon hover:text-primary underline underline-offset-2 line-clamp-2 break-words">
+                            {model.name}
+                          </a>
                         </h2>
                       </div>
                     </div>

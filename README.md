@@ -56,9 +56,23 @@ npm run build:sdk        # @value-rate/sdk 빌드
 - `src/` — Astro 페이지·Islands·API(`/api/v1/*.json`)
 - `scripts/` — 동기화·감사·검증·빌드 통합 스크립트
 - `packages/sdk` — zero-dependency SDK/CLI 워크스페이스
+- `packages/core` — 공유 도메인 엔진 진입점 (`@value-rate/core`)
+- `packages/mcp` — zero-dependency MCP 서버 (`@value-rate/mcp`)
 - `.github/workflows/` — CI/CD 워크플로우
 
-데이터 현황(검증 기준): Plans=19, Models=54, Briefings=12, Presets=7.
+데이터 현황(검증 기준):
+
+<!-- BEGIN GENERATED: DATASET_STATS -->
+| 데이터 | 수 | 비고 |
+|---|---:|---|
+| 모델 | 54 | 활성 52 · 주의 2 · 단종 0 |
+| 구독 플랜 | 19 | 무료 4 · 구조화 쿼터 창 보유 4 |
+| 작업 프리셋 | 7 | coding, summarize, reasoning, chat, audio-transcription, image-generation, video-generation |
+| 브리핑 | 12 | 최신 2026-12-23 |
+| 공개 정정 | 0 | 미해결 0 |
+| 단가 출처 | 1차 문서 22 · 복수 카탈로그 15 · 단일 카탈로그 9 · 정적 시드 8 | 전체 54 |
+| 신모델 반영 리드타임 중앙값 | 155.2시간 | firstSeenAt 기록 모델 기준 |
+<!-- END GENERATED: DATASET_STATS -->
 
 ## 배포
 

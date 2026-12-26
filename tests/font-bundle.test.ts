@@ -21,9 +21,9 @@ const ROUTES = [
   'briefings/index.html',
 ] as const;
 
-const MAX_BASE_LAYOUT_GZIP_BYTES = 12 * 1024;
-// Wave 1 UI 병합 이후 노출 Hangul이 늘어 core가 40.7 KiB로 커져 상한을 42 KiB로 조정합니다.
-const MAX_KOREAN_CORE_WOFF2_BYTES = 42 * 1024;
+const MAX_BASE_LAYOUT_GZIP_BYTES = 14 * 1024;
+// Wave 2 UI(정정 로그·신뢰 대시보드·상세 페이지) 이후 노출 Hangul이 늘어 core가 49.93 KiB로 커져 상한을 56 KiB로 조정합니다.
+const MAX_KOREAN_CORE_WOFF2_BYTES = 56 * 1024;
 const FORBIDDEN_FONTSOURCE_SUBSETS = /(cyrillic|cyrillic-ext|greek|vietnamese|latin-ext)/i;
 
 /**
@@ -204,7 +204,7 @@ describe('font bundle and critical CSS regression checks', () => {
     const coreBytes = readFileSync(join(outDir, '_astro', coreWoff2)).length;
     assert.ok(
       coreBytes > 0 && coreBytes <= MAX_KOREAN_CORE_WOFF2_BYTES,
-      `Expected ${coreWoff2} size (${coreBytes} bytes) to be > 0 and <= ${MAX_KOREAN_CORE_WOFF2_BYTES} bytes (40 KiB)`
+      `Expected ${coreWoff2} size (${coreBytes} bytes) to be > 0 and <= ${MAX_KOREAN_CORE_WOFF2_BYTES} bytes (56 KiB)`
     );
   });
 

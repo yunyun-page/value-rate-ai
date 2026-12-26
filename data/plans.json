@@ -326,7 +326,17 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 2000,
+        "unit": "requests",
+        "basis": "published",
+        "note": "2,000 completions per month"
+      }
+    ],
+    "sharedQuota": false
   },
   {
     "id": "copilot-pro",
@@ -355,7 +365,17 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 15,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false
   },
   {
     "id": "copilot-pro-plus",
@@ -385,7 +405,17 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 70,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false
   },
   {
     "id": "copilot-max",
@@ -417,7 +447,17 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 200,
+        "unit": "usd",
+        "basis": "published",
+        "note": " monthly GitHub AI Credits (base  + flex )"
+      }
+    ],
+    "sharedQuota": false
   },
   {
     "id": "grok-free",

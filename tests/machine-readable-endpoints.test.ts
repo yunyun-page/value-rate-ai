@@ -50,6 +50,9 @@ import { GET as getPresets } from '../src/pages/api/v1/presets.json.ts';
 import { GET as getBriefings } from '../src/pages/api/v1/briefings.json.ts';
 import { GET as getRankings } from '../src/pages/api/v1/rankings.json.ts';
 import { GET as getRouterPolicy } from '../src/pages/api/v1/router-policy.json.ts';
+import { GET as getHistory } from '../src/pages/api/v1/history.json.ts';
+import { GET as getCorrections } from '../src/pages/api/v1/corrections.json.ts';
+import { GET as getIndex } from '../src/pages/api/v1/index.json.ts';
 import { GET as getOpenApi } from '../src/pages/api/v1/openapi.json.ts';
 import { GET as getRss } from '../src/pages/rss.xml.ts';
 import { GET as getLlmsTxt } from '../src/pages/llms.txt.ts';
@@ -728,7 +731,7 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
     }
   });
 
-  it('all 7 /api/v1/*.json handlers emit compact JSON without indentation or trailing newline', async () => {
+  it('all 10 /api/v1/*.json handlers emit compact JSON without indentation or trailing newline', async () => {
     const endpoints: Array<[string, typeof getModels]> = [
       ['models.json', getModels],
       ['plans.json', getPlans],
@@ -736,6 +739,9 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
       ['briefings.json', getBriefings],
       ['rankings.json', getRankings],
       ['router-policy.json', getRouterPolicy],
+      ['history.json', getHistory],
+      ['corrections.json', getCorrections],
+      ['index.json', getIndex],
       ['openapi.json', getOpenApi],
     ];
 
@@ -1202,11 +1208,14 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
       assert.ok(schemas[componentName], `OpenAPI missing component schema ${componentName}`);
     }
 
-    assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 18);
-    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 13);
+    assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 22);
+    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 16);
     assert.ok(schemas.OfficialPricing.properties?.cacheWriteInputPer1M);
     assert.ok(schemas.OfficialPricing.properties?.longContextCacheWriteInputPer1M);
-    assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 18);
+    assert.ok(schemas.OfficialPricing.properties?.serviceTiers);
+    assert.ok(schemas.OfficialPricing.properties?.cacheWriteByTtl);
+    assert.ok(schemas.Model.properties?.hosts);
+    assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 24);
     assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 16);
     assert.ok(schemas.TaskPreset.properties?.turnsPerRun);
     assert.ok(schemas.TaskPreset.properties?.contextGrowthPerTurn);
@@ -1218,7 +1227,7 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     assert.ok(schemas.PresetRankings.properties?.audioMinutes, 'PresetRankings must expose audioMinutes');
     assert.ok(schemas.PresetRankings.properties?.imageCount, 'PresetRankings must expose imageCount');
     assert.ok(schemas.PresetRankings.properties?.videoSeconds, 'PresetRankings must expose videoSeconds');
-    assert.equal(schemas.Briefing.properties?.type?.enum?.length, 6);
+    assert.equal(schemas.Briefing.properties?.type?.enum?.length, 8);
     assert.ok(schemas.Briefing.properties?.type?.enum?.includes('price-increase'));
 
     // 3. Verify path descriptions dynamically reflect live preset count

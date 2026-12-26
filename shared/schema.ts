@@ -195,6 +195,61 @@ export const OveragePolicySchema = z.enum([
 ]);
 export type OveragePolicy = z.infer<typeof OveragePolicySchema>;
 
+export const QuotaWindowSchema = z.enum(['5h', 'daily', 'weekly', 'monthly']);
+export type QuotaWindow = z.infer<typeof QuotaWindowSchema>;
+
+export const QuotaUnitSchema = z.enum(['requests', 'tokens', 'credits', 'usd', 'energy_kwh']);
+export type QuotaUnit = z.infer<typeof QuotaUnitSchema>;
+
+export const QuotaBasisSchema = z.enum(['published', 'estimated']);
+export type QuotaBasis = z.infer<typeof QuotaBasisSchema>;
+
+export const PlanQuotaWindowSchema = z.object({
+  window: QuotaWindowSchema,
+  limit: z.number().positive(),
+  unit: QuotaUnitSchema,
+  basis: QuotaBasisSchema,
+  shared: z.boolean().optional(),
+  sourceUrl: FirstPartyUrlSchema.nullable().optional(),
+  note: z.string().nullable().optional(),
+});
+export type PlanQuotaWindow = z.infer<typeof PlanQuotaWindowSchema>;
+
+export const PriceHistoryDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD 형식이어야 합니다.');
+
+export const PriceHistoryEntrySchema = z
+  .object({
+    from: PriceHistoryDateSchema,
+    to: PriceHistoryDateSchema.nullable(),
+    inputPer1M: z.number().min(0).nullable().optional(),
+    outputPer1M: z.number().min(0).nullable().optional(),
+    cachedInputPer1M: z.number().min(0).nullable().optional(),
+    cacheWriteInputPer1M: z.number().min(0).nullable().optional(),
+    monthlyPriceUsd: z.number().min(0).nullable().optional(),
+    annualMonthlyPriceUsd: z.number().min(0).nullable().optional(),
+    note: z.string().min(1).nullable().optional(),
+    sourceUrl: FirstPartyUrlSchema.nullable().optional(),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.to !== null && entry.to < entry.from) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'priceHistory.to는 from보다 빠를 수 없습니다.',
+      });
+    }
+    if (entry.to !== null && entry.to === entry.from) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'priceHistory 구간은 반열린 구간 [from, to)이므로 to가 from과 같을 수 없습니다.',
+      });
+    }
+  });
+export type PriceHistoryEntry = z.infer<typeof PriceHistoryEntrySchema>;
+
 export const PlanSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -206,9 +261,15 @@ export const PlanSchema = z
     annualMonthlyPriceUsd: z.number().min(0).nullable(),
     quotaType: QuotaTypeSchema,
     quotaSummary: z.string().min(1).nullable(),
+    quotaWindows: z.array(PlanQuotaWindowSchema).max(16).optional(),
+    sharedQuota: z.boolean().optional(),
     overagePolicy: OveragePolicySchema,
     monthlyCreditAllowanceUsd: z.number().min(0).nullable().default(null),
     overageCreditMultiplier: z.number().min(0).nullable().default(null),
+    promotionPriceUsd: z.number().min(0).nullable().optional(),
+    promotionEndsAt: PriceHistoryDateSchema.nullable().optional(),
+    listPriceUsd: z.number().min(0).nullable().optional(),
+    priceHistory: z.array(PriceHistoryEntrySchema).max(64).optional(),
     includedModelIds: z.array(z.string().min(1)).min(1),
     bestForTasks: z.array(z.string().min(1)).min(1),
     status: RecordStatusSchema,
@@ -244,6 +305,23 @@ export const PlanSchema = z
     }
     if (plan.monthlyCreditAllowanceUsd !== null && plan.quotaType === 'undisclosed') {
       issue(['quotaType'], 'monthlyCreditAllowanceUsd가 있는데 quotaType=undisclosed 입니다.');
+    }
+    if (plan.quotaWindows !== undefined && plan.quotaWindows.length > 0) {
+      const seen = new Set<string>();
+      for (const win of plan.quotaWindows) {
+        const key = `${win.window}:${win.unit}`;
+        if (seen.has(key)) {
+          issue(['quotaWindows'], `quotaWindows에 중복된 창/단위(${key})가 있습니다.`);
+        }
+        seen.add(key);
+      }
+    }
+    if (
+      plan.promotionPriceUsd != null &&
+      plan.listPriceUsd != null &&
+      plan.promotionPriceUsd > plan.listPriceUsd
+    ) {
+      issue(['promotionPriceUsd'], 'promotionPriceUsd는 listPriceUsd를 초과할 수 없습니다.');
     }
   });
 export type Plan = z.infer<typeof PlanSchema>;
@@ -396,6 +474,21 @@ export const OffPeakPricingSchema = z.object({
 });
 export type OffPeakPricing = z.infer<typeof OffPeakPricingSchema>;
 
+export const ServiceTierPricingSchema = z.object({
+  tier: z.string().min(1),
+  inputPer1M: z.number().min(0).nullable(),
+  cachedInputPer1M: z.number().min(0).nullable().default(null),
+  outputPer1M: z.number().min(0).nullable(),
+  note: z.string().nullable().optional(),
+});
+export type ServiceTierPricing = z.infer<typeof ServiceTierPricingSchema>;
+
+export const CacheWriteTtlSchema = z.object({
+  ttl: z.string().min(1),
+  pricePer1M: z.number().min(0),
+});
+export type CacheWriteTtl = z.infer<typeof CacheWriteTtlSchema>;
+
 export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
@@ -410,8 +503,39 @@ export const OfficialPricingSchema = z.object({
   unitNote: z.string().superRefine(validateCurrencyProse).nullable(),
   nativePricing: NativePricingSchema.nullable().optional(),
   offPeakPricing: OffPeakPricingSchema.nullable().optional(),
+  serviceTiers: z.array(ServiceTierPricingSchema).max(16).optional(),
+  cacheWriteByTtl: z.array(CacheWriteTtlSchema).max(16).optional(),
+  cacheStoragePerHourUsd: z.number().min(0).nullable().optional(),
 });
 export type OfficialPricing = z.infer<typeof OfficialPricingSchema>;
+
+export const ModelHostPricingSchema = z.object({
+  hostId: z.string().regex(/^[a-z0-9.-]+$/),
+  hostName: z.string().min(1),
+  hostType: z.enum(['first-party', 'cloud', 'gateway', 'reseller']),
+  available: z.boolean().default(true),
+  inputPer1M: z.number().min(0).nullable(),
+  cachedInputPer1M: z.number().min(0).nullable().default(null),
+  outputPer1M: z.number().min(0).nullable(),
+  contextWindow: z.number().int().positive().nullable().optional(),
+  provenanceTier: z
+    .enum(['first-party-doc', 'multi-catalog', 'single-catalog', 'static-seed', 'host-catalog'])
+    .optional(),
+  pricingSourceUrl: PricingSourceUrlSchema.nullable().optional(),
+  verifiedAt: IsoDateTimeSchema,
+});
+export type ModelHostPricing = z.infer<typeof ModelHostPricingSchema>;
+
+export const EmpiricalProfileSchema = z.object({
+  source: z.enum(['artificial-analysis', 'measured']),
+  taskCostUsd: z.number().min(0).nullable(),
+  outputTokensPerTask: z.number().min(0).nullable().default(null),
+  outputSpeedTps: z.number().min(0).nullable().default(null),
+  timeToFirstAnswerTokenSec: z.number().min(0).nullable().default(null),
+  measuredAt: IsoDateTimeSchema,
+  sourceUrl: PricingSourceUrlSchema.nullable(),
+});
+export type EmpiricalProfile = z.infer<typeof EmpiricalProfileSchema>;
 
 export function isFreeApiModelId(apiModelId: string): boolean {
   return /:free$/i.test(apiModelId);
@@ -449,6 +573,10 @@ export const ModelSchema = z
     cautionReason: z.string().nullable().default(null),
     sourceUrls: z.array(FirstPartyUrlSchema).min(1),
     lastVerifiedAt: IsoDateTimeSchema,
+    firstSeenAt: IsoDateTimeSchema.optional(),
+    empiricalProfile: EmpiricalProfileSchema.nullable().optional(),
+    hosts: z.array(ModelHostPricingSchema).max(64).optional(),
+    priceHistory: z.array(PriceHistoryEntrySchema).max(64).optional(),
   })
   .superRefine((model, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
@@ -667,6 +795,8 @@ export const BriefingTypeSchema = z.enum([
   'plan-price-change',
   'quota-change',
   'deprecation',
+  'promotion-start',
+  'promotion-end',
 ]);
 export type BriefingType = z.infer<typeof BriefingTypeSchema>;
 
@@ -752,6 +882,25 @@ export const ChangesDataSchema = z.object({
   changes: z.array(ChangeEventSchema),
 });
 export type ChangesData = z.infer<typeof ChangesDataSchema>;
+
+export const CorrectionEntrySchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  date: PriceHistoryDateSchema,
+  detectedAt: IsoDateTimeSchema,
+  targetType: z.enum(['model', 'plan']),
+  targetId: z.string().min(1),
+  field: z.string().min(1),
+  reportedValue: z.string().min(1),
+  officialValue: z.string().min(1),
+  sourceUrl: FirstPartyUrlSchema,
+  status: z.enum(['open', 'resolved']),
+  resolutionNote: z.string().min(1).nullable().optional(),
+  resolvedAt: IsoDateTimeSchema.nullable().optional(),
+});
+export type CorrectionEntry = z.infer<typeof CorrectionEntrySchema>;
+
+export const CorrectionsDatasetSchema = z.array(CorrectionEntrySchema);
+export type CorrectionsDataset = z.infer<typeof CorrectionsDatasetSchema>;
 
 export const PlansDatasetSchema = z.array(PlanSchema).min(1);
 export const ModelsDatasetSchema = z.array(ModelSchema).min(1);

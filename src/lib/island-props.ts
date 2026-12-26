@@ -45,6 +45,10 @@ export type LeaderboardModel = Pick<
     'inputPer1M' | 'cachedInputPer1M' | 'outputPer1M' | 'nativePricing' | 'offPeakPricing'
   >;
   pricingProvenance: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
+  empiricalProfile?: Model['empiricalProfile'];
+  hosts?: Model['hosts'];
+  priceHistory?: Model['priceHistory'];
+  firstSeenAt?: string;
 };
 
 export type BreakevenModel = Pick<
@@ -90,7 +94,19 @@ export type BreakevenPlan = Pick<
   | 'quotaSummary'
   | 'overagePolicy'
   | 'status'
->;
+> &
+  Partial<
+    Pick<
+      Plan,
+      | 'quotaWindows'
+      | 'sharedQuota'
+      | 'promotionPriceUsd'
+      | 'promotionEndsAt'
+      | 'listPriceUsd'
+      | 'priceHistory'
+      | 'lastVerifiedAt'
+    >
+  >;
 
 export type OptimizerModel = OptimizerModelInput & BreakevenModel;
 export type OptimizerPlan = OptimizerPlanInput;
@@ -121,7 +137,8 @@ export type CompareModel = Pick<
     | 'batchDiscountPercent'
     | 'nativePricing'
     | 'offPeakPricing'
-  >;
+  > &
+    Partial<Pick<OfficialPricing, 'serviceTiers' | 'cacheWriteByTtl' | 'cacheStoragePerHourUsd'>>;
   pricingProvenance: PricingProvenance;
 };
 
@@ -179,8 +196,13 @@ export type CatalogModel = Pick<
     | 'unitNote'
     | 'nativePricing'
     | 'offPeakPricing'
-  >;
+  > &
+    Partial<Pick<OfficialPricing, 'serviceTiers' | 'cacheWriteByTtl' | 'cacheStoragePerHourUsd'>>;
   pricingProvenance: PricingProvenance;
+  empiricalProfile?: Model['empiricalProfile'];
+  hosts?: Model['hosts'];
+  priceHistory?: Model['priceHistory'];
+  firstSeenAt?: string;
 };
 
 export type InitialCatalogModel = Omit<
@@ -257,12 +279,21 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
         outputPer1M: m.officialPricing.outputPer1M,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
         ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
+      ...(m.officialPricing.serviceTiers ? { serviceTiers: m.officialPricing.serviceTiers } : {}),
+      ...(m.officialPricing.cacheWriteByTtl ? { cacheWriteByTtl: m.officialPricing.cacheWriteByTtl } : {}),
+      ...(m.officialPricing.cacheStoragePerHourUsd !== undefined
+        ? { cacheStoragePerHourUsd: m.officialPricing.cacheStoragePerHourUsd }
+        : {}),
       },
       pricingProvenance: {
         tier: m.pricingProvenance.tier,
         sources: m.pricingProvenance.sources,
         verifiedAt: m.pricingProvenance.verifiedAt,
       },
+      ...(m.empiricalProfile !== undefined ? { empiricalProfile: m.empiricalProfile } : {}),
+      ...(m.hosts !== undefined ? { hosts: m.hosts } : {}),
+      ...(m.priceHistory !== undefined ? { priceHistory: m.priceHistory } : {}),
+      ...(m.firstSeenAt !== undefined ? { firstSeenAt: m.firstSeenAt } : {}),
     }));
 }
 
@@ -312,6 +343,12 @@ export function projectBreakevenPlans(plans: Plan[]): BreakevenPlan[] {
       quotaSummary: p.quotaSummary,
       overagePolicy: p.overagePolicy,
       status: p.status,
+      ...(p.quotaWindows !== undefined ? { quotaWindows: p.quotaWindows } : {}),
+      ...(p.sharedQuota !== undefined ? { sharedQuota: p.sharedQuota } : {}),
+      ...(p.promotionPriceUsd !== undefined ? { promotionPriceUsd: p.promotionPriceUsd } : {}),
+      ...(p.promotionEndsAt !== undefined ? { promotionEndsAt: p.promotionEndsAt } : {}),
+      ...(p.listPriceUsd !== undefined ? { listPriceUsd: p.listPriceUsd } : {}),
+      ...(p.priceHistory !== undefined ? { priceHistory: p.priceHistory } : {}),
     }));
 }
 
@@ -347,6 +384,11 @@ export function projectOptimizerModels(models: Model[]): OptimizerModel[] {
         batchDiscountPercent: m.officialPricing.batchDiscountPercent,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
         ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
+        ...(m.officialPricing.serviceTiers ? { serviceTiers: m.officialPricing.serviceTiers } : {}),
+        ...(m.officialPricing.cacheWriteByTtl ? { cacheWriteByTtl: m.officialPricing.cacheWriteByTtl } : {}),
+        ...(m.officialPricing.cacheStoragePerHourUsd !== undefined
+          ? { cacheStoragePerHourUsd: m.officialPricing.cacheStoragePerHourUsd }
+          : {}),
       },
       pricingProvenance: {
         tier: m.pricingProvenance.tier,
@@ -372,6 +414,12 @@ export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
       quotaSummary: p.quotaSummary,
       overagePolicy: p.overagePolicy,
       status: p.status,
+      ...(p.quotaWindows !== undefined ? { quotaWindows: p.quotaWindows } : {}),
+      ...(p.sharedQuota !== undefined ? { sharedQuota: p.sharedQuota } : {}),
+      ...(p.promotionPriceUsd !== undefined ? { promotionPriceUsd: p.promotionPriceUsd } : {}),
+      ...(p.promotionEndsAt !== undefined ? { promotionEndsAt: p.promotionEndsAt } : {}),
+      ...(p.listPriceUsd !== undefined ? { listPriceUsd: p.listPriceUsd } : {}),
+      ...(p.priceHistory !== undefined ? { priceHistory: p.priceHistory } : {}),
     }));
 }
 
@@ -403,6 +451,11 @@ export function projectCompareModels(models: Model[]): CompareModel[] {
       batchDiscountPercent: m.officialPricing.batchDiscountPercent,
       ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
       ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
+      ...(m.officialPricing.serviceTiers ? { serviceTiers: m.officialPricing.serviceTiers } : {}),
+      ...(m.officialPricing.cacheWriteByTtl ? { cacheWriteByTtl: m.officialPricing.cacheWriteByTtl } : {}),
+      ...(m.officialPricing.cacheStoragePerHourUsd !== undefined
+        ? { cacheStoragePerHourUsd: m.officialPricing.cacheStoragePerHourUsd }
+        : {}),
     },
     pricingProvenance: m.pricingProvenance,
   }));
@@ -478,8 +531,17 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
         unitNote: m.officialPricing.unitNote,
         ...(m.officialPricing.nativePricing ? { nativePricing: m.officialPricing.nativePricing } : {}),
         ...(m.officialPricing.offPeakPricing ? { offPeakPricing: m.officialPricing.offPeakPricing } : {}),
+        ...(m.officialPricing.serviceTiers ? { serviceTiers: m.officialPricing.serviceTiers } : {}),
+        ...(m.officialPricing.cacheWriteByTtl ? { cacheWriteByTtl: m.officialPricing.cacheWriteByTtl } : {}),
+        ...(m.officialPricing.cacheStoragePerHourUsd !== undefined
+          ? { cacheStoragePerHourUsd: m.officialPricing.cacheStoragePerHourUsd }
+          : {}),
       },
       pricingProvenance: m.pricingProvenance,
+      ...(m.empiricalProfile !== undefined ? { empiricalProfile: m.empiricalProfile } : {}),
+      ...(m.hosts !== undefined ? { hosts: m.hosts } : {}),
+      ...(m.priceHistory !== undefined ? { priceHistory: m.priceHistory } : {}),
+      ...(m.firstSeenAt !== undefined ? { firstSeenAt: m.firstSeenAt } : {}),
     }));
 }
 

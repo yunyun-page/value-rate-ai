@@ -1,0 +1,187 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getVerifiedModels, getTaskPresets } from '../../lib/data';
+import { costPerTaskFromPreset, valueRateBreakdownForPreset } from '../../../shared/pricing';
+import {
+  formatContextTokens,
+  formatTaskCostUsd,
+  formatUsdRate,
+  MODEL_MODALITY_LABELS,
+  PERFORMANCE_TIER_LABELS,
+  PROVENANCE_TIER_LABELS,
+} from '../../lib/format';
+
+const presets = getTaskPresets();
+const textPresets = presets.filter((p) => p.modality === 'text');
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const allModels = getVerifiedModels();
+  const presets = getTaskPresets();
+  const modelById = new Map(allModels.map((m) => [m.id, m]));
+  const activeTextModels = allModels.filter((m) => m.status === 'active' && m.modality === 'text');
+  const textPresets = presets.filter((p) => p.modality === 'text');
+  const pairSpecs = new Map<string, { aId: string; bId: string; presetId: string }>();
+  for (const preset of textPresets) {
+    const ranked = [...activeTextModels].sort((a, b) => {
+      const va = valueRateBreakdownForPreset(a, preset).valueScore ?? -1;
+      const vb = valueRateBreakdownForPreset(b, preset).valueScore ?? -1;
+      if (vb !== va) return vb - va;
+      return a.name.localeCompare(b.name);
+    });
+    const top = ranked.slice(0, 4);
+    for (let i = 0; i < top.length; i++) {
+      for (let j = i + 1; j < top.length; j++) {
+        const ids = [top[i].id, top[j].id].sort();
+        const key = `${ids[0]}-vs-${ids[1]}`;
+        if (!pairSpecs.has(key)) {
+          pairSpecs.set(key, { aId: ids[0], bId: ids[1], presetId: preset.id });
+        }
+      }
+    }
+  }
+  return [...pairSpecs.entries()].flatMap(([key, spec]) => {
+    const a = modelById.get(spec.aId);
+    const b = modelById.get(spec.bId);
+    if (!a || !b) return [];
+    return [{ params: { pair: key }, props: { a, b, presetId: spec.presetId } }];
+  });
+};
+
+const { a, b, presetId } = Astro.props;
+const pair = [a, b];
+const meta = (m: typeof a) => ({
+  modality: MODEL_MODALITY_LABELS[m.modality],
+  tier: PERFORMANCE_TIER_LABELS[m.performanceTier],
+  provenance: PROVENANCE_TIER_LABELS[m.pricingProvenance.tier],
+});
+const presetRows = presets.map((preset) => {
+  const rows = pair.map((m) => {
+    if (preset.modality !== 'text' || m.modality !== 'text') {
+      return {
+        cost: costPerTaskFromPreset(m, preset),
+        value: null as number | null,
+        perf: null as number | null,
+      };
+    }
+    const breakdown = valueRateBreakdownForPreset(m, preset);
+    return {
+      cost: breakdown.costPerTask,
+      value: breakdown.valueScore,
+      perf: breakdown.performanceScore,
+    };
+  });
+  return { preset, rows };
+});
+const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetId;
+---
+
+<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 단가·작업당 비용·벤치마크 비교 (${focusPreset} 기준)`} currentPath="/compare">
+  <div class="space-y-5">
+    <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
+      <a href="/compare" class="vr-touch-link">← 비교 도구</a>
+      <span aria-hidden="true">/</span>
+      <span class="font-medium text-carbon">{a.name} vs {b.name}</span>
+    </nav>
+
+    <header class="surface-frame p-5 sm:p-6 space-y-2">
+      <span class="ledger-label">CURATED COMPARISON · {focusPreset}</span>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">
+        {a.name} <span class="text-ink-variant">vs</span> {b.name}
+      </h1>
+      <p class="text-xs text-ink-variant">두 모델의 공식 단가·작업당 비용·벤치마크를 나란히 비교합니다.</p>
+      <div class="flex flex-wrap gap-2 pt-2">
+        <a href={`/compare?type=models&ids=${encodeURIComponent(a.id)},${encodeURIComponent(b.id)}`} class="vr-btn-secondary text-xs px-3.5 py-2">전체 비교표 열기</a>
+      </div>
+    </header>
+
+    <section aria-labelledby="spec-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="spec-title" class="text-lg font-bold text-carbon">기본 스펙 · 단가</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <caption class="sr-only">{a.name}와 {b.name} 기본 스펙 비교</caption>
+          <thead>
+            <tr class="border-b border-hairline text-ink-variant">
+              <th scope="col" class="py-2 pr-3">항목</th>
+              {pair.map((m) => (
+                <th scope="col" class="py-2 pr-3">
+                  <a href={`/models/${m.id}`} class="font-semibold text-carbon underline underline-offset-2 hover:text-primary">{m.name}</a>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline tnum">
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">제공자</th>
+              {pair.map((m) => <td class="py-2 pr-3">{m.provider}</td>)}
+            </tr>
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">모달리티 · 티어 · 출처</th>
+              {pair.map((m) => (
+                <td class="py-2 pr-3">{meta(m).modality} · {meta(m).tier} · {meta(m).provenance}</td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">입력 / 출력 (1M)</th>
+              {pair.map((m) => (
+                <td class="py-2 pr-3">{formatUsdRate(m.officialPricing.inputPer1M)} / {formatUsdRate(m.officialPricing.outputPer1M)}</td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">캐시 입력 / 캐시 쓰기</th>
+              {pair.map((m) => (
+                <td class="py-2 pr-3">{formatUsdRate(m.officialPricing.cachedInputPer1M)} / {formatUsdRate(m.officialPricing.cacheWriteInputPer1M)}</td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">컨텍스트 / 최대 출력</th>
+              {pair.map((m) => (
+                <td class="py-2 pr-3">{formatContextTokens(m.contextWindow)} / {formatContextTokens(m.maxOutputTokens)}</td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" class="py-2 pr-3 text-ink-variant">General / Coding / Reasoning</th>
+              {pair.map((m) => (
+                <td class="py-2 pr-3">
+                  {m.benchmarks.general === null ? '—' : m.benchmarks.general.toFixed(1)} / {m.benchmarks.coding === null ? '—' : m.benchmarks.coding.toFixed(1)} / {m.benchmarks.reasoning === null ? '—' : m.benchmarks.reasoning.toFixed(1)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 작업당 비용 · 종합 점수</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <caption class="sr-only">프리셋별 두 모델의 작업당 비용과 가성비 점수</caption>
+          <thead>
+            <tr class="border-b border-hairline text-ink-variant">
+              <th scope="col" class="py-2 pr-3">프리셋</th>
+              <th scope="col" class="py-2 pr-3 text-right">{a.name} 비용</th>
+              <th scope="col" class="py-2 pr-3 text-right">{a.name} 점수</th>
+              <th scope="col" class="py-2 pr-3 text-right">{b.name} 비용</th>
+              <th scope="col" class="py-2 text-right">{b.name} 점수</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline tnum">
+            {presetRows.map(({ preset, rows }) => (
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium text-carbon">{preset.label}</th>
+                <td class="py-2 pr-3 text-right">{rows[0].cost === null ? '미공개' : formatTaskCostUsd(rows[0].cost)}</td>
+                <td class="py-2 pr-3 text-right">{rows[0].value === null ? '—' : rows[0].value.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right">{rows[1].cost === null ? '미공개' : formatTaskCostUsd(rows[1].cost)}</td>
+                <td class="py-2 text-right">{rows[1].value === null ? '—' : rows[1].value.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        작업당 비용은 프리셋 토큰 가정과 공식 단가 기반 추정치이며, 세금·지역 가격·협상 할인·툴 호출 수수료는 제외됩니다.
+      </p>
+    </section>
+  </div>
+</BaseLayout>

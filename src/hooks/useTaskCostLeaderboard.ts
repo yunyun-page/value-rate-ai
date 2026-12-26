@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  costPerTaskFromPreset,
+  intelligenceForPreset,
+  markParetoOptimal,
+  type PricingWindow,
+} from '../../shared/pricing';
+import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
+import {
+  buildLeaderboardRows,
+  DEFAULT_VISIBLE_ROWS,
+  isCompleteLeaderboardRow,
+  rankLeaderboardRows,
+  sortLeaderboardRows,
+  type LeaderboardRow,
+  type RankedLeaderboardRow,
+  type SortMode,
+  type TierFilter,
+} from '../engine/leaderboard';
+
+export interface LeaderboardState {
+  presetId: string;
+  tierFilter: TierFilter;
+  sortMode: SortMode;
+  onlyComplete: boolean;
+  pricingWindow: PricingWindow;
+  expanded: boolean;
+}
+
+export interface UseTaskCostLeaderboardReturn {
+  presetId: string;
+  setPresetId: (id: string) => void;
+  tierFilter: TierFilter;
+  setTierFilter: (t: TierFilter) => void;
+  sortMode: SortMode;
+  setSortMode: (m: SortMode) => void;
+  onlyComplete: boolean;
+  setOnlyComplete: (v: boolean | ((prev: boolean) => boolean)) => void;
+  pricingWindow: PricingWindow;
+  setPricingWindow: (w: PricingWindow | ((prev: PricingWindow) => PricingWindow)) => void;
+  expanded: boolean;
+  setExpanded: (v: boolean | ((prev: boolean) => boolean)) => void;
+  preset: ProjectedTaskPreset;
+  totalActiveModels: number;
+  rows: LeaderboardRow[];
+  pricedCount: number;
+  hasIntelligence: boolean;
+  hasValue: boolean;
+  hasBenchmark: boolean;
+  availableSortModes: SortMode[];
+  activeSort: SortMode;
+  paretoMap: Map<string, boolean>;
+  completeCount: number;
+  effectiveOnlyComplete: boolean;
+  visibleRows: LeaderboardRow[];
+  rankedRows: RankedLeaderboardRow[];
+  topPick: LeaderboardRow | null;
+  topPickIsPareto: boolean;
+  hasMoreRows: boolean;
+  isExpanded: boolean;
+  displayedRows: RankedLeaderboardRow[];
+}
+
+export function useTaskCostLeaderboard(
+  models: LeaderboardModel[],
+  presets: ProjectedTaskPreset[],
+  activeModelCount: number | undefined
+) {
+  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
+  const [tierFilter, setTierFilter] = useState<TierFilter>('all');
+  const [sortMode, setSortMode] = useState<SortMode>('value');
+  const [onlyComplete, setOnlyComplete] = useState<boolean>(false);
+  const [pricingWindow, setPricingWindow] = useState<PricingWindow>('standard');
+  const [expanded, setExpanded] = useState<boolean>(false);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [presetId, tierFilter, onlyComplete]);
+
+  const preset = presets.find((p) => p.id === presetId) ?? presets[0];
+  const totalActiveModels = activeModelCount ?? models.length;
+
+  const rows = useMemo(
+    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow),
+    [models, preset, tierFilter, pricingWindow]
+  );
+
+  const hasIntelligence = rows.some((r) => r.intelligence !== null);
+  const hasValue = rows.some((r) => r.value !== null);
+  const hasBenchmark = hasIntelligence && hasValue;
+
+  const availableSortModes: SortMode[] = ['value', 'intelligence', 'cost'];
+  const activeSort: SortMode = sortMode;
+
+  const paretoMap = useMemo(
+    () =>
+      markParetoOptimal(
+        rows.map((r) => r.model),
+        preset,
+        (m) => costPerTaskFromPreset(m, preset, { pricingWindow }),
+        (m) => intelligenceForPreset(m, preset.id)
+      ),
+    [rows, preset, pricingWindow]
+  );
+
+  const completeCount = rows.filter(isCompleteLeaderboardRow).length;
+  const pricedCount = rows.filter((r) => r.cost !== null).length;
+  const effectiveOnlyComplete = onlyComplete && completeCount > 0;
+
+  const visibleRows = useMemo(() => {
+    const filtered = effectiveOnlyComplete ? rows.filter(isCompleteLeaderboardRow) : rows;
+    return sortLeaderboardRows(filtered, activeSort);
+  }, [rows, activeSort, effectiveOnlyComplete]);
+
+  const rankedRows = useMemo(
+    () => rankLeaderboardRows(visibleRows, activeSort, hasBenchmark),
+    [visibleRows, activeSort, hasBenchmark]
+  );
+
+  const topPick = rankedRows[0]?.row ?? null;
+  const topPickIsPareto =
+    topPick ? (hasBenchmark && (paretoMap.get(topPick.model.id) ?? false)) : false;
+  const hasMoreRows = rankedRows.length > DEFAULT_VISIBLE_ROWS;
+  const isExpanded = expanded && hasMoreRows;
+  const displayedRows: RankedLeaderboardRow[] = isExpanded
+    ? rankedRows
+    : rankedRows.slice(0, DEFAULT_VISIBLE_ROWS);
+
+  return {
+    presetId,
+    setPresetId,
+    tierFilter,
+    setTierFilter,
+    sortMode,
+    setSortMode,
+    onlyComplete,
+    setOnlyComplete,
+    pricingWindow,
+    setPricingWindow,
+    expanded,
+    setExpanded,
+    preset,
+    totalActiveModels,
+    rows,
+    pricedCount,
+    hasIntelligence,
+    hasValue,
+    hasBenchmark,
+    availableSortModes,
+    activeSort,
+    paretoMap,
+    completeCount,
+    effectiveOnlyComplete,
+    visibleRows,
+    rankedRows,
+    topPick,
+    topPickIsPareto,
+    hasMoreRows,
+    isExpanded,
+    displayedRows,
+  };
+}

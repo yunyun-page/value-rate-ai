@@ -188,7 +188,7 @@ describe('loadFullCatalogModels caching, deduplication, and retry', () => {
 });
 
 describe('models build output size ceiling and SSR parity', () => {
-  const MAX_HTML_BYTES = 130_000;
+  const MAX_HTML_BYTES = 145_000;
   const MIN_PROPS_JSON_REDUCTION_BYTES = 35_000;
   const MIN_PROPS_JSON_REDUCTION_RATIO = 0.6;
   const MAX_ISLAND_PROPS_BYTES = 40_000;

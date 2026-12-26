@@ -37,6 +37,33 @@ export type OveragePolicy =
   | 'topup-credits'
   | 'unknown';
 
+export type QuotaWindow = '5h' | 'daily' | 'weekly' | 'monthly';
+export type QuotaUnit = 'requests' | 'tokens' | 'credits' | 'usd' | 'energy_kwh';
+export type QuotaBasis = 'published' | 'estimated';
+
+export interface PlanQuotaWindow {
+  window: QuotaWindow;
+  limit: number;
+  unit: QuotaUnit;
+  basis: QuotaBasis;
+  shared?: boolean;
+  sourceUrl?: string | null;
+  note?: string | null;
+}
+
+export interface PriceHistoryEntry {
+  from: string;
+  to: string | null;
+  inputPer1M?: number | null;
+  outputPer1M?: number | null;
+  cachedInputPer1M?: number | null;
+  cacheWriteInputPer1M?: number | null;
+  monthlyPriceUsd?: number | null;
+  annualMonthlyPriceUsd?: number | null;
+  note?: string | null;
+  sourceUrl?: string | null;
+}
+
 export interface Plan {
   id: string;
   vendor: string;
@@ -47,9 +74,15 @@ export interface Plan {
   annualMonthlyPriceUsd: number | null;
   quotaType: QuotaType;
   quotaSummary: string | null;
+  quotaWindows?: PlanQuotaWindow[];
+  sharedQuota?: boolean;
   overagePolicy: OveragePolicy;
   monthlyCreditAllowanceUsd: number | null;
   overageCreditMultiplier: number | null;
+  promotionPriceUsd?: number | null;
+  promotionEndsAt?: string | null;
+  listPriceUsd?: number | null;
+  priceHistory?: PriceHistoryEntry[];
   includedModelIds: string[];
   bestForTasks: string[];
   status: RecordStatus;
@@ -131,6 +164,19 @@ export interface OffPeakPricing {
   scheduleUtc?: OffPeakScheduleWindow[];
 }
 
+export interface ServiceTierPricing {
+  tier: string;
+  inputPer1M: number | null;
+  cachedInputPer1M: number | null;
+  outputPer1M: number | null;
+  note?: string | null;
+}
+
+export interface CacheWriteTtl {
+  ttl: string;
+  pricePer1M: number;
+}
+
 export interface OfficialPricing {
   inputPer1M: number | null;
   outputPer1M: number | null;
@@ -145,6 +191,33 @@ export interface OfficialPricing {
   unitNote: string | null;
   nativePricing?: NativePricing | null;
   offPeakPricing?: OffPeakPricing | null;
+  serviceTiers?: ServiceTierPricing[];
+  cacheWriteByTtl?: CacheWriteTtl[];
+  cacheStoragePerHourUsd?: number | null;
+}
+
+export interface ModelHostPricing {
+  hostId: string;
+  hostName: string;
+  hostType: 'first-party' | 'cloud' | 'gateway' | 'reseller';
+  available: boolean;
+  inputPer1M: number | null;
+  cachedInputPer1M: number | null;
+  outputPer1M: number | null;
+  contextWindow?: number | null;
+  provenanceTier?: PricingProvenanceTier | 'host-catalog';
+  pricingSourceUrl?: string | null;
+  verifiedAt: string;
+}
+
+export interface EmpiricalProfile {
+  source: 'artificial-analysis' | 'measured';
+  taskCostUsd: number | null;
+  outputTokensPerTask: number | null;
+  outputSpeedTps: number | null;
+  timeToFirstAnswerTokenSec: number | null;
+  measuredAt: string;
+  sourceUrl: string | null;
 }
 
 export interface Model {
@@ -166,6 +239,10 @@ export interface Model {
   cautionReason: string | null;
   sourceUrls: string[];
   lastVerifiedAt: string;
+  firstSeenAt?: string;
+  empiricalProfile?: EmpiricalProfile | null;
+  hosts?: ModelHostPricing[];
+  priceHistory?: PriceHistoryEntry[];
 }
 
 export interface TaskPreset {
@@ -193,7 +270,9 @@ export type BriefingType =
   | 'new-model'
   | 'plan-price-change'
   | 'quota-change'
-  | 'deprecation';
+  | 'deprecation'
+  | 'promotion-start'
+  | 'promotion-end';
 
 export type BriefingSeverity = 'signal' | 'info' | 'caution';
 
@@ -267,6 +346,21 @@ export interface ChangeEvent {
 
 export interface ChangesData {
   changes: ChangeEvent[];
+}
+
+export interface CorrectionEntry {
+  id: string;
+  date: string;
+  detectedAt: string;
+  targetType: 'model' | 'plan';
+  targetId: string;
+  field: string;
+  reportedValue: string;
+  officialValue: string;
+  sourceUrl: string;
+  status: 'open' | 'resolved';
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
 }
 
 export type OptimizationObjective = 'min-cost' | 'max-quality' | 'composite';

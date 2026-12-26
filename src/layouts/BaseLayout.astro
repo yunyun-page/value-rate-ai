@@ -1,30 +1,26 @@
 ---
-import '@fontsource/plus-jakarta-sans/latin-400.css';
-import '@fontsource/plus-jakarta-sans/latin-500.css';
-import '@fontsource/plus-jakarta-sans/latin-600.css';
-import '@fontsource/plus-jakarta-sans/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-400.css';
-import '@fontsource/jetbrains-mono/latin-500.css';
-import '@fontsource/jetbrains-mono/latin-600.css';
+import '../styles/latin-fonts.css';
 import plusJakartaSans400Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
 import plusJakartaSans600Woff2 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
 import jetbrainsMono500Woff2 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2?url';
 import jetbrainsMono600Woff2 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2?url';
 import '../styles/global.css';
-import { getVerifiedPlans, getVerifiedModels, getPlanKpis, getModelProvenanceSummary, getFreshnessSummary } from '../lib/data';
+import { getVerifiedPlans, getVerifiedModels, getPlanKpis, getModelProvenanceSummary, getFreshnessSummary, getMedianLeadTimeHours } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
-import { buildDatasetJsonLd } from '../lib/machine-readable';
+import { buildDatasetJsonLd, SITE_URL } from '../lib/machine-readable';
 
 interface Props {
   title: string;
   description?: string;
   currentPath: string;
+  lang?: 'ko' | 'en';
 }
 
 const {
   title,
   description = 'AI 모델 작업 1회당 가성비(Cost per Task)와 구독 요금제를 단가 출처 티어와 함께 투명하게 비교·추적하는 원장 디렉토리',
   currentPath,
+  lang = 'ko',
 } = Astro.props;
 
 const plans = getVerifiedPlans();
@@ -33,16 +29,40 @@ const kpis = getPlanKpis(plans);
 const provenance = getModelProvenanceSummary(models);
 const catalogCount = provenance['multi-catalog'] + provenance['single-catalog'];
 const freshness = getFreshnessSummary(plans, models);
+const medianLeadTimeHours = getMedianLeadTimeHours(models);
 const datasetJsonLd = JSON.stringify(buildDatasetJsonLd()).replaceAll('<', '\\u003c');
+const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN ?? '';
 
-const navItems = [
-  { href: '/', label: '작업별 모델' },
-  { href: '/plans', label: '구독 플랜' },
-  { href: '/models', label: '전체 모델' },
-  { href: '/calculator', label: '계산기' },
-  { href: '/compare', label: '비교' },
-  { href: '/briefings', label: '브리핑' },
+const navItems = lang === 'en'
+  ? [
+      { href: '/', label: 'Leaderboard' },
+      { href: '/plans', label: 'Plans' },
+      { href: '/models', label: 'Models' },
+      { href: '/calculator', label: 'Calculator' },
+      { href: '/compare', label: 'Compare' },
+      { href: '/briefings', label: 'Briefings' },
+      { href: '/trust', label: 'Trust' },
+    ]
+  : [
+      { href: '/', label: '작업별 모델' },
+      { href: '/plans', label: '구독 플랜' },
+      { href: '/models', label: '전체 모델' },
+      { href: '/calculator', label: '계산기' },
+      { href: '/compare', label: '비교' },
+      { href: '/briefings', label: '브리핑' },
+      { href: '/trust', label: '신뢰' },
+    ];
+
+const commandPaletteItems = [
+  ...navItems.map((item) => ({ kind: 'page', label: item.label, href: item.href })),
+  { kind: 'page', label: '공개 정정 로그', href: '/corrections' },
+  { kind: 'page', label: 'English overview', href: '/en/' },
+  ...models
+    .filter((m) => m.status !== 'retired')
+    .map((m) => ({ kind: 'model', label: `${m.name} · ${m.provider}`, href: `/models/${m.id}` })),
+  ...plans.map((p) => ({ kind: 'plan', label: `${p.name} · ${p.vendor}`, href: `/plans/${p.id}` })),
 ];
+const commandPaletteJson = JSON.stringify(commandPaletteItems).replaceAll('<', '\\u003c');
 
 function isActive(href: string) {
   if (href === '/') return currentPath === '/';
@@ -51,17 +71,44 @@ function isActive(href: string) {
 ---
 
 <!doctype html>
-<html lang="ko">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('valuerate-theme');
+          var theme =
+            stored === 'dark' || stored === 'light'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          /* no-op */
+        }
+      })();
+    </script>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="ValueRate AI — Verified Briefings RSS" />
+    <link rel="alternate" type="application/atom+xml" href="/feed.xml" title="ValueRate AI — Pricing Changes & Corrections Atom" />
     <link rel="alternate" type="application/openapi+json" href="/api/v1/openapi.json" title="ValueRate AI OpenAPI Specification" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="ValueRate AI llms.txt" />
+    <link rel="canonical" href={`${SITE_URL}${currentPath}`} />
+    <link rel="alternate" hreflang="ko" href={`${SITE_URL}${lang === 'en' ? '/' : currentPath}`} />
+    <link rel="alternate" hreflang="en" href={`${SITE_URL}/en/`} />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <title>{title} — ValueRate AI</title>
+    <meta property="og:title" content={`${title} — ValueRate AI`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={`${SITE_URL}${currentPath}`} />
+    <meta name="twitter:card" content="summary" />
     <script type="application/ld+json" set:html={datasetJsonLd} />
+    <script type="application/json" id="command-palette-index" set:html={commandPaletteJson} />
     <link rel="preload" href={plusJakartaSans400Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={plusJakartaSans600Woff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={jetbrainsMono500Woff2} as="font" type="font/woff2" crossorigin />
@@ -186,6 +233,34 @@ function isActive(href: string) {
           }
         </nav>
 
+        <!-- Utility Controls: Theme toggle + Command Palette -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            aria-label="다크 모드 전환"
+            title="다크 모드 전환"
+            class="vr-control-outline vr-icon-btn h-11 w-11 sm:h-9 sm:w-9 rounded-btn bg-stone-low text-carbon"
+          >
+            <svg id="theme-icon-sun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg id="theme-icon-moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+          <button
+            id="command-palette-open"
+            type="button"
+            aria-label="명령 팔레트 열기 ⌘K"
+            title="명령 팔레트 열기 ⌘K"
+            class="vr-control-outline hidden sm:inline-flex h-9 min-w-9 items-center justify-center rounded-btn bg-stone-low px-2 tnum text-xs font-semibold text-carbon"
+          >
+            ⌘K
+          </button>
+        </div>
+
         <!-- Mobile Navigation Menu -->
         <details class="sm:hidden relative shrink-0" data-mobile-nav>
           <summary
@@ -264,6 +339,14 @@ function isActive(href: string) {
             >
               일일 브리핑 로그 →
             </a>
+            <a href="/trust" class="vr-touch-link">신뢰 대시보드</a>
+            <a href="/corrections" class="vr-touch-link">정정 로그</a>
+            <a href="/en/" class="vr-touch-link">English</a>
+            {medianLeadTimeHours !== null && (
+              <span className="tnum text-2xs text-ink-variant" data-lead-time>
+                신모델 반영 중앙값 {medianLeadTimeHours}시간
+              </span>
+            )}
           </div>
         </div>
         <nav
@@ -280,10 +363,24 @@ function isActive(href: string) {
           </a>
           <span aria-hidden="true" class="text-ink-variant/45">·</span>
           <a
+            href="/api/v1/index.json"
+            class="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            Dataset Manifest
+          </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
             href="/api/v1/router-policy.json"
             class="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
           >
             Router Policy
+          </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/api/v1/models.csv"
+            class="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            CSV
           </a>
           <span aria-hidden="true" class="text-ink-variant/45">·</span>
           <a
@@ -299,9 +396,61 @@ function isActive(href: string) {
           >
             RSS
           </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/feed.xml"
+            class="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            Atom
+          </a>
+          <span aria-hidden="true" class="text-ink-variant/45">·</span>
+          <a
+            href="/sitemap.xml"
+            class="inline-flex min-h-6 min-w-6 items-center justify-center text-ink-variant hover:text-carbon underline-offset-2 hover:underline transition-colors focus-visible:outline-primary"
+          >
+            Sitemap
+          </a>
         </nav>
       </div>
     </footer>
+    <!-- Command Palette Dialog (Cmd/Ctrl+K) -->
+    <div
+      id="command-palette"
+      role="dialog"
+      aria-modal="true"
+      aria-label="명령 팔레트"
+      hidden
+      class="fixed inset-0 z-50 p-4 sm:p-6"
+    >
+      <div id="command-palette-backdrop" class="absolute inset-0 bg-carbon/40" aria-hidden="true"></div>
+      <div class="relative mx-auto mt-16 sm:mt-24 w-full max-w-xl rounded-card border border-control-border bg-paper p-3 shadow-overlay">
+        <div class="flex items-center justify-between gap-2 pb-2">
+          <input
+            id="command-palette-input"
+            type="search"
+            autocomplete="off"
+            placeholder="모델 · 플랜 · 페이지 검색..."
+            aria-label="명령 팔레트 검색어"
+            class="vr-input w-full rounded-btn px-3 py-2 text-sm"
+          />
+          <button
+            id="command-palette-close"
+            type="button"
+            aria-label="명령 팔레트 닫기"
+            class="vr-control-outline vr-icon-btn h-11 w-11 sm:h-9 sm:w-9 shrink-0 rounded-btn bg-stone-low text-carbon"
+          >
+            ✕
+          </button>
+        </div>
+        <ul
+          id="command-palette-list"
+          aria-label="명령 팔레트 결과"
+          class="max-h-80 overflow-y-auto divide-y divide-hairline text-sm"
+        ></ul>
+        <p class="pt-2 text-2xs text-ink-variant">↑/↓ 이동 · Enter 열기 · Esc 닫기</p>
+      </div>
+    </div>
+
     <!-- Shared Floating Back-to-Top Button -->
     <button
       id="back-to-top-btn"
@@ -351,6 +500,123 @@ function isActive(href: string) {
         });
       }
 
+      const themeToggleBtn = document.getElementById('theme-toggle-btn');
+      const themeSun = document.getElementById('theme-icon-sun');
+      const themeMoon = document.getElementById('theme-icon-moon');
+      const syncThemeIcon = () => {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeSun?.classList.toggle('hidden', !dark);
+        themeMoon?.classList.toggle('hidden', dark);
+        themeToggleBtn?.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      };
+      syncThemeIcon();
+      themeToggleBtn?.addEventListener('click', () => {
+        const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+        document.documentElement.setAttribute('data-theme', nextDark ? 'dark' : 'light');
+        try {
+          localStorage.setItem('valuerate-theme', nextDark ? 'dark' : 'light');
+        } catch (e) {
+          /* no-op */
+        }
+        syncThemeIcon();
+      });
+
+      const palette = document.getElementById('command-palette');
+      const paletteInput = document.getElementById('command-palette-input');
+      const paletteList = document.getElementById('command-palette-list');
+      const paletteOpenBtn = document.getElementById('command-palette-open');
+      const paletteCloseBtn = document.getElementById('command-palette-close');
+      const paletteBackdrop = document.getElementById('command-palette-backdrop');
+      type PaletteItem = { kind: string; label: string; href: string };
+      let paletteItems: PaletteItem[] = [];
+      try {
+        const raw = document.getElementById('command-palette-index')?.textContent ?? '[]';
+        paletteItems = JSON.parse(raw) as PaletteItem[];
+      } catch (e) {
+        paletteItems = [];
+      }
+      let paletteActiveIndex = 0;
+      let paletteLastFocus: HTMLElement | null = null;
+      const renderPalette = () => {
+        if (!paletteList) return;
+        const query = (paletteInput?.value ?? '').trim().toLowerCase();
+        const matches = paletteItems
+          .filter((item) => !query || item.label.toLowerCase().includes(query) || item.href.toLowerCase().includes(query))
+          .slice(0, 40);
+        paletteActiveIndex = Math.min(paletteActiveIndex, Math.max(0, matches.length - 1));
+        paletteList.innerHTML = '';
+        if (matches.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'py-3 text-xs text-ink-variant';
+          empty.textContent = '검색 결과가 없습니다.';
+          paletteList.appendChild(empty);
+          return;
+        }
+        matches.forEach((item, idx) => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = item.href;
+          a.className =
+            'flex items-center justify-between gap-2 rounded-tag px-2 py-2 text-carbon hover:bg-stone-low ' +
+            (idx === paletteActiveIndex ? 'bg-stone-low font-semibold' : '');
+          a.dataset.paletteIndex = String(idx);
+          const label = document.createElement('span');
+          label.textContent = item.label;
+          label.className = 'truncate';
+          const kind = document.createElement('span');
+          kind.textContent = item.kind;
+          kind.className = 'tnum text-2xs uppercase text-ink-variant shrink-0';
+          a.appendChild(label);
+          a.appendChild(kind);
+          li.appendChild(a);
+          paletteList.appendChild(li);
+        });
+      };
+      const closePalette = () => {
+        if (!palette) return;
+        palette.hidden = true;
+        paletteLastFocus?.focus();
+      };
+      const openPalette = () => {
+        if (!palette) return;
+        paletteLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        palette.hidden = false;
+        paletteActiveIndex = 0;
+        renderPalette();
+        paletteInput?.focus();
+      };
+      paletteOpenBtn?.addEventListener('click', openPalette);
+      paletteCloseBtn?.addEventListener('click', closePalette);
+      paletteBackdrop?.addEventListener('click', closePalette);
+      paletteInput?.addEventListener('input', () => {
+        paletteActiveIndex = 0;
+        renderPalette();
+      });
+      paletteInput?.addEventListener('keydown', (event) => {
+        const links = paletteList ? Array.from(paletteList.querySelectorAll<HTMLAnchorElement>('a')) : [];
+        if (event.key === 'ArrowDown' && links.length > 0) {
+          event.preventDefault();
+          paletteActiveIndex = (paletteActiveIndex + 1) % links.length;
+          renderPalette();
+        } else if (event.key === 'ArrowUp' && links.length > 0) {
+          event.preventDefault();
+          paletteActiveIndex = (paletteActiveIndex - 1 + links.length) % links.length;
+          renderPalette();
+        } else if (event.key === 'Enter' && links[paletteActiveIndex]) {
+          event.preventDefault();
+          links[paletteActiveIndex].click();
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          if (palette?.hidden) openPalette();
+          else closePalette();
+        } else if (event.key === 'Escape' && palette && !palette.hidden) {
+          closePalette();
+        }
+      });
+
       const backToTopBtn = document.getElementById('back-to-top-btn');
       if (backToTopBtn) {
         const SCROLL_THRESHOLD = 400;
@@ -371,5 +637,10 @@ function isActive(href: string) {
         });
       }
     </script>
+    {cfAnalyticsToken && (
+      <noscript>
+        <p class="sr-only">Cloudflare Web Analytics is configured for this deployment.</p>
+      </noscript>
+    )}
   </body>
 </html>

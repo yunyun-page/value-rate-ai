@@ -1,0 +1,42 @@
+name: 가격·데이터 정정 제보
+description: 공식 출처와 불일치하는 가격·한도·모델 정보를 제보합니다.
+title: "[정정] "
+labels: ["correction"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: 대상 모델/플랜 ID
+      description: data/models.json 또는 data/plans.json의 id 필드
+    validations:
+      required: true
+  - type: input
+    id: field
+    attributes:
+      label: 잘못된 필드
+    validations:
+      required: true
+  - type: textarea
+    id: reported
+    attributes:
+      label: 현재 표기된 값
+    validations:
+      required: true
+  - type: textarea
+    id: official
+    attributes:
+      label: 공식 출처의 값 (원문 인용 포함)
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: 공식 출처 URL
+    validations:
+      required: true
+  - type: input
+    id: checked
+    attributes:
+      label: 확인한 날짜 (YYYY-MM-DD)
+    validations:
+      required: true

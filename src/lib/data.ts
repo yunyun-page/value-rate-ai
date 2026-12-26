@@ -2,12 +2,15 @@ import plansJson from '../../data/plans.json';
 import modelsJson from '../../data/models.json';
 import briefingsJson from '../../data/briefings.json';
 import taskPresetsJson from '../../data/task-presets.json';
+import correctionsJson from '../../data/corrections.json';
 import {
   BriefingsDatasetSchema,
+  CorrectionsDatasetSchema,
   ModelsDatasetSchema,
   PlansDatasetSchema,
   TaskPresetsDatasetSchema,
   type Briefing,
+  type CorrectionEntry,
   type Model,
   type Plan,
   type TaskPreset,
@@ -34,6 +37,33 @@ export function getVerifiedBriefings(): Briefing[] {
 
 export function getTaskPresets(): TaskPreset[] {
   return TaskPresetsDatasetSchema.parse(taskPresetsJson);
+}
+
+export function getVerifiedCorrections(): CorrectionEntry[] {
+  return CorrectionsDatasetSchema.parse(correctionsJson).sort((a, b) =>
+    b.detectedAt.localeCompare(a.detectedAt)
+  );
+}
+
+/**
+ * 신규 모델 발견(firstSeenAt)부터 원장 검증(lastVerifiedAt)까지의 중앙값 리드타임(시간).
+ * firstSeenAt이 기록된 모델이 없으면 null.
+ */
+export function getMedianLeadTimeHours(models: Model[]): number | null {
+  const samples: number[] = [];
+  for (const m of models) {
+    if (!m.firstSeenAt) continue;
+    const seen = Date.parse(m.firstSeenAt);
+    const verified = Date.parse(m.pricingProvenance.verifiedAt || m.lastVerifiedAt);
+    if (Number.isNaN(seen) || Number.isNaN(verified) || verified < seen) continue;
+    samples.push((verified - seen) / (1000 * 60 * 60));
+  }
+  if (samples.length === 0) return null;
+  samples.sort((a, b) => a - b);
+  const mid = Math.floor(samples.length / 2);
+  const median =
+    samples.length % 2 === 0 ? (samples[mid - 1] + samples[mid]) / 2 : samples[mid];
+  return Math.round(median * 10) / 10;
 }
 
 export function getModelProvenanceSummary(models: Model[]): ProvenanceCounts {

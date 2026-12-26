@@ -1,0 +1,328 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getVerifiedModels, getVerifiedPlans, getTaskPresets } from '../../lib/data';
+import {
+  costPerTaskFromPreset,
+  summarizeHostPricing,
+  valueRateBreakdownForPreset,
+} from '../../../shared/pricing';
+import {
+  formatContextTokens,
+  formatMonthlyUsd,
+  formatNativePricing,
+  formatTaskCostUsd,
+  formatUsdRate,
+  formatUtcDate,
+  hasAnyOfficialRate,
+  PERFORMANCE_TIER_LABELS,
+  MODEL_MODALITY_LABELS,
+  PROVENANCE_TIER_BADGE_CLASS,
+  PROVENANCE_TIER_DESCRIPTIONS,
+  PROVENANCE_TIER_LABELS,
+  STATUS_LABELS,
+  QUOTA_TYPE_LABELS,
+  OVERAGE_POLICY_LABELS,
+} from '../../lib/format';
+
+const plans = getVerifiedPlans();
+const presets = getTaskPresets();
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const models = getVerifiedModels();
+  return models
+    .filter((m) => m.status !== 'retired')
+    .map((model) => ({ params: { id: model.id }, props: { model } }));
+};
+
+const { model } = Astro.props;
+const perfTierLabel = PERFORMANCE_TIER_LABELS[model.performanceTier];
+const modalityLabel = MODEL_MODALITY_LABELS[model.modality];
+const statusLabel = STATUS_LABELS[model.status];
+const sourceCount = model.sourceUrls.length;
+const relatedPlans = plans.filter((p) => p.includedModelIds.includes(model.id));
+const hostRows = summarizeHostPricing(model);
+const priceHistory = model.priceHistory ?? [];
+const empirical = model.empiricalProfile ?? null;
+
+const presetRows = presets.map((preset) => {
+  if (preset.modality !== 'text' || model.modality !== 'text') {
+    const cost = costPerTaskFromPreset(model, preset);
+    return {
+      preset,
+      cost,
+      value: null as number | null,
+      perf: null as number | null,
+      costScore: null as number | null,
+      metric: null as string | null,
+      usedFallback: false,
+    };
+  }
+  const breakdown = valueRateBreakdownForPreset(model, preset);
+  return {
+    preset,
+    cost: breakdown.costPerTask,
+    value: breakdown.valueScore,
+    perf: breakdown.performanceScore,
+    costScore: breakdown.costScore,
+    metric: breakdown.metric,
+    usedFallback: breakdown.usedGeneralFallback,
+  };
+});
+
+const serviceTiers = model.officialPricing.serviceTiers ?? [];
+const cacheWriteByTtl = model.officialPricing.cacheWriteByTtl ?? [];
+const pageTitle = `${model.name} 단가 · 작업당 비용`;
+const description = `${model.name}(${model.provider}) 공식 API 단가, 작업 프리셋별 예상 비용, 벤치마크, 출처 티어와 가격 이력.`;
+---
+
+<BaseLayout title={pageTitle} description={description} currentPath="/models">
+  <div class="space-y-5">
+    <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
+      <a href="/models" class="vr-touch-link">← 전체 모델</a>
+      <span aria-hidden="true">/</span>
+      <span class="font-medium text-carbon">{model.name}</span>
+    </nav>
+
+    <header class="surface-frame p-5 sm:p-6 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class={`vr-badge ${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]}`}>
+          {PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}
+        </span>
+        <span class="vr-badge vr-badge--soft">{statusLabel}</span>
+        <span class="vr-badge vr-badge--outline">{perfTierLabel}</span>
+        <span class="vr-badge vr-badge--soft">{modalityLabel}</span>
+        {model.isReasoning && <span class="vr-badge vr-badge--accent">추론 모델</span>}
+      </div>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">{model.name}</h1>
+      <p class="text-sm text-ink-variant">
+        {model.provider} · API ID <code class="vr-inline-code">{model.apiModelId}</code>
+      </p>
+      <p class="text-sm text-carbon leading-relaxed">{model.summary}</p>
+      <ul class="flex flex-wrap gap-2 text-xs text-ink-variant">
+        {model.highlights.map((h) => (
+          <li class="rounded-tag border border-hairline bg-stone-low px-2 py-1">{h}</li>
+        ))}
+      </ul>
+      <div class="flex flex-wrap items-center gap-2 pt-2">
+        <a href={`/compare?type=models&ids=${encodeURIComponent(model.id)}`} class="vr-btn-secondary text-xs px-3.5 py-2">
+          비교에 추가
+        </a>
+        <a href="/calculator" class="vr-touch-link">손익분기 계산기 →</a>
+        <a href={`/api/v1/models.json`} class="vr-touch-link">API 데이터 →</a>
+      </div>
+    </header>
+
+    <section aria-labelledby="pricing-title" class="surface-frame p-5 sm:p-6 space-y-4">
+      <h2 id="pricing-title" class="text-lg font-bold text-carbon">공식 API 단가 (USD / 1M tokens)</h2>
+      {hasAnyOfficialRate(model) ? (
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tnum text-sm">
+          <div class="rounded-card border border-hairline bg-stone-low p-3">
+            <span class="ledger-label block">입력</span>
+            <span class="font-semibold text-carbon">{formatUsdRate(model.officialPricing.inputPer1M)}</span>
+          </div>
+          <div class="rounded-card border border-hairline bg-stone-low p-3">
+            <span class="ledger-label block">캐시 입력</span>
+            <span class="font-semibold text-carbon">{formatUsdRate(model.officialPricing.cachedInputPer1M)}</span>
+          </div>
+          <div class="rounded-card border border-hairline bg-stone-low p-3">
+            <span class="ledger-label block">출력</span>
+            <span class="font-semibold text-carbon">{formatUsdRate(model.officialPricing.outputPer1M)}</span>
+          </div>
+          <div class="rounded-card border border-hairline bg-stone-low p-3">
+            <span class="ledger-label block">캐시 쓰기</span>
+            <span class="font-semibold text-carbon">{formatUsdRate(model.officialPricing.cacheWriteInputPer1M)}</span>
+          </div>
+        </div>
+      ) : (
+        <p class="text-sm text-caution-ink">공개된 공식 단가가 없습니다. 비용은 추정하지 않고 미공개로 표시합니다.</p>
+      )}
+      {model.modality !== 'text' && formatNativePricing(model.officialPricing) && (
+        <p class="text-sm text-carbon">네이티브 단가: <span class="tnum font-semibold">{formatNativePricing(model.officialPricing)}</span></p>
+      )}
+      {model.officialPricing.unitNote && (
+        <p class="text-xs text-ink-variant leading-relaxed">{model.officialPricing.unitNote}</p>
+      )}
+      <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-ink-variant">
+        <div><dt class="font-semibold text-carbon">컨텍스트 윈도우</dt><dd class="tnum">{formatContextTokens(model.contextWindow)}</dd></div>
+        <div><dt class="font-semibold text-carbon">최대 출력</dt><dd class="tnum">{formatContextTokens(model.maxOutputTokens)}</dd></div>
+        <div><dt class="font-semibold text-carbon">장문 할증 기준</dt><dd class="tnum">{model.officialPricing.longContextThreshold === null ? '미공개' : formatContextTokens(model.officialPricing.longContextThreshold)}</dd></div>
+      </dl>
+      {serviceTiers.length > 0 && (
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold text-carbon">서비스 티어 단가</h3>
+          <ul class="space-y-1 text-xs text-ink-variant">
+            {serviceTiers.map((tier) => (
+              <li class="tnum">
+                <span class="font-semibold text-carbon">{tier.tier}</span>: 입력 {formatUsdRate(tier.inputPer1M)} · 출력 {formatUsdRate(tier.outputPer1M)}
+                {tier.note ? ` · ${tier.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {cacheWriteByTtl.length > 0 && (
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold text-carbon">캐시 쓰기 TTL별 단가</h3>
+          <ul class="space-y-1 text-xs text-ink-variant tnum">
+            {cacheWriteByTtl.map((entry) => (
+              <li><span class="font-semibold text-carbon">{entry.ttl}</span>: {formatUsdRate(entry.pricePer1M)} / 1M</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {model.officialPricing.cacheStoragePerHourUsd != null && (
+        <p class="text-xs text-ink-variant tnum">캐시 보관 단가: {formatUsdRate(model.officialPricing.cacheStoragePerHourUsd)} / 1M / 시간</p>
+      )}
+    </section>
+
+    <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-4">
+      <h2 id="preset-title" class="text-lg font-bold text-carbon">작업 프리셋별 예상 비용</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <caption class="sr-only">작업 프리셋별 예상 작업당 비용과 종합 점수</caption>
+          <thead>
+            <tr class="border-b border-hairline text-ink-variant">
+              <th scope="col" class="py-2 pr-3">프리셋</th>
+              <th scope="col" class="py-2 pr-3 text-right">작업당 비용</th>
+              <th scope="col" class="py-2 pr-3 text-right">성능 점수</th>
+              <th scope="col" class="py-2 pr-3 text-right">비용 효율</th>
+              <th scope="col" class="py-2 text-right">종합 점수</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline tnum">
+            {presetRows.map((row) => (
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium text-carbon">{row.preset.label}</th>
+                <td class="py-2 pr-3 text-right">{row.cost === null ? '미공개' : formatTaskCostUsd(row.cost)}</td>
+                <td class="py-2 pr-3 text-right">{row.perf === null ? '미집계' : row.perf.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right">{row.costScore === null ? '—' : row.costScore.toFixed(1)}</td>
+                <td class="py-2 text-right font-semibold">{row.value === null ? '—' : row.value.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        작업당 비용은 프리셋 토큰 가정(입력/캐시/출력)과 공식 단가로 계산한 추정치입니다. 세금·지역 가격·협상 할인·툴 호출 수수료는 제외됩니다.
+      </p>
+    </section>
+
+    <section aria-labelledby="bench-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="bench-title" class="text-lg font-bold text-carbon">벤치마크</h2>
+      <dl class="grid grid-cols-3 gap-3 tnum text-sm">
+        <div><dt class="ledger-label">General</dt><dd class="font-semibold text-carbon">{model.benchmarks.general === null ? '미집계' : model.benchmarks.general.toFixed(1)}</dd></div>
+        <div><dt class="ledger-label">Coding</dt><dd class="font-semibold text-carbon">{model.benchmarks.coding === null ? '미집계' : model.benchmarks.coding.toFixed(1)}</dd></div>
+        <div><dt class="ledger-label">Reasoning</dt><dd class="font-semibold text-carbon">{model.benchmarks.reasoning === null ? '미집계' : model.benchmarks.reasoning.toFixed(1)}</dd></div>
+      </dl>
+      {model.benchmarks.sourceUrl && (
+        <a href={model.benchmarks.sourceUrl} target="_blank" rel="noopener noreferrer" class="vr-touch-link break-all">
+          벤치마크 출처: {model.benchmarks.sourceUrl.replace('https://', '')}
+        </a>
+      )}
+      {empirical && (
+        <div class="rounded-card border border-hairline bg-stone-low p-3 text-xs text-ink-variant space-y-1 tnum" data-empirical-profile>
+          <p class="font-semibold text-carbon">실측 프로파일 ({empirical.source})</p>
+          <p>실측 작업당 비용: {empirical.taskCostUsd === null ? '미공개' : formatTaskCostUsd(empirical.taskCostUsd)}</p>
+          <p>출력 토큰/작업: {empirical.outputTokensPerTask === null ? '미공개' : empirical.outputTokensPerTask.toLocaleString('en-US')}</p>
+          <p>출력 속도: {empirical.outputSpeedTps === null ? '미공개' : `${empirical.outputSpeedTps} tok/s`} · TTFT: {empirical.timeToFirstAnswerTokenSec === null ? '미공개' : `${empirical.timeToFirstAnswerTokenSec}s`}</p>
+          <p>측정일: {formatUtcDate(empirical.measuredAt)}</p>
+        </div>
+      )}
+    </section>
+
+    <section aria-labelledby="hosts-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="hosts-title" class="text-lg font-bold text-carbon">호스트별 가격</h2>
+      {hostRows.length === 0 ? (
+        <p class="text-xs text-ink-variant">호스트별(게이트웨이·클라우드) 가격 데이터는 아직 수집되지 않았습니다. 공식 랩 가격만 표시합니다.</p>
+      ) : (
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <caption class="sr-only">호스트별 단가 및 신뢰 등급</caption>
+            <thead>
+              <tr class="border-b border-hairline text-ink-variant">
+                <th scope="col" class="py-2 pr-3">호스트</th>
+                <th scope="col" class="py-2 pr-3">유형</th>
+                <th scope="col" class="py-2 pr-3 text-right">입력</th>
+                <th scope="col" class="py-2 pr-3 text-right">출력</th>
+                <th scope="col" class="py-2 pr-3 text-right">Blended</th>
+                <th scope="col" class="py-2">확인일</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline tnum">
+              {hostRows.map((host) => (
+                <tr>
+                  <th scope="row" class="py-2 pr-3 font-medium text-carbon">{host.hostName}</th>
+                  <td class="py-2 pr-3">{host.hostType}</td>
+                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.inputPer1M)}</td>
+                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.outputPer1M)}</td>
+                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.blendedRatePer1M)}</td>
+                  <td class="py-2">{formatUtcDate(host.verifiedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+
+    <section aria-labelledby="history-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="history-title" class="text-lg font-bold text-carbon">가격 이력</h2>
+      {priceHistory.length === 0 ? (
+        <p class="text-xs text-ink-variant">기록된 가격 이력 구간이 아직 없습니다. 현재 단가와 검증일만 제공합니다.</p>
+      ) : (
+        <ul class="space-y-2 text-xs text-ink-variant tnum">
+          {priceHistory.map((entry) => (
+            <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2">
+              <span class="font-semibold text-carbon">{entry.from} ~ {entry.to ?? '현재'}</span>
+              {' · '}입력 {formatUsdRate(entry.inputPer1M ?? null)} / 출력 {formatUsdRate(entry.outputPer1M ?? null)}
+              {entry.note ? ` · ${entry.note}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section aria-labelledby="prov-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="prov-title" class="text-lg font-bold text-carbon">출처 및 검증</h2>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        {PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]}
+      </p>
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-ink-variant">
+        <div><dt class="font-semibold text-carbon">검증일</dt><dd class="tnum">{formatUtcDate(model.pricingProvenance.verifiedAt)}</dd></div>
+        <div><dt class="font-semibold text-carbon">최근 확인</dt><dd class="tnum">{formatUtcDate(model.lastVerifiedAt)}</dd></div>
+        <div><dt class="font-semibold text-carbon">출처 수</dt><dd class="tnum">{sourceCount}개</dd></div>
+        {model.firstSeenAt && <div><dt class="font-semibold text-carbon">최초 발견</dt><dd class="tnum">{formatUtcDate(model.firstSeenAt)}</dd></div>}
+      </dl>
+      <ul class="flex flex-wrap gap-2 text-xs">
+        {model.sourceUrls.map((url) => (
+          <li>
+            <a href={url} target="_blank" rel="noopener noreferrer" class="vr-touch-link break-all">{url.replace('https://', '')}</a>
+          </li>
+        ))}
+      </ul>
+      {model.cautionReason && (
+        <p class="text-xs text-caution-ink">{model.cautionReason}</p>
+      )}
+    </section>
+
+    <section aria-labelledby="plans-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="plans-title" class="text-lg font-bold text-carbon">이 모델을 포함한 구독 플랜 ({relatedPlans.length})</h2>
+      {relatedPlans.length === 0 ? (
+        <p class="text-xs text-ink-variant">현재 원장에 이 모델을 포함한 구독 플랜이 없습니다.</p>
+      ) : (
+        <ul class="space-y-2 text-xs">
+          {relatedPlans.map((plan) => (
+            <li class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-stone-low px-3 py-2">
+              <span class="text-carbon">
+                <a href={`/plans/${plan.id}`} class="font-semibold underline underline-offset-2 hover:text-primary">{plan.vendor} {plan.name}</a>
+                <span class="tnum text-ink-variant"> · {formatMonthlyUsd(plan.monthlyPriceUsd)}/월 · {QUOTA_TYPE_LABELS[plan.quotaType]}</span>
+              </span>
+              <span class="tnum text-ink-variant">{OVERAGE_POLICY_LABELS[plan.overagePolicy]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</BaseLayout>

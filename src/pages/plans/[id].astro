@@ -1,0 +1,198 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getVerifiedPlans, getVerifiedModels, getVerifiedBriefings, getTaskPresets } from '../../lib/data';
+import { computePlanQuotaCapacity } from '../../../shared/calculator';
+import {
+  formatCapacityValue,
+  formatMonthlyUsd,
+  formatOverageCreditMultiplier,
+  formatPromotionLabel,
+  formatBestForTask,
+  formatUtcDate,
+  PLAN_CATEGORY_LABELS,
+  PRICE_TIER_LABELS,
+  QUOTA_TYPE_LABELS,
+  QUOTA_WINDOW_LABELS,
+  QUOTA_UNIT_LABELS,
+  OVERAGE_POLICY_LABELS,
+  STATUS_LABELS,
+  BRIEFING_TYPE_LABELS,
+} from '../../lib/format';
+
+const plans = getVerifiedPlans();
+const models = getVerifiedModels();
+const briefings = getVerifiedBriefings();
+const presets = getTaskPresets();
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const plans = getVerifiedPlans();
+  return plans.map((plan) => ({ params: { id: plan.id }, props: { plan } }));
+};
+
+const { plan } = Astro.props;
+const modelById = new Map(models.map((m) => [m.id, m]));
+const includedModels = plan.includedModelIds
+  .map((id) => modelById.get(id))
+  .filter((m): m is NonNullable<typeof m> => Boolean(m));
+const relatedBriefings = briefings.filter((b) => b.relatedPlanIds.includes(plan.id));
+const codingPreset = presets.find((p) => p.id === 'coding') ?? presets[0];
+const capacity = computePlanQuotaCapacity(plan, codingPreset, null);
+const promotionLabel = formatPromotionLabel(plan);
+const priceHistory = plan.priceHistory ?? [];
+const windows = plan.quotaWindows ?? [];
+const bestFor = plan.bestForTasks.map((t) => formatBestForTask(t)).join(' · ');
+const categoryLabel = PLAN_CATEGORY_LABELS[plan.category];
+const tierLabel = PRICE_TIER_LABELS[plan.priceTier];
+const statusLabel = STATUS_LABELS[plan.status];
+const quotaTypeLabel = QUOTA_TYPE_LABELS[plan.quotaType];
+const overageLabel = OVERAGE_POLICY_LABELS[plan.overagePolicy];
+const multiplierLabel = formatOverageCreditMultiplier(plan.overageCreditMultiplier);
+const capacityLabel = formatCapacityValue(capacity.effectiveMonthlyCapacity);
+const bindingWindowLabel = capacity.bindingWindow
+  ? QUOTA_WINDOW_LABELS[capacity.bindingWindow] ?? capacity.bindingWindow
+  : null;
+---
+
+<BaseLayout title={`${plan.name} 요금제 상세`} description={`${plan.vendor} ${plan.name} 월 요금, 한도, 초과 과금, 포함 모델과 쿼터 창 상세`} currentPath="/plans">
+  <div class="space-y-5">
+    <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
+      <a href="/plans" class="vr-touch-link">← 구독 플랜 디렉토리</a>
+      <span aria-hidden="true">/</span>
+      <span class="font-medium text-carbon">{plan.name}</span>
+    </nav>
+
+    <header class="surface-frame p-5 sm:p-6 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="vr-badge vr-badge--soft">{categoryLabel}</span>
+        <span class="vr-badge vr-badge--outline">{tierLabel}</span>
+        <span class="vr-badge vr-badge--soft">{statusLabel}</span>
+        {promotionLabel && <span class="vr-badge vr-badge--signal">{promotionLabel}</span>}
+      </div>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">{plan.vendor} {plan.name}</h1>
+      <p class="tnum text-xl font-bold text-carbon">
+        {formatMonthlyUsd(plan.monthlyPriceUsd)}/월
+        {plan.annualMonthlyPriceUsd !== null && (
+          <span class="text-sm font-normal text-ink-variant"> · 연간 결제 시 {formatMonthlyUsd(plan.annualMonthlyPriceUsd)}/월</span>
+        )}
+      </p>
+      {plan.quotaSummary && <p class="text-sm text-carbon leading-relaxed">{plan.quotaSummary}</p>}
+      <p class="text-xs text-ink-variant">추천 작업: {bestFor}</p>
+      <div class="flex flex-wrap items-center gap-2 pt-2">
+        <a href={`/compare?type=plans&ids=${encodeURIComponent(plan.id)}`} class="vr-btn-secondary text-xs px-3.5 py-2">비교에 추가</a>
+        <a href="/calculator#breakeven" class="vr-touch-link">손익분기 계산기 →</a>
+      </div>
+    </header>
+
+    <section aria-labelledby="quota-title" class="surface-frame p-5 sm:p-6 space-y-4">
+      <h2 id="quota-title" class="text-lg font-bold text-carbon">한도 · 초과 과금</h2>
+      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-ink-variant">
+        <div><dt class="font-semibold text-carbon">한도 유형</dt><dd>{quotaTypeLabel}</dd></div>
+        <div><dt class="font-semibold text-carbon">초과 정책</dt><dd>{overageLabel}</dd></div>
+        <div><dt class="font-semibold text-carbon">포함 크레딧</dt><dd class="tnum">{plan.monthlyCreditAllowanceUsd === null ? '미공개' : `${formatMonthlyUsd(plan.monthlyCreditAllowanceUsd)}/월`}</dd></div>
+        <div><dt class="font-semibold text-carbon">초과 크레딧 배수</dt><dd class="tnum">{multiplierLabel ?? '미공개'}</dd></div>
+      </dl>
+
+      {windows.length > 0 ? (
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-carbon">구조화 쿼터 창 ({windows.length})</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <caption class="sr-only">구독 요금제 쿼터 창별 한도와 월 환산 용량</caption>
+              <thead>
+                <tr class="border-b border-hairline text-ink-variant">
+                  <th scope="col" class="py-2 pr-3">창</th>
+                  <th scope="col" class="py-2 pr-3 text-right">한도</th>
+                  <th scope="col" class="py-2 pr-3">단위</th>
+                  <th scope="col" class="py-2 pr-3">근거</th>
+                  <th scope="col" class="py-2 pr-3 text-right">월 환산 용량</th>
+                  <th scope="col" class="py-2">비고</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-hairline tnum">
+                {windows.map((win, idx) => {
+                  const cap = capacity.windows[idx];
+                  return (
+                    <tr>
+                      <th scope="row" class="py-2 pr-3 font-medium text-carbon">{QUOTA_WINDOW_LABELS[win.window] ?? win.window}</th>
+                      <td class="py-2 pr-3 text-right">{win.limit.toLocaleString('en-US')}</td>
+                      <td class="py-2 pr-3">{QUOTA_UNIT_LABELS[win.unit] ?? win.unit}</td>
+                      <td class="py-2 pr-3">{win.basis === 'published' ? '공개' : '추정'}</td>
+                      <td class="py-2 pr-3 text-right">{cap.monthlyCapacity === null ? '환산 불가' : formatCapacityValue(cap.monthlyCapacity)}</td>
+                      <td class="py-2">{win.note ?? (win.shared ? '공유 풀' : '—')}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p class="text-xs text-ink-variant leading-relaxed">
+            월 환산 계수: 5시간 × 35.2 · 일간 × 22 · 주간 × 4.4 · 월간 × 1. 유효 용량은 공개 창 중 최소값({capacityLabel})
+            {bindingWindowLabel ? ` · 병목 창: ${bindingWindowLabel}` : ''}. credits/kWh 단위는 일반화된 환산 계수가 없어 추정하지 않습니다.
+          </p>
+        </div>
+      ) : (
+        <p class="text-xs text-ink-variant leading-relaxed">
+          구조화된 쿼터 창(5시간/일간/주간/월간 수치)이 아직 등록되지 않았습니다. 한도 상한을 지어내지 않고 위 요약 문구와 월정액 기준으로만 비교합니다.
+        </p>
+      )}
+    </section>
+
+    <section aria-labelledby="history-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="history-title" class="text-lg font-bold text-carbon">가격 이력</h2>
+      {priceHistory.length === 0 ? (
+        <p class="text-xs text-ink-variant">기록된 가격 이력 구간이 아직 없습니다. 현재 요금과 검증일만 제공합니다.</p>
+      ) : (
+        <ul class="space-y-2 text-xs text-ink-variant tnum">
+          {priceHistory.map((entry) => (
+            <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2">
+              <span class="font-semibold text-carbon">{entry.from} ~ {entry.to ?? '현재'}</span>
+              {' · '}월 {formatMonthlyUsd(entry.monthlyPriceUsd ?? null)}
+              {entry.note ? ` · ${entry.note}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section aria-labelledby="models-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="models-title" class="text-lg font-bold text-carbon">포함 모델 ({includedModels.length})</h2>
+      <ul class="flex flex-wrap gap-2 text-xs">
+        {includedModels.map((m) => (
+          <li>
+            <a href={`/models/${m.id}`} class="vr-plan-chip">{m.name}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    {relatedBriefings.length > 0 && (
+      <section aria-labelledby="brief-title" class="surface-frame p-5 sm:p-6 space-y-3">
+        <h2 id="brief-title" class="text-lg font-bold text-carbon">관련 브리핑 ({relatedBriefings.length})</h2>
+        <ul class="space-y-2 text-xs">
+          {relatedBriefings.map((b) => (
+            <li>
+              <a href={`/briefings#${b.id}`} class="text-carbon underline underline-offset-2 hover:text-primary">
+                [{BRIEFING_TYPE_LABELS[b.type]}] {b.title}
+              </a>
+              <span class="tnum text-ink-variant"> · {formatUtcDate(b.detectedAt)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section aria-labelledby="prov-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="prov-title" class="text-lg font-bold text-carbon">출처 및 검증</h2>
+      <p class="text-xs text-ink-variant tnum">최근 검증: {formatUtcDate(plan.lastVerifiedAt)} · 공식 출처 {plan.sourceUrls.length}개</p>
+      <ul class="flex flex-wrap gap-2 text-xs">
+        {plan.sourceUrls.map((url) => (
+          <li>
+            <a href={url} target="_blank" rel="noopener noreferrer" class="vr-touch-link break-all">{url.replace('https://', '')}</a>
+          </li>
+        ))}
+      </ul>
+      {plan.cautionReason && <p class="text-xs text-caution-ink">{plan.cautionReason}</p>}
+    </section>
+  </div>
+</BaseLayout>

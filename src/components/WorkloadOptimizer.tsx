@@ -21,6 +21,7 @@ import {
   DEFAULT_PERFORMANCE_WEIGHT,
   type PresetCostInput,
 } from '../../shared/pricing';
+import { ErrorBoundary } from './ErrorBoundary';
 import { CANONICAL_MODEL_PROVIDERS } from '../../shared/providers';
 import {
   buildRealtimeRoutingPolicy,
@@ -820,6 +821,7 @@ export function WorkloadOptimizer({
             }`;
 
   return (
+    <ErrorBoundary label="워크로드 제약 최적화">
     <div className="space-y-6">
       {/* Mode Switcher: Single Workload vs Multi-Workload Portfolio */}
       <div
@@ -2503,5 +2505,6 @@ export function WorkloadOptimizer({
         </>
       )}
     </div>
+    </ErrorBoundary>
   );
 }

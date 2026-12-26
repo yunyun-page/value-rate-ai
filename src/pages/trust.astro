@@ -1,0 +1,150 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  getVerifiedModels,
+  getVerifiedPlans,
+  getVerifiedBriefings,
+  getVerifiedCorrections,
+  getModelProvenanceSummary,
+  getFreshnessSummary,
+  getMedianLeadTimeHours,
+} from '../lib/data';
+import { formatUtcTimestamp, PROVENANCE_TIER_DESCRIPTIONS, PROVENANCE_TIER_LABELS } from '../lib/format';
+import { getOverallLatestVerifiedAt } from '../lib/machine-readable';
+
+const models = getVerifiedModels();
+const plans = getVerifiedPlans();
+const briefings = getVerifiedBriefings();
+const corrections = getVerifiedCorrections();
+const provenance = getModelProvenanceSummary(models);
+const freshness = getFreshnessSummary(plans, models);
+const leadTime = getMedianLeadTimeHours(models);
+const latestVerified = getOverallLatestVerifiedAt(models, plans, briefings);
+const verifiedRatio = provenance.total > 0
+  ? Math.round(((provenance['first-party-doc'] + provenance['multi-catalog']) / provenance.total) * 1000) / 10
+  : 0;
+const firstPartyRatio = provenance.total > 0
+  ? Math.round((provenance['first-party-doc'] / provenance.total) * 1000) / 10
+  : 0;
+const openCorrections = corrections.filter((c) => c.status === 'open').length;
+const resolvedCorrections = corrections.filter((c) => c.status === 'resolved').length;
+const tierRows = (['first-party-doc', 'multi-catalog', 'single-catalog', 'static-seed'] as const).map((tier) => ({
+  tier,
+  label: PROVENANCE_TIER_LABELS[tier],
+  description: PROVENANCE_TIER_DESCRIPTIONS[tier],
+  count: provenance[tier],
+  share: provenance.total > 0 ? Math.round((provenance[tier] / provenance.total) * 1000) / 10 : 0,
+}));
+const endpoints = [
+  ['/api/v1/models.json', '검증 모델·공식 단가·출처 티어'],
+  ['/api/v1/plans.json', '구독 플랜 원장·쿼터 창·초과 과금'],
+  ['/api/v1/presets.json', '작업 프리셋 정의'],
+  ['/api/v1/rankings.json', '프리셋별 비용·가성비·파레토 랭킹'],
+  ['/api/v1/router-policy.json', '라우터 정책 후보'],
+  ['/api/v1/briefings.json', '자동 브리핑 로그'],
+  ['/api/v1/changes.json', '구조화 가격 변동 이벤트'],
+  ['/api/v1/history.json', '모델·플랜 가격 이력 구간'],
+  ['/api/v1/corrections.json', '공개 정정 로그'],
+  ['/api/v1/index.json', '데이터셋 해시 매니페스트'],
+  ['/api/v1/openapi.json', 'OpenAPI 3.1 명세'],
+];
+---
+
+<BaseLayout title="신뢰 · 검증 대시보드" description="ValueRate AI의 1차 출처 검증 비율, 신선도, 가격 이력, 공개 정정과 데이터 정책" currentPath="/trust">
+  <div class="space-y-5">
+    <header class="surface-frame p-5 sm:p-6 space-y-2">
+      <span class="ledger-label">TRUST &amp; PROVENANCE DASHBOARD</span>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">신뢰 · 검증 대시보드</h1>
+      <p class="text-sm text-ink-variant leading-relaxed">
+        모든 가격은 1차 공식 출처만 허용하며, 미공개 값은 추정하지 않고 null/미공개로 표시합니다.
+        무광고·무제휴로 운영하며, 공개 정정 로그와 데이터 해시 매니페스트를 함께 제공합니다.
+      </p>
+      <p class="tnum text-xs text-ink-variant">최신 검증 워터마크: {formatUtcTimestamp(latestVerified)}</p>
+    </header>
+
+    <section aria-labelledby="kpi-title" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <h2 id="kpi-title" class="sr-only">검증 핵심 지표</h2>
+      <article class="surface-frame p-4 space-y-1">
+        <span class="ledger-label block">1차 문서 검증 비율</span>
+        <span class="kpi-value text-carbon tnum" data-trust-first-party-ratio>{firstPartyRatio}%</span>
+        <p class="text-xs text-ink-variant tnum">{provenance['first-party-doc']} / {provenance.total} 모델</p>
+      </article>
+      <article class="surface-frame p-4 space-y-1">
+        <span class="ledger-label block">검증(1차+복수 교차) 비율</span>
+        <span class="kpi-value text-carbon tnum" data-trust-verified-ratio>{verifiedRatio}%</span>
+        <p class="text-xs text-ink-variant tnum">{provenance['first-party-doc'] + provenance['multi-catalog']} / {provenance.total} 모델</p>
+      </article>
+      <article class="surface-frame p-4 space-y-1">
+        <span class="ledger-label block">신모델 반영 리드타임 중앙값</span>
+        <span class="kpi-value text-carbon tnum" data-trust-lead-time>{leadTime === null ? '미확인' : `${leadTime}시간`}</span>
+        <p class="text-xs text-ink-variant">firstSeenAt 기록 모델 기준</p>
+      </article>
+      <article class="surface-frame p-4 space-y-1">
+        <span class="ledger-label block">공개 정정</span>
+        <span class="kpi-value text-carbon tnum" data-trust-corrections>{corrections.length}건</span>
+        <p class="text-xs text-ink-variant tnum">미해결 {openCorrections} · 해결 {resolvedCorrections}</p>
+      </article>
+    </section>
+
+    <section aria-labelledby="tier-title" class="surface-frame p-5 sm:p-6 space-y-4">
+      <h2 id="tier-title" class="text-lg font-bold text-carbon">단가 출처 티어 분포</h2>
+      <ul class="space-y-3">
+        {tierRows.map((row) => (
+          <li class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-carbon">{row.label} <span class="tnum font-normal text-ink-variant">({row.count}종 · {row.share}%)</span></span>
+              <span class="text-ink-variant">{row.description}</span>
+            </div>
+            <div class="h-2 rounded-pill border border-hairline bg-stone-low overflow-hidden" aria-hidden="true">
+              <div class="h-full bg-primary" style={`width:${row.share}%`}></div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section aria-labelledby="fresh-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="fresh-title" class="text-lg font-bold text-carbon">신선도 · 커버리지</h2>
+      <dl class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-ink-variant">
+        <div><dt class="font-semibold text-carbon">모델</dt><dd class="tnum">{models.length}종 (활성 {models.filter((m) => m.status === 'active').length})</dd></div>
+        <div><dt class="font-semibold text-carbon">구독 플랜</dt><dd class="tnum">{plans.length}종 (활성 {plans.filter((p) => p.status === 'active').length})</dd></div>
+        <div><dt class="font-semibold text-carbon">7일+ 경과</dt><dd class="tnum">{freshness.staleCount}건</dd></div>
+        <div><dt class="font-semibold text-carbon">주의·미검증</dt><dd class="tnum">{freshness.cautionCount}건</dd></div>
+        <div><dt class="font-semibold text-carbon">브리핑</dt><dd class="tnum">{briefings.length}건</dd></div>
+        <div><dt class="font-semibold text-carbon">구조화 쿼터 창 보유 플랜</dt><dd class="tnum">{plans.filter((p) => (p.quotaWindows?.length ?? 0) > 0).length}종</dd></div>
+        <div><dt class="font-semibold text-carbon">가격 이력 보유</dt><dd class="tnum">{models.filter((m) => (m.priceHistory?.length ?? 0) > 0).length + plans.filter((p) => (p.priceHistory?.length ?? 0) > 0).length} 레코드</dd></div>
+        <div><dt class="font-semibold text-carbon">호스트 가격 보유 모델</dt><dd class="tnum">{models.filter((m) => (m.hosts?.length ?? 0) > 0).length}종</dd></div>
+      </dl>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        오래된 데이터가 7일을 넘기면 검증 파이프라인이 stale로 표시하며, 1차 공식 문서와 불일치가 제보되면 공개 정정 로그(<a href="/corrections" class="underline underline-offset-2">/corrections</a>)에 기록합니다.
+      </p>
+    </section>
+
+    <section aria-labelledby="api-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="api-title" class="text-lg font-bold text-carbon">공개 API · 데이터 표면</h2>
+      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        {endpoints.map(([path, desc]) => (
+          <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2">
+            <a href={path} class="font-mono font-semibold text-carbon underline underline-offset-2 hover:text-primary break-all">{path}</a>
+            <span class="block text-ink-variant">{desc}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        MCP 서버(<code class="vr-inline-code">packages/mcp</code>)와 SDK/CLI(<code class="vr-inline-code">@value-rate/sdk</code>)는 웹과 동일한 공유 엔진을 사용합니다.
+        CSV: <a href="/api/v1/models.csv" class="underline underline-offset-2">models.csv</a> · <a href="/api/v1/plans.csv" class="underline underline-offset-2">plans.csv</a>
+      </p>
+    </section>
+
+    <section aria-labelledby="policy-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="policy-title" class="text-lg font-bold text-carbon">데이터 정책</h2>
+      <ul class="list-disc pl-5 space-y-1.5 text-xs text-ink-variant leading-relaxed">
+        <li>1차 공식 도메인 화이트리스트(HTTPS)만 허용하고 2차 블로그·커뮤니티 도메인은 차단합니다.</li>
+        <li>공식 단가가 null이면 비용을 계산하지 않고 미공개로 표시합니다(추정 금지).</li>
+        <li>가격 급변·충돌·한도 변경은 이상치 게이트에서 격리해 리뷰 PR로 분리합니다.</li>
+        <li>작업당 비용은 프리셋 토큰 가정과 공식 단가에 기반한 추정이며, 세금·지역 가격·협상 할인·툴 수수료는 제외합니다.</li>
+        <li>정정은 공개 정정 로그와 Atom 피드(<a href="/feed.xml" class="underline underline-offset-2">/feed.xml</a>)로 공개합니다.</li>
+      </ul>
+    </section>
+  </div>
+</BaseLayout>

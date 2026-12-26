@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getVerifiedCorrections } from '../lib/data';
+import { formatUtcTimestamp } from '../lib/format';
+
+const corrections = getVerifiedCorrections();
+const openCount = corrections.filter((c) => c.status === 'open').length;
+const resolvedCount = corrections.filter((c) => c.status === 'resolved').length;
+---
+
+<BaseLayout title="공개 정정 로그" description="ValueRate AI 가격·데이터 정정 및 불일치 해결 기록" currentPath="/corrections">
+  <div class="space-y-5">
+    <header class="surface-frame p-5 sm:p-6 space-y-2">
+      <span class="ledger-label">PUBLIC CORRECTIONS LOG</span>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">공개 정정 로그</h1>
+      <p class="text-sm text-ink-variant leading-relaxed">
+        가격·한도·모델 정보의 오류 제보와 수정 내역을 공개합니다. 잘못된 가격은 이 프로젝트에서 가장 심각한 버그로 취급합니다.
+      </p>
+      <p class="tnum text-xs text-ink-variant">총 {corrections.length}건 · 미해결 {openCount}건 · 해결 {resolvedCount}건</p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <a href="/api/v1/corrections.json" class="vr-touch-link">정정 JSON API →</a>
+        <a href="/feed.xml" class="vr-touch-link">Atom 피드 →</a>
+        <a href="https://github.com/yunyun-page/value-rate-ai/issues/new" target="_blank" rel="noopener noreferrer" class="vr-touch-link">GitHub 이슈로 제보 →</a>
+      </div>
+    </header>
+
+    {corrections.length === 0 ? (
+      <section class="surface-frame p-5 sm:p-6 space-y-2">
+        <h2 class="text-lg font-bold text-carbon">공개된 정정이 없습니다</h2>
+        <p class="text-sm text-ink-variant leading-relaxed">
+          현재까지 공개 정정 로그에 등록된 항목이 없습니다. 공식 출처와 불일치를 발견하면 모델/플랜 ID와 공식 페이지 URL을 포함해 GitHub 이슈로 제보해 주세요.
+        </p>
+        <p class="text-xs text-ink-variant">
+          제보된 불일치는 이상치 게이트와 교차 감사를 거쳐 확인 후 이 페이지와 Atom 피드에 기록됩니다.
+        </p>
+      </section>
+    ) : (
+      <section class="space-y-3" aria-label="정정 목록">
+        {corrections.map((c) => (
+          <article id={c.id} class="surface-frame p-5 space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class={`vr-badge ${c.status === 'resolved' ? 'vr-badge--accent' : 'vr-badge--caution'}`}>
+                {c.status === 'resolved' ? '해결' : '미해결'}
+              </span>
+              <span class="vr-badge vr-badge--soft">{c.targetType === 'model' ? '모델' : '플랜'}: {c.targetId}</span>
+              <span class="vr-badge vr-badge--outline">{c.field}</span>
+              <span class="tnum text-ink-variant">{formatUtcTimestamp(c.detectedAt)}</span>
+            </div>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-ink-variant">
+              <div><dt class="font-semibold text-carbon">제보/기존 값</dt><dd>{c.reportedValue}</dd></div>
+              <div><dt class="font-semibold text-carbon">공식 값</dt><dd>{c.officialValue}</dd></div>
+            </dl>
+            {c.resolutionNote && <p class="text-xs text-ink-variant">{c.resolutionNote}</p>}
+            <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" class="vr-touch-link break-all">공식 출처: {c.sourceUrl.replace('https://', '')}</a>
+          </article>
+        ))}
+      </section>
+    )}
+  </div>
+</BaseLayout>

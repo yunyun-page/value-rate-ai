@@ -1,0 +1,41 @@
+{
+  "name": "@value-rate/mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency MCP server for ValueRate AI pricing, breakeven, subscription plans, optimizer, and change feeds.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/packages/mcp/src/index.js",
+  "types": "./dist/packages/mcp/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/packages/mcp/src/index.d.ts",
+      "import": "./dist/packages/mcp/src/index.js"
+    }
+  },
+  "bin": {
+    "value-rate-mcp": "./dist/packages/mcp/src/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "pricing",
+    "mcp",
+    "model-context-protocol",
+    "cost-optimization"
+  ]
+}

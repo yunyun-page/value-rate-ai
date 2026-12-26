@@ -1,0 +1,21 @@
+name: 모델·플랜 추가 요청
+description: 원장에 없는 AI 모델이나 구독 플랜 추가를 요청합니다.
+title: "[추가] "
+labels: ["model-request"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: 모델/플랜 이름과 제공자
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: 공식 가격 문서 URL과 확인 날짜
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 비고

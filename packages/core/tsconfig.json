@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "declaration": true,
+    "outDir": "./dist",
+    "rootDir": "../..",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": [
+    "src/index.ts",
+    "../../shared/types.ts",
+    "../../shared/pricing.ts",
+    "../../shared/calculator.ts",
+    "../../shared/optimizer.ts",
+    "../../shared/drift.ts"
+  ],
+  "exclude": ["dist", "node_modules"]
+}

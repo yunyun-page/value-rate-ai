@@ -46,7 +46,8 @@
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-22T11:05:04Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z",
+    "firstSeenAt": "2026-12-09T00:05:12Z"
   },
   {
     "id": "glm-5.3-flash",
@@ -94,7 +95,21 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.075,
+        "cachedInputPer1M": 0.015,
+        "outputPer1M": 0.25,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.737Z"
+      }
+    ]
   },
   {
     "id": "glm-5.4-economy",
@@ -191,7 +206,21 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.15,
+        "cachedInputPer1M": 0.016,
+        "outputPer1M": 0.47,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "deepseek-v4.1-flash",
@@ -239,7 +268,21 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.05,
+        "cachedInputPer1M": 0.018,
+        "outputPer1M": 0.24,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "minimax-m4",
@@ -287,7 +330,21 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.8,
+        "cachedInputPer1M": 0.05,
+        "outputPer1M": 3.1,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "gemini-3.5-flash-lite",
@@ -337,7 +394,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.3,
+        "cachedInputPer1M": 0.03,
+        "outputPer1M": 2.5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "cohere-transcribe-2.0",
@@ -392,7 +463,8 @@
       "https://docs.cohere.com",
       "https://cohere.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-22T11:05:04Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z",
+    "firstSeenAt": "2026-11-29T00:06:02Z"
   },
   {
     "id": "cohere-transcribe-nano",
@@ -447,7 +519,8 @@
       "https://docs.cohere.com",
       "https://cohere.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-22T11:05:04Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z",
+    "firstSeenAt": "2026-11-29T00:06:02Z"
   },
   {
     "id": "nano-banana-3",
@@ -557,7 +630,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-22T11:05:04Z"
+    "lastVerifiedAt": "2026-12-22T11:05:04Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.5,
+        "cachedInputPer1M": null,
+        "outputPer1M": 9,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-luna",
@@ -606,7 +693,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.1,
+        "cachedInputPer1M": 0.01,
+        "outputPer1M": 0.5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-5-6-sol",
@@ -656,7 +757,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 5.5,
+        "cachedInputPer1M": 0.55,
+        "outputPer1M": 33,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-3-astra",
@@ -705,7 +820,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.4,
+        "outputPer1M": 40,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-2-sol",
@@ -754,7 +883,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-1-terra",
@@ -803,7 +946,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1,
+        "cachedInputPer1M": 0.05,
+        "outputPer1M": 5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-2-astra-pro",
@@ -852,7 +1009,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.4,
+        "outputPer1M": 40,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-2-sol-pro",
@@ -901,7 +1072,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-2-astra",
@@ -950,7 +1135,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.4,
+        "outputPer1M": 40,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-1-sol-pro",
@@ -999,7 +1198,21 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-sonnet-5-5",
@@ -1048,7 +1261,21 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-haiku-5-5",
@@ -1097,7 +1324,21 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.1,
+        "cachedInputPer1M": 0.01,
+        "outputPer1M": 0.5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-opus-5-5",
@@ -1146,7 +1387,21 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 4,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 20,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-fable-5-2",
@@ -1195,7 +1450,21 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 40,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-mythos-5-2",
@@ -1244,7 +1513,21 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 40,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "x-ai-grok-4-7",
@@ -1292,7 +1575,21 @@
     "sourceUrls": [
       "https://docs.x.ai/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.5,
+        "outputPer1M": 6,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "google-gemini-4-neon",
@@ -1342,7 +1639,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 3,
+        "cachedInputPer1M": 0.15,
+        "outputPer1M": 15,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "google-gemini-4-carbon",
@@ -1392,7 +1703,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 4,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 20,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "google-gemini-4-hydrogen",
@@ -1442,7 +1767,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.5,
+        "cachedInputPer1M": 0.075,
+        "outputPer1M": 7.5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.738Z"
+      }
+    ]
   },
   {
     "id": "google-gemini-4-argon",
@@ -1492,7 +1831,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 4,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 20,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "mistralai-mistral-5-flash",
@@ -1541,7 +1894,21 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.084,
+        "cachedInputPer1M": 0.01,
+        "outputPer1M": 0.24,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "meta-muse-wonder",
@@ -1590,7 +1957,21 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 4,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 20,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "z-ai-glm-5.4",
@@ -1639,7 +2020,21 @@
       "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.4,
+        "cachedInputPer1M": 0.26,
+        "outputPer1M": 4.4,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "qwen-qwen3.8-max-0902",
@@ -1689,7 +2084,21 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.25,
+        "outputPer1M": 6,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "deepseek-deepseek-v4-pro",
@@ -1726,12 +2135,21 @@
         "discountPercent": 50,
         "scheduleUtc": [
           {
-            "daysOfWeek": [1, 2, 3, 4, 5],
+            "daysOfWeek": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
             "startMinuteUtc": 600,
             "endMinuteUtc": 60
           },
           {
-            "daysOfWeek": [0, 6],
+            "daysOfWeek": [
+              0,
+              6
+            ],
             "startMinuteUtc": 0,
             "endMinuteUtc": 1440
           }
@@ -1757,7 +2175,21 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.89,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 1.5069,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6.1-sol",
@@ -1808,7 +2240,21 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-sol",
@@ -1859,7 +2305,21 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 2,
+        "cachedInputPer1M": 0.2,
+        "outputPer1M": 10,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "openai-gpt-6-astra",
@@ -1910,7 +2370,21 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 10,
+        "cachedInputPer1M": 1,
+        "outputPer1M": 50,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-fable-5-1",
@@ -2008,7 +2482,21 @@
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.5,
+        "cachedInputPer1M": 0.075,
+        "outputPer1M": 7.5,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "google-gemini-3.8-flash",
@@ -2057,7 +2545,21 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.825,
+        "cachedInputPer1M": 0.0825,
+        "outputPer1M": 4.125,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "deepseek-deepseek-v4-flash",
@@ -2094,12 +2596,21 @@
         "discountPercent": 50,
         "scheduleUtc": [
           {
-            "daysOfWeek": [1, 2, 3, 4, 5],
+            "daysOfWeek": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
             "startMinuteUtc": 600,
             "endMinuteUtc": 60
           },
           {
-            "daysOfWeek": [0, 6],
+            "daysOfWeek": [
+              0,
+              6
+            ],
             "startMinuteUtc": 0,
             "endMinuteUtc": 1440
           }
@@ -2125,7 +2636,21 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T09:00:00Z"
+    "lastVerifiedAt": "2026-12-23T09:00:00Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.09,
+        "cachedInputPer1M": 0.018,
+        "outputPer1M": 0.18,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "qwen-qwen4-max",
@@ -2175,7 +2700,21 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.425,
+        "cachedInputPer1M": 0.07125,
+        "outputPer1M": 4.275,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "qwen-qwen4-35b-a3b",
@@ -2224,7 +2763,21 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.02,
+        "cachedInputPer1M": null,
+        "outputPer1M": 0.15,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "meta-muse-spark-1.3",
@@ -2274,7 +2827,21 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.25,
+        "cachedInputPer1M": 0.15,
+        "outputPer1M": 4.25,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "meta-muse-ember-1.0",
@@ -2422,7 +2989,21 @@
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.042,
+        "cachedInputPer1M": 0.005,
+        "outputPer1M": 0.12,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "moonshotai-kimi-k3.1-pro",
@@ -2471,7 +3052,21 @@
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.3,
+        "cachedInputPer1M": 0.15,
+        "outputPer1M": 8,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "meta-muse-glimmer-1.5",
@@ -2519,7 +3114,21 @@
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 0.3,
+        "cachedInputPer1M": 0.04,
+        "outputPer1M": 1.2,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "meta-muse-spark-open",
@@ -2568,7 +3177,21 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 1.25,
+        "cachedInputPer1M": 0.15,
+        "outputPer1M": 4.25,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ]
   },
   {
     "id": "anthropic-claude-sonnet-5-6",
@@ -2616,7 +3239,8 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "anthropic-claude-opus-5-6",
@@ -2664,7 +3288,8 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
     "id": "openai-gpt-6.2-cyber",
@@ -2712,6 +3337,21 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "hosts": [
+      {
+        "hostId": "openrouter",
+        "hostName": "OpenRouter",
+        "hostType": "gateway",
+        "available": true,
+        "inputPer1M": 40,
+        "cachedInputPer1M": 2,
+        "outputPer1M": 200,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+        "verifiedAt": "2026-12-26T10:47:58.739Z"
+      }
+    ],
+    "firstSeenAt": "2026-12-22T11:05:04Z"
   }
 ]

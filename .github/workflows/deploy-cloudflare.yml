@@ -44,6 +44,9 @@ jobs:
       - name: Build static site
         run: npm run build
 
+      - name: Check performance budgets
+        run: npm run check:perf
+
       - name: Notice — Cloudflare token not configured
         if: env.HAS_CF_TOKEN != 'true'
         run: |
