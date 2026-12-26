@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 export interface RouteBudget {
@@ -125,6 +126,6 @@ function main() {
   console.log('[perf] All performance budgets passed.');
 }
 
-if (import.meta.url.endsWith('check-perf-budget.ts') || process.argv[1]?.endsWith('check-perf-budget.ts')) {
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   main();
 }

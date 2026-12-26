@@ -31,6 +31,7 @@ jobs:
       GEMINI_MODELS_MID: ${{ vars.GEMINI_MODELS_MID }}
       GEMINI_MODELS_FL: ${{ vars.GEMINI_MODELS_FL }}
       ARTIFICIAL_ANALYSIS_API_KEY: ${{ secrets.ARTIFICIAL_ANALYSIS_API_KEY }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
       SYNC_FAILURE_ALERT_THRESHOLD: ${{ vars.SYNC_FAILURE_ALERT_THRESHOLD || '3' }}
     steps:
       - name: Checkout
@@ -239,9 +240,7 @@ jobs:
           always() &&
           inputs.dry_run != true &&
           (failure() || steps.sync.outcome == 'failure') &&
-          secrets.SLACK_WEBHOOK_URL != ''
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          env.SLACK_WEBHOOK_URL != ''
         run: |
           curl -s -X POST -H 'Content-type: application/json' \
             --data "{\"text\":\"ValueRate AI daily-sync failure or error on ${{ github.repository }} run ${{ github.run_id }}\"}" \

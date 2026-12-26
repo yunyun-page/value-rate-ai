@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: github.repository_owner == 'yunyun-page'
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -34,7 +36,7 @@ jobs:
           npm run build:mcp
 
       - name: Publish to npm (skipped when NPM_TOKEN unset)
-        if: secrets.NPM_TOKEN != ''
+        if: env.NPM_TOKEN != ''
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
