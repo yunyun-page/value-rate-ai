@@ -28,8 +28,8 @@ import {
   PlanDocExtractionBatchSchema,
   buildModelExtractionPrompt,
   buildPlanExtractionPrompt,
-  collectModelExpectedValues,
-  collectPlanExpectedValues,
+  collectModelEvidenceRequirements,
+  collectPlanEvidenceRequirements,
   isBoolEqual,
   isIntEqual,
   isNativePricingEqual,
@@ -40,6 +40,7 @@ import {
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyExtractedQuote,
+  verifyTierQualifierQuote,
   type VerifiedNativePricing,
 } from '../shared/doc-extraction';
 import { createEvidenceQuoteVerifier } from '../shared/evidence';
@@ -348,10 +349,20 @@ export async function runDocAudit(
             (!m.officialPricing.nativePricing ||
               m.officialPricing.nativePricing.rateUsd === null ||
               !isPriceEqual(m.officialPricing.nativePricing.rateUsd, doc.nativePricingRateUsd!));
-          const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
-          if (!hasNative || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+          const expectedRequirements = collectModelEvidenceRequirements(doc, m, {
+            includeChangedSpecs: true,
+          });
+          if (!hasNative || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)) {
             return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
+          const rawQualifier = doc.nativePricingTierQualifier?.trim() || null;
+          const existingQualifier = m.officialPricing.nativePricing?.tierQualifier ?? null;
+          const verifiedQualifier =
+            rawQualifier &&
+            (rawQualifier === existingQualifier ||
+              verifyTierQualifierQuote(verifyQuote, doc.evidenceQuote, rawQualifier))
+              ? rawQualifier
+              : null;
           verified.push({
             modelId: m.id,
             pricing: {
@@ -364,7 +375,7 @@ export async function runDocAudit(
               nativePricing: {
                 unit: expectedUnit!,
                 rateUsd: doc.nativePricingRateUsd!,
-                tierQualifier: doc.nativePricingTierQualifier?.trim() || null,
+                tierQualifier: verifiedQualifier,
               },
             },
           });
@@ -385,8 +396,20 @@ export async function runDocAudit(
         const docStr = hasAnyValue
           ? `${doc.inputPer1M}/${doc.cachedInputPer1M}/${doc.outputPer1M} ctx=${docContextWindow} out=${docMaxOutputTokens}`
           : null;
-        const expectedValues = collectModelExpectedValues(doc, m, { includeChangedSpecs: true });
-        if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+        const hasRequiredEvidence =
+          doc.inputPer1M !== null ||
+          doc.outputPer1M !== null ||
+          doc.cachedInputPer1M !== null ||
+          (docContextWindow !== null && docContextWindow !== m.contextWindow) ||
+          (docMaxOutputTokens !== null && docMaxOutputTokens !== m.maxOutputTokens) ||
+          doc.isDeprecatedOrRetired;
+        const expectedRequirements = collectModelEvidenceRequirements(doc, m, {
+          includeChangedSpecs: true,
+        });
+        const quoteOk = hasRequiredEvidence
+          ? verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)
+          : verifyQuote(doc.evidenceQuote);
+        if (!hasAnyValue || !quoteOk) {
           return { modelId: m.id, verdict: 'unverified' as const, ours, doc: docStr };
         }
         verified.push({
@@ -576,8 +599,8 @@ export async function runPlanDocAudit(
           const docStr = hasAnyValue
             ? `$${doc.monthlyPriceUsd}/mo annual=$${doc.annualMonthlyPriceUsd} overage=${validOverage} retired=${doc.isDeprecatedOrRetired}`
             : null;
-          const expectedValues = collectPlanExpectedValues(doc);
-          if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedValues)) {
+          const expectedRequirements = collectPlanEvidenceRequirements(doc, p);
+          if (!hasAnyValue || !verifyExtractedQuote(verifyQuote, doc.evidenceQuote, expectedRequirements)) {
             return { planId: p.id, verdict: 'unverified' as const, ours, doc: docStr };
           }
           const entry: VerifiedPlanDoc = {

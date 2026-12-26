@@ -2051,3 +2051,97 @@ describe('shared URL caching and error handling in runAudit', () => {
   });
 });
 
+describe('non-numeric evidence verification in runAudit --fix', () => {
+  it('blocks unverified tierQualifier, overagePolicy, quotaSummary, and retirement mutations on benign pages', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-non-numeric-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const audioModel = JSON.parse(
+        JSON.stringify(models.find((m) => m.id === 'cohere-transcribe-2.0')!)
+      ) as Model;
+      audioModel.officialPricing.nativePricing = {
+        unit: 'per_audio_minute',
+        rateUsd: 0.008,
+        tierQualifier: 'Original Qualifier',
+        sourceUrl: 'https://cohere.com/pricing',
+      };
+      const targetPlan = JSON.parse(
+        JSON.stringify(plans.find((p) => p.id === 'grok-plus')!)
+      ) as Plan;
+      const origOveragePolicy = targetPlan.overagePolicy;
+      const origQuotaSummary = targetPlan.quotaSummary;
+
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([audioModel], null, 2));
+      writeFileSync(join(tempDir, 'data/plans.json'), JSON.stringify([targetPlan], null, 2));
+
+      const benignPage =
+        'Official pricing page overview for standard plans. Standard rate is $0.006 per unit.';
+
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes('Document URL: https://cohere.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: audioModel.id,
+                  inputPer1M: null,
+                  outputPer1M: null,
+                  cachedInputPer1M: null,
+                  nativePricingUnit: 'per_audio_minute',
+                  nativePricingRateUsd: 0.006,
+                  nativePricingTierQualifier: 'UNVERIFIED_QUALIFIER_MARKER',
+                  isDeprecatedOrRetired: false,
+                  evidenceQuote: 'Standard rate is $0.006 per unit.',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Document URL: https://grok.com/pricing')) {
+            return JSON.stringify({
+              results: [
+                {
+                  planId: targetPlan.id,
+                  monthlyPriceUsd: null,
+                  annualMonthlyPriceUsd: null,
+                  quotaSummary: 'UNVERIFIED_QUOTA_MARKER',
+                  overagePolicy: 'hard-cap',
+                  monthlyCreditAllowanceUsd: null,
+                  overageCreditMultiplier: null,
+                  isDeprecatedOrRetired: true,
+                  evidenceQuote: 'Official pricing page overview for standard plans.',
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { models: outModels, plans: outPlans } = await runAudit({
+        fix: true,
+        now: new Date('2026-12-22T00:00:00Z'),
+        rootDir: tempDir,
+        models: [audioModel],
+        plans: [targetPlan],
+        geminiClient: mockGemini,
+        fetchFn: async () => new Response(`<html><body>${benignPage}</body></html>`, { status: 200 }),
+      });
+
+      const outAudio = outModels.find((m) => m.id === audioModel.id)!;
+      const outPlan = outPlans.find((p) => p.id === targetPlan.id)!;
+
+      // Numeric rate update is verified, but ungrounded tierQualifier must NOT overwrite Original Qualifier
+      assert.equal(outAudio.officialPricing.nativePricing?.rateUsd, 0.006);
+      assert.equal(outAudio.officialPricing.nativePricing?.tierQualifier, 'Original Qualifier');
+      // Unverified plan retirement, overagePolicy, and quotaSummary must all be blocked
+      assert.notEqual(outPlan.status, 'retired');
+      assert.equal(outPlan.overagePolicy, origOveragePolicy);
+      assert.equal(outPlan.quotaSummary, origQuotaSummary);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
