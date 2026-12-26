@@ -375,9 +375,11 @@ export const OfficialPricingSchema = z.object({
   inputPer1M: z.number().min(0).nullable(),
   outputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable(),
+  cacheWriteInputPer1M: z.number().min(0).nullable().default(null),
   longContextThreshold: z.number().min(0).nullable(),
   longContextInputPer1M: z.number().min(0).nullable().default(null),
   longContextCachedInputPer1M: z.number().min(0).nullable().default(null),
+  longContextCacheWriteInputPer1M: z.number().min(0).nullable().default(null),
   longContextOutputPer1M: z.number().min(0).nullable().default(null),
   batchDiscountPercent: z.number().min(0).max(100).nullable(),
   unitNote: z.string().superRefine(validateCurrencyProse).nullable(),
@@ -431,7 +433,13 @@ export const ModelSchema = z
     }
     // :free 변형 모델은 0보다 큰 유료 단가를 가질 수 없다 (null 미공개 또는 0만 허용)
     if (isFreeApiModelId(model.apiModelId)) {
-      const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+      const {
+        inputPer1M,
+        outputPer1M,
+        cachedInputPer1M,
+        cacheWriteInputPer1M,
+        longContextCacheWriteInputPer1M,
+      } = model.officialPricing;
       if (inputPer1M !== null && inputPer1M > 0) {
         issue(['officialPricing', 'inputPer1M'], ':free 변형 모델인데 officialPricing.inputPer1M이 0보다 큽니다.');
       }
@@ -440,6 +448,12 @@ export const ModelSchema = z
       }
       if (cachedInputPer1M !== null && cachedInputPer1M > 0) {
         issue(['officialPricing', 'cachedInputPer1M'], ':free 변형 모델인데 officialPricing.cachedInputPer1M이 0보다 큽니다.');
+      }
+      if (cacheWriteInputPer1M !== null && cacheWriteInputPer1M > 0) {
+        issue(['officialPricing', 'cacheWriteInputPer1M'], ':free 변형 모델인데 officialPricing.cacheWriteInputPer1M이 0보다 큽니다.');
+      }
+      if (longContextCacheWriteInputPer1M !== null && longContextCacheWriteInputPer1M > 0) {
+        issue(['officialPricing', 'longContextCacheWriteInputPer1M'], ':free 변형 모델인데 officialPricing.longContextCacheWriteInputPer1M이 0보다 큽니다.');
       }
     }
     // 장문 컨텍스트 할증 기준이 있는 모델은 컨텍스트 윈도우가 공개돼 있어야 한다
@@ -468,6 +482,7 @@ export const ModelSchema = z
       model.officialPricing.longContextThreshold === null &&
       (model.officialPricing.longContextInputPer1M !== null ||
         model.officialPricing.longContextCachedInputPer1M !== null ||
+        model.officialPricing.longContextCacheWriteInputPer1M !== null ||
         model.officialPricing.longContextOutputPer1M !== null)
     ) {
       issue(
@@ -549,6 +564,10 @@ export const TaskPresetSchema = z
     inputTokens: z.number().int().min(0).default(0),
     cachedInputTokens: z.number().int().min(0).default(0),
     outputTokens: z.number().int().min(0).default(0),
+    turnsPerRun: z.number().int().min(1).optional(),
+    contextGrowthPerTurn: z.number().int().min(0).optional(),
+    cacheWriteTokens: z.number().int().min(0).optional(),
+    reasoningTokenMultiplier: z.number().min(1).optional(),
     audioMinutes: z.number().positive().nullable().optional(),
     imageCount: z.number().int().positive().nullable().optional(),
     videoSeconds: z.number().positive().nullable().optional(),
@@ -732,6 +751,10 @@ export const RoutingPolicySchema = z
       inputTokens: z.number().int().min(0),
       cachedInputTokens: z.number().int().min(0),
       outputTokens: z.number().int().min(0),
+      cacheWriteTokens: z.number().int().min(0).optional(),
+      turnsPerRun: z.number().int().min(1).optional(),
+      contextGrowthPerTurn: z.number().int().min(0).optional(),
+      reasoningTokenMultiplier: z.number().min(1).optional(),
       audioMinutes: z.number().positive().nullable().optional(),
       imageCount: z.number().int().positive().nullable().optional(),
       videoSeconds: z.number().positive().nullable().optional(),

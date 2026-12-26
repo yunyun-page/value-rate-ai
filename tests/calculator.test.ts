@@ -998,3 +998,41 @@ describe('credit-cap breakeven guards, overage policies, and three-way parity ve
     assert.equal(nearTie.subscriptionCheaper, false);
   });
 });
+
+describe('multi-turn agentic breakeven & peak token limit validation', () => {
+  it('preserves agentic fields in taskInputForBreakeven and validates peak final-turn context and scaled reasoning output', () => {
+    const agenticPreset = {
+      ...codingPreset,
+      inputTokens: 100_000,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 10_000,
+      outputTokens: 50_000,
+      turnsPerRun: 6,
+      contextGrowthPerTurn: 100_000,
+      reasoningTokenMultiplier: 3,
+    };
+
+    const task = taskInputForBreakeven(agenticPreset);
+    assert.equal(task.turnsPerRun, 6);
+    assert.equal(task.contextGrowthPerTurn, 100_000);
+    assert.equal(task.cacheWriteTokens, 10_000);
+    assert.equal(task.reasoningTokenMultiplier, 3);
+
+    // Peak prompt = 100k + 10k + 5 * 100k = 610k
+    // x-ai-grok-4-7 has contextWindow=500k (exceeded!) and maxOutputTokens=500k (150k <= 500k)
+    // anthropic-claude-sonnet-5-5 has contextWindow=1M (610k <= 1M), isReasoning=true, maxOutputTokens=128k (50k * 3 = 150k > 128k -> exceeded!)
+    // anthropic-claude-haiku-5-5 has contextWindow=1M, isReasoning=false, maxOutputTokens=128k (50k * 1 = 50k <= 128k -> OK!)
+    const rows = computePresetModelCosts(models, agenticPreset);
+    const grok = rows.find((r) => r.modelId === 'x-ai-grok-4-7')!;
+    const sonnet = rows.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;
+    const haiku = rows.find((r) => r.modelId === 'anthropic-claude-haiku-5-5')!;
+
+    assert.equal(grok.exceedsContextWindow, true);
+    assert.equal(grok.exceedsMaxOutput, false);
+    assert.equal(sonnet.exceedsContextWindow, false);
+    assert.equal(sonnet.exceedsMaxOutput, true);
+    assert.equal(sonnet.cacheWriteRatesUndisclosed, true);
+    assert.equal(haiku.exceedsContextWindow, false);
+    assert.equal(haiku.exceedsMaxOutput, false);
+  });
+});

@@ -217,6 +217,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       'in',
       'cache',
       'out',
+      'turns',
+      'cw',
+      'growth',
+      'rm',
       'audioMin',
       'imgCnt',
       'vidSec',
@@ -260,6 +264,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       inputTokens: query.inputTokens,
       cachedInputTokens: query.cachedInputTokens,
       outputTokens: query.outputTokens,
+      cacheWriteTokens: query.cacheWriteTokens ?? 0,
+      turnsPerRun: query.turnsPerRun ?? 1,
+      contextGrowthPerTurn: query.contextGrowthPerTurn ?? 0,
+      reasoningTokenMultiplier: query.reasoningTokenMultiplier ?? 1,
       audioMinutes: query.audioMinutes ?? activePreset.audioMinutes ?? null,
       imageCount: query.imageCount ?? activePreset.imageCount ?? null,
       videoSeconds: query.videoSeconds ?? activePreset.videoSeconds ?? null,
@@ -269,6 +277,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       query.inputTokens,
       query.cachedInputTokens,
       query.outputTokens,
+      query.cacheWriteTokens,
+      query.turnsPerRun,
+      query.contextGrowthPerTurn,
+      query.reasoningTokenMultiplier,
       query.audioMinutes,
       query.imageCount,
       query.videoSeconds,
@@ -281,6 +293,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       inputTokens: query.inputTokens,
       cachedInputTokens: query.cachedInputTokens,
       outputTokens: query.outputTokens,
+      cacheWriteTokens: query.cacheWriteTokens ?? 0,
+      turnsPerRun: query.turnsPerRun ?? 1,
+      contextGrowthPerTurn: query.contextGrowthPerTurn ?? 0,
+      reasoningTokenMultiplier: query.reasoningTokenMultiplier ?? 1,
     };
     return models
       .filter((m) => {
@@ -435,6 +451,10 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       inputTokens: preset.inputTokens,
       cachedInputTokens: preset.cachedInputTokens,
       outputTokens: preset.outputTokens,
+      cacheWriteTokens: preset.cacheWriteTokens ?? 0,
+      turnsPerRun: preset.turnsPerRun ?? 1,
+      contextGrowthPerTurn: preset.contextGrowthPerTurn ?? 0,
+      reasoningTokenMultiplier: preset.reasoningTokenMultiplier ?? 1,
       audioMinutes: preset.audioMinutes ?? null,
       imageCount: preset.imageCount ?? null,
       videoSeconds: preset.videoSeconds ?? null,
@@ -580,6 +600,18 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
   const nonTextPresets = presets.filter((p) => p.modality !== 'text');
   const isCostOnlyMode = result.isCostOnlyMode;
 
+  const agenticSummaryParts: string[] = [];
+  if (activePreset.modality === 'text') {
+    const turns = Math.max(1, Math.floor(query.turnsPerRun ?? 1));
+    const cw = Math.max(0, Math.floor(query.cacheWriteTokens ?? 0));
+    const growth = Math.max(0, Math.floor(query.contextGrowthPerTurn ?? 0));
+    const rm = query.reasoningTokenMultiplier ?? 1;
+    if (turns > 1) agenticSummaryParts.push(`${turns}턴`);
+    if (cw > 0) agenticSummaryParts.push(`CW ${cw.toLocaleString()}`);
+    if (growth > 0) agenticSummaryParts.push(`+${growth.toLocaleString()}/턴`);
+    if (rm > 1) agenticSummaryParts.push(`추론 ${rm}x`);
+  }
+
   const activeWorkloadSummary =
     activePreset.modality === 'audio'
       ? `${activePreset.label} · ${query.audioMinutes ?? activePreset.audioMinutes ?? 10}분/회`
@@ -587,7 +619,9 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
         ? `${activePreset.label} · ${query.imageCount ?? activePreset.imageCount ?? 4}장/회`
         : activePreset.modality === 'video'
           ? `${activePreset.label} · ${query.videoSeconds ?? activePreset.videoSeconds ?? 10}초/회`
-          : `${activePreset.label} · ${query.inputTokens.toLocaleString()}/${query.cachedInputTokens.toLocaleString()}/${query.outputTokens.toLocaleString()} tok`;
+          : `${activePreset.label} · ${query.inputTokens.toLocaleString()}/${query.cachedInputTokens.toLocaleString()}/${query.outputTokens.toLocaleString()} tok${
+              agenticSummaryParts.length > 0 ? ` · ${agenticSummaryParts.join(' · ')}` : ''
+            }`;
 
   return (
     <div className="space-y-6">
@@ -687,85 +721,184 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
         {/* Row 2: Custom Token Mix (Text) OR Native Unit Input (Non-Text) & Monthly Volume */}
         {activePreset.modality === 'text' ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-hairline">
-            <div className="space-y-1.5">
-              <label htmlFor="opt-input-tokens" className="ledger-label block">
-                입력 토큰 (Input)
-              </label>
-              <input
-                id="opt-input-tokens"
-                type="number"
-                min={0}
-                step={500}
-                value={query.inputTokens}
-                onChange={(e) =>
-                  setQuery((prev) => ({
-                    ...prev,
-                    inputTokens: Math.max(0, Number(e.target.value) || 0),
-                  }))
-                }
-                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-              />
+          <div className="space-y-4 pt-4 border-t border-hairline">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="opt-input-tokens" className="ledger-label block">
+                  입력 토큰 (Input)
+                </label>
+                <input
+                  id="opt-input-tokens"
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={query.inputTokens}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      inputTokens: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="opt-cached-tokens" className="ledger-label block">
+                  캐시 입력 (Cached)
+                </label>
+                <input
+                  id="opt-cached-tokens"
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={query.cachedInputTokens}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="opt-output-tokens" className="ledger-label block">
+                  출력 토큰 (Output)
+                </label>
+                <input
+                  id="opt-output-tokens"
+                  type="number"
+                  min={0}
+                  step={200}
+                  value={query.outputTokens}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      outputTokens: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="opt-monthly-runs" className="ledger-label block">
+                  월간 실행 횟수
+                </label>
+                <input
+                  id="opt-monthly-runs"
+                  type="number"
+                  min={1}
+                  step={100}
+                  value={query.monthlyRuns}
+                  onChange={(e) =>
+                    setQuery((prev) => ({
+                      ...prev,
+                      monthlyRuns: Math.max(1, Number(e.target.value) || 1),
+                    }))
+                  }
+                  className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="opt-cached-tokens" className="ledger-label block">
-                캐시 입력 (Cached)
-              </label>
-              <input
-                id="opt-cached-tokens"
-                type="number"
-                min={0}
-                step={500}
-                value={query.cachedInputTokens}
-                onChange={(e) =>
-                  setQuery((prev) => ({
-                    ...prev,
-                    cachedInputTokens: Math.max(0, Number(e.target.value) || 0),
-                  }))
-                }
-                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-              />
-            </div>
+            {/* Agentic Multi-Turn & Reasoning Loop Controls */}
+            <div
+              role="group"
+              aria-label="에이전트 멀티턴 및 추론 루프 설정"
+              className="rounded-btn border border-hairline bg-stone-low/60 p-3.5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="ledger-label">에이전트 루프 · 캐시 쓰기 · 추론 토큰 시뮬레이션</span>
+                <span className="text-xs text-ink-variant">
+                  추론 배수는 추론(Reasoning) 모델에만 적용 · 캐시 쓰기 단가 미공개 시 기본 입력 단가로 하한 표기
+                </span>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="opt-turns-per-run" className="ledger-label block">
+                    실행당 턴 수 (Turns)
+                  </label>
+                  <input
+                    id="opt-turns-per-run"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={query.turnsPerRun ?? 1}
+                    onChange={(e) =>
+                      setQuery((prev) => ({
+                        ...prev,
+                        turnsPerRun: Math.max(1, Math.floor(Number(e.target.value) || 1)),
+                      }))
+                    }
+                    className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="opt-output-tokens" className="ledger-label block">
-                출력 토큰 (Output)
-              </label>
-              <input
-                id="opt-output-tokens"
-                type="number"
-                min={0}
-                step={200}
-                value={query.outputTokens}
-                onChange={(e) =>
-                  setQuery((prev) => ({
-                    ...prev,
-                    outputTokens: Math.max(0, Number(e.target.value) || 0),
-                  }))
-                }
-                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="opt-cache-write-tokens" className="ledger-label block">
+                    캐시 쓰기 (Cache Write)
+                  </label>
+                  <input
+                    id="opt-cache-write-tokens"
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={query.cacheWriteTokens ?? 0}
+                    onChange={(e) =>
+                      setQuery((prev) => ({
+                        ...prev,
+                        cacheWriteTokens: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                      }))
+                    }
+                    className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="opt-monthly-runs" className="ledger-label block">
-                월간 실행 횟수
-              </label>
-              <input
-                id="opt-monthly-runs"
-                type="number"
-                min={1}
-                step={100}
-                value={query.monthlyRuns}
-                onChange={(e) =>
-                  setQuery((prev) => ({
-                    ...prev,
-                    monthlyRuns: Math.max(1, Number(e.target.value) || 1),
-                  }))
-                }
-                className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
-              />
+                <div className="space-y-1.5">
+                  <label htmlFor="opt-context-growth" className="ledger-label block">
+                    턴당 컨텍스트 증가 (tok)
+                  </label>
+                  <input
+                    id="opt-context-growth"
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={query.contextGrowthPerTurn ?? 0}
+                    onChange={(e) =>
+                      setQuery((prev) => ({
+                        ...prev,
+                        contextGrowthPerTurn: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                      }))
+                    }
+                    className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="opt-reasoning-multiplier" className="ledger-label block">
+                    추론 토큰 배수 (x)
+                  </label>
+                  <input
+                    id="opt-reasoning-multiplier"
+                    type="number"
+                    min={1}
+                    step={0.5}
+                    value={query.reasoningTokenMultiplier ?? 1}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setQuery((prev) => ({
+                        ...prev,
+                        reasoningTokenMultiplier:
+                          Number.isFinite(n) && n >= 1 ? Math.round(n * 100) / 100 : 1,
+                      }));
+                    }}
+                    className="vr-input w-full rounded-btn px-3 py-2 tnum text-sm focus:border-primary"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         ) : (
@@ -1024,6 +1157,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   title="장문 컨텍스트 기준 초과 구간이나 공식 할증 단가가 미공개여서 기본 단가로 산출했습니다"
                 >
                   장문 할증 미공개
+                </span>
+              )}
+              {result.recommended.cacheWriteRatesUndisclosed && (
+                <span
+                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
+                  title="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                >
+                  캐시 쓰기 단가 미공개
                 </span>
               )}
             </div>
@@ -1318,6 +1459,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                                   title="장문 컨텍스트 임계치를 초과했으나 초과 단가가 미공개여서 기본 단가로 계산되었습니다"
                                 >
                                   장문 할증 미공개
+                                </span>
+                              )}
+                              {row.cacheWriteRatesUndisclosed && (
+                                <span
+                                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
+                                  title="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                                >
+                                  캐시 쓰기 미공개
                                 </span>
                               )}
                             </div>
@@ -1617,6 +1766,15 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                       routingResult.fallbackLongContextRatesUndisclosed) && (
                       <span className="vr-badge vr-badge--caution text-xs py-0 px-1.5">
                         장문 할증 미공개
+                      </span>
+                    )}
+                    {(routingResult.primaryCacheWriteRatesUndisclosed ||
+                      routingResult.fallbackCacheWriteRatesUndisclosed) && (
+                      <span
+                        className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
+                        title="라우팅 대상 모델 중 공식 캐시 쓰기 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                      >
+                        캐시 쓰기 미공개
                       </span>
                     )}
                   </div>

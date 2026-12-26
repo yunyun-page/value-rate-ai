@@ -6923,3 +6923,156 @@ describe('Tier 2 plan sync guards, multi-URL conflicts, atomic page commit, and 
     }
   });
 });
+
+describe('five-catalog cache-write pricing ingestion', () => {
+  it('parses and persists cacheWriteInputPer1M and longContextCacheWriteInputPer1M from models.dev, OpenRouter, LiteLLM, Vercel AI Gateway, and pydantic/genai-prices', async () => {
+    const template = clone(models).find((m: Model) => m.id === 'openai-gpt-5-6-sol')!;
+
+    const makeSeed = (id: string, apiModelId: string, name: string, provider: Model['provider']): Model => ({
+      ...clone(template),
+      id,
+      apiModelId,
+      name,
+      provider,
+      officialPricing: {
+        ...clone(template.officialPricing),
+        inputPer1M: 2,
+        outputPer1M: 10,
+        cachedInputPer1M: 0.2,
+        cacheWriteInputPer1M: null,
+        longContextThreshold: 200_000,
+        longContextInputPer1M: 4,
+        longContextCachedInputPer1M: 0.4,
+        longContextCacheWriteInputPer1M: null,
+        longContextOutputPer1M: 15,
+      },
+      pricingProvenance: {
+        tier: 'multi-catalog',
+        sources: ['models.dev', 'openrouter'],
+        pricingSourceUrl: 'https://models.dev/api.json',
+        verifiedAt: '2026-12-19T00:00:00Z',
+      },
+    });
+
+    const seedModels: Model[] = [
+      makeSeed('seed-md-cw', 'anthropic/claude-seed-md', 'Claude Seed MD', 'Anthropic'),
+      makeSeed('seed-or-cw', 'anthropic/claude-seed-or', 'Claude Seed OR', 'Anthropic'),
+      makeSeed('seed-lm-cw', 'anthropic/claude-seed-lm', 'Claude Seed LM', 'Anthropic'),
+      makeSeed('seed-vg-cw', 'anthropic/claude-seed-vg', 'Claude Seed VG', 'Anthropic'),
+      makeSeed('seed-gp-cw', 'anthropic/claude-seed-gp', 'Claude Seed GP', 'Anthropic'),
+    ];
+
+    const modelsDevPayload = {
+      anthropic: {
+        models: {
+          'claude-seed-md': {
+            name: 'Claude Seed MD',
+            cost: { input: 2, output: 10, cache_read: 0.2, cache_write: 2.5 },
+            limit: { context: 1_000_000, output: 64_000 },
+          },
+        },
+      },
+    };
+
+    const openRouterPayload = {
+      data: [
+        {
+          id: 'anthropic/claude-seed-or',
+          name: 'Claude Seed OR',
+          context_length: 1_000_000,
+          pricing: {
+            prompt: '0.000002',
+            completion: '0.00001',
+            input_cache_read: '0.0000002',
+            input_cache_write: '0.00000375',
+          },
+        },
+      ],
+    };
+
+    const litellmPayload = {
+      'anthropic/claude-seed-lm': {
+        litellm_provider: 'anthropic',
+        input_cost_per_token: 0.000002,
+        output_cost_per_token: 0.00001,
+        cache_read_input_token_cost: 0.0000002,
+        cache_creation_input_token_cost: 0.0000025,
+        input_cost_per_token_above_200k_tokens: 0.000004,
+        output_cost_per_token_above_200k_tokens: 0.000015,
+        cache_read_input_token_cost_above_200k_tokens: 0.0000004,
+        cache_creation_input_token_cost_above_200k_tokens: 0.000005,
+      },
+    };
+
+    const vercelPayload = {
+      data: [
+        {
+          id: 'anthropic/claude-seed-vg',
+          owned_by: 'anthropic',
+          name: 'Claude Seed VG',
+          context_window: 1_000_000,
+          max_tokens: 64_000,
+          pricing: {
+            input: '0.000002',
+            output: '0.00001',
+            input_cache_read: '0.0000002',
+            input_cache_write: '0.000004',
+          },
+        },
+      ],
+    };
+
+    const genaiPricesPayload = [
+      {
+        id: 'anthropic',
+        models: [
+          {
+            id: 'claude-seed-gp',
+            name: 'Claude Seed GP',
+            prices: {
+              input_mtok: { base: 2, tiers: [{ start: 200_000, price: 4 }] },
+              output_mtok: { base: 10, tiers: [{ start: 200_000, price: 15 }] },
+              cache_read_mtok: { base: 0.2, tiers: [{ start: 200_000, price: 0.4 }] },
+              cache_write_mtok: { base: 2.75, tiers: [{ start: 200_000, price: 5.5 }] },
+            },
+          },
+        ],
+      },
+    ];
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify(openRouterPayload), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify(litellmPayload), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify(vercelPayload), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify(genaiPricesPayload), { status: 200 });
+      return new Response('<html>ok</html>', { status: 200 });
+    };
+
+    const { models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: clone(plans),
+      models: seedModels,
+      briefings: clone(briefings),
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const md = outModels.find((m) => m.id === 'seed-md-cw')!;
+    const or = outModels.find((m) => m.id === 'seed-or-cw')!;
+    const lm = outModels.find((m) => m.id === 'seed-lm-cw')!;
+    const vg = outModels.find((m) => m.id === 'seed-vg-cw')!;
+    const gp = outModels.find((m) => m.id === 'seed-gp-cw')!;
+
+    assert.equal(md.officialPricing.cacheWriteInputPer1M, 2.5);
+    assert.equal(or.officialPricing.cacheWriteInputPer1M, 3.75);
+    assert.equal(lm.officialPricing.cacheWriteInputPer1M, 2.5);
+    assert.equal(lm.officialPricing.longContextCacheWriteInputPer1M, 5);
+    assert.equal(vg.officialPricing.cacheWriteInputPer1M, 4);
+    assert.equal(gp.officialPricing.cacheWriteInputPer1M, 2.75);
+    assert.equal(gp.officialPricing.longContextCacheWriteInputPer1M, 5.5);
+
+    // Every synced model must pass ModelsDatasetSchema validation
+    assert.equal(ModelsDatasetSchema.safeParse(outModels).success, true);
+  });
+});

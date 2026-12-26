@@ -495,7 +495,6 @@ describe('island prop projections — field stripping & status filtering regress
       'sourceUrls',
       'lastVerifiedAt',
       'cautionReason',
-      'isReasoning',
     ];
     const forbiddenOptimizerPricingKeys = ['unitNote'];
     const forbiddenOptimizerPlanKeys = [
@@ -511,6 +510,17 @@ describe('island prop projections — field stripping & status filtering regress
       for (const key of forbiddenOptimizerModelKeys) {
         assert.equal(key in m, false, `OptimizerModel leaked "${key}"`);
       }
+      assert.equal(typeof m.isReasoning, 'boolean', 'OptimizerModel must preserve isReasoning');
+      assert.equal(
+        'cacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.cacheWriteInputPer1M'
+      );
+      assert.equal(
+        'longContextCacheWriteInputPer1M' in m.officialPricing,
+        true,
+        'OptimizerModel must preserve officialPricing.longContextCacheWriteInputPer1M'
+      );
       assert.equal('sourceUrl' in m.benchmarks, false, 'OptimizerModel leaked benchmarks.sourceUrl');
       assert.equal(
         'pricingSourceUrl' in (m.pricingProvenance ?? {}),

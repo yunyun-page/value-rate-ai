@@ -28,11 +28,12 @@ function claimsPer1MPricing(text: string): boolean {
 }
 
 function hasNonZeroOfficialPricing(model: Model): boolean {
-  const { inputPer1M, outputPer1M, cachedInputPer1M } = model.officialPricing;
+  const { inputPer1M, outputPer1M, cachedInputPer1M, cacheWriteInputPer1M } = model.officialPricing;
   return (
     (inputPer1M !== null && inputPer1M > 0) ||
     (outputPer1M !== null && outputPer1M > 0) ||
-    (cachedInputPer1M !== null && cachedInputPer1M > 0)
+    (cachedInputPer1M !== null && cachedInputPer1M > 0) ||
+    (cacheWriteInputPer1M !== null && cacheWriteInputPer1M > 0)
   );
 }
 

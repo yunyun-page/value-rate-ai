@@ -17,6 +17,7 @@ import {
   computeValueRateScore,
   costPerTaskFromPreset,
   DEFAULT_PERFORMANCE_WEIGHT,
+  effectiveTaskTotalTokens,
   intelligenceDetailForPreset,
   isModelFeasibleForTask,
   markParetoOptimal,
@@ -53,22 +54,28 @@ export type OptimizerModelInput = Pick<
   | 'performanceTier'
   | 'contextWindow'
   | 'maxOutputTokens'
-> & {
-  benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
-  officialPricing: Pick<
-    OfficialPricing,
-    | 'inputPer1M'
-    | 'cachedInputPer1M'
-    | 'outputPer1M'
-    | 'longContextThreshold'
-    | 'longContextInputPer1M'
-    | 'longContextCachedInputPer1M'
-    | 'longContextOutputPer1M'
-    | 'batchDiscountPercent'
-  > &
-    Partial<Pick<OfficialPricing, 'nativePricing'>>;
-  pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
-};
+> &
+  Partial<Pick<Model, 'isReasoning'>> & {
+    benchmarks: Pick<ModelBenchmarks, 'general' | 'coding' | 'reasoning'>;
+    officialPricing: Pick<
+      OfficialPricing,
+      | 'inputPer1M'
+      | 'cachedInputPer1M'
+      | 'outputPer1M'
+      | 'longContextThreshold'
+      | 'longContextInputPer1M'
+      | 'longContextCachedInputPer1M'
+      | 'longContextOutputPer1M'
+      | 'batchDiscountPercent'
+    > &
+      Partial<
+        Pick<
+          OfficialPricing,
+          'cacheWriteInputPer1M' | 'longContextCacheWriteInputPer1M' | 'nativePricing'
+        >
+      >;
+    pricingProvenance?: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
+  };
 
 export type OptimizerPlanInput = CalculatorPlan & Pick<Plan, 'status'>;
 
@@ -79,6 +86,10 @@ export type OptimizerPresetInput = Pick<
   | 'inputTokens'
   | 'cachedInputTokens'
   | 'outputTokens'
+  | 'turnsPerRun'
+  | 'contextGrowthPerTurn'
+  | 'cacheWriteTokens'
+  | 'reasoningTokenMultiplier'
   | 'audioMinutes'
   | 'imageCount'
   | 'videoSeconds'
@@ -127,6 +138,7 @@ export interface EvaluatedModel<M extends OptimizerModelInput = OptimizerModelIn
   batchDiscountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   benchmarkScore: number | null;
   benchmarkMetric: BenchmarkMetric | null;
   usedGeneralFallback: boolean;
@@ -146,6 +158,7 @@ export interface ExcludedModelInfo<M extends OptimizerModelInput = OptimizerMode
   monthlyApiUsd: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   benchmarkScore: number | null;
   benchmarkMetric: BenchmarkMetric | null;
   usedGeneralFallback: boolean;
@@ -229,8 +242,10 @@ export interface TwoTierRoutingResult<
   fallbackMonthlyUsd: number | null;
   primaryAppliedLongContext: boolean;
   primaryLongContextRatesUndisclosed: boolean;
+  primaryCacheWriteRatesUndisclosed: boolean;
   fallbackAppliedLongContext: boolean;
   fallbackLongContextRatesUndisclosed: boolean;
+  fallbackCacheWriteRatesUndisclosed: boolean;
   primaryExceedsContextWindow: boolean;
   primaryExceedsMaxOutput: boolean;
   fallbackExceedsContextWindow: boolean;
@@ -266,14 +281,36 @@ export interface EffectiveTaskCost {
   discountAppliedPercent: number;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
 }
 
-function buildPresetCostInput(preset: OptimizerPresetInput, workload: WorkloadProfile): PresetCostInput {
+function normalizeTaskFromWorkload(workload: WorkloadProfile): TaskCostInput {
   return {
-    modality: preset.modality,
     inputTokens: Math.max(0, Math.floor(workload.inputTokens)),
     cachedInputTokens: Math.max(0, Math.floor(workload.cachedInputTokens)),
     outputTokens: Math.max(0, Math.floor(workload.outputTokens)),
+    cacheWriteTokens: Math.max(0, Math.floor(workload.cacheWriteTokens ?? 0)),
+    turnsPerRun: Math.max(1, Math.floor(workload.turnsPerRun ?? 1)),
+    contextGrowthPerTurn: Math.max(0, Math.floor(workload.contextGrowthPerTurn ?? 0)),
+    reasoningTokenMultiplier:
+      workload.reasoningTokenMultiplier !== undefined &&
+      Number.isFinite(workload.reasoningTokenMultiplier)
+        ? Math.max(1, workload.reasoningTokenMultiplier)
+        : 1,
+  };
+}
+
+function buildPresetCostInput(preset: OptimizerPresetInput, workload: WorkloadProfile): PresetCostInput {
+  const task = normalizeTaskFromWorkload(workload);
+  return {
+    modality: preset.modality,
+    inputTokens: task.inputTokens,
+    cachedInputTokens: task.cachedInputTokens,
+    outputTokens: task.outputTokens,
+    cacheWriteTokens: task.cacheWriteTokens,
+    turnsPerRun: task.turnsPerRun,
+    contextGrowthPerTurn: task.contextGrowthPerTurn,
+    reasoningTokenMultiplier: task.reasoningTokenMultiplier,
     audioMinutes: workload.audioMinutes ?? preset.audioMinutes ?? null,
     imageCount: workload.imageCount ?? preset.imageCount ?? null,
     videoSeconds: workload.videoSeconds ?? preset.videoSeconds ?? null,
@@ -295,6 +332,7 @@ export function effectiveCostPerTaskUsd(
         discountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     if (!useBatchDiscount) {
@@ -304,6 +342,7 @@ export function effectiveCostPerTaskUsd(
         discountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     const discount = model.officialPricing.batchDiscountPercent ?? null;
@@ -315,6 +354,7 @@ export function effectiveCostPerTaskUsd(
         discountAppliedPercent: 0,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
       };
     }
     return {
@@ -323,6 +363,7 @@ export function effectiveCostPerTaskUsd(
       discountAppliedPercent: discount,
       appliedLongContext: false,
       longContextRatesUndisclosed: false,
+      cacheWriteRatesUndisclosed: false,
     };
   }
 
@@ -334,6 +375,7 @@ export function effectiveCostPerTaskUsd(
       discountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
   if (!useBatchDiscount) {
@@ -343,6 +385,7 @@ export function effectiveCostPerTaskUsd(
       discountAppliedPercent: 0,
       appliedLongContext: baseResolved.appliedLongContext,
       longContextRatesUndisclosed: baseResolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: baseResolved.cacheWriteRatesUndisclosed,
     };
   }
   const batchResolved = resolveTaskCost(model, task, { executionMode: 'batch' });
@@ -352,6 +395,7 @@ export function effectiveCostPerTaskUsd(
     discountAppliedPercent: batchResolved.appliedBatchDiscountPercent ?? 0,
     appliedLongContext: batchResolved.appliedLongContext,
     longContextRatesUndisclosed: batchResolved.longContextRatesUndisclosed,
+    cacheWriteRatesUndisclosed: batchResolved.cacheWriteRatesUndisclosed,
   };
 }
 
@@ -621,15 +665,10 @@ export function solveWorkload<
     costWeight: query.costWeight,
   });
 
-  const task: TaskCostInput = {
-    inputTokens: Math.max(0, Math.floor(query.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(query.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(query.outputTokens)),
-  };
+  const task = normalizeTaskFromWorkload(query);
   const presetCostInput = buildPresetCostInput(preset, query);
   const monthlyRuns = Math.max(1, Math.floor(query.monthlyRuns));
-  const promptTokens = task.inputTokens + task.cachedInputTokens;
-  const totalTokens = promptTokens + task.outputTokens;
+  const totalTokens = effectiveTaskTotalTokens(task, false);
 
   const candidates = models.filter(
     (m) => m.status === 'active' && allowedModalities.includes(m.modality)
@@ -646,6 +685,7 @@ export function solveWorkload<
       discountAppliedPercent: number;
       appliedLongContext: boolean;
       longContextRatesUndisclosed: boolean;
+      cacheWriteRatesUndisclosed: boolean;
       exceedsContextWindow: boolean;
       exceedsMaxOutput: boolean;
       monthlyUsd: number | null;
@@ -679,6 +719,7 @@ export function solveWorkload<
       discountAppliedPercent: costInfo.discountAppliedPercent,
       appliedLongContext: costInfo.appliedLongContext,
       longContextRatesUndisclosed: costInfo.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: costInfo.cacheWriteRatesUndisclosed,
       exceedsContextWindow: limits.exceedsContextWindow,
       exceedsMaxOutput: limits.exceedsMaxOutput,
       monthlyUsd,
@@ -750,6 +791,7 @@ export function solveWorkload<
         monthlyApiUsd: meta.monthlyUsd,
         appliedLongContext: meta.appliedLongContext,
         longContextRatesUndisclosed: meta.longContextRatesUndisclosed,
+        cacheWriteRatesUndisclosed: meta.cacheWriteRatesUndisclosed,
         benchmarkScore: meta.score,
         benchmarkMetric: meta.metric,
         usedGeneralFallback: meta.usedGeneralFallback,
@@ -776,6 +818,7 @@ export function solveWorkload<
       batchDiscountAppliedPercent: meta.discountAppliedPercent,
       appliedLongContext: meta.appliedLongContext,
       longContextRatesUndisclosed: meta.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: meta.cacheWriteRatesUndisclosed,
       benchmarkScore: meta.score,
       benchmarkMetric: meta.metric,
       usedGeneralFallback: meta.usedGeneralFallback,
@@ -859,11 +902,7 @@ export function evaluateTwoTierRouting<
   if (!primary || !fallback) return null;
 
   const preset = presets.find((p) => p.id === input.workload.presetId) ?? presets[0];
-  const task: TaskCostInput = {
-    inputTokens: Math.max(0, Math.floor(input.workload.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(input.workload.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(input.workload.outputTokens)),
-  };
+  const task = normalizeTaskFromWorkload(input.workload);
   const presetCostInput = buildPresetCostInput(preset, input.workload);
   const monthlyRuns = Math.max(1, Math.floor(input.workload.monthlyRuns));
   const primaryTrafficRatio = Math.max(0, Math.min(1, input.primaryTrafficRatio));
@@ -948,8 +987,10 @@ export function evaluateTwoTierRouting<
     fallbackMonthlyUsd,
     primaryAppliedLongContext: primaryCost.appliedLongContext,
     primaryLongContextRatesUndisclosed: primaryCost.longContextRatesUndisclosed,
+    primaryCacheWriteRatesUndisclosed: primaryCost.cacheWriteRatesUndisclosed,
     fallbackAppliedLongContext: fallbackCost.appliedLongContext,
     fallbackLongContextRatesUndisclosed: fallbackCost.longContextRatesUndisclosed,
+    fallbackCacheWriteRatesUndisclosed: fallbackCost.cacheWriteRatesUndisclosed,
     primaryExceedsContextWindow: primaryLimits.exceedsContextWindow,
     primaryExceedsMaxOutput: primaryLimits.exceedsMaxOutput,
     fallbackExceedsContextWindow: fallbackLimits.exceedsContextWindow,
@@ -987,11 +1028,16 @@ export function buildRoutingPolicy(params: {
     costWeight: query.costWeight,
   });
 
+  const normalizedTask = normalizeTaskFromWorkload(query);
   const workload: RoutingPolicy['workload'] = {
     presetId: query.presetId,
-    inputTokens: Math.max(0, Math.floor(query.inputTokens)),
-    cachedInputTokens: Math.max(0, Math.floor(query.cachedInputTokens)),
-    outputTokens: Math.max(0, Math.floor(query.outputTokens)),
+    inputTokens: normalizedTask.inputTokens,
+    cachedInputTokens: normalizedTask.cachedInputTokens,
+    outputTokens: normalizedTask.outputTokens,
+    cacheWriteTokens: normalizedTask.cacheWriteTokens ?? 0,
+    turnsPerRun: normalizedTask.turnsPerRun ?? 1,
+    contextGrowthPerTurn: normalizedTask.contextGrowthPerTurn ?? 0,
+    reasoningTokenMultiplier: roundTo(normalizedTask.reasoningTokenMultiplier ?? 1, 2),
     ...(query.audioMinutes != null && query.audioMinutes > 0
       ? { audioMinutes: query.audioMinutes }
       : {}),
@@ -1204,6 +1250,10 @@ export function createDefaultOptimizerQuery(preset: OptimizerPresetInput): Optim
     inputTokens: preset.inputTokens,
     cachedInputTokens: preset.cachedInputTokens,
     outputTokens: preset.outputTokens,
+    cacheWriteTokens: preset.cacheWriteTokens ?? 0,
+    turnsPerRun: preset.turnsPerRun ?? 1,
+    contextGrowthPerTurn: preset.contextGrowthPerTurn ?? 0,
+    reasoningTokenMultiplier: preset.reasoningTokenMultiplier ?? 1,
     audioMinutes: preset.audioMinutes ?? null,
     imageCount: preset.imageCount ?? null,
     videoSeconds: preset.videoSeconds ?? null,
@@ -1224,6 +1274,26 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   params.set('in', String(Math.max(0, Math.floor(query.inputTokens))));
   params.set('cache', String(Math.max(0, Math.floor(query.cachedInputTokens))));
   params.set('out', String(Math.max(0, Math.floor(query.outputTokens))));
+  const turns = Math.max(1, Math.floor(query.turnsPerRun ?? 1));
+  if (turns > 1) {
+    params.set('turns', String(turns));
+  }
+  const cacheWrite = Math.max(0, Math.floor(query.cacheWriteTokens ?? 0));
+  if (cacheWrite > 0) {
+    params.set('cw', String(cacheWrite));
+  }
+  const growth = Math.max(0, Math.floor(query.contextGrowthPerTurn ?? 0));
+  if (growth > 0) {
+    params.set('growth', String(growth));
+  }
+  const rm =
+    query.reasoningTokenMultiplier !== undefined &&
+    Number.isFinite(query.reasoningTokenMultiplier)
+      ? Math.max(1, roundTo(query.reasoningTokenMultiplier, 2))
+      : 1;
+  if (rm > 1) {
+    params.set('rm', String(rm));
+  }
   if (query.audioMinutes != null && query.audioMinutes > 0) {
     params.set('audioMin', String(query.audioMinutes));
   }
@@ -1281,6 +1351,13 @@ function parseOptionalNonNegNumber(raw: string | null, fallback: number | null):
   return n;
 }
 
+function parseFiniteAtLeastOne(raw: string | null, fallback: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return roundTo(n, 2);
+}
+
 export function parseOptimizerStateFromQuery(
   search: string,
   presets: OptimizerPresetInput[],
@@ -1336,6 +1413,16 @@ export function parseOptimizerStateFromQuery(
     inputTokens: parseFiniteNonNegInt(params.get('in'), base.inputTokens),
     cachedInputTokens: parseFiniteNonNegInt(params.get('cache'), base.cachedInputTokens),
     outputTokens: parseFiniteNonNegInt(params.get('out'), base.outputTokens),
+    cacheWriteTokens: parseFiniteNonNegInt(params.get('cw'), base.cacheWriteTokens ?? 0),
+    turnsPerRun: Math.max(1, parseFiniteNonNegInt(params.get('turns'), base.turnsPerRun ?? 1)),
+    contextGrowthPerTurn: parseFiniteNonNegInt(
+      params.get('growth'),
+      base.contextGrowthPerTurn ?? 0
+    ),
+    reasoningTokenMultiplier: parseFiniteAtLeastOne(
+      params.get('rm'),
+      base.reasoningTokenMultiplier ?? 1
+    ),
     audioMinutes: parseOptionalPositiveNumber(params.get('audioMin'), base.audioMinutes ?? null),
     imageCount: parseOptionalPositiveInt(params.get('imgCnt'), base.imageCount ?? null),
     videoSeconds: parseOptionalPositiveNumber(params.get('vidSec'), base.videoSeconds ?? null),

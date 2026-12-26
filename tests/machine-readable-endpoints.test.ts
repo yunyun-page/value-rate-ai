@@ -774,9 +774,11 @@ describe('null-preserving pricing and benchmark rules', () => {
         inputPer1M: null,
         outputPer1M: null,
         cachedInputPer1M: null,
+        cacheWriteInputPer1M: null,
         longContextThreshold: null,
         longContextInputPer1M: null,
         longContextCachedInputPer1M: null,
+        longContextCacheWriteInputPer1M: null,
         longContextOutputPer1M: null,
         batchDiscountPercent: null,
         unitNote: 'Undisclosed enterprise rate',
@@ -1201,9 +1203,15 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     }
 
     assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 18);
-    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 11);
+    assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 13);
+    assert.ok(schemas.OfficialPricing.properties?.cacheWriteInputPer1M);
+    assert.ok(schemas.OfficialPricing.properties?.longContextCacheWriteInputPer1M);
     assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 18);
-    assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 12);
+    assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 16);
+    assert.ok(schemas.TaskPreset.properties?.turnsPerRun);
+    assert.ok(schemas.TaskPreset.properties?.contextGrowthPerTurn);
+    assert.ok(schemas.TaskPreset.properties?.cacheWriteTokens);
+    assert.ok(schemas.TaskPreset.properties?.reasoningTokenMultiplier);
     assert.equal(schemas.TaskPreset.properties?.inputTokens?.minimum, 0);
     assert.equal(schemas.TaskPreset.properties?.outputTokens?.minimum, 0);
     assert.ok(schemas.PresetRankings.properties?.tokenProfile, 'PresetRankings must preserve tokenProfile');

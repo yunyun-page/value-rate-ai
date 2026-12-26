@@ -28,6 +28,7 @@ export type CalculatorModel = Pick<
   | 'contextWindow'
   | 'maxOutputTokens'
 > &
+  Partial<Pick<Model, 'isReasoning' | 'maxOutputTokens'>> &
   PresetPricedModel;
 
 export type CalculatorPlanPrice = Pick<Plan, 'monthlyPriceUsd' | 'annualMonthlyPriceUsd'>;
@@ -66,6 +67,7 @@ export interface ModelApiEstimate {
   appliedBatchDiscountPercent: number | null;
   appliedLongContext: boolean;
   longContextRatesUndisclosed: boolean;
+  cacheWriteRatesUndisclosed: boolean;
   longContextThreshold: number | null;
   exceedsContextWindow: boolean;
   exceedsMaxOutput: boolean;
@@ -165,13 +167,30 @@ export interface PlanBreakevenSummary {
 }
 
 /**
- * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중 비율을 유지하며
- * 입력/캐시 입력 토큰 수를 비례 조정한다.
+ * 프롬프트 컨텍스트 길이가 별도로 지정된 경우 프리셋의 캐시 적중·쓰기 비율을 유지하며
+ * 입력/캐시 입력/캐시 쓰기 토큰 수를 비례 조정한다.
+ * 멀티턴 에이전트 필드(turnsPerRun, contextGrowthPerTurn, cacheWriteTokens, reasoningTokenMultiplier)도 함께 보존한다.
  */
 export function taskInputForBreakeven(
-  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'>,
+  preset: Pick<TaskPreset, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'> &
+    Partial<
+      Pick<
+        TaskPreset,
+        'cacheWriteTokens' | 'turnsPerRun' | 'contextGrowthPerTurn' | 'reasoningTokenMultiplier'
+      >
+    >,
   promptContextTokens?: number | null
 ): TaskCostInput {
+  const agenticFields: Partial<TaskCostInput> = {
+    ...(preset.turnsPerRun !== undefined ? { turnsPerRun: preset.turnsPerRun } : {}),
+    ...(preset.contextGrowthPerTurn !== undefined
+      ? { contextGrowthPerTurn: preset.contextGrowthPerTurn }
+      : {}),
+    ...(preset.reasoningTokenMultiplier !== undefined
+      ? { reasoningTokenMultiplier: preset.reasoningTokenMultiplier }
+      : {}),
+  };
+
   if (
     promptContextTokens === undefined ||
     promptContextTokens === null ||
@@ -181,17 +200,27 @@ export function taskInputForBreakeven(
       inputTokens: preset.inputTokens,
       cachedInputTokens: preset.cachedInputTokens,
       outputTokens: preset.outputTokens,
+      ...(preset.cacheWriteTokens !== undefined
+        ? { cacheWriteTokens: preset.cacheWriteTokens }
+        : {}),
+      ...agenticFields,
     };
   }
-  const basePrompt = preset.inputTokens + preset.cachedInputTokens;
+  const baseCacheWrite = Math.max(0, Math.floor(preset.cacheWriteTokens ?? 0));
+  const basePrompt = preset.inputTokens + preset.cachedInputTokens + baseCacheWrite;
   const cacheRatio = basePrompt > 0 ? preset.cachedInputTokens / basePrompt : 0;
+  const cacheWriteRatio = basePrompt > 0 ? baseCacheWrite / basePrompt : 0;
   const totalPrompt = Math.round(promptContextTokens);
   const cachedInputTokens = Math.round(totalPrompt * cacheRatio);
-  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens);
+  const cacheWriteTokens =
+    preset.cacheWriteTokens !== undefined ? Math.round(totalPrompt * cacheWriteRatio) : undefined;
+  const inputTokens = Math.max(0, totalPrompt - cachedInputTokens - (cacheWriteTokens ?? 0));
   return {
     inputTokens,
     cachedInputTokens,
     outputTokens: preset.outputTokens,
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
+    ...agenticFields,
   };
 }
 
@@ -273,6 +302,7 @@ export function computePresetModelCosts(
         appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
         exceedsMaxOutput: false,
@@ -295,6 +325,7 @@ export function computePresetModelCosts(
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
       exceedsContextWindow: limits.exceedsContextWindow,
       exceedsMaxOutput: limits.exceedsMaxOutput,
@@ -368,6 +399,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
         appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
         appliedLongContext: false,
         longContextRatesUndisclosed: false,
+        cacheWriteRatesUndisclosed: false,
         longContextThreshold: m.officialPricing.longContextThreshold ?? null,
         exceedsContextWindow: false,
         exceedsMaxOutput: false,
@@ -392,6 +424,7 @@ export function estimateModelApi(models: CalculatorModel[], input: BreakevenInpu
       appliedBatchDiscountPercent: resolved.appliedBatchDiscountPercent,
       appliedLongContext: resolved.appliedLongContext,
       longContextRatesUndisclosed: resolved.longContextRatesUndisclosed,
+      cacheWriteRatesUndisclosed: resolved.cacheWriteRatesUndisclosed,
       longContextThreshold: m.officialPricing.longContextThreshold ?? null,
       exceedsContextWindow: limits.exceedsContextWindow,
       exceedsMaxOutput: limits.exceedsMaxOutput,
