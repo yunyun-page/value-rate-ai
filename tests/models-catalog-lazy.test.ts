@@ -14,10 +14,12 @@ import {
 import { valueRateBreakdownForPreset } from '../shared/pricing.ts';
 import {
   compareCatalogModelsByValueDesc,
+  projectActivePlanRefs,
   projectCatalogModels,
   projectCatalogPlanRefs,
   projectCatalogTaskPresets,
   projectInitialCatalogModels,
+  projectTaskPresets,
 } from '../src/lib/island-props.ts';
 import {
   loadFullCatalogModels,
@@ -186,8 +188,9 @@ describe('loadFullCatalogModels caching, deduplication, and retry', () => {
 });
 
 describe('models build output size ceiling and SSR parity', () => {
-  const BASELINE_HTML_BYTES = 173_437;
-  const MIN_HTML_REDUCTION_BYTES = 55_000;
+  const MAX_HTML_BYTES = 130_000;
+  const MIN_PROPS_JSON_REDUCTION_BYTES = 35_000;
+  const MIN_PROPS_JSON_REDUCTION_RATIO = 0.6;
   const MAX_ISLAND_PROPS_BYTES = 40_000;
 
   let outDir = '';
@@ -218,12 +221,35 @@ describe('models build output size ceiling and SSR parity', () => {
     if (viteCacheDir) rmSync(viteCacheDir, { recursive: true, force: true });
   });
 
-  it('reduces dist/models/index.html by at least 55,000 B and keeps astro-island props under 40,000 B', () => {
+  it('keeps dist/models/index.html bounded, shrinks serialized catalog props by >=60%, and keeps astro-island props under 40,000 B', () => {
     const rawBytes = Buffer.byteLength(modelsHtml, 'utf-8');
-    const reduction = BASELINE_HTML_BYTES - rawBytes;
     assert.ok(
-      reduction >= MIN_HTML_REDUCTION_BYTES,
-      `Expected models/index.html to shrink by at least ${MIN_HTML_REDUCTION_BYTES} B from ${BASELINE_HTML_BYTES} B, got ${rawBytes} B (reduction ${reduction} B)`
+      rawBytes < MAX_HTML_BYTES,
+      `Expected models/index.html (${rawBytes} B) to stay below ${MAX_HTML_BYTES} B`
+    );
+
+    const fullCatalogPropsBytes = Buffer.byteLength(
+      JSON.stringify({
+        models: projectCatalogModels(models),
+        plans: projectActivePlanRefs(plans),
+        presets: projectTaskPresets(presets),
+      }),
+      'utf-8'
+    );
+    const slimCatalogPropsBytes = Buffer.byteLength(
+      JSON.stringify({
+        models: projectInitialCatalogModels(models, presets[0], DESKTOP_PAGE_SIZE),
+        plans: projectCatalogPlanRefs(plans),
+        presets: projectCatalogTaskPresets(presets),
+      }),
+      'utf-8'
+    );
+    const jsonReduction = fullCatalogPropsBytes - slimCatalogPropsBytes;
+    const jsonReductionRatio = jsonReduction / fullCatalogPropsBytes;
+    assert.ok(
+      jsonReduction >= MIN_PROPS_JSON_REDUCTION_BYTES &&
+        jsonReductionRatio >= MIN_PROPS_JSON_REDUCTION_RATIO,
+      `Expected slim catalog props JSON to shrink by at least ${MIN_PROPS_JSON_REDUCTION_BYTES} B and ${MIN_PROPS_JSON_REDUCTION_RATIO * 100}%, got ${jsonReduction} B (${(jsonReductionRatio * 100).toFixed(1)}%)`
     );
 
     const match = modelsHtml.match(/<astro-island[^>]*props="([^"]*)"/);

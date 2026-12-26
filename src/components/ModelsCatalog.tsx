@@ -599,9 +599,7 @@ export function ModelsCatalog({
 
       {filteredModels.length === 0 ? (
         catalogStatus === 'loading' ? (
-          <div className="surface-frame p-9 text-center space-y-2">
-            <p className="text-base text-carbon">전체 모델 카탈로그에서 검색 결과를 불러오는 중입니다...</p>
-          </div>
+          <EmptyState title="전체 모델 카탈로그에서 검색 결과를 불러오는 중입니다..." />
         ) : (
           <EmptyState
             icon={<Search className="h-6 w-6" />}

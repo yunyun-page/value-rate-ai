@@ -505,6 +505,14 @@ export function projectCatalogTaskPresets(presets: TaskPreset[]): CatalogTaskPre
     inputTokens: p.inputTokens,
     cachedInputTokens: p.cachedInputTokens,
     outputTokens: p.outputTokens,
+    ...(p.turnsPerRun !== undefined ? { turnsPerRun: p.turnsPerRun } : {}),
+    ...(p.contextGrowthPerTurn !== undefined
+      ? { contextGrowthPerTurn: p.contextGrowthPerTurn }
+      : {}),
+    ...(p.cacheWriteTokens !== undefined ? { cacheWriteTokens: p.cacheWriteTokens } : {}),
+    ...(p.reasoningTokenMultiplier !== undefined
+      ? { reasoningTokenMultiplier: p.reasoningTokenMultiplier }
+      : {}),
     ...(p.audioMinutes != null ? { audioMinutes: p.audioMinutes } : {}),
     ...(p.imageCount != null ? { imageCount: p.imageCount } : {}),
     ...(p.videoSeconds != null ? { videoSeconds: p.videoSeconds } : {}),
