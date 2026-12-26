@@ -37,6 +37,7 @@ import { EmptyState } from './EmptyState';
 import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
 import { SrOnlyContext, ToggleGroup } from './a11y';
+import { InfoTooltip } from './InfoTooltip';
 
 interface CompareViewProps {
   plans: ComparePlan[];
@@ -52,9 +53,13 @@ function parseIds(raw: string | null): string[] {
 function BoolCell({ value }: { value: boolean | null }) {
   if (value === null) {
     return (
-      <span title="공식 문서 미확인 (데이터 기준 null)" className="tnum text-xs text-caution-ink">
+      <InfoTooltip
+        content="공식 문서 미확인 (데이터 기준 null)"
+        ariaLabel="미공개 — 공식 문서 미확인 설명"
+        className="rounded-tag bg-transparent px-1 tnum text-xs text-caution-ink underline decoration-dotted underline-offset-2 cursor-pointer"
+      >
         미공개
-      </span>
+      </InfoTooltip>
     );
   }
   return value ? (
@@ -321,12 +326,13 @@ export function CompareView({ plans, models, presets = [] }: CompareViewProps) {
       label: '단가 출처 티어',
       render: (m) => (
         <div className="space-y-1">
-          <span
-            className={PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]}
-            title={PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]}
+          <InfoTooltip
+            content={PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]}
+            ariaLabel={`${PROVENANCE_TIER_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 티어 설명`}
+            className={`${PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]} vr-badge-btn vr-badge--interactive`}
           >
             {PROVENANCE_TIER_LABELS[m.pricingProvenance.tier]}
-          </span>
+          </InfoTooltip>
           <div className="text-micro text-ink-variant">
             {formatProvenanceSources(m.pricingProvenance)} · {formatUtcDate(m.pricingProvenance.verifiedAt)}
           </div>

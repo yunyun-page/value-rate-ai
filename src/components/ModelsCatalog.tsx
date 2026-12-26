@@ -34,6 +34,7 @@ import { PlanChip } from './PlanChip';
 import { LiveStatus } from './LiveStatus';
 import { PaginationControls } from './PaginationControls';
 import { SrOnlyContext, ToggleGroup } from './a11y';
+import { InfoTooltip } from './InfoTooltip';
 import { useProgressivePagination } from '../lib/useProgressivePagination';
 
 interface ModelsCatalogProps {
@@ -537,20 +538,30 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         <span className="tnum text-xs uppercase tracking-wider text-ink-variant">
                           {isNonText ? '네이티브 단위 단가' : '1M API 단가 (입력 / 캐시 / 출력)'}
                         </span>
-                        <span
-                          className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-xs py-0 px-1.5`}
-                          title={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · 출처: ${formatProvenanceSources(model.pricingProvenance)} · 확인일: ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
+                        <InfoTooltip
+                          content={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · 출처: ${formatProvenanceSources(model.pricingProvenance)} · 확인일: ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
+                          ariaLabel={`${PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]} — ${model.name} 단가 출처 설명`}
+                          className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} vr-badge-btn vr-badge--interactive text-xs px-1.5`}
                         >
                           {PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}
-                        </span>
+                        </InfoTooltip>
                       </div>
                       {nativeTierNote && (
                         <span className="text-xs text-ink-variant block">{nativeTierNote}</span>
                       )}
                       {model.officialPricing.offPeakPricing && (
-                        <span
-                          className="vr-badge vr-badge--accent tnum text-2xs py-0 px-1.5"
-                          title={model.officialPricing.offPeakPricing.windowUtc}
+                        <InfoTooltip
+                          content={model.officialPricing.offPeakPricing.windowUtc}
+                          ariaLabel={`Off-Peak ${
+                            model.officialPricing.offPeakPricing.inputPer1M !== null
+                              ? formatUsdRate(model.officialPricing.offPeakPricing.inputPer1M)
+                              : '—'
+                          } / ${
+                            model.officialPricing.offPeakPricing.outputPer1M !== null
+                              ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
+                              : '—'
+                          } — ${model.name} 적용 시간대`}
+                          className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive tnum text-2xs px-1.5"
                         >
                           Off-Peak{' '}
                           {model.officialPricing.offPeakPricing.inputPer1M !== null
@@ -560,7 +571,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                           {model.officialPricing.offPeakPricing.outputPer1M !== null
                             ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
                             : '—'}
-                        </span>
+                        </InfoTooltip>
                       )}
                     </div>
                     {priced ? (
@@ -604,15 +615,21 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                       </>
                     )}
                     <span aria-hidden="true">·</span>
-                    <span
-                      title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                    <InfoTooltip
+                      content={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                      ariaLabel={`단가 확인 ${formatUtcDate(model.pricingProvenance.verifiedAt)} — ${model.name} 정확한 UTC 확인 시각`}
+                      className="rounded-tag bg-transparent px-1 tnum text-xs text-ink-variant hover:text-carbon underline decoration-dotted underline-offset-2 cursor-pointer"
                     >
                       단가 확인 {formatUtcDate(model.pricingProvenance.verifiedAt)}
-                    </span>
+                    </InfoTooltip>
                     {stale && (
-                      <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
+                      <InfoTooltip
+                        content="단가 확인 후 7일 초과"
+                        ariaLabel={`7일+ 경과 — ${model.name} 단가 확인 경과 안내`}
+                        className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive"
+                      >
                         7일+ 경과
-                      </span>
+                      </InfoTooltip>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -746,9 +763,17 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         <div>
                           {hasAnyOfficialRate(model) ? (
                             isNonText ? (
-                              <span title={model.officialPricing.nativePricing?.tierQualifier ?? undefined}>
-                                {nativeRateLabel}
-                              </span>
+                              model.officialPricing.nativePricing?.tierQualifier ? (
+                                <InfoTooltip
+                                  content={model.officialPricing.nativePricing.tierQualifier}
+                                  ariaLabel={`${nativeRateLabel} — ${model.name} 네이티브 단가 기준`}
+                                  className="rounded-tag bg-transparent px-1 tnum text-xs font-semibold text-carbon underline decoration-dotted underline-offset-2 cursor-pointer"
+                                >
+                                  {nativeRateLabel}
+                                </InfoTooltip>
+                              ) : (
+                                <span>{nativeRateLabel}</span>
+                              )
                             ) : (
                               formatTriple(
                                 model.officialPricing.inputPer1M,
@@ -757,18 +782,23 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                               )
                             )
                           ) : (
-                            <span className="vr-badge vr-badge--caution" title="API 단가 미확인">
+                            <InfoTooltip
+                              content="API 단가 미확인"
+                              ariaLabel={`단가 미공개 — ${model.name} API 단가 상태`}
+                              className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive"
+                            >
                               단가 미공개
-                            </span>
+                            </InfoTooltip>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 font-normal">
-                          <span
-                            className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} text-2xs py-0 px-1.5`}
-                            title={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · ${formatProvenanceSources(model.pricingProvenance)} (${formatUtcDate(model.pricingProvenance.verifiedAt)})`}
+                          <InfoTooltip
+                            content={`${PROVENANCE_TIER_DESCRIPTIONS[model.pricingProvenance.tier]} · ${formatProvenanceSources(model.pricingProvenance)} (${formatUtcDate(model.pricingProvenance.verifiedAt)})`}
+                            ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[model.pricingProvenance.tier]} — ${model.name} 단가 출처 설명`}
+                            className={`${PROVENANCE_TIER_BADGE_CLASS[model.pricingProvenance.tier]} vr-badge-btn vr-badge--interactive text-2xs px-1.5`}
                           >
                             {PROVENANCE_TIER_SHORT_LABELS[model.pricingProvenance.tier]}
-                          </span>
+                          </InfoTooltip>
                           <a
                             href={model.pricingProvenance.pricingSourceUrl ?? model.sourceUrls[0]}
                             target="_blank"
@@ -780,9 +810,18 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                         </div>
                         {model.officialPricing.offPeakPricing && (
                           <div className="mt-0.5">
-                            <span
-                              className="vr-badge vr-badge--accent tnum text-2xs py-0 px-1.5"
-                              title={model.officialPricing.offPeakPricing.windowUtc}
+                            <InfoTooltip
+                              content={model.officialPricing.offPeakPricing.windowUtc}
+                              ariaLabel={`Off-Peak ${
+                                model.officialPricing.offPeakPricing.inputPer1M !== null
+                                  ? formatUsdRate(model.officialPricing.offPeakPricing.inputPer1M)
+                                  : '—'
+                              } / ${
+                                model.officialPricing.offPeakPricing.outputPer1M !== null
+                                  ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
+                                  : '—'
+                              } — ${model.name} 적용 시간대`}
+                              className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive tnum text-2xs px-1.5"
                             >
                               Off-Peak{' '}
                               {model.officialPricing.offPeakPricing.inputPer1M !== null
@@ -792,7 +831,7 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                               {model.officialPricing.offPeakPricing.outputPer1M !== null
                                 ? formatUsdRate(model.officialPricing.offPeakPricing.outputPer1M)
                                 : '—'}
-                            </span>
+                            </InfoTooltip>
                           </div>
                         )}
                         {model.officialPricing.unitNote && (
@@ -820,15 +859,21 @@ export function ModelsCatalog({ models, plans, presets, referenceTime }: ModelsC
                     </td>
                     <td data-col="7" className="px-4 py-3.5 tnum text-xs text-ink-variant whitespace-nowrap">
                       <div className="flex flex-col items-end sm:items-start gap-1">
-                        <span
-                          title={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                        <InfoTooltip
+                          content={`단가 확인: ${formatUtcTimestamp(model.pricingProvenance.verifiedAt)} · 메타 확인: ${formatUtcTimestamp(model.lastVerifiedAt)}`}
+                          ariaLabel={`${formatUtcDate(model.pricingProvenance.verifiedAt)} — ${model.name} 정확한 UTC 확인 시각`}
+                          className="rounded-tag bg-transparent px-1 tnum text-xs text-ink-variant hover:text-carbon underline decoration-dotted underline-offset-2 cursor-pointer"
                         >
                           {formatUtcDate(model.pricingProvenance.verifiedAt)}
-                        </span>
+                        </InfoTooltip>
                         {stale && (
-                          <span className="vr-badge vr-badge--caution" title="단가 확인 후 7일 초과">
+                          <InfoTooltip
+                            content="단가 확인 후 7일 초과"
+                            ariaLabel={`7일+ 경과 — ${model.name} 단가 확인 경과 안내`}
+                            className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive"
+                          >
                             7일+ 경과
-                          </span>
+                          </InfoTooltip>
                         )}
                       </div>
                     </td>

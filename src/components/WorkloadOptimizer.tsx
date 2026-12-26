@@ -61,6 +61,7 @@ import {
 } from '../lib/format';
 import { ModelLogo } from './ModelLogo';
 import { SrOnlyContext } from './a11y';
+import { InfoTooltip } from './InfoTooltip';
 
 interface WorkloadOptimizerProps {
   models: OptimizerModelInput[];
@@ -1508,20 +1509,21 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 </span>
               )}
               {result.recommended.model.pricingProvenance && (
-                <span
-                  className={`${
-                    PROVENANCE_TIER_BADGE_CLASS[result.recommended.model.pricingProvenance.tier]
-                  } text-xs py-0 px-1.5`}
-                  title={`${
+                <InfoTooltip
+                  content={`${
                     PROVENANCE_TIER_DESCRIPTIONS[result.recommended.model.pricingProvenance.tier]
                   } · 출처: ${formatProvenanceSources(
                     result.recommended.model.pricingProvenance
                   )} · 확인일: ${formatUtcDate(
                     result.recommended.model.pricingProvenance.verifiedAt
                   )}`}
+                  ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[result.recommended.model.pricingProvenance.tier]} — ${result.recommended.model.name} 단가 출처 설명`}
+                  className={`${
+                    PROVENANCE_TIER_BADGE_CLASS[result.recommended.model.pricingProvenance.tier]
+                  } vr-badge-btn vr-badge--interactive text-xs px-1.5`}
                 >
                   {PROVENANCE_TIER_SHORT_LABELS[result.recommended.model.pricingProvenance.tier]}
-                </span>
+                </InfoTooltip>
               )}
               {result.recommended.appliedOffPeak && (
                 <span
@@ -1538,20 +1540,22 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                 </span>
               )}
               {result.recommended.appliedLongContext && (
-                <span
-                  className="vr-badge vr-badge--signal text-xs py-0 px-1.5"
-                  title="프롬프트 토큰이 장문 컨텍스트 할증 기준을 초과해 할증 단가가 적용되었습니다"
+                <InfoTooltip
+                  content="프롬프트 토큰이 장문 컨텍스트 할증 기준을 초과해 할증 단가가 적용되었습니다"
+                  ariaLabel={`장문 할증 — ${result.recommended.model.name} 장문 컨텍스트 할증 적용 안내`}
+                  className="vr-badge vr-badge--signal vr-badge-btn vr-badge--interactive text-xs px-1.5"
                 >
                   장문 할증
-                </span>
+                </InfoTooltip>
               )}
               {result.recommended.longContextRatesUndisclosed && (
-                <span
-                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
-                  title="장문 컨텍스트 기준 초과 구간이나 공식 할증 단가가 미공개여서 기본 단가로 산출했습니다"
+                <InfoTooltip
+                  content="장문 컨텍스트 기준 초과 구간이나 공식 할증 단가가 미공개여서 기본 단가로 산출했습니다"
+                  ariaLabel={`장문 할증 미공개 — ${result.recommended.model.name} 장문 할증 단가 미공개 안내`}
+                  className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive text-xs px-1.5"
                 >
                   장문 할증 미공개
-                </span>
+                </InfoTooltip>
               )}
               {result.recommended.cacheWriteRatesUndisclosed && (
                 <span
@@ -1829,26 +1833,28 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                                 {PERFORMANCE_TIER_LABELS[m.performanceTier]}
                               </span>
                               {row.isPareto && (
-                                <span
-                                  className="vr-badge vr-badge--accent-solid text-xs py-0 px-1.5"
-                                  title="동일 이하 비용 대비 최고 성능(파레토 최적)"
+                                <InfoTooltip
+                                  content="동일 이하 비용 대비 최고 성능(파레토 최적)"
+                                  ariaLabel={`${m.name} PARETO 최적 배지 설명`}
+                                  className="vr-badge vr-badge--accent-solid vr-badge--interactive shrink-0 text-xs px-1.5 hover:bg-accent-hover transition-colors"
                                 >
                                   PARETO
-                                </span>
+                                </InfoTooltip>
                               )}
                               {m.pricingProvenance && (
-                                <span
-                                  className={`${
-                                    PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]
-                                  } text-xs py-0 px-1.5`}
-                                  title={`${
+                                <InfoTooltip
+                                  content={`${
                                     PROVENANCE_TIER_DESCRIPTIONS[m.pricingProvenance.tier]
                                   } · 출처: ${formatProvenanceSources(
                                     m.pricingProvenance
                                   )} · 확인일: ${formatUtcDate(m.pricingProvenance.verifiedAt)}`}
+                                  ariaLabel={`${PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]} — ${m.name} 단가 출처 설명`}
+                                  className={`${
+                                    PROVENANCE_TIER_BADGE_CLASS[m.pricingProvenance.tier]
+                                  } vr-badge-btn vr-badge--interactive shrink-0 text-xs px-1.5`}
                                 >
                                   {PROVENANCE_TIER_SHORT_LABELS[m.pricingProvenance.tier]}
-                                </span>
+                                </InfoTooltip>
                               )}
                               {row.batchDiscountAppliedPercent > 0 && (
                                 <span className="vr-badge vr-badge--signal text-xs py-0 px-1.5">
@@ -1867,20 +1873,22 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                                 </span>
                               )}
                               {row.appliedLongContext && (
-                                <span
-                                  className="vr-badge vr-badge--signal text-xs py-0 px-1.5"
-                                  title="장문 컨텍스트 할증 단가가 적용되었습니다"
+                                <InfoTooltip
+                                  content="장문 컨텍스트 할증 단가가 적용되었습니다"
+                                  ariaLabel={`장문 할증 — ${m.name} 장문 컨텍스트 할증 적용 안내`}
+                                  className="vr-badge vr-badge--signal vr-badge-btn vr-badge--interactive shrink-0 text-xs px-1.5"
                                 >
                                   장문 할증
-                                </span>
+                                </InfoTooltip>
                               )}
                               {row.longContextRatesUndisclosed && (
-                                <span
-                                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
-                                  title="장문 컨텍스트 임계치를 초과했으나 초과 단가가 미공개여서 기본 단가로 계산되었습니다"
+                                <InfoTooltip
+                                  content="장문 컨텍스트 임계치를 초과했으나 초과 단가가 미공개여서 기본 단가로 계산되었습니다"
+                                  ariaLabel={`장문 할증 미공개 — ${m.name} 장문 할증 단가 미공개 안내`}
+                                  className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive shrink-0 text-xs px-1.5"
                                 >
                                   장문 할증 미공개
-                                </span>
+                                </InfoTooltip>
                               )}
                               {row.cacheWriteRatesUndisclosed && (
                                 <span

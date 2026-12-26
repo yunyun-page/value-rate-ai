@@ -126,13 +126,57 @@ function isActive(href: string) {
             </span>
             <span class="sr-only"> 홈으로 이동</span>
           </a>
-          <span
-            class="hidden lg:inline-flex items-center gap-1.5 rounded-tag border border-hairline bg-stone-low px-2 py-0.5 tnum text-xs font-medium text-ink-variant"
-            title={`모델 단가 출처 현황 — 1차 문서 검증 ${provenance['first-party-doc']} · 복수 카탈로그 ${provenance['multi-catalog']} · 단일 카탈로그 ${provenance['single-catalog']} · 정적 시드 ${provenance['static-seed']}`}
+          <details
+            class="hidden lg:block relative shrink-0 group"
+            data-provenance-disclosure
           >
-            <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
-            1차 검증 {provenance['first-party-doc']}/{provenance.total} · 카탈로그 {catalogCount}
-          </span>
+            <summary
+              class="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex min-h-6 min-w-6 items-center gap-1.5 rounded-full border border-control-border bg-paper px-2.5 py-0.5 tnum text-xs font-medium text-ink-variant hover:border-outline-strong hover:text-carbon transition-colors select-none focus-visible:outline-primary"
+            >
+              <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
+              <span>1차 검증 {provenance['first-party-doc']}/{provenance.total} · 카탈로그 {catalogCount}</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                class="h-3 w-3 shrink-0 text-ink-variant transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+              >
+                <path
+                  d="M2.5 4.5 6 8l3.5-3.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </summary>
+            <div
+              class="absolute left-0 top-[calc(100%+8px)] z-40 w-64 rounded-card border border-hairline bg-paper p-3 shadow-overlay text-xs text-ink-variant select-text"
+              data-provenance-panel
+            >
+              <p class="font-semibold text-carbon">모델 단가 출처 현황 (총 {provenance.total}종)</p>
+              <dl class="mt-2 space-y-1.5 tnum">
+                <div class="flex items-center justify-between gap-2">
+                  <dt>1차 문서 검증</dt>
+                  <dd class="font-semibold text-carbon">{provenance['first-party-doc']}종</dd>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <dt>복수 카탈로그 교차</dt>
+                  <dd class="font-semibold text-carbon">{provenance['multi-catalog']}종</dd>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <dt>단일 카탈로그</dt>
+                  <dd class="font-semibold text-carbon">{provenance['single-catalog']}종</dd>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <dt>정적 시드</dt>
+                  <dd class="font-semibold text-carbon">{provenance['static-seed']}종</dd>
+                </div>
+              </dl>
+            </div>
+          </details>
         </div>
 
         <!-- Desktop Navigation -->
@@ -300,17 +344,25 @@ function isActive(href: string) {
     </button>
 
     <script>
-      const menu = document.querySelector<HTMLDetailsElement>('details[data-mobile-nav]');
-      if (menu) {
+      const headerDisclosures = document.querySelectorAll<HTMLDetailsElement>(
+        'details[data-mobile-nav], details[data-provenance-disclosure]'
+      );
+      if (headerDisclosures.length > 0) {
         document.addEventListener('click', (event) => {
-          if (menu.open && event.target instanceof Node && !menu.contains(event.target)) {
-            menu.open = false;
+          if (!(event.target instanceof Node)) return;
+          for (const disclosure of headerDisclosures) {
+            if (disclosure.open && !disclosure.contains(event.target)) {
+              disclosure.open = false;
+            }
           }
         });
         document.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape' && menu.open) {
-            menu.open = false;
-            menu.querySelector('summary')?.focus();
+          if (event.key !== 'Escape') return;
+          for (const disclosure of headerDisclosures) {
+            if (disclosure.open) {
+              disclosure.open = false;
+              disclosure.querySelector('summary')?.focus();
+            }
           }
         });
       }
