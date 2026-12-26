@@ -979,7 +979,7 @@ export function SubscriptionBreakeven({
                             </>
                           )}
                         </td>
-                        <td data-col="4" className="px-4 py-3.5 text-right tnum text-xs">
+                        <td data-col="4" data-span="full" className="px-4 py-3.5 text-right tnum text-xs">
                           {!row.isFeasible ? (
                             <span className="text-ink-variant">—</span>
                           ) : (
