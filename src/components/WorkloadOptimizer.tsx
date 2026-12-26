@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -9,7 +9,9 @@ import {
   Copy,
   Download,
   GitBranch,
+  Layers,
   Share2,
+  ShieldCheck,
   Sliders,
 } from 'lucide-react';
 import {
@@ -19,11 +21,13 @@ import {
   DEFAULT_PERFORMANCE_WEIGHT,
   type PresetCostInput,
 } from '../../shared/pricing';
+import { CANONICAL_MODEL_PROVIDERS } from '../../shared/providers';
 import {
   buildRealtimeRoutingPolicy,
   buildRoutingPolicy,
   checkModelTokenLimits,
   createDefaultOptimizerQuery,
+  evaluateModelGovernance,
   evaluateTwoTierRouting,
   parseOptimizerStateFromQuery,
   selectReferencePlanComparison,
@@ -35,7 +39,11 @@ import {
   type OptimizerPlanInput,
   type OptimizerPresetInput,
   type OptimizerQuery,
+  type PortfolioWorkloadInput,
+  type PricingProvenanceTier,
 } from '../../shared/optimizer';
+
+const PortfolioOptimizerPanel = lazy(() => import('./PortfolioOptimizerPanel'));
 import {
   ROUTER_EXPORT_FORMATS,
   type RouterExportFormat,
@@ -78,7 +86,51 @@ const EXCLUSION_LABELS: Record<ExclusionReason, string> = {
   'above-budget-cap': '예산 상한 초과',
   'exceeds-context-window': '컨텍스트 한도 초과',
   'exceeds-max-output': '출력 한도 초과',
+  'provider-not-allowed': '허용 제공사 외',
+  'provider-blocked': '차단 제공사',
+  'below-provenance-tier': '단가 신뢰도 미달',
+  'reasoning-model-excluded': '추론 모델 제외',
 };
+
+const PROVENANCE_FILTER_OPTIONS: { value: '' | PricingProvenanceTier; label: string }[] = [
+  { value: '', label: '제한 없음 (전체 등급)' },
+  { value: 'single-catalog', label: '단일 카탈로그 이상 (정적 시드 제외)' },
+  { value: 'multi-catalog', label: '복수 카탈로그 이상 (교차 검증)' },
+  { value: 'first-party-doc', label: '1차 공식 문서만' },
+];
+
+function createDefaultPortfolioWorkloads(
+  presets: OptimizerPresetInput[]
+): PortfolioWorkloadInput[] {
+  const textPresets = presets.filter((p) => p.modality === 'text');
+  const preferredIds = ['coding', 'chat', 'summary', 'writing', 'reasoning'];
+  const picked: OptimizerPresetInput[] = [];
+  for (const id of preferredIds) {
+    const found = textPresets.find((p) => p.id === id);
+    if (found && picked.length < 3) picked.push(found);
+  }
+  for (const p of textPresets) {
+    if (picked.length >= 3) break;
+    if (!picked.some((x) => x.id === p.id)) picked.push(p);
+  }
+  const source = picked.length > 0 ? picked : presets.slice(0, 2);
+  return source.map((preset, idx) => ({
+    id: `wl-${idx + 1}-${preset.id}`,
+    label: preset.label,
+    presetId: preset.id,
+    inputTokens: preset.inputTokens,
+    cachedInputTokens: preset.cachedInputTokens,
+    outputTokens: preset.outputTokens,
+    audioMinutes: preset.audioMinutes ?? null,
+    imageCount: preset.imageCount ?? null,
+    videoSeconds: preset.videoSeconds ?? null,
+    monthlyRuns: preset.runsPerMonthHeavy,
+    useBatchDiscount: false,
+    minScore: preset.modality === 'text' ? 75 : null,
+    directBenchmarkOnly: preset.modality === 'text',
+    weight: 1,
+  }));
+}
 
 const TIER_BADGE_CLASS: Record<string, string> = {
   frontier: 'vr-badge bg-stone-high text-carbon font-semibold',
@@ -179,9 +231,14 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     [models, initialPreset]
   );
 
+  const [optimizerMode, setOptimizerMode] = useState<'single' | 'portfolio'>('single');
   const [query, setQuery] = useState<OptimizerQuery>(() =>
     createDefaultOptimizerQuery(initialPreset)
   );
+  const [portfolioWorkloads, setPortfolioWorkloads] = useState<PortfolioWorkloadInput[]>(() =>
+    createDefaultPortfolioWorkloads(presets)
+  );
+  const [sharedMonthlyBudgetUsd, setSharedMonthlyBudgetUsd] = useState<number | null>(60);
   const [routingEnabled, setRoutingEnabled] = useState<boolean>(true);
   const [primaryModelId, setPrimaryModelId] = useState<string>(initialPair.primaryId);
   const [fallbackModelId, setFallbackModelId] = useState<string>(initialPair.fallbackId);
@@ -235,6 +292,11 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       'primary',
       'fallback',
       'split',
+      'allow',
+      'block',
+      'prov',
+      'noReason',
+      'diffProv',
     ].some((k) => params.has(k));
     if (!hasOptimizerParam) return;
 
@@ -339,22 +401,65 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       primaryModelId,
       fallbackModelId,
       primaryTrafficRatio,
+      constraints: {
+        allowedProviders: query.allowedProviders,
+        blockedProviders: query.blockedProviders,
+        minProvenanceTier: query.minProvenanceTier,
+        excludeReasoningModels: query.excludeReasoningModels,
+        requireDistinctFallbackProvider: query.requireDistinctFallbackProvider,
+      },
     });
   }, [canUseTwoTier, models, plans, presets, query, primaryModelId, fallbackModelId, primaryTrafficRatio]);
 
+  const primarySelectedModel = useMemo(
+    () => pricedModalityModels.find((m) => m.id === primaryModelId) ?? null,
+    [pricedModalityModels, primaryModelId]
+  );
+
+  const compliantFallbackCandidates = useMemo(() => {
+    return pricedModalityModels.filter((m) => {
+      if (evaluateModelGovernance(m, query).length > 0) return false;
+      if (
+        query.requireDistinctFallbackProvider &&
+        primarySelectedModel &&
+        m.provider === primarySelectedModel.provider
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [pricedModalityModels, query, primarySelectedModel]);
+
+  const fallbackSelectOptions = useMemo(() => {
+    if (!query.requireDistinctFallbackProvider || !primarySelectedModel) {
+      return pricedModalityModels;
+    }
+    const distinct = pricedModalityModels.filter(
+      (m) => m.provider !== primarySelectedModel.provider
+    );
+    const current = pricedModalityModels.find((m) => m.id === fallbackModelId);
+    if (current && !distinct.some((m) => m.id === current.id)) {
+      return [current, ...distinct];
+    }
+    return distinct.length > 0 ? distinct : pricedModalityModels;
+  }, [pricedModalityModels, query.requireDistinctFallbackProvider, primarySelectedModel, fallbackModelId]);
+
   const exportMode: 'single' | 'two-tier' =
-    canUseTwoTier &&
-    routingEnabled &&
-    routingResult &&
-    !routingResult.hasLimitViolation &&
-    routingResult.blendedMonthlyUsd !== null
-      ? 'two-tier'
-      : 'single';
+    canUseTwoTier && routingEnabled ? 'two-tier' : 'single';
 
   useEffect(() => {
     if (!showPolicyPreview) return;
     setPolicyTimestamp(new Date().toISOString());
-  }, [showPolicyPreview, query, exportMode, primaryModelId, fallbackModelId, primaryTrafficRatio]);
+  }, [
+    showPolicyPreview,
+    query,
+    exportMode,
+    primaryModelId,
+    fallbackModelId,
+    primaryTrafficRatio,
+    portfolioWorkloads,
+    sharedMonthlyBudgetUsd,
+  ]);
 
   useEffect(() => {
     if (!showPolicyPreview || serializePolicyFn) return;
@@ -377,6 +482,8 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     exportMode === 'two-tier'
       ? Boolean(
           routingResult &&
+            !routingResult.hasLimitViolation &&
+            !routingResult.hasPolicyViolation &&
             routingResult.primaryCostPerTaskUsd !== null &&
             routingResult.fallbackCostPerTaskUsd !== null &&
             routingResult.primaryMonthlyUsd !== null &&
@@ -500,7 +607,74 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
       minScore: null,
       maxMonthlyBudgetUsd: null,
       directBenchmarkOnly: false,
+      allowedProviders: [],
+      blockedProviders: [],
+      minProvenanceTier: null,
+      excludeReasoningModels: false,
     }));
+  }
+
+  function handleToggleAllowedProvider(provider: string) {
+    setQuery((prev) => {
+      const current = prev.allowedProviders ?? [];
+      const exists = current.includes(provider);
+      const nextAllowed = exists
+        ? current.filter((p) => p !== provider)
+        : [...current, provider];
+      const nextBlocked = (prev.blockedProviders ?? []).filter((p) => p !== provider);
+      return {
+        ...prev,
+        allowedProviders: nextAllowed,
+        blockedProviders: exists ? prev.blockedProviders : nextBlocked,
+      };
+    });
+  }
+
+  function handleToggleBlockedProvider(provider: string) {
+    setQuery((prev) => {
+      const current = prev.blockedProviders ?? [];
+      const exists = current.includes(provider);
+      const nextBlocked = exists
+        ? current.filter((p) => p !== provider)
+        : [...current, provider];
+      const nextAllowed = (prev.allowedProviders ?? []).filter((p) => p !== provider);
+      return {
+        ...prev,
+        blockedProviders: nextBlocked,
+        allowedProviders: exists ? prev.allowedProviders : nextAllowed,
+      };
+    });
+  }
+
+  function handleClearGovernanceFilters() {
+    setQuery((prev) => ({
+      ...prev,
+      allowedProviders: [],
+      blockedProviders: [],
+      minProvenanceTier: null,
+      excludeReasoningModels: false,
+      requireDistinctFallbackProvider: false,
+    }));
+  }
+
+  function handleAutoRemediateFallback() {
+    if (compliantFallbackCandidates.length === 0) return;
+    const best = [...compliantFallbackCandidates].sort((a, b) => {
+      const sa =
+        activePreset.id === 'coding'
+          ? (a.benchmarks.coding ?? a.benchmarks.general ?? -1)
+          : activePreset.id === 'reasoning'
+            ? (a.benchmarks.reasoning ?? a.benchmarks.general ?? -1)
+            : (a.benchmarks.general ?? -1);
+      const sb =
+        activePreset.id === 'coding'
+          ? (b.benchmarks.coding ?? b.benchmarks.general ?? -1)
+          : activePreset.id === 'reasoning'
+            ? (b.benchmarks.reasoning ?? b.benchmarks.general ?? -1)
+            : (b.benchmarks.general ?? -1);
+      return sb - sa || a.name.localeCompare(b.name);
+    })[0];
+    if (best) setFallbackModelId(best.id);
   }
 
   async function handleCopyPolicy() {
@@ -611,6 +785,12 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
     if (growth > 0) agenticSummaryParts.push(`+${growth.toLocaleString()}/턴`);
     if (rm > 1) agenticSummaryParts.push(`추론 ${rm}x`);
   }
+  const hasActiveGovernanceFilters =
+    (query.allowedProviders?.length ?? 0) > 0 ||
+    (query.blockedProviders?.length ?? 0) > 0 ||
+    Boolean(query.minProvenanceTier) ||
+    Boolean(query.excludeReasoningModels) ||
+    Boolean(query.requireDistinctFallbackProvider);
 
   const activeWorkloadSummary =
     activePreset.modality === 'audio'
@@ -625,6 +805,75 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
 
   return (
     <div className="space-y-6">
+      {/* Mode Switcher: Single Workload vs Multi-Workload Portfolio */}
+      <div
+        role="tablist"
+        aria-label="최적화 모드 선택"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={optimizerMode === 'single'}
+            onClick={() => setOptimizerMode('single')}
+            className={`vr-preset-tab inline-flex items-center gap-1.5 ${
+              optimizerMode === 'single' ? 'vr-preset-tab--active' : ''
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>단일 워크로드 최적화</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={optimizerMode === 'portfolio'}
+            onClick={() => setOptimizerMode('portfolio')}
+            className={`vr-preset-tab inline-flex items-center gap-1.5 ${
+              optimizerMode === 'portfolio' ? 'vr-preset-tab--active' : ''
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>멀티 워크로드 포트폴리오 ({portfolioWorkloads.length})</span>
+          </button>
+        </div>
+        {hasActiveGovernanceFilters && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="vr-badge vr-badge--signal inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              <span>운영 거버넌스 정책 활성</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {optimizerMode === 'portfolio' ? (
+        <Suspense
+          fallback={
+            <div className="surface-frame p-6 text-sm text-ink-variant">
+              포트폴리오 솔버를 불러오는 중...
+            </div>
+          }
+        >
+          <PortfolioOptimizerPanel
+            models={models}
+            plans={plans}
+            presets={presets}
+            query={query}
+            setQuery={setQuery}
+            portfolioWorkloads={portfolioWorkloads}
+            setPortfolioWorkloads={setPortfolioWorkloads}
+            sharedMonthlyBudgetUsd={sharedMonthlyBudgetUsd}
+            setSharedMonthlyBudgetUsd={setSharedMonthlyBudgetUsd}
+            hasActiveGovernanceFilters={hasActiveGovernanceFilters}
+            onToggleAllowedProvider={handleToggleAllowedProvider}
+            onToggleBlockedProvider={handleToggleBlockedProvider}
+            onClearGovernanceFilters={handleClearGovernanceFilters}
+            policyTimestamp={policyTimestamp}
+          />
+        </Suspense>
+      ) : (
+        <>
       {/* 1. Control Deck */}
       <section
         aria-label="워크로드 제약 조건 및 가중치 설정"
@@ -1101,6 +1350,116 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
               className="ramp-slider"
               aria-label="성능 대 비용 효율 가중치 슬라이더"
             />
+          </div>
+        </div>
+
+        {/* Row 4: Operational Governance Filters */}
+        <div className="pt-4 border-t border-hairline space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span className="ledger-label">3. 운영 거버넌스 정책 (제공사 · 단가 신뢰도 · 추론 모드)</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={Boolean(query.excludeReasoningModels)}
+                onClick={() =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    excludeReasoningModels: !prev.excludeReasoningModels,
+                  }))
+                }
+                className={`vr-pill vr-pill--sm ${
+                  query.excludeReasoningModels ? 'vr-pill--selected' : 'vr-pill--outline'
+                }`}
+                title="isReasoning=true 추론 모델을 제외하여 저지연 대화형 후보만 남깁니다"
+              >
+                추론 모델 제외 (저지연 대화용) {query.excludeReasoningModels ? 'ON' : 'OFF'}
+              </button>
+              {hasActiveGovernanceFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearGovernanceFilters}
+                  className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                >
+                  거버넌스 초기화
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-3 space-y-1.5">
+              <label htmlFor="opt-min-provenance" className="text-xs font-medium text-ink-variant block">
+                최소 단가 신뢰도 등급
+              </label>
+              <select
+                id="opt-min-provenance"
+                value={query.minProvenanceTier ?? ''}
+                onChange={(e) =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    minProvenanceTier: (e.target.value || null) as PricingProvenanceTier | null,
+                  }))
+                }
+                className="vr-select w-full rounded-btn px-3 py-2 text-sm focus:border-primary"
+              >
+                {PROVENANCE_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value || 'none'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:col-span-5 space-y-1.5">
+              <span className="text-xs font-medium text-ink-variant block">
+                허용 제공사 (Allowlist · 미선택 시 전체 허용)
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="허용 제공사 선택">
+                {CANONICAL_MODEL_PROVIDERS.map((provider) => {
+                  const active = (query.allowedProviders ?? []).includes(provider);
+                  return (
+                    <button
+                      key={provider}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleToggleAllowedProvider(provider)}
+                      className={`vr-pill vr-pill--sm ${
+                        active ? 'vr-pill--selected' : 'vr-pill--outline'
+                      }`}
+                    >
+                      {provider}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 space-y-1.5">
+              <span className="text-xs font-medium text-ink-variant block">
+                차단 제공사 (Blocklist)
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="차단 제공사 선택">
+                {CANONICAL_MODEL_PROVIDERS.map((provider) => {
+                  const active = (query.blockedProviders ?? []).includes(provider);
+                  return (
+                    <button
+                      key={provider}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleToggleBlockedProvider(provider)}
+                      className={`vr-pill vr-pill--sm ${
+                        active ? 'vr-pill--active' : 'vr-pill--outline'
+                      }`}
+                    >
+                      {provider}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1656,16 +2015,36 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
             </h3>
           </div>
           {canUseTwoTier && (
-            <button
-              type="button"
-              aria-pressed={routingEnabled}
-              onClick={() => setRoutingEnabled((v) => !v)}
-              className={`vr-pill vr-pill--sm ${
-                routingEnabled ? 'vr-pill--selected' : 'vr-pill--outline'
-              }`}
-            >
-              2-티어 정책 내보내기 {routingEnabled ? 'ON' : 'OFF'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={Boolean(query.requireDistinctFallbackProvider)}
+                onClick={() =>
+                  setQuery((prev) => ({
+                    ...prev,
+                    requireDistinctFallbackProvider: !prev.requireDistinctFallbackProvider,
+                  }))
+                }
+                className={`vr-pill vr-pill--sm ${
+                  query.requireDistinctFallbackProvider
+                    ? 'vr-pill--selected'
+                    : 'vr-pill--outline'
+                }`}
+                title="Primary와 Fallback 모델이 서로 다른 제공사를 사용하도록 강제합니다"
+              >
+                교차 제공사 폴백 강제 {query.requireDistinctFallbackProvider ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={routingEnabled}
+                onClick={() => setRoutingEnabled((v) => !v)}
+                className={`vr-pill vr-pill--sm ${
+                  routingEnabled ? 'vr-pill--selected' : 'vr-pill--outline'
+                }`}
+              >
+                2-티어 정책 내보내기 {routingEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
           )}
         </div>
 
@@ -1700,7 +2079,7 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   onChange={(e) => setFallbackModelId(e.target.value)}
                   className="vr-select w-full rounded-btn px-3 py-2 text-sm focus:border-primary"
                 >
-                  {pricedModalityModels.map((m) => (
+                  {fallbackSelectOptions.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name} ({m.provider})
                     </option>
@@ -1748,6 +2127,56 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
                   {routingResult.fallbackExceedsMaxOutput &&
                     ` Fallback(${routingResult.fallback.name}) 출력 한도 초과`}
                 </span>
+              </div>
+            )}
+
+            {routingResult?.hasPolicyViolation && (
+              <div
+                role="status"
+                data-testid="two-tier-policy-violation"
+                className="rounded-btn border border-caution-border bg-signal-tint px-4 py-3 text-xs text-carbon flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <div className="font-semibold text-carbon">
+                      운영 거버넌스 정책 위반으로 2-티어 정책 내보내기가 차단되었습니다:
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-carbon/90">
+                      {routingResult.sameProviderFallbackViolation && (
+                        <li>
+                          Primary({routingResult.primary.provider})와 Fallback({routingResult.fallback.provider})이 동일한 제공사를 사용합니다. 다른 제공사의 폴백 모델을 선택해 주세요.
+                        </li>
+                      )}
+                      {routingResult.primaryPolicyViolations.length > 0 && (
+                        <li>
+                          Primary({routingResult.primary.name}):{' '}
+                          {routingResult.primaryPolicyViolations
+                            .map((r) => EXCLUSION_LABELS[r])
+                            .join(', ')}
+                        </li>
+                      )}
+                      {routingResult.fallbackPolicyViolations.length > 0 && (
+                        <li>
+                          Fallback({routingResult.fallback.name}):{' '}
+                          {routingResult.fallbackPolicyViolations
+                            .map((r) => EXCLUSION_LABELS[r])
+                            .join(', ')}
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+                {routingResult.sameProviderFallbackViolation &&
+                  compliantFallbackCandidates.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleAutoRemediateFallback}
+                      className="vr-btn-secondary text-xs px-3 py-1.5 shrink-0"
+                    >
+                      다른 제공사 폴백 자동 선택
+                    </button>
+                  )}
               </div>
             )}
 
@@ -1978,6 +2407,8 @@ export function WorkloadOptimizer({ models, plans, presets }: WorkloadOptimizerP
           )}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

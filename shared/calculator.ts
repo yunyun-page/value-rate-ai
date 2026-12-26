@@ -650,3 +650,153 @@ export function summarizePlanBreakeven(
     quotaCaveat: subCheaperCount > 0 && hasQuotaLimit,
   };
 }
+
+export interface PortfolioPlanAllocationInput {
+  workloadId: string;
+  modelId: string;
+  monthlyApiUsd: number;
+}
+
+export interface PortfolioPlanComparison<
+  P extends CalculatorPlan & { status?: Plan['status'] } = CalculatorPlan & { status?: Plan['status'] },
+> {
+  plan: P;
+  totalPortfolioApiUsd: number;
+  coveredApiMonthlyUsd: number;
+  uncoveredApiMonthlyUsd: number;
+  coveredWorkloadIds: string[];
+  uncoveredWorkloadIds: string[];
+  coveredWorkloadCount: number;
+  totalWorkloadCount: number;
+  coversAllWorkloads: boolean;
+  baseMonthlyPriceUsd: number;
+  monthlyCreditAllowanceUsd: number | null;
+  creditUtilizationPercent: number | null;
+  capExhausted: boolean;
+  overageCostUsd: number;
+  /** 구독 기본료 + 크레딧 초과 추가 충전 비용 (미포함 워크로드 API 비용 제외) */
+  effectivePlanOnlyUsd: number;
+  /** 구독 기본료 + 크레딧 초과분 + 미포함 워크로드 API 비용 합계 */
+  effectiveTotalMonthlyUsd: number;
+  /** effectiveTotalMonthlyUsd - totalPortfolioApiUsd (양수면 순수 API가 저렴, 음수면 구독 결합이 저렴) */
+  apiSavingsVsPlanUsd: number;
+  subscriptionCheaper: boolean;
+  quotaWarningType: PlanQuotaWarningType;
+  usedAnnualRate: boolean;
+}
+
+export function comparePortfolioAgainstPlans<
+  P extends CalculatorPlan & { status?: Plan['status'] },
+>(
+  allocations: readonly PortfolioPlanAllocationInput[],
+  plans: readonly P[],
+  options: { billingCycle?: BillingCycle } = {}
+): PortfolioPlanComparison<P>[] {
+  const billingCycle: BillingCycle = options.billingCycle ?? 'monthly';
+  const totalPortfolioApiUsd = allocations.reduce(
+    (sum, item) => sum + Math.max(0, item.monthlyApiUsd),
+    0
+  );
+
+  return plans
+    .filter((plan) => {
+      if (plan.status !== undefined && plan.status !== 'active') return false;
+      return resolvePlanBaseMonthlyPrice(plan, billingCycle).baseMonthlyPriceUsd > 0;
+    })
+    .map((plan) => {
+      const { baseMonthlyPriceUsd, usedAnnualRate } = resolvePlanBaseMonthlyPrice(
+        plan,
+        billingCycle
+      );
+      const includedSet = new Set(plan.includedModelIds);
+
+      const coveredWorkloadIds: string[] = [];
+      const uncoveredWorkloadIds: string[] = [];
+      let coveredApiMonthlyUsd = 0;
+      let uncoveredApiMonthlyUsd = 0;
+
+      for (const allocation of allocations) {
+        const spend = Math.max(0, allocation.monthlyApiUsd);
+        if (includedSet.has(allocation.modelId)) {
+          coveredWorkloadIds.push(allocation.workloadId);
+          coveredApiMonthlyUsd += spend;
+        } else {
+          uncoveredWorkloadIds.push(allocation.workloadId);
+          uncoveredApiMonthlyUsd += spend;
+        }
+      }
+
+      const allowance = plan.monthlyCreditAllowanceUsd ?? null;
+      const capExhausted = allowance !== null && coveredApiMonthlyUsd > allowance;
+
+      let overageCostUsd = 0;
+      if (
+        capExhausted &&
+        allowance !== null &&
+        plan.overagePolicy === 'topup-credits'
+      ) {
+        const multiplier = plan.overageCreditMultiplier ?? 1;
+        overageCostUsd = (coveredApiMonthlyUsd - allowance) * multiplier;
+      }
+
+      const effectivePlanOnlyUsd = baseMonthlyPriceUsd + overageCostUsd;
+      const effectiveTotalMonthlyUsd = effectivePlanOnlyUsd + uncoveredApiMonthlyUsd;
+      const apiSavingsVsPlanUsd = effectiveTotalMonthlyUsd - totalPortfolioApiUsd;
+      const subscriptionCheaper =
+        coveredWorkloadIds.length > 0 && totalPortfolioApiUsd > effectiveTotalMonthlyUsd;
+      const creditUtilizationPercent =
+        allowance !== null && allowance > 0
+          ? Math.round((coveredApiMonthlyUsd / allowance) * 1000) / 10
+          : null;
+
+      let quotaWarningType: PlanQuotaWarningType = null;
+      if (capExhausted && plan.overagePolicy === 'unknown') {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (capExhausted) {
+        quotaWarningType = 'credit-cap-exhausted';
+      } else if (
+        plan.quotaType === 'credits' &&
+        (allowance === null || plan.overagePolicy === 'unknown')
+      ) {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (allowance !== null) {
+        quotaWarningType = 'credit-cap';
+      } else if (plan.quotaType === 'rolling-window') {
+        quotaWarningType = 'rolling-window';
+      } else if (plan.overagePolicy === 'hard-cap') {
+        quotaWarningType = 'hard-cap';
+      } else if (plan.overagePolicy === 'unknown') {
+        quotaWarningType = 'credit-allowance-unknown';
+      } else if (plan.quotaType === 'undisclosed') {
+        quotaWarningType = 'undisclosed';
+      }
+
+      return {
+        plan,
+        totalPortfolioApiUsd,
+        coveredApiMonthlyUsd,
+        uncoveredApiMonthlyUsd,
+        coveredWorkloadIds,
+        uncoveredWorkloadIds,
+        coveredWorkloadCount: coveredWorkloadIds.length,
+        totalWorkloadCount: allocations.length,
+        coversAllWorkloads: allocations.length > 0 && uncoveredWorkloadIds.length === 0,
+        baseMonthlyPriceUsd,
+        monthlyCreditAllowanceUsd: allowance,
+        creditUtilizationPercent,
+        capExhausted,
+        overageCostUsd,
+        effectivePlanOnlyUsd,
+        effectiveTotalMonthlyUsd,
+        apiSavingsVsPlanUsd,
+        subscriptionCheaper,
+        quotaWarningType,
+        usedAnnualRate,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.effectiveTotalMonthlyUsd - b.effectiveTotalMonthlyUsd ||
+        a.plan.id.localeCompare(b.plan.id)
+    );
+}
