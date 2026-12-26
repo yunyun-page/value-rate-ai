@@ -5473,3 +5473,285 @@ describe('Gemini quota exhaustion fallback guard and unverified quote retry cap'
     }
   });
 });
+
+describe('unchanged verification timestamps and Tier 1 URL scoping', () => {
+  it('refreshes pricingProvenance.verifiedAt on unchanged Stage 4 verifiedByCatalog for multi-catalog and single-catalog models while leaving first-party-doc and static-seed untouched', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+
+    const multiCatalogModel = clone(models).find((m: Model) => m.id === 'deepseek-deepseek-v4-flash')!;
+    multiCatalogModel.status = 'active';
+    multiCatalogModel.lastVerifiedAt = oldIso;
+    multiCatalogModel.officialPricing.inputPer1M = 0.28;
+    multiCatalogModel.officialPricing.outputPer1M = 0.42;
+    multiCatalogModel.officialPricing.cachedInputPer1M = 0.028;
+    multiCatalogModel.officialPricing.offPeakPricing = null;
+    multiCatalogModel.pricingProvenance = {
+      tier: 'multi-catalog',
+      sources: ['models.dev', 'openrouter'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: oldIso,
+    };
+
+    const singleCatalogModel = clone(models).find((m: Model) => m.id === 'qwen3.8-flash')!;
+    singleCatalogModel.status = 'active';
+    singleCatalogModel.lastVerifiedAt = oldIso;
+    singleCatalogModel.officialPricing.inputPer1M = 0.113;
+    singleCatalogModel.officialPricing.outputPer1M = 0.382;
+    singleCatalogModel.officialPricing.cachedInputPer1M = 0.014;
+    singleCatalogModel.pricingProvenance = {
+      tier: 'single-catalog',
+      sources: ['models.dev'],
+      pricingSourceUrl: 'https://models.dev/api.json',
+      verifiedAt: oldIso,
+    };
+
+    const firstPartyModel = clone(models).find((m: Model) => m.id === 'minimax-m4')!;
+    firstPartyModel.status = 'active';
+    firstPartyModel.lastVerifiedAt = oldIso;
+    firstPartyModel.officialPricing.inputPer1M = 0.3;
+    firstPartyModel.officialPricing.outputPer1M = 1.2;
+    firstPartyModel.officialPricing.cachedInputPer1M = 0.03;
+    firstPartyModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://platform.minimax.io/docs/pricing/overview',
+      verifiedAt: oldIso,
+    };
+
+    const staticSeedModel = clone(models).find((m: Model) => m.id === 'glm-5.3-flash')!;
+    staticSeedModel.status = 'active';
+    staticSeedModel.lastVerifiedAt = oldIso;
+    staticSeedModel.officialPricing.inputPer1M = 0.1;
+    staticSeedModel.officialPricing.outputPer1M = 0.4;
+    staticSeedModel.officialPricing.cachedInputPer1M = 0.02;
+    staticSeedModel.pricingProvenance = {
+      tier: 'static-seed',
+      sources: ['static-seed'],
+      pricingSourceUrl: null,
+      verifiedAt: oldIso,
+    };
+
+    const modelsDevPayload = {
+      deepseek: {
+        models: {
+          'deepseek-v4-flash': {
+            name: 'DeepSeek V4 Flash',
+            cost: { input: 0.28, output: 0.42, cache_read: 0.028 },
+          },
+        },
+      },
+      alibaba: {
+        models: {
+          'qwen3.8-flash': {
+            name: 'Qwen3.8 Flash',
+            cost: { input: 0.113, output: 0.382, cache_read: 0.014 },
+          },
+        },
+      },
+      minimax: {
+        models: {
+          'minimax-m4': {
+            name: 'MiniMax M4',
+            cost: { input: 0.3, output: 1.2, cache_read: 0.03 },
+          },
+        },
+      },
+      zai: {
+        models: {
+          'glm-5.3-flash': {
+            name: 'GLM-5.3 Flash',
+            cost: { input: 0.1, output: 0.4, cache_read: 0.02 },
+          },
+        },
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify(modelsDevPayload), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('<html><body>ok</body></html>', { status: 200 });
+    };
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      models: [multiCatalogModel, singleCatalogModel, firstPartyModel, staticSeedModel],
+      briefings: clone(briefings),
+      now: new Date(targetIso),
+    });
+
+    const outMulti = outModels.find((m) => m.id === 'deepseek-deepseek-v4-flash')!;
+    const outSingle = outModels.find((m) => m.id === 'qwen3.8-flash')!;
+    const outFirstParty = outModels.find((m) => m.id === 'minimax-m4')!;
+    const outSeed = outModels.find((m) => m.id === 'glm-5.3-flash')!;
+
+    assert.equal(outMulti.lastVerifiedAt, targetIso);
+    assert.equal(outMulti.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outMulti.pricingProvenance.tier, 'multi-catalog');
+    assert.ok(!report.updatedModelIds.includes('deepseek-deepseek-v4-flash'));
+
+    assert.equal(outSingle.lastVerifiedAt, targetIso);
+    assert.equal(outSingle.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outSingle.pricingProvenance.tier, 'single-catalog');
+    assert.ok(!report.updatedModelIds.includes('qwen3.8-flash'));
+
+    assert.equal(outFirstParty.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(outFirstParty.pricingProvenance.verifiedAt, oldIso);
+
+    assert.equal(outSeed.pricingProvenance.tier, 'static-seed');
+    assert.equal(outSeed.pricingProvenance.verifiedAt, oldIso);
+  });
+
+  it('scopes unchanged Tier 1 URL refreshes to active first-party-doc models whose pricingSourceUrl matches that URL', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+
+    const haiku = clone(models).find((m: Model) => m.id === 'anthropic-claude-haiku-5-5')!;
+    haiku.status = 'active';
+    haiku.lastVerifiedAt = oldIso;
+    haiku.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://www.anthropic.com/claude/haiku',
+      verifiedAt: oldIso,
+    };
+
+    const opus = clone(models).find((m: Model) => m.id === 'anthropic-claude-opus-5-5')!;
+    opus.status = 'active';
+    opus.lastVerifiedAt = oldIso;
+    opus.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://www.anthropic.com/pricing',
+      verifiedAt: oldIso,
+    };
+
+    const testModels = [haiku, opus];
+    const fp: SourceFingerprintMap = {
+      'https://www.anthropic.com/claude/haiku': {
+        etag: '"haiku-etag"',
+        lastModified: null,
+        contentHash: 'haiku-same-hash',
+        lastCheckedAt: oldIso,
+      },
+    };
+
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === 'https://www.anthropic.com/claude/haiku') {
+        return new Response(null, { status: 304 });
+      }
+      // Sibling provider URLs fail so only the unchanged haiku URL succeeds
+      return new Response('Service Unavailable', { status: 503 });
+    };
+
+    const { models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: testModels,
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      briefings: clone(briefings),
+      fingerprints: fp,
+      now: new Date(targetIso),
+    });
+
+    const outHaiku = outModels.find((m) => m.id === 'anthropic-claude-haiku-5-5')!;
+    const outOpus = outModels.find((m) => m.id === 'anthropic-claude-opus-5-5')!;
+
+    assert.equal(outHaiku.lastVerifiedAt, targetIso);
+    assert.equal(outHaiku.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outOpus.lastVerifiedAt, oldIso);
+    assert.equal(outOpus.pricingProvenance.verifiedAt, oldIso);
+  });
+
+  it('refreshes pricingProvenance.verifiedAt on unchanged non-text nativePricing Tier 1 confirmation', async () => {
+    const oldIso = '2026-12-10T00:00:00Z';
+    const targetIso = '2026-12-22T12:00:00Z';
+    const docUrl = 'https://cohere.com/pricing';
+
+    const audioModel = clone(models).find((m: Model) => m.id === 'cohere-transcribe-2.0')!;
+    audioModel.status = 'active';
+    audioModel.lastVerifiedAt = oldIso;
+    audioModel.officialPricing.nativePricing = {
+      unit: 'per_audio_minute',
+      rateUsd: 0.005,
+      tierQualifier: 'Standard STT per minute',
+      sourceUrl: docUrl,
+    };
+    audioModel.pricingProvenance = {
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: docUrl,
+      verifiedAt: oldIso,
+    };
+
+    const quote = 'Cohere Transcribe 2.0 Standard STT per minute $0.005 per audio minute';
+    const mockFetch: FetchFn = async (url) => {
+      if (url.includes('models.dev')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('openrouter.ai')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('litellm')) return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes('ai-gateway.vercel.sh')) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      if (url.includes('genai-prices')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url === docUrl) {
+        return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+      }
+      return new Response('<html><body>no pricing</body></html>', { status: 200 });
+    };
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      invokeFn: async (_model, prompt) => {
+        if (prompt.includes('final QA reviewer')) {
+          return JSON.stringify({ approved: true, issues: [] });
+        }
+        if (prompt.includes(`Document URL: ${docUrl}`)) {
+          return JSON.stringify({
+            results: [
+              {
+                modelId: 'cohere-transcribe-2.0',
+                inputPer1M: null,
+                cachedInputPer1M: null,
+                outputPer1M: null,
+                nativePricingUnit: 'per_audio_minute',
+                nativePricingRateUsd: 0.005,
+                nativePricingTierQualifier: 'Standard STT per minute',
+                contextWindow: null,
+                maxOutputTokens: null,
+                isDeprecatedOrRetired: false,
+                evidenceQuote: quote,
+              },
+            ],
+          });
+        }
+        return JSON.stringify({ results: [] });
+      },
+    });
+
+    const { report, models: outModels } = await runSync({
+      dryRun: true,
+      fetchFn: mockFetch,
+      models: [audioModel],
+      plans: [clone(plans).find((p: Plan) => p.id === 'chatgpt-free')!],
+      briefings: clone(briefings),
+      geminiClient: mockGemini,
+      now: new Date(targetIso),
+    });
+
+    const outAudio = outModels.find((m) => m.id === 'cohere-transcribe-2.0')!;
+    assert.equal(outAudio.lastVerifiedAt, targetIso);
+    assert.equal(outAudio.pricingProvenance.verifiedAt, targetIso);
+    assert.equal(outAudio.pricingProvenance.tier, 'first-party-doc');
+    assert.equal(outAudio.pricingProvenance.pricingSourceUrl, docUrl);
+    assert.ok(!report.updatedModelIds.includes('cohere-transcribe-2.0'));
+  });
+});

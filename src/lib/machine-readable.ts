@@ -77,7 +77,7 @@ export function getOverallLatestVerifiedAt(
   briefings: Briefing[] = getVerifiedBriefings()
 ): string {
   return computeLatestVerifiedAt([
-    ...models.map((m) => m.lastVerifiedAt),
+    ...models.map((m) => m.pricingProvenance.verifiedAt),
     ...plans.map((p) => p.lastVerifiedAt),
     ...briefings.map((b) => b.detectedAt),
   ]);
@@ -375,7 +375,7 @@ export function buildModelsPayload(
 ): ApiEnvelope<Model[]> {
   return createApiEnvelope(
     models,
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }
@@ -400,7 +400,7 @@ export function buildPresetsPayload(
   return createApiEnvelope(
     presets,
     computeLatestVerifiedAt([
-      ...models.map((m) => m.lastVerifiedAt),
+      ...models.map((m) => m.pricingProvenance.verifiedAt),
       ...plans.map((p) => p.lastVerifiedAt),
     ]),
     generatedAt
@@ -529,7 +529,7 @@ export function buildRankingsPayload(
   const presetRankings = presets.map((preset) => computePresetRankings(models, preset));
   return createApiEnvelope(
     { presets: presetRankings },
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }
@@ -914,7 +914,7 @@ export function buildRouterPolicyPayload(
 
   return createApiEnvelope(
     { presets: policyByPreset },
-    computeLatestVerifiedAt(models.map((m) => m.lastVerifiedAt)),
+    computeLatestVerifiedAt(models.map((m) => m.pricingProvenance.verifiedAt)),
     generatedAt
   );
 }

@@ -821,18 +821,21 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
       !offline &&
       hasVerifiedDocPrice &&
       verifiedPricingUrl &&
-      conflicts.filter((c) => PRICING_CONFLICT_FIELDS.has(c.field)).length === 0 &&
-      (modelChanged ||
-        model.pricingProvenance.tier !== 'first-party-doc' ||
-        model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl)
+      conflicts.filter((c) => PRICING_CONFLICT_FIELDS.has(c.field)).length === 0
     ) {
+      const provenanceNeedsUpgrade =
+        modelChanged ||
+        model.pricingProvenance.tier !== 'first-party-doc' ||
+        model.pricingProvenance.pricingSourceUrl !== verifiedPricingUrl;
       model.pricingProvenance = buildFirstPartyDocProvenance(verifiedPricingUrl, nowIso);
       model.lastVerifiedAt = nowIso;
-      p.unitNote = resolveUpdatedUnitNote(
-        model.modality,
-        p.unitNote,
-        '주간 공식 문서 감사 인용 검증 단가'
-      );
+      if (provenanceNeedsUpgrade) {
+        p.unitNote = resolveUpdatedUnitNote(
+          model.modality,
+          p.unitNote,
+          '주간 공식 문서 감사 인용 검증 단가'
+        );
+      }
       modelChanged = true;
     }
 

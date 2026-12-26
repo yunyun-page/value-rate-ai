@@ -31,6 +31,7 @@ import {
   RouterPolicyApiResponseSchema,
   buildBriefingsPayload,
   buildDatasetJsonLd,
+  buildLlmsTxt,
   buildModelsPayload,
   buildOpenApiDocument,
   buildPlansPayload,
@@ -1417,5 +1418,52 @@ describe('built static artifacts in dist/ (when present)', () => {
         `footer missing visible anchor link to ${href}`
       );
     }
+  });
+
+  it('derives model freshness watermarks from pricingProvenance.verifiedAt instead of lastVerifiedAt', () => {
+    const pricingIso = '2026-12-12T08:00:00Z';
+    const newerMetaIso = '2026-12-22T18:00:00Z';
+    const olderPlanIso = '2026-12-11T08:00:00Z';
+    const olderBriefingIso = '2026-12-10T08:00:00Z';
+
+    const testModels = rawModels.slice(0, 3).map((m) => ({
+      ...m,
+      lastVerifiedAt: newerMetaIso,
+      pricingProvenance: {
+        ...m.pricingProvenance,
+        verifiedAt: pricingIso,
+      },
+    }));
+    const testPlans = rawPlans.slice(0, 2).map((p) => ({
+      ...p,
+      lastVerifiedAt: olderPlanIso,
+    }));
+    const testBriefings = rawBriefings.slice(0, 1).map((b) => ({
+      ...b,
+      date: olderBriefingIso.slice(0, 10),
+      detectedAt: olderBriefingIso,
+    }));
+
+    const modelsPayload = buildModelsPayload(testModels, '2026-12-23T00:00:00Z');
+    assert.equal(modelsPayload.latestVerifiedAt, pricingIso);
+
+    const rankingsPayload = buildRankingsPayload(testModels, rawPresets, '2026-12-23T00:00:00Z');
+    assert.equal(rankingsPayload.latestVerifiedAt, pricingIso);
+
+    const routerPolicyPayload = buildRouterPolicyPayload(testModels, rawPresets, '2026-12-23T00:00:00Z');
+    assert.equal(routerPolicyPayload.latestVerifiedAt, pricingIso);
+
+    const presetsPayload = buildPresetsPayload(rawPresets, testModels, testPlans, '2026-12-23T00:00:00Z');
+    assert.equal(presetsPayload.latestVerifiedAt, pricingIso);
+
+    const llmsTxt = buildLlmsTxt(testModels, testPlans, rawPresets, testBriefings);
+    assert.ok(
+      llmsTxt.includes(pricingIso),
+      `Expected llms.txt to include pricing watermark ${pricingIso}`
+    );
+    assert.ok(
+      !llmsTxt.includes(newerMetaIso),
+      `Expected llms.txt not to leak metadata-only lastVerifiedAt ${newerMetaIso}`
+    );
   });
 });

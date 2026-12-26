@@ -1982,5 +1982,72 @@ describe('shared URL caching and error handling in runAudit', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('refreshes pricingProvenance.verifiedAt on unchanged ok verdict with --fix when tier and pricingSourceUrl already match', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-ok-refresh-'));
+    try {
+      mkdirSync(join(tempDir, 'data'), { recursive: true });
+      const oldIso = '2026-12-10T00:00:00Z';
+      const targetIso = '2026-12-22T12:00:00Z';
+      const docUrl = 'https://www.alibabacloud.com/help/en/model-studio/models';
+
+      const target = JSON.parse(JSON.stringify(models.find((m) => m.id === 'qwen3.8-flash')!)) as Model;
+      target.lastVerifiedAt = oldIso;
+      target.pricingProvenance = {
+        tier: 'first-party-doc',
+        sources: ['first-party-doc'],
+        pricingSourceUrl: docUrl,
+        verifiedAt: oldIso,
+      };
+      const curIn = target.officialPricing.inputPer1M!;
+      const curOut = target.officialPricing.outputPer1M!;
+      writeFileSync(join(tempDir, 'data/models.json'), JSON.stringify([target], null, 2));
+
+      const quote = `Qwen3.8 Flash input $${curIn} output $${curOut} per 1M tokens`;
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async (_model, prompt) => {
+          if (prompt.includes(`Document URL: ${docUrl}`)) {
+            return JSON.stringify({
+              results: [
+                {
+                  modelId: 'qwen3.8-flash',
+                  inputPer1M: curIn,
+                  outputPer1M: curOut,
+                  cachedInputPer1M: null,
+                  evidenceQuote: quote,
+                },
+              ],
+            });
+          }
+          return JSON.stringify({ results: [] });
+        },
+      });
+
+      const { report, models: outModels } = await runAudit({
+        fix: true,
+        rootDir: tempDir,
+        models: [target],
+        geminiClient: mockGemini,
+        now: new Date(targetIso),
+        fetchFn: async (url) => {
+          if (url === docUrl) {
+            return new Response(`<html><body>${quote}</body></html>`, { status: 200 });
+          }
+          return new Response('<html><body>no pricing here</body></html>', { status: 200 });
+        },
+      });
+
+      assert.equal(report.fixApplied, true);
+      assert.equal(report.results[0].verdict, 'ok');
+      assert.equal(outModels[0].lastVerifiedAt, targetIso);
+      assert.equal(outModels[0].pricingProvenance.tier, 'first-party-doc');
+      assert.equal(outModels[0].pricingProvenance.pricingSourceUrl, docUrl);
+      assert.equal(outModels[0].pricingProvenance.verifiedAt, targetIso);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
 
