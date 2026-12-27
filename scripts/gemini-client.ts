@@ -51,6 +51,10 @@ export interface GeminiClientOptions {
   flModels?: readonly GeminiModelSpec[];
   maxRetries?: number;
   retryDelayMs?: number;
+  /** 일시적(503/네트워크) 오류 재시도 백오프 지터 비율(0~1, 기본 0.2). 서버 RetryInfo/429 윈도우 대기에는 적용하지 않는다. 0이면 고정 지연. */
+  retryJitterRatio?: number;
+  /** 지터 난수 생성기(테스트 결정성 주입용, 기본 Math.random) */
+  randomFn?: () => number;
   /** 429 RPM/TPM 일시 제한 시 기본 백오프(ms). RetryInfo.retryDelay가 있으면 우선 사용 */
   rateLimitDelayMs?: number;
   /** 전체 Gemini API 동시 호출 상한(큐잉) */
@@ -353,6 +357,8 @@ export class GeminiClient {
   private readonly flModels: readonly GeminiModelSpec[];
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly retryJitterRatio: number;
+  private readonly randomFn: () => number;
   private readonly rateLimitDelayMs: number;
   private readonly sleepFn: (ms: number) => Promise<void>;
   private readonly nowFn: () => number;
@@ -385,6 +391,10 @@ export class GeminiClient {
       options.flModels ?? parseModelOverride(process.env.GEMINI_MODELS_FL, DEFAULT_FL_MODELS);
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 10_000;
+    const jitterRatio = options.retryJitterRatio ?? 0.2;
+    this.retryJitterRatio =
+      Number.isFinite(jitterRatio) && jitterRatio > 0 ? Math.min(1, jitterRatio) : 0;
+    this.randomFn = options.randomFn ?? Math.random;
     this.rateLimitDelayMs = options.rateLimitDelayMs ?? DEFAULT_RATE_LIMIT_BACKOFF_MS;
     this.sleepFn = options.sleepFn ?? defaultSleep;
     this.nowFn = options.nowFn ?? (() => Date.now());
@@ -915,7 +925,7 @@ export class GeminiClient {
             break;
           }
           if (attempt < this.maxRetries) {
-            await this.sleepFn(this.retryDelayMs);
+            await this.sleepFn(this.transientRetryDelayMs());
           } else {
             transientExhaustedOnModel = true;
           }
@@ -936,6 +946,14 @@ export class GeminiClient {
     const exhaustedNow =
       allExhausted || models.every((spec) => this.getState(spec.id).exhausted);
     return { ok: false, error: lastError, exhausted: exhaustedNow };
+  }
+
+  private transientRetryDelayMs(): number {
+    if (this.retryJitterRatio <= 0) return this.retryDelayMs;
+    const sample = this.randomFn();
+    const r = Number.isFinite(sample) ? Math.min(1, Math.max(0, sample)) : 0.5;
+    const factor = 1 - this.retryJitterRatio + 2 * this.retryJitterRatio * r;
+    return Math.round(this.retryDelayMs * factor);
   }
 
   async generateJson<T>(

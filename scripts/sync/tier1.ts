@@ -1527,6 +1527,8 @@ export async function runTier1Models(
     bypassedUnchanged?: boolean;
     cappedUnchanged?: boolean;
     unverifiedRetrySkipped?: boolean;
+    unverifiedRetryBackoffSkipped?: boolean;
+    unverifiedRetryAfterMs?: number;
     unverifiedRetryAttempts?: number;
     flFallbackError?: string;
     flExhaustedSkippedMid?: boolean;
@@ -1608,14 +1610,17 @@ export async function runTier1Models(
         retryTracker,
         url,
         fetchRes.pendingFingerprint.contentHash,
-        maxUnverifiedQuoteRetries
+        maxUnverifiedQuoteRetries,
+        nowIso
       );
-      if (retryStatus.capped) {
+      if (retryStatus.capped || retryStatus.backoffSkipped) {
         return {
           url,
           fetchRes,
           urlModels,
-          unverifiedRetrySkipped: true,
+          unverifiedRetrySkipped: retryStatus.capped,
+          unverifiedRetryBackoffSkipped: retryStatus.backoffSkipped,
+          unverifiedRetryAfterMs: retryStatus.retryAfterMs,
           unverifiedRetryAttempts: retryStatus.attempts,
         };
       }
@@ -1660,6 +1665,8 @@ export async function runTier1Models(
       bypassedUnchanged,
       cappedUnchanged,
       unverifiedRetrySkipped,
+      unverifiedRetryBackoffSkipped,
+      unverifiedRetryAfterMs,
       unverifiedRetryAttempts,
       flFallbackError,
       flExhaustedSkippedMid,
@@ -1672,6 +1679,13 @@ export async function runTier1Models(
     if (unverifiedRetrySkipped) {
       notes.push(
         `Tier1 근거 인용 미검증 재시도 상한 도달 — 추출 생략: ${url} (${unverifiedRetryAttempts}/${maxUnverifiedQuoteRetries})`
+      );
+      continue;
+    }
+    if (unverifiedRetryBackoffSkipped) {
+      const minutes = Math.max(1, Math.ceil((unverifiedRetryAfterMs ?? 0) / 60_000));
+      notes.push(
+        `Tier1 근거 인용 미검증 백오프 대기 — 추출 생략: ${url} (실패 ${unverifiedRetryAttempts ?? 0}회, 재시도까지 약 ${minutes}분)`
       );
       continue;
     }

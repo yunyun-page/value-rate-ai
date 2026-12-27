@@ -19,6 +19,7 @@ import {
   loadDatasets,
   loadFingerprints,
   loadUnverifiedQuoteRetryState,
+  pruneExpiredUnverifiedQuoteRetries,
   prefetchEpochZip,
   prefetchJsonIsolated,
   prefetchPublicFallbackBenchmarks,
@@ -891,6 +892,10 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       },
     },
   };
+
+  if (!offline) {
+    pruneExpiredUnverifiedQuoteRetries(unverifiedRetryTracker, nowIso);
+  }
 
   finalizeSyncOutputs(rootDir, dryRun, tier2Notes, {
     outputPlans,

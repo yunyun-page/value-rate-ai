@@ -92,11 +92,19 @@ export async function runTier2Plans(
       retryTracker,
       page.url,
       page.pendingFingerprint.contentHash,
-      maxUnverifiedQuoteRetries
+      maxUnverifiedQuoteRetries,
+      nowIso
     );
     if (retryStatus.capped) {
       notes.push(
         `Tier2 근거 인용 미검증 재시도 상한 도달 — 추출 생략: ${page.url} (${retryStatus.attempts}/${maxUnverifiedQuoteRetries})`
+      );
+      continue;
+    }
+    if (retryStatus.backoffSkipped) {
+      const minutes = Math.max(1, Math.ceil(retryStatus.retryAfterMs / 60_000));
+      notes.push(
+        `Tier2 근거 인용 미검증 백오프 대기 — 추출 생략: ${page.url} (실패 ${retryStatus.attempts}회, 재시도까지 약 ${minutes}분)`
       );
       continue;
     }
