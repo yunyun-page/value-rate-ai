@@ -8,7 +8,7 @@ import {
   isTextEqual,
   resolveFieldAcrossUrls,
 } from '../../shared/doc-extraction';
-import { formatProvenanceSummaryLine, summarizePricingProvenance, type ProvenanceCounts } from '../../shared/provenance';
+import { formatProvenanceSummaryLine, summarizePricingProvenance } from '../../shared/provenance';
 import { DEFAULT_HTTP_CONCURRENCY } from '../concurrency';
 import { GeminiClient } from '../gemini-client';
 import {
@@ -54,7 +54,7 @@ import {
   evaluateReviewGate,
   runMidTierFinalReview,
 } from './gates';
-import { QUARANTINE_OVERLAY_REL_PATH, partitionSyncDatasets, type QuarantineOverlay } from './quarantine';
+import { partitionSyncDatasets, type QuarantineOverlay } from './quarantine';
 import { finalizeSyncOutputs, type SyncReport, type UnscoredActiveModel } from './report';
 
 export interface RunSyncOptions {

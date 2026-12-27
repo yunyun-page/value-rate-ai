@@ -811,7 +811,6 @@ describe('dynamic 1st-party model ingestion rules', () => {
       },
     });
 
-    const fingerprints: SourceFingerprintMap = {};
     const html = '<html><body>ChatGPT Plus costs $20 per month with rolling 5-hour limits</body></html>';
     const mockFetch: FetchFn = async (url) => {
       if (url.includes('models.dev')) {

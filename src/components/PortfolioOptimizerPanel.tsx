@@ -15,7 +15,6 @@ import { CANONICAL_MODEL_PROVIDERS } from '../../shared/providers';
 import {
   buildRoutingPolicy,
   solvePortfolio,
-  type OptimizationObjective,
   type OptimizerModelInput,
   type OptimizerPlanInput,
   type OptimizerPresetInput,
@@ -29,6 +28,7 @@ import {
   PROVENANCE_TIER_BADGE_CLASS,
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
+import { OBJECTIVE_OPTIONS, PROVENANCE_FILTER_OPTIONS } from '../lib/optimizer-options';
 
 export interface PortfolioOptimizerPanelProps {
   models: OptimizerModelInput[];
@@ -46,19 +46,6 @@ export interface PortfolioOptimizerPanelProps {
   onClearGovernanceFilters: () => void;
   policyTimestamp: string | null;
 }
-
-const OBJECTIVE_OPTIONS: { id: OptimizationObjective; label: string }[] = [
-  { id: 'min-cost', label: '최저 비용 (품질 하한)' },
-  { id: 'max-quality', label: '최고 품질 (예산 상한)' },
-  { id: 'composite', label: '가중 가성비' },
-];
-
-const PROVENANCE_FILTER_OPTIONS: { value: '' | PricingProvenanceTier; label: string }[] = [
-  { value: '', label: '제한 없음 (전체 등급)' },
-  { value: 'single-catalog', label: '단일 카탈로그 이상 (정적 시드 제외)' },
-  { value: 'multi-catalog', label: '복수 카탈로그 이상 (교차 검증)' },
-  { value: 'first-party-doc', label: '1차 공식 문서만' },
-];
 
 export default function PortfolioOptimizerPanel({
   models,

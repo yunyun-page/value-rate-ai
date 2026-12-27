@@ -15,9 +15,7 @@ import {
 import {
   allowedModalitiesForPreset,
   batchCostPerTaskUsd,
-  computeValueRateScore,
   costPerTaskFromPreset,
-  costPerTaskUsd,
   intelligenceForPreset,
   markParetoOptimal,
   valueRateBreakdownForPreset,

@@ -1,8 +1,5 @@
 import {
   allowedModalitiesForPreset,
-  costPerTaskFromPreset,
-  intelligenceForPreset,
-  markParetoOptimal,
   valueRateBreakdownForPreset,
   type PricingWindow,
 } from '../../shared/pricing';

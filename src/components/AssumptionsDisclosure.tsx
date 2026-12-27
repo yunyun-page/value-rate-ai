@@ -1,4 +1,3 @@
-import React from 'react';
 
 interface AssumptionsDisclosureProps {
   /** Data domain label, e.g. "작업당 비용 리더보드". */

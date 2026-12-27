@@ -1,4 +1,3 @@
-import React from 'react';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { BreakevenModel, BreakevenPlan, ProjectedTaskPreset } from '../lib/island-props';
 import { useSubscriptionBreakeven } from '../hooks/useSubscriptionBreakeven';

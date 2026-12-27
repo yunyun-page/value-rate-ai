@@ -5,9 +5,6 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import subsetFont from 'subset-font';
 
-export const KOREAN_UNICODE_RANGE =
-  'U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7A3, U+FF00-FFEF';
-
 export const PRETENDARD_CORE_PLACEHOLDER = '/_astro/__pretendard-kr-core__.woff2';
 export const PRETENDARD_EXT_PLACEHOLDER = '/_astro/__pretendard-kr-ext__.woff2';
 export const PRETENDARD_EXT_RANGE_PLACEHOLDER = 'U+10FFFF';

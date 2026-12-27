@@ -1,4 +1,4 @@
-import { getUnverifiedQuoteRetryStatus, recordUnverifiedQuoteAttempt, clearUnverifiedQuoteRetry, DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP, type DocFetchCache, type DocFetchResult, type SourceFailure, type SourceFingerprint, type SourceFingerprintMap, type UnverifiedQuoteRetryTracker } from './sources';
+import { getUnverifiedQuoteRetryStatus, recordUnverifiedQuoteAttempt, clearUnverifiedQuoteRetry, DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP, type DocFetchCache, type SourceFailure, type SourceFingerprint, type SourceFingerprintMap, type UnverifiedQuoteRetryTracker } from './sources';
 import { PlanDocExtractionSchema } from '../../shared/schema';
 import { z } from 'zod';
 import { isFirstPartyUrl, type Plan } from '../../shared/schema';

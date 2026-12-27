@@ -91,16 +91,6 @@ export function formatOverageCreditMultiplier(multiplier: number | null): string
   return `${multiplier}x`;
 }
 
-export function formatFeeDeltaLabel(extraFeesUsd: number): string {
-  if (extraFeesUsd < -0.001) {
-    return `공식가 대비 ${formatMonthlyUsd(-extraFeesUsd)} 저렴`;
-  }
-  if (extraFeesUsd <= 0.001) {
-    return '$0.00 (0%)';
-  }
-  return `+${formatMonthlyUsd(extraFeesUsd)}`;
-}
-
 export interface InlineCodeSegment {
   text: string;
   isCode: boolean;
@@ -280,13 +270,6 @@ export function formatBestForTask(task: string): string {
   return BEST_FOR_TASK_LABELS[task] ?? task;
 }
 
-export const NATIVE_UNIT_LABELS: Record<NativePricingUnit, string> = {
-  per_1m_tokens: '1M 토큰',
-  per_audio_minute: '오디오 1분',
-  per_image: '이미지 1장',
-  per_video_second: '비디오 1초',
-};
-
 export const NATIVE_UNIT_RATE_SUFFIX: Record<NativePricingUnit, string> = {
   per_1m_tokens: '/ 1M tok',
   per_audio_minute: '/ 분',
@@ -373,21 +356,12 @@ export const QUOTA_UNIT_LABELS: Record<string, string> = {
   energy_kwh: 'kWh',
 };
 
-export function formatQuotaWindowLabel(windowKey: string, unit: string): string {
-  return `${QUOTA_WINDOW_LABELS[windowKey] ?? windowKey} ${unit}`;
-}
-
 export function formatCapacityValue(capacity: number | null): string {
   if (capacity === null || Number.isNaN(capacity)) return '미확인';
   if (capacity >= 1000) {
     return `${Math.round(capacity).toLocaleString('en-US')}회/월`;
   }
   return `${capacity.toFixed(1)}회/월`;
-}
-
-export function formatLastVerified(iso: string | null | undefined): string {
-  if (!iso) return '미확인';
-  return formatUtcDate(iso);
 }
 
 export function formatPromotionLabel(plan: {

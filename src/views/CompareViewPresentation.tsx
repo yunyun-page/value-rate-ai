@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  CatalogTaskPreset,
   CompareModel,
   ComparePlan,
 } from '../lib/island-props';
@@ -20,7 +19,6 @@ import {
   batchCostPerTaskUsd,
   costPerTaskFromPreset,
   isModalityCompatible,
-  type PricingWindow,
 } from '../../shared/pricing';
 import {
   formatBestForTask,
@@ -61,15 +59,9 @@ const {
   type,
   setType,
   planIds,
-  setPlanIds,
   modelIds,
-  setModelIds,
-  presetId,
-  setPresetId,
   pricingWindow,
   setPricingWindow,
-  fullPresets,
-  hydrated,
   pickerQuery,
   setPickerQuery,
   pickerExpanded,
@@ -78,13 +70,6 @@ const {
   setSelectionNotice,
   selectionNoticeKey,
   setSelectionNoticeKey,
-  plansById,
-  modelsById,
-  loadingByType,
-  errorByType,
-  retryNonce,
-  missingPlanIds,
-  missingModelIds,
   selectedPlans,
   selectedModels,
   togglePlan,
@@ -104,7 +89,6 @@ const {
   bestCoding,
   bestReasoning,
   activeIds,
-  activeMissingIds,
   isLoadingActive,
   activeError,
   activeSelectedRefs,
@@ -113,7 +97,6 @@ const {
   filteredPickerItems,
   pickerStatusMessage,
   planIndex,
-  modelIndex,
 } = bag;
 
 function BoolCell({ value }: { value: boolean | null }) {

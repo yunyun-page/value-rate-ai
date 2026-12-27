@@ -54,16 +54,6 @@ function gitShow(ref: string, file: string): string {
   }).toString('utf8');
 }
 
-function gitExists(ref: string, file: string): boolean {
-  const rootDir = resolve(import.meta.dirname, '..');
-  try {
-    execFileSync('git', ['cat-file', '-e', `${ref}:${file}`], { cwd: rootDir, stdio: 'pipe' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function loadModels(ref: string): Model[] {
   const raw = JSON.parse(gitShow(ref, 'data/models.json'));
   const parsed = ModelsDatasetSchema.safeParse(raw);

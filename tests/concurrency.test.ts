@@ -100,7 +100,6 @@ describe('createConcurrencyLimiter', () => {
 
 describe('runDocAudit bounded concurrency benchmark and determinism', () => {
   it('achieves >=3x speedup (<500ms at concurrency 6 with 100ms mock latency) and preserves DOC_AUDIT_URLS order', async () => {
-    const target = clone(baseModels[0]) as Model;
     let inFlight = 0;
     let maxInFlight = 0;
 

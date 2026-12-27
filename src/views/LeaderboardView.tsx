@@ -11,7 +11,6 @@ import {
   formatPresetScenario,
   formatProvenanceSources,
   formatTaskCostUsd,
-  formatUsdRate,
   formatUtcDate,
   hasAnyOfficialRate,
   PROVENANCE_TIER_BADGE_CLASS,
@@ -29,7 +28,6 @@ import {
   SORT_LABELS,
   TIER_LABELS,
   TIER_LABEL_KO,
-  type SortMode,
   type TierFilter,
 } from '../engine/leaderboard';
 import { compareEmpiricalAndModeled } from '../../shared/pricing';
@@ -48,10 +46,10 @@ export function LeaderboardSection({ ctrl, models, presets, activePlanCount }: L
 const {
   presetId, setPresetId,
   tierFilter, setTierFilter,
-  sortMode, setSortMode,
+  setSortMode,
   onlyComplete, setOnlyComplete,
   pricingWindow, setPricingWindow,
-  expanded, setExpanded,
+  setExpanded,
   preset,
   totalActiveModels,
   rows,

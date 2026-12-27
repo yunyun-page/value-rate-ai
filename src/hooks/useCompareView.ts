@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CatalogTaskPreset,
   CompareModel,
@@ -19,7 +19,7 @@ import {
   replaceUrlSearch,
   type CompareType,
 } from '../lib/url-state';
-import { compareEffectiveInputOf, filterComparePickerItems, buildPickerStatusMessage } from '../engine/compare';
+import { filterComparePickerItems } from '../engine/compare';
 
 export type UseCompareViewReturn = ReturnType<typeof useCompareView>;
 
