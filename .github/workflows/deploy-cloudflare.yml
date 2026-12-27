@@ -38,11 +38,11 @@ jobs:
       - name: Validate data (Zod + 1st-party whitelist)
         run: npm run validate:data
 
-      - name: Run tests
-        run: npm test
-
       - name: Build static site
         run: npm run build
+
+      - name: Run tests
+        run: npm test
 
       - name: Check performance budgets
         run: npm run check:perf

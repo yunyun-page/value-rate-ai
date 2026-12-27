@@ -246,12 +246,14 @@ jobs:
             --data "{\"text\":\"ValueRate AI daily-sync failure or error on ${{ github.repository }} run ${{ github.run_id }}\"}" \
             "$SLACK_WEBHOOK_URL" || echo "Slack alert skipped"
 
+      # 소스 실패 알림은 sync 스텝 자체의 실패 또는 소스 실패 임계치 초과에만 반응한다.
+      # failure()를 쓰면 리뷰 스냅샷 검증 실패(예: 데이터 회귀 가드)만으로도
+      # "소스 실패 0건" 알림 이슈가 생성되므로 의도적으로 제외한다.
       - name: Open issue on repeated source failure
         if: >-
           always() &&
           inputs.dry_run != true &&
           (
-            failure() ||
             (steps.sync.outcome == 'failure' && steps.sync.outputs.requires_review != 'true') ||
             fromJSON(steps.sync.outputs.failures || '0') >= fromJSON(env.SYNC_FAILURE_ALERT_THRESHOLD)
           )
