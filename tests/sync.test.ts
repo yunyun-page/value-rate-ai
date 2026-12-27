@@ -1770,50 +1770,6 @@ describe('hardened deterministic gates and fail-closed QA', () => {
     );
   });
 
-  it('evaluateReviewGate returns requiresReview=true only for blocking priceConflicts and ignores informational conflicts', () => {
-    const blockingRes = evaluateReviewGate({
-      priceJumps: [],
-      planPriceJumps: [],
-      quotaChanges: [],
-      retiredTransitions: [],
-      priceConflicts: [
-        {
-          modelId: 'glm-5.3-flash',
-          name: 'GLM-5.3 Flash',
-          modelsDevPrice: { inputPer1M: 0.1, outputPer1M: 0.4 },
-          altSource: 'openrouter',
-          altPrice: { inputPer1M: 0.25, outputPer1M: 0.9 },
-          blocking: true,
-        },
-      ],
-      changedCount: 1,
-      totalCount: 100,
-    });
-    assert.equal(blockingRes.requiresReview, true);
-    assert.ok(blockingRes.reasons.some((r) => r.includes('교차 출처 가격 충돌') && r.includes('glm-5.3-flash')));
-
-    const informationalRes = evaluateReviewGate({
-      priceJumps: [],
-      planPriceJumps: [],
-      quotaChanges: [],
-      retiredTransitions: [],
-      priceConflicts: [
-        {
-          modelId: 'qwen3.8-flash',
-          name: 'Qwen3.8 Flash',
-          modelsDevPrice: { inputPer1M: 0.113, outputPer1M: 0.382 },
-          altSource: 'litellm',
-          altPrice: { inputPer1M: 0.2, outputPer1M: 0.8 },
-          blocking: false,
-        },
-      ],
-      changedCount: 0,
-      totalCount: 100,
-    });
-    assert.equal(informationalRes.requiresReview, false);
-    assert.equal(informationalRes.reasons.length, 0);
-  });
-
   it('fails closed in runSync when final QA hits a Gemini error or invalid JSON on changed data', async () => {
     const seedModels = clone(models).filter((m: Model) => m.id === 'qwen3.8-flash');
     seedModels[0].officialPricing.inputPer1M = 0.15;

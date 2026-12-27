@@ -10,7 +10,13 @@ import { GET as getRouterPolicy } from '../src/pages/api/v1/router-policy.json.t
 import { GET as getHistory } from '../src/pages/api/v1/history.json.ts';
 import { GET as getCorrections } from '../src/pages/api/v1/corrections.json.ts';
 import { GET as getIndex } from '../src/pages/api/v1/index.json.ts';
-import { API_SCHEMA_VERSION } from '../src/lib/machine-readable';
+import { API_SCHEMA_VERSION, HistoryApiResponseSchema } from '../src/lib/machine-readable';
+import {
+  ModelSchema,
+  PriceHistoryListSchema,
+  type PriceHistoryEntry,
+} from '../shared/schema.ts';
+import modelsFixture from '../data/models.json' with { type: 'json' };
 
 const dummyContext = {} as APIContext;
 
@@ -59,8 +65,58 @@ describe('static API contract', () => {
     assert.ok(payload.data.provenanceSummary.total > 0);
   });
 
-  it('history payload preserves half-open intervals without overlapping spans', () => {
-    // Covered by schema superRefine; exercised here as an integration smoke test.
-    assert.ok(true);
+  it('history payload preserves half-open intervals without overlapping spans', async () => {
+    const res = await getHistory(dummyContext);
+    assert.equal(res.status, 200);
+    const raw = await res.json();
+    const payload = HistoryApiResponseSchema.parse(raw);
+
+    const allSeries = [...payload.data.models, ...payload.data.plans];
+    for (const series of allSeries) {
+      const entries: PriceHistoryEntry[] = series.entries;
+      for (const entry of entries) {
+        if (entry.to !== null) {
+          assert.ok(entry.to > entry.from, `${series.id}: [${entry.from}, ${entry.to}) must be non-empty half-open`);
+        }
+      }
+      for (let i = 0; i < entries.length; i++) {
+        for (let j = i + 1; j < entries.length; j++) {
+          const a = entries[i];
+          const b = entries[j];
+          const overlap = (a.to === null || a.to > b.from) && (b.to === null || b.to > a.from);
+          assert.ok(!overlap, `${series.id}: spans [${a.from}, ${a.to}) and [${b.from}, ${b.to}) overlap`);
+        }
+      }
+    }
+
+    const adjacent = [
+      { from: '2026-01-01', to: '2026-02-01' },
+      { from: '2026-02-01', to: null },
+    ];
+    assert.equal(PriceHistoryListSchema.safeParse(adjacent).success, true);
+    assert.equal(
+      PriceHistoryListSchema.safeParse([
+        { from: '2026-01-01', to: '2026-03-01' },
+        { from: '2026-02-15', to: null },
+      ]).success,
+      false
+    );
+    assert.equal(
+      PriceHistoryListSchema.safeParse([
+        { from: '2026-01-01', to: null },
+        { from: '2026-02-01', to: '2026-03-01' },
+      ]).success,
+      false
+    );
+
+    const baseModel = modelsFixture.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    const overlappingModel = {
+      ...baseModel,
+      priceHistory: [
+        { from: '2026-01-01', to: '2026-03-01' },
+        { from: '2026-02-01', to: '2026-02-20' },
+      ],
+    };
+    assert.equal(ModelSchema.safeParse(overlappingModel).success, false);
   });
 });
