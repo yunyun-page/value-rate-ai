@@ -35,6 +35,16 @@ test('daily-sync source-failure alert does not trigger on arbitrary job failure'
   assert.match(ifBlock, /SYNC_FAILURE_ALERT_THRESHOLD/);
 });
 
+test('daily-sync pre-sync validation never blocks on wall-clock staleness', () => {
+  const workflow = readWorkflow('daily-sync.yml');
+  const preSyncIndex = workflow.indexOf('name: Validate current datasets');
+  const syncIndex = workflow.indexOf('name: Run Tier1/Tier2 sync');
+  assert.ok(preSyncIndex >= 0 && syncIndex > preSyncIndex, 'pre-sync validation step missing');
+  const preSyncBlock = workflow.slice(preSyncIndex, syncIndex);
+  assert.match(preSyncBlock, /npm run validate:data/);
+  assert.doesNotMatch(preSyncBlock, /--enforce-freshness/);
+});
+
 test('workflow step-level if conditions do not reference secrets directly', () => {
   for (const name of ['daily-sync.yml', 'deploy-cloudflare.yml', 'pr-check.yml', 'weekly-audit.yml', 'publish-packages.yml']) {
     const workflow = readWorkflow(name);

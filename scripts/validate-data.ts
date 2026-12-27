@@ -139,7 +139,21 @@ export function assertNoMalformedCurrencyText(
   }
 }
 
-export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs = Date.now()) {
+export interface ValidateDatasetsOptions {
+  /**
+   * referenceNowMs 기준 STALE_THRESHOLD_DAYS 경과 여부를 오류로 처리할지 여부.
+   * sync는 미변경 레코드나 static-seed의 verifiedAt을 갱신하지 않으므로,
+   * 일반 CLI 검증 기본값은 false로 두고 시각 경과가 pre-sync/PR/배포를 막지 않게 한다.
+   */
+  enforceFreshness?: boolean;
+}
+
+export function loadAndValidateDatasets(
+  rootDir = process.cwd(),
+  referenceNowMs = Date.now(),
+  options: ValidateDatasetsOptions = {}
+) {
+  const enforceFreshness = options.enforceFreshness ?? true;
   const plansRaw = JSON.parse(
     readFileSync(resolve(rootDir, 'data/plans.json'), 'utf-8')
   );
@@ -199,7 +213,7 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
     if (lastVerifiedMs > nowMs + oneDayMs) {
       throw new Error(`레코드 "${record.id}"의 lastVerifiedAt이 미래입니다: ${record.lastVerifiedAt}`);
     }
-    if (nowMs - lastVerifiedMs > staleThresholdMs) {
+    if (enforceFreshness && nowMs - lastVerifiedMs > staleThresholdMs) {
       throw new Error(
         `레코드 "${record.id}"의 lastVerifiedAt이 ${STALE_THRESHOLD_DAYS}일 기준을 초과해 만료(stale)되었습니다: ${record.lastVerifiedAt}`
       );
@@ -213,7 +227,7 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
         `모델 "${model.id}"의 pricingProvenance.verifiedAt이 미래입니다: ${model.pricingProvenance.verifiedAt}`
       );
     }
-    if (nowMs - provVerifiedMs > staleThresholdMs) {
+    if (enforceFreshness && nowMs - provVerifiedMs > staleThresholdMs) {
       throw new Error(
         `모델 "${model.id}"의 pricingProvenance.verifiedAt이 ${STALE_THRESHOLD_DAYS}일 기준을 초과해 만료(stale)되었습니다: ${model.pricingProvenance.verifiedAt}`
       );
@@ -353,7 +367,12 @@ export function loadAndValidateDatasets(rootDir = process.cwd(), referenceNowMs 
 }
 
 if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
-  const { plans, models, briefings, presets, corrections } = loadAndValidateDatasets();
+  const enforceFreshness = process.argv.includes('--enforce-freshness');
+  const { plans, models, briefings, presets, corrections } = loadAndValidateDatasets(
+    process.cwd(),
+    Date.now(),
+    { enforceFreshness }
+  );
   const provenanceSummary = formatProvenanceSummaryLine(summarizePricingProvenance(models));
   console.log(
     `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}, Corrections=${corrections.length}`
