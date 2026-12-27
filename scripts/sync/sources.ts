@@ -84,17 +84,94 @@ export function loadUnverifiedQuoteRetryState(rootDir: string): UnverifiedQuoteR
 }
 
 
+export const DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP = 3;
+
+export const DEFAULT_UNVERIFIED_QUOTE_BASE_BACKOFF_MS = 30 * 60_000;
+
+export const DEFAULT_UNVERIFIED_QUOTE_MAX_BACKOFF_MS = 6 * 60 * 60_000;
+
+export const DEFAULT_UNVERIFIED_QUOTE_CAP_COOLDOWN_MS = 24 * 60 * 60_000;
+
+export const UNVERIFIED_QUOTE_RETRY_RECORD_TTL_MS = 30 * 24 * 60 * 60_000;
+
+
+export interface UnverifiedQuoteRetryPolicy {
+  baseBackoffMs?: number;
+  maxBackoffMs?: number;
+  capCooldownMs?: number;
+}
+
+
+export interface UnverifiedQuoteRetryStatus {
+  attempts: number;
+  capped: boolean;
+  backoffSkipped: boolean;
+  retryAfterMs: number;
+}
+
+
+function resolveRetryPolicyNumbers(policy?: UnverifiedQuoteRetryPolicy) {
+  const valid = (v: number | undefined, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+  return {
+    baseBackoffMs: valid(policy?.baseBackoffMs, DEFAULT_UNVERIFIED_QUOTE_BASE_BACKOFF_MS),
+    maxBackoffMs: valid(policy?.maxBackoffMs, DEFAULT_UNVERIFIED_QUOTE_MAX_BACKOFF_MS),
+    capCooldownMs: valid(policy?.capCooldownMs, DEFAULT_UNVERIFIED_QUOTE_CAP_COOLDOWN_MS),
+  };
+}
+
+
+function elapsedSinceLastAttemptMs(lastAttemptAt: string, nowIso: string | undefined): number {
+  const lastMs = Date.parse(lastAttemptAt);
+  if (!Number.isFinite(lastMs)) return Number.POSITIVE_INFINITY;
+  const nowMs = nowIso !== undefined ? Date.parse(nowIso) : Date.now();
+  if (!Number.isFinite(nowMs)) return Number.POSITIVE_INFINITY;
+  return Math.max(0, nowMs - lastMs);
+}
+
+
 export function getUnverifiedQuoteRetryStatus(
   tracker: UnverifiedQuoteRetryTracker,
   url: string,
   contentHash: string,
-  cap: number
-): { attempts: number; capped: boolean } {
+  cap: number,
+  nowIso?: string,
+  policy?: UnverifiedQuoteRetryPolicy
+): UnverifiedQuoteRetryStatus {
   const rec = Object.hasOwn(tracker.state, url) ? tracker.state[url] : undefined;
   if (!rec || rec.contentHash !== contentHash) {
-    return { attempts: 0, capped: false };
+    return { attempts: 0, capped: false, backoffSkipped: false, retryAfterMs: 0 };
   }
-  return { attempts: rec.attempts, capped: cap > 0 && rec.attempts >= cap };
+
+  const { baseBackoffMs, maxBackoffMs, capCooldownMs } = resolveRetryPolicyNumbers(policy);
+  const elapsedMs = elapsedSinceLastAttemptMs(rec.lastAttemptAt, nowIso);
+
+  if (cap > 0 && rec.attempts >= cap) {
+    if (elapsedMs >= capCooldownMs) {
+      return { attempts: rec.attempts, capped: false, backoffSkipped: false, retryAfterMs: 0 };
+    }
+    return {
+      attempts: rec.attempts,
+      capped: true,
+      backoffSkipped: false,
+      retryAfterMs: Math.max(0, capCooldownMs - elapsedMs),
+    };
+  }
+
+  const backoffMs = Math.min(
+    maxBackoffMs,
+    baseBackoffMs * 2 ** Math.min(20, Math.max(0, rec.attempts - 1))
+  );
+  if (backoffMs > 0 && elapsedMs < backoffMs) {
+    return {
+      attempts: rec.attempts,
+      capped: false,
+      backoffSkipped: true,
+      retryAfterMs: backoffMs - elapsedMs,
+    };
+  }
+
+  return { attempts: rec.attempts, capped: false, backoffSkipped: false, retryAfterMs: 0 };
 }
 
 
@@ -102,10 +179,16 @@ export function recordUnverifiedQuoteAttempt(
   tracker: UnverifiedQuoteRetryTracker,
   url: string,
   contentHash: string,
-  nowIso: string
+  nowIso: string,
+  policy?: UnverifiedQuoteRetryPolicy
 ): number {
   const prev = Object.hasOwn(tracker.state, url) ? tracker.state[url] : undefined;
-  const attempts = prev && prev.contentHash === contentHash ? prev.attempts + 1 : 1;
+  const { capCooldownMs } = resolveRetryPolicyNumbers(policy);
+  const continueCycle =
+    prev &&
+    prev.contentHash === contentHash &&
+    elapsedSinceLastAttemptMs(prev.lastAttemptAt, nowIso) < capCooldownMs;
+  const attempts = continueCycle ? prev.attempts + 1 : 1;
   tracker.state[url] = { contentHash, attempts, lastAttemptAt: nowIso };
   tracker.changed = true;
   return attempts;
@@ -120,9 +203,27 @@ export function clearUnverifiedQuoteRetry(tracker: UnverifiedQuoteRetryTracker, 
 }
 
 
-export const DEFAULT_TIER1_UNCHANGED_RETRY_CAP = 5;
+export function pruneExpiredUnverifiedQuoteRetries(
+  tracker: UnverifiedQuoteRetryTracker,
+  nowIso: string,
+  maxAgeMs = UNVERIFIED_QUOTE_RETRY_RECORD_TTL_MS
+): number {
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(nowMs)) return 0;
+  let removed = 0;
+  for (const [url, rec] of Object.entries(tracker.state)) {
+    const lastMs = Date.parse(rec.lastAttemptAt);
+    if (!Number.isFinite(lastMs) || nowMs - lastMs > maxAgeMs) {
+      delete tracker.state[url];
+      removed++;
+    }
+  }
+  if (removed > 0) tracker.changed = true;
+  return removed;
+}
 
-export const DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP = 3;
+
+export const DEFAULT_TIER1_UNCHANGED_RETRY_CAP = 5;
 
 
 /**

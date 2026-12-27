@@ -301,6 +301,7 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     const client = new GeminiClient({
       apiKey: 'test',
       flModels: DEFAULT_FL_MODELS,
+      retryJitterRatio: 0,
       sleepFn: async (ms) => {
         sleeps.push(ms);
       },
@@ -316,6 +317,73 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     assert.equal(called.length, 4);
     assert.ok(called.every((m) => m === 'gemini-3.5-flash-lite'));
     assert.deepEqual(sleeps, [10_000, 10_000, 10_000]);
+  });
+
+  it('spreads transient 503 retry delays with jitter by default while keeping server RetryInfo exact', async () => {
+    const samples = [0, 0.5, 1];
+    let sampleIdx = 0;
+    const sleeps: number[] = [];
+    const client = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'fl-jitter', rpm: 100, rpd: 100, tpm: 1_000_000 }],
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      randomFn: () => samples[sampleIdx++ % samples.length],
+      invokeFn: async () => {
+        throw new Error('503 Service Unavailable');
+      },
+    });
+    const res = await client.generateText('fl', 'hello');
+    assert.equal(res.ok, false);
+    assert.deepEqual(sleeps, [8_000, 10_000, 12_000]);
+
+    const spreadSleeps: number[] = [];
+    let call = 0;
+    const spreadClient = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'fl-spread', rpm: 100, rpd: 100, tpm: 1_000_000 }],
+      retryJitterRatio: 0.5,
+      sleepFn: async (ms) => {
+        spreadSleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      randomFn: () => ((call++ * 37) % 101) / 100,
+      invokeFn: async () => {
+        throw new Error('503 Service Unavailable');
+      },
+    });
+    const results = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => spreadClient.generateText('fl', `req-${i}`))
+    );
+    assert.ok(results.every((r) => !r.ok));
+    assert.ok(spreadSleeps.every((ms) => ms >= 5_000 && ms <= 15_000));
+    assert.ok(new Set(spreadSleeps).size >= 4, `expected diverse jittered delays, got ${[...new Set(spreadSleeps)].join(',')}`);
+
+    const quotaSleeps: number[] = [];
+    let quotaCalls = 0;
+    const quotaClient = new GeminiClient({
+      apiKey: 'test',
+      flModels: [{ id: 'fl-quota', rpm: 10, rpd: 100, tpm: 250_000 }],
+      retryJitterRatio: 0.9,
+      maxRetries: 2,
+      sleepFn: async (ms) => {
+        quotaSleeps.push(ms);
+      },
+      nowFn: () => 1_000_000,
+      randomFn: () => 0,
+      invokeFn: async () => {
+        quotaCalls++;
+        if (quotaCalls === 1) {
+          throw makeQuotaError({ scope: 'rate-limit', retryDelay: '2s' });
+        }
+        return '{"ok":true}';
+      },
+    });
+    const quotaRes = await quotaClient.generateText('fl', 'quota');
+    assert.equal(quotaRes.ok, true);
+    assert.deepEqual(quotaSleeps, [2_000], 'server-provided RetryInfo must not be shortened or jittered');
   });
 
   it('skips RPD-exhausted models automatically on subsequent Mid-tier calls', async () => {

@@ -29,6 +29,9 @@ export {
 export {
   DEFAULT_TIER1_UNCHANGED_RETRY_CAP,
   DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP,
+  DEFAULT_UNVERIFIED_QUOTE_BASE_BACKOFF_MS,
+  DEFAULT_UNVERIFIED_QUOTE_MAX_BACKOFF_MS,
+  DEFAULT_UNVERIFIED_QUOTE_CAP_COOLDOWN_MS,
   MAX_CATALOG_JSON_BYTES,
   MAX_ZIP_DOWNLOAD_BYTES,
   MAX_ZIP_ENTRY_BYTES,
@@ -43,8 +46,10 @@ export type {
   SourceFailure,
   SourceFingerprint,
   SourceFingerprintMap,
+  UnverifiedQuoteRetryPolicy,
   UnverifiedQuoteRetryRecord,
   UnverifiedQuoteRetryState,
+  UnverifiedQuoteRetryStatus,
 } from './sync/sources';
 
 export {
