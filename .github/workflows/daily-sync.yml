@@ -64,6 +64,14 @@ jobs:
             echo "ARTIFICIAL_ANALYSIS_API_KEY is configured — Artificial Analysis benchmark ingestion enabled."
           fi
 
+      - name: Restore conditional catalog cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .sync-state/catalog-cache
+          key: catalog-cache-v1-${{ github.run_id }}
+          restore-keys: |
+            catalog-cache-v1-
+
       - name: Run Tier1/Tier2 sync
         id: sync
         continue-on-error: true
@@ -81,6 +89,22 @@ jobs:
           name: sync-report-${{ github.run_number }}
           path: reports/sync-report.json
           if-no-files-found: ignore
+
+      # 카탈로그/ZIP 바이트가 바뀔 때만 새 키로 저장해 10GB 캐시 한도를 소모하지 않는다.
+      - name: Compute catalog cache hash
+        if: always()
+        id: catalog_cache_hash
+        run: |
+          mkdir -p .sync-state/catalog-cache
+          HASH="$(find .sync-state/catalog-cache -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)"
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Save conditional catalog cache
+        if: always() && steps.catalog_cache_hash.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: .sync-state/catalog-cache
+          key: catalog-cache-v1-${{ steps.catalog_cache_hash.outputs.hash }}
 
       # 1) 정상 업데이트 검증: 전역 게이트가 발동하지 않은 경우(정상 실행 또는 개별 엔티티 격리) clean data/ 변경을 검증 후 main 반영
       - name: Verify clean data updates

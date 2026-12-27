@@ -8,6 +8,7 @@ import {
   isTextEqual,
   resolveFieldAcrossUrls,
 } from '../../shared/doc-extraction';
+import { resolve } from 'node:path';
 import { formatProvenanceSummaryLine, summarizePricingProvenance } from '../../shared/provenance';
 import { DEFAULT_HTTP_CONCURRENCY } from '../concurrency';
 import { GeminiClient } from '../gemini-client';
@@ -24,8 +25,11 @@ import {
   prefetchStructuredCatalogs,
   DEFAULT_TIER1_UNCHANGED_RETRY_CAP,
   DEFAULT_UNVERIFIED_QUOTE_RETRY_CAP,
+  type ConditionalFetchMeta,
   type FallbackBenchmarkPrefetchHandle,
   type FetchFn,
+  type PrefetchedCatalogsResult,
+  type PrefetchedEpochZipResult,
   type SourceFailure,
   type SourceFingerprintMap,
   type UnverifiedQuoteRetryTracker,
@@ -55,7 +59,7 @@ import {
   runMidTierFinalReview,
 } from './gates';
 import { partitionSyncDatasets, type QuarantineOverlay } from './quarantine';
-import { finalizeSyncOutputs, type SyncReport, type UnscoredActiveModel } from './report';
+import { finalizeSyncOutputs, type SyncReport, type SyncSourceFetchMetric, type UnscoredActiveModel } from './report';
 
 export interface RunSyncOptions {
   dryRun?: boolean;
@@ -72,6 +76,29 @@ export interface RunSyncOptions {
   concurrency?: number;
   maxTier1UnchangedRetries?: number;
   maxUnverifiedQuoteRetries?: number;
+  catalogCacheDir?: string | null;
+}
+
+const CATALOG_SOURCE_IDS = [
+  'tier1-modelsdev',
+  'tier1-openrouter',
+  'tier1-litellm',
+  'tier1-vercel-gateway',
+  'tier1-genai-prices',
+] as const;
+
+function toSourceFetchMetric(
+  source: string,
+  res: { ok: true; meta?: ConditionalFetchMeta } | { ok: false }
+): SyncSourceFetchMetric {
+  return {
+    source,
+    status: res.ok ? (res.meta?.status ?? 200) : null,
+    durationMs: res.ok ? (res.meta?.durationMs ?? 0) : 0,
+    downloadedBytes: res.ok ? (res.meta?.downloadedBytes ?? 0) : 0,
+    notModified: res.ok ? (res.meta?.notModified ?? false) : false,
+    fromCache: res.ok ? (res.meta?.fromCache ?? false) : false,
+  };
 }
 
 /**
@@ -91,9 +118,28 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 15000;
   const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
+  const startedAtMs = performance.now();
   const now = options.now ?? new Date();
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
   const rootDir = options.rootDir ?? process.cwd();
+  // Mock fetchFn only unit tests must not read/write a shared on-disk cache by default.
+  const catalogCacheDir =
+    options.catalogCacheDir !== undefined
+      ? (options.catalogCacheDir ?? undefined)
+      : options.rootDir !== undefined || options.fetchFn === undefined
+        ? resolve(rootDir, '.sync-state/catalog-cache')
+        : undefined;
+  const stageDurations: Record<string, { durationMs: number }> = {};
+  const trackStage = <T>(name: string, work: Promise<T>): Promise<T> => {
+    const stageStartedAt = performance.now();
+    return work.finally(() => {
+      stageDurations[name] = {
+        durationMs: Math.round((performance.now() - stageStartedAt) * 100) / 100,
+      };
+    });
+  };
+  let settledCatalogsPromise: Promise<PrefetchedCatalogsResult> | null = null;
+  let settledEpochPromise: Promise<PrefetchedEpochZipResult> | null = null;
 
   const loaded =
     options.plans && options.models && options.briefings
@@ -157,8 +203,12 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
           'x-api-key': aaKey,
         }, AA_HOST_POLICY)
       : null;
-    const epochPrefetchPromise = prefetchEpochZip(fetchFn, timeoutMs);
-    const catalogsPrefetchPromise = prefetchStructuredCatalogs(fetchFn, timeoutMs);
+    const epochPrefetchPromise = prefetchEpochZip(fetchFn, timeoutMs, { cacheDir: catalogCacheDir });
+    const catalogsPrefetchPromise = prefetchStructuredCatalogs(fetchFn, timeoutMs, {
+      cacheDir: catalogCacheDir,
+    });
+    settledEpochPromise = epochPrefetchPromise;
+    settledCatalogsPromise = catalogsPrefetchPromise;
     const fallbackPrefetchHandle: FallbackBenchmarkPrefetchHandle | null =
       hasActiveTextModelMissingBenchmarks(models)
         ? (() => {
@@ -178,90 +228,108 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     const t2Notes: string[] = [];
     const t2FingerprintsSnapshot: SourceFingerprintMap = JSON.parse(JSON.stringify(fingerprints));
 
-    const tier2Promise = runTier2Plans(
-      plans,
-      docCache,
-      t2Failures,
-      t2Notes,
-      nowIso,
-      verifiedPlanIds,
-      t2FingerprintsSnapshot,
-      geminiClient,
-      concurrency,
-      unverifiedRetryTracker,
-      maxUnverifiedQuoteRetries
+    const tier2Promise = trackStage(
+      'tier2-plans',
+      runTier2Plans(
+        plans,
+        docCache,
+        t2Failures,
+        t2Notes,
+        nowIso,
+        verifiedPlanIds,
+        t2FingerprintsSnapshot,
+        geminiClient,
+        concurrency,
+        unverifiedRetryTracker,
+        maxUnverifiedQuoteRetries
+      )
     );
 
     const modelStagesPromise = (async () => {
       // ---------- Tier 1-A: Epoch AI Benchmarking Hub (우선순위 1, 무인증 공개 데이터) ----------
-      const epochIndex = await runEpochBenchmarks(
-        models,
-        fetchFn,
-        timeoutMs,
-        failures,
-        tier2Notes,
-        nowIso,
-        updatedModelIds,
-        epochPrefetchPromise
+      const epochIndex = await trackStage(
+        'epoch-benchmarks',
+        runEpochBenchmarks(
+          models,
+          fetchFn,
+          timeoutMs,
+          failures,
+          tier2Notes,
+          nowIso,
+          updatedModelIds,
+          epochPrefetchPromise
+        )
       );
 
       // ---------- Tier 1-B: 5중 구조화 카탈로그 (models.dev · OpenRouter · LiteLLM · Vercel · genai-prices) ----------
-      const catalogRes = await runStructuredPricingCatalogs(
-        models,
-        epochIndex,
-        fetchFn,
-        timeoutMs,
-        failures,
-        tier2Notes,
-        now,
-        nowIso,
-        addedModelIds,
-        updatedModelIds,
-        verifiedModelIds,
-        catalogsPrefetchPromise
+      const catalogRes = await trackStage(
+        'structured-catalogs',
+        runStructuredPricingCatalogs(
+          models,
+          epochIndex,
+          fetchFn,
+          timeoutMs,
+          failures,
+          tier2Notes,
+          now,
+          nowIso,
+          addedModelIds,
+          updatedModelIds,
+          verifiedModelIds,
+          catalogsPrefetchPromise
+        )
       );
 
       // ---------- Tier 1-C: Artificial Analysis 공식 Data API (우선순위 2, API 키 설정 시) ----------
-      await runArtificialAnalysis(
-        models,
-        fetchFn,
-        timeoutMs,
-        failures,
-        warnings,
-        tier2Notes,
-        nowIso,
-        addedModelIds,
-        updatedModelIds,
-        aaPrefetchPromise
+      await trackStage(
+        'artificial-analysis',
+        runArtificialAnalysis(
+          models,
+          fetchFn,
+          timeoutMs,
+          failures,
+          warnings,
+          tier2Notes,
+          nowIso,
+          addedModelIds,
+          updatedModelIds,
+          aaPrefetchPromise
+        )
       );
 
       // ---------- Tier 1-D: 공용 폴백 벤치마크 피드 (우선순위 3: SWE-bench · LiveBench · Arena) ----------
-      await runPublicFallbackBenchmarks(
-        models,
-        fetchFn,
-        timeoutMs,
-        warnings,
-        tier2Notes,
-        nowIso,
-        updatedModelIds,
-        fallbackPrefetchHandle
+      await trackStage(
+        'fallback-benchmarks',
+        runPublicFallbackBenchmarks(
+          models,
+          fetchFn,
+          timeoutMs,
+          warnings,
+          tier2Notes,
+          nowIso,
+          updatedModelIds,
+          fallbackPrefetchHandle
+        )
       );
 
       // ---------- Tier 1-E: 제조사 공식 모델 문서 (1차 모델 카드 폴백 벤치마크 + 해시 변경분 가격 추출) ----------
-      const t1Changed = await runTier1Models(
-        models,
-        docCache,
-        failures,
-        tier2Notes,
-        nowIso,
-        updatedModelIds,
-        verifiedModelIds,
-        fingerprints,
-        geminiClient,
-        concurrency,
-        maxTier1UnchangedRetries,
-        unverifiedRetryTracker,
-        maxUnverifiedQuoteRetries
+      const t1Changed = await trackStage(
+        'tier1-models',
+        runTier1Models(
+          models,
+          docCache,
+          failures,
+          tier2Notes,
+          nowIso,
+          updatedModelIds,
+          verifiedModelIds,
+          fingerprints,
+          geminiClient,
+          concurrency,
+          maxTier1UnchangedRetries,
+          unverifiedRetryTracker,
+          maxUnverifiedQuoteRetries
+        )
       );
       await tier1DocPrefetchPromise;
 
@@ -561,14 +629,17 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
       }
     }
     // ---------- FL급 한국어 요약·특징 보강 (30% 수치 변경 게이트와 분리) ----------
-    await runSummaryEnrichment(
-      models,
-      addedModelIds,
-      geminiClient,
-      tier2Notes,
-      nowIso,
-      enrichedSummaryModelIds,
-      suspiciousSummaryIssues
+    await trackStage(
+      'summary-enrichment',
+      runSummaryEnrichment(
+        models,
+        addedModelIds,
+        geminiClient,
+        tier2Notes,
+        nowIso,
+        enrichedSummaryModelIds,
+        suspiciousSummaryIssues
+      )
     );
 
     // ---------- 신규 모델·단가 변동 브리핑 자동 발행 ----------
@@ -655,20 +726,23 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
   ]).size;
 
   if (!offline && (cleanChangedTotal > 0 || reviewEnrichedSummaryModelIds.length > 0)) {
-    const midReview = await runMidTierFinalReview(
-      {
-        beforeModels,
-        afterModels: reviewModels,
-        beforePlans,
-        afterPlans: reviewPlans,
-        addedModelIds: reviewAddedModelIds,
-        updatedModelIds: reviewUpdatedModelIds,
-        enrichedSummaryModelIds: reviewEnrichedSummaryModelIds,
-        updatedPlanIds: reviewUpdatedPlanIds,
-        priceConflicts: reviewPriceConflicts,
-      },
-      geminiClient,
-      tier2Notes
+    const midReview = await trackStage(
+      'mid-tier-review',
+      runMidTierFinalReview(
+        {
+          beforeModels,
+          afterModels: reviewModels,
+          beforePlans,
+          afterPlans: reviewPlans,
+          addedModelIds: reviewAddedModelIds,
+          updatedModelIds: reviewUpdatedModelIds,
+          enrichedSummaryModelIds: reviewEnrichedSummaryModelIds,
+          updatedPlanIds: reviewUpdatedPlanIds,
+          priceConflicts: reviewPriceConflicts,
+        },
+        geminiClient,
+        tier2Notes
+      )
     );
     if (!midReview.approved) {
       gate.requiresReview = true;
@@ -752,6 +826,21 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     tier2Notes.push(warnMsg);
   }
 
+  const settledCatalogs = settledCatalogsPromise ? await settledCatalogsPromise : null;
+  const catalogFetchMetrics = settledCatalogs
+    ? CATALOG_SOURCE_IDS.map((source, index) =>
+        toSourceFetchMetric(source, settledCatalogs[index])
+      )
+    : [];
+  const epochFetchMetric = settledEpochPromise
+    ? toSourceFetchMetric('tier1-epoch-benchmarks', await settledEpochPromise)
+    : null;
+  const allFetchMetrics = [
+    ...catalogFetchMetrics,
+    ...(epochFetchMetric ? [epochFetchMetric] : []),
+  ];
+  const geminiSummary = geminiClient ? geminiClient.getUsageSummary() : null;
+
   const report: SyncReport = {
     dryRun,
     ranAt: nowIso,
@@ -781,7 +870,26 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     ...(informationalPriceConflicts.length > 0
       ? { informationalPriceConflicts: informationalPriceConflicts.slice(0, 10) }
       : {}),
-    ...(geminiClient ? { geminiUsage: geminiClient.getUsageSummary() } : {}),
+    ...(geminiSummary ? { geminiUsage: geminiSummary } : {}),
+    metrics: {
+      durationMs: Math.round((performance.now() - startedAtMs) * 100) / 100,
+      stages: stageDurations,
+      prefetches: {
+        catalogs: catalogFetchMetrics,
+        epochZip: epochFetchMetric,
+      },
+      totals: {
+        prefetchDownloadedBytes: allFetchMetrics.reduce((sum, m) => sum + m.downloadedBytes, 0),
+        notModifiedCount: allFetchMetrics.filter((m) => m.notModified).length,
+        cacheHitCount: allFetchMetrics.filter((m) => m.fromCache).length,
+      },
+      llm: {
+        enabled: geminiClient !== null,
+        flCalls: geminiSummary?.flCalls ?? 0,
+        midCalls: geminiSummary?.midCalls ?? 0,
+        totalCalls: (geminiSummary?.flCalls ?? 0) + (geminiSummary?.midCalls ?? 0),
+      },
+    },
   };
 
   finalizeSyncOutputs(rootDir, dryRun, tier2Notes, {
