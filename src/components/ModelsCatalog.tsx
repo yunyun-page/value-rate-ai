@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, ChevronDown, LayoutGrid, Search, Table2 } from 'lucide-react';
 import {
-  compareCatalogModelsByValueDesc,
   type CatalogModel,
   type CatalogPlanRef,
   type CatalogTaskPreset,
   type InitialCatalogModel,
 } from '../lib/island-props';
-import type { PricingProvenanceTier } from '../../shared/schema';
 import {
   formatContextTokens,
   formatNativePricing,
@@ -44,6 +42,15 @@ import { parseModelsSearch } from '../lib/url-state';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AssumptionsDisclosure } from './AssumptionsDisclosure';
 import { TableSkeleton } from './TableSkeleton';
+import {
+  filterCatalogModels,
+  formatTriple,
+  isDefaultUnfilteredCatalogView,
+  type CatalogLoadStatus,
+  type ModalityTab,
+  type ProvenanceFilter,
+  type SortKey,
+} from '../engine/catalog';
 
 interface ModelsCatalogProps {
   models: InitialCatalogModel[];
@@ -54,11 +61,6 @@ interface ModelsCatalogProps {
   totalActiveCount?: number;
   totalCautionCount?: number;
 }
-
-type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
-type ProvenanceFilter = 'all' | PricingProvenanceTier;
-type SortKey = 'value-desc' | 'intelligence-desc' | 'cost-asc' | 'input-asc' | 'context-desc' | 'name-asc';
-type CatalogLoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 export function ModelsCatalog(props: ModelsCatalogProps) {
   return (
@@ -156,7 +158,6 @@ function ModelsCatalogInner({
       ensureFullCatalog();
     }
     // Hydrate URL query state on mount only to preserve SSR/client hydration parity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -200,64 +201,22 @@ function ModelsCatalogInner({
   const breakdownOf = (m: InitialCatalogModel): ValueRateBreakdown =>
     valueRateBreakdownForPreset(m, preset);
 
-  const filteredModels = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activeModels
-      .filter((m) => {
-        if (m.status === 'retired') return false;
-        if (modality !== 'all' && m.modality !== modality) return false;
-        if (provenanceFilter !== 'all' && m.pricingProvenance.tier !== provenanceFilter) return false;
-        if (minContext > 0 && (m.contextWindow ?? 0) < minContext) return false;
-        if (q) {
-          const text = [m.name, m.provider, m.apiModelId, m.summary, ...(m.highlights ?? [])]
-            .join(' ')
-            .toLowerCase();
-          if (!text.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'value-desc') {
-          return compareCatalogModelsByValueDesc(a, b, preset);
-        }
-        if (sortBy === 'intelligence-desc') {
-          const ia = breakdownOf(a).performanceScore;
-          const ib = breakdownOf(b).performanceScore;
-          if (ia !== null && ib !== null && ia !== ib) return ib - ia;
-          if ((ia === null) !== (ib === null)) return ia === null ? 1 : -1;
-          return a.name.localeCompare(b.name);
-        }
-        if (sortBy === 'cost-asc') {
-          const ca = breakdownOf(a).costPerTask;
-          const cb = breakdownOf(b).costPerTask;
-          if (ca === null && cb === null) return 0;
-          if (ca === null) return 1;
-          if (cb === null) return -1;
-          return ca - cb;
-        }
-        if (sortBy === 'input-asc') {
-          return (
-            (a.officialPricing.inputPer1M ?? Number.POSITIVE_INFINITY) -
-            (b.officialPricing.inputPer1M ?? Number.POSITIVE_INFINITY)
-          );
-        }
-        if (sortBy === 'context-desc') {
-          return (b.contextWindow ?? 0) - (a.contextWindow ?? 0);
-        }
-        return a.name.localeCompare(b.name);
-      });
-  }, [activeModels, modality, provenanceFilter, minContext, sortBy, searchQuery, preset]);
+  const filteredModels = useMemo(
+    () =>
+      filterCatalogModels(
+        activeModels,
+        { modality, provenanceFilter, minContext, searchQuery, sortBy },
+        preset
+      ),
+    [activeModels, modality, provenanceFilter, minContext, sortBy, searchQuery, preset]
+  );
 
-  const formatTriple = (inRate: number | null, cacheRate: number | null, outRate: number | null) => {
-    if (inRate === null && outRate === null) return '미공개';
-    return `${formatUsdRate(inRate)} / ${formatUsdRate(cacheRate)} / ${formatUsdRate(outRate)}`;
-  };
-
-  const isDefaultUnfilteredView =
-    modality === 'all' &&
-    provenanceFilter === 'all' &&
-    minContext === 0 &&
-    searchQuery.trim() === '';
+  const isDefaultUnfilteredView = isDefaultUnfilteredCatalogView(
+    modality,
+    provenanceFilter,
+    minContext,
+    searchQuery
+  );
   const usePrecomputedTotals = fullModels === null && isDefaultUnfilteredView;
 
   const effectiveTotalCount =

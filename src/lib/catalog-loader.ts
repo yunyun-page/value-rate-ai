@@ -7,10 +7,6 @@ export const MODELS_CATALOG_API_URL = '/api/v1/models.json';
 let cachedFullCatalog: CatalogModel[] | null = null;
 let inFlightCatalogPromise: Promise<CatalogModel[]> | null = null;
 
-export function getCachedFullCatalogModels(): CatalogModel[] | null {
-  return cachedFullCatalog;
-}
-
 export function resetFullCatalogModelsCache(): void {
   cachedFullCatalog = null;
   inFlightCatalogPromise = null;

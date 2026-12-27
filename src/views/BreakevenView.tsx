@@ -1,28 +1,16 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
-import type { BillingPeriod, ExecutionMode, PricingWindow } from '../../shared/pricing';
-import {
-  breakevenForPlan,
-  computePresetModelCosts,
-  computeTeamScenario,
-  resolvePlanBaseMonthlyPrice,
-  scalePresetModelCosts,
-  taskInputForBreakeven,
-} from '../../shared/calculator';
+import { resolvePlanBaseMonthlyPrice } from '../../shared/calculator';
 import {
   formatUsdRate,
   formatMonthlyUsd,
-  formatVerdictSentence,
   formatCapacityValue,
   QUOTA_WINDOW_LABELS,
-  MODEL_MODALITY_LABELS,
 } from '../lib/format';
 import { PlanChip } from '../components/PlanChip';
 import { LiveStatus } from '../components/LiveStatus';
 import { PaginationControls } from '../components/PaginationControls';
 import { SrOnlyContext, ToggleGroup } from '../components/a11y';
-import { useProgressivePagination } from '../lib/useProgressivePagination';
-import { ErrorBoundary } from '../components/ErrorBoundary';
 import { AssumptionsDisclosure } from '../components/AssumptionsDisclosure';
 import type { UseSubscriptionBreakevenReturn } from '../hooks/useSubscriptionBreakeven';
 import {
@@ -49,9 +37,7 @@ const {
   billingPeriod,
   setBillingPeriod,
   promptContextTokens,
-  setPromptContextTokens,
   customContextInput,
-  setCustomContextInput,
   cacheScenarioPercent,
   setCacheScenarioPercent,
   teamSeats,
@@ -73,7 +59,6 @@ const {
   rowsWithComparison,
   verdict,
   pageSize,
-  visibleCount,
   displayedCount,
   remainingCount,
   showMore,
@@ -81,7 +66,6 @@ const {
   visibleRows,
   hasIncludedModels,
   allIncludedInfeasible,
-  totalTaskTokens,
   overallVerdict,
   verdictSentence,
   teamScenario,
@@ -90,11 +74,9 @@ const {
   handleCustomContextChange,
   quotaBannerMessage,
   presetModalityLabel,
-  infeasibleReasonText,
   verdictHeadline,
   verdictDetailText,
   verdictAnnouncement,
-  models,
   plans,
   presets,
   compactPreview,

@@ -129,27 +129,6 @@ export interface AuditReport {
   planSummary: AuditSummary;
 }
 
-/** 이름 정규화: "Meta: Muse Ember 1.1 (free)" / "Meta Muse Ember 1.1" → "muse ember 1 1" */
-export function normalizeModelName(raw: string, providerHint?: string): string {
-  let s = raw.toLowerCase();
-  const colonIdx = s.indexOf(':');
-  if (colonIdx > 0 && colonIdx < 40) s = s.slice(colonIdx + 1);
-  s = s.replace(/\(free\)/g, ' ').replace(/:free\b/g, ' ');
-  if (providerHint) {
-    const p = providerHint.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    const trimmed = s.trim();
-    if (p && trimmed.startsWith(p)) {
-      s = trimmed.slice(p.length);
-    } else if (p && trimmed.startsWith(`${p.split(' ')[0]} `)) {
-      s = trimmed.slice(p.split(' ')[0].length);
-    }
-  }
-  return s
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 export interface VerifiedDocPricing {
   url: string;
   inputPer1M: number | null;

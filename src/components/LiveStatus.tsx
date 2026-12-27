@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface LiveStatusProps {
   /** Status text to announce. Empty string / null / undefined keeps the live region mounted and quiet. */

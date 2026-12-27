@@ -11,6 +11,8 @@
     },
     "resolveJsonModule": true,
     "moduleResolution": "bundler",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "types": ["node"]
   },
   "include": [

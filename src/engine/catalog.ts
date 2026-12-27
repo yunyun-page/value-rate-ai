@@ -1,7 +1,6 @@
 import type { PricingProvenanceTier } from '../../shared/schema';
 import {
   compareCatalogModelsByValueDesc,
-  type CatalogModel,
   type InitialCatalogModel,
   type CatalogTaskPreset,
 } from '../lib/island-props';

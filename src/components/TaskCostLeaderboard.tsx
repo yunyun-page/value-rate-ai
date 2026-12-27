@@ -1,4 +1,3 @@
-import React from 'react';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
 import { useTaskCostLeaderboard } from '../hooks/useTaskCostLeaderboard';

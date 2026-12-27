@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { buildCompareUrl, MAX_COMPARE_ITEMS, type CompareType } from '../lib/url-state';
 
 export interface CompareDockProps {

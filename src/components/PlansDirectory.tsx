@@ -5,7 +5,7 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
-import type { Plan, PriceTier } from '../../shared/schema';
+import type { Plan } from '../../shared/schema';
 import {
   formatMonthlyUsd,
   formatPriceTierRange,
