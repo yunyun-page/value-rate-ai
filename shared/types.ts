@@ -408,7 +408,7 @@ export interface RoutingPolicy {
     videoSeconds?: number | null;
     monthlyRuns: number;
     useBatchDiscount: boolean;
-    useOffPeakPricing?: boolean;
+    useOffPeakPricing: boolean;
   };
   constraints: {
     objective: OptimizationObjective;
@@ -428,6 +428,7 @@ export interface RoutingPolicy {
   fallback: RoutingPolicyEndpoint | null;
   portfolio?: {
     sharedMonthlyBudgetUsd: number | null;
+    totalMonthlyApiUsd: number;
     workloads: RoutingPolicyPortfolioAllocation[];
   };
   summary: {
