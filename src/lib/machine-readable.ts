@@ -27,6 +27,7 @@ import {
   PlansDatasetSchema,
   PresetImpactSchema,
   PriceHistoryEntrySchema,
+  PriceHistoryListSchema,
   PricingProvenanceSchema,
   ServiceTierPricingSchema,
   StructuredPriceChangeSchema,
@@ -417,7 +418,7 @@ export const HistoryDataSchema = z.object({
       id: z.string().min(1),
       name: z.string().min(1),
       provider: z.string().min(1),
-      entries: z.array(PriceHistoryEntrySchema),
+      entries: PriceHistoryListSchema,
     })
   ),
   plans: z.array(
@@ -425,7 +426,7 @@ export const HistoryDataSchema = z.object({
       id: z.string().min(1),
       name: z.string().min(1),
       vendor: z.string().min(1),
-      entries: z.array(PriceHistoryEntrySchema),
+      entries: PriceHistoryListSchema,
     })
   ),
 });

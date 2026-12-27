@@ -8,14 +8,12 @@ const cspDirectives = [
   "default-src 'self'",
   "img-src 'self' https://yunyun.page data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // CSP는 동일 디렉티브 중복 시 첫 번째만 적용하므로 connect-src는 반드시 하나만 둔다.
+  cfAnalyticsToken ? "connect-src 'self' https://cloudflareinsights.com" : "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
 ];
-if (cfAnalyticsToken) {
-  cspDirectives.push("connect-src 'self' https://cloudflareinsights.com");
-}
 
 export default defineConfig({
   site: 'https://valuerate-ai.yunyun.page',

@@ -250,6 +250,29 @@ export const PriceHistoryEntrySchema = z
   });
 export type PriceHistoryEntry = z.infer<typeof PriceHistoryEntrySchema>;
 
+const MAX_PRICE_HISTORY_DATE = '9999-12-31';
+
+export const PriceHistoryListSchema = z
+  .array(PriceHistoryEntrySchema)
+  .max(64)
+  .superRefine((entries, ctx) => {
+    const sorted = entries
+      .map((entry, index) => ({ entry, index }))
+      .sort((a, b) => (a.entry.from < b.entry.from ? -1 : a.entry.from > b.entry.from ? 1 : a.index - b.index));
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = sorted[i - 1].entry;
+      const curr = sorted[i].entry;
+      const prevEnd = prev.to ?? MAX_PRICE_HISTORY_DATE;
+      if (prevEnd > curr.from) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [sorted[i].index, 'from'],
+          message: `priceHistory 반열린 구간이 겹칩니다 ([${prev.from}, ${prev.to ?? '∞'})와 [${curr.from}, ${curr.to ?? '∞'})).`,
+        });
+      }
+    }
+  });
+
 export const PlanSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -269,7 +292,7 @@ export const PlanSchema = z
     promotionPriceUsd: z.number().min(0).nullable().optional(),
     promotionEndsAt: PriceHistoryDateSchema.nullable().optional(),
     listPriceUsd: z.number().min(0).nullable().optional(),
-    priceHistory: z.array(PriceHistoryEntrySchema).max(64).optional(),
+    priceHistory: PriceHistoryListSchema.optional(),
     includedModelIds: z.array(z.string().min(1)).min(1),
     bestForTasks: z.array(z.string().min(1)).min(1),
     status: RecordStatusSchema,
@@ -576,7 +599,7 @@ export const ModelSchema = z
     firstSeenAt: IsoDateTimeSchema.optional(),
     empiricalProfile: EmpiricalProfileSchema.nullable().optional(),
     hosts: z.array(ModelHostPricingSchema).max(64).optional(),
-    priceHistory: z.array(PriceHistoryEntrySchema).max(64).optional(),
+    priceHistory: PriceHistoryListSchema.optional(),
   })
   .superRefine((model, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
