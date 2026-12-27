@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
@@ -539,13 +539,26 @@ export function extractZipFiles(
 }
 
 
+export interface ConditionalFetchMeta {
+  status: number;
+  durationMs: number;
+  downloadedBytes: number;
+  notModified: boolean;
+  fromCache: boolean;
+}
+
+export interface ConditionalFetchOptions {
+  cacheDir?: string;
+}
+
+
 export type PrefetchedJsonResult<T = unknown> =
-  | { ok: true; data: T }
+  | { ok: true; data: T; meta?: ConditionalFetchMeta }
   | { ok: false; failure: SourceFailure };
 
 
 export type PrefetchedEpochZipResult =
-  | { ok: true; buffer: Buffer }
+  | { ok: true; buffer: Buffer; meta?: ConditionalFetchMeta }
   | { ok: false; failure: SourceFailure };
 
 
@@ -572,20 +585,24 @@ export async function prefetchJsonIsolated<T>(
 
 export async function prefetchEpochZip(
   fetchFn: FetchFn,
-  timeoutMs: number
+  timeoutMs: number,
+  options?: ConditionalFetchOptions
 ): Promise<PrefetchedEpochZipResult> {
-  const res = await fetchIsolatedBuffer(
+  const res = await fetchConditionalParsed(
     'tier1-epoch-benchmarks',
     EPOCH_ZIP_URL,
     fetchFn,
     timeoutMs,
     MAX_ZIP_DOWNLOAD_BYTES,
     EPOCH_HOST_POLICY,
-    undefined,
-    'ZIP response'
+    {},
+    'ZIP response',
+    (buf) => buf,
+    options?.cacheDir,
+    'tier1-epoch-benchmarks'
   );
   if (!res.ok) return res;
-  return { ok: true, buffer: res.data };
+  return { ok: true, buffer: res.data, meta: res.meta };
 }
 
 
@@ -681,15 +698,244 @@ export function prefetchPublicFallbackBenchmarks(
 
 export function prefetchStructuredCatalogs(
   fetchFn: FetchFn,
-  timeoutMs: number
+  timeoutMs: number,
+  options?: ConditionalFetchOptions
 ): Promise<PrefetchedCatalogsResult> {
+  const fetchCatalog = <T>(
+    source: string,
+    url: string,
+    hostPolicy: HostPolicy
+  ): Promise<PrefetchedJsonResult<T>> =>
+    fetchConditionalParsed<T>(
+      source,
+      url,
+      fetchFn,
+      timeoutMs,
+      MAX_CATALOG_JSON_BYTES,
+      hostPolicy,
+      { Accept: 'application/json' },
+      'JSON response',
+      (buf) => JSON.parse(new TextDecoder('utf-8').decode(buf)) as T,
+      options?.cacheDir,
+      source
+    );
+
   return Promise.all([
-    prefetchJsonIsolated<Record<string, { models?: Record<string, Record<string, unknown>> }>>('tier1-modelsdev', MODELS_DEV_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, MODELS_DEV_HOST_POLICY),
-    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-openrouter', OPENROUTER_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, OPENROUTER_HOST_POLICY),
-    prefetchJsonIsolated<Record<string, Record<string, unknown>>>('tier1-litellm', LITELLM_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, RAW_GITHUB_HOST_POLICY),
-    prefetchJsonIsolated<{ data?: Record<string, unknown>[] }>('tier1-vercel-gateway', VERCEL_GATEWAY_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, VERCEL_GATEWAY_HOST_POLICY),
-    prefetchJsonIsolated<Array<{ id?: string; models?: Array<Record<string, unknown>> }>>('tier1-genai-prices', GENAI_PRICES_URL, fetchFn, timeoutMs, { Accept: 'application/json' }, RAW_GITHUB_HOST_POLICY),
+    fetchCatalog<Record<string, { models?: Record<string, Record<string, unknown>> }>>('tier1-modelsdev', MODELS_DEV_URL, MODELS_DEV_HOST_POLICY),
+    fetchCatalog<{ data?: Record<string, unknown>[] }>('tier1-openrouter', OPENROUTER_URL, OPENROUTER_HOST_POLICY),
+    fetchCatalog<Record<string, Record<string, unknown>>>('tier1-litellm', LITELLM_URL, RAW_GITHUB_HOST_POLICY),
+    fetchCatalog<{ data?: Record<string, unknown>[] }>('tier1-vercel-gateway', VERCEL_GATEWAY_URL, VERCEL_GATEWAY_HOST_POLICY),
+    fetchCatalog<Array<{ id?: string; models?: Array<Record<string, unknown>> }>>('tier1-genai-prices', GENAI_PRICES_URL, RAW_GITHUB_HOST_POLICY),
   ]);
+}
+
+
+interface ConditionalCacheEntry {
+  body: Buffer;
+  etag: string | null;
+  lastModified: string | null;
+}
+
+interface ConditionalCacheMetaFile {
+  url: string;
+  etag: string | null;
+  lastModified: string | null;
+}
+
+interface FetchedBodyPayload {
+  status: number;
+  etag: string | null;
+  lastModified: string | null;
+  body: Buffer | null;
+}
+
+function readConditionalCacheEntry(
+  cacheDir: string,
+  cacheKey: string,
+  url: string,
+  maxBytes: number
+): ConditionalCacheEntry | null {
+  try {
+    const metaRaw = JSON.parse(
+      readFileSync(resolve(cacheDir, `${cacheKey}.meta.json`), 'utf-8')
+    ) as Partial<ConditionalCacheMetaFile> | null;
+    if (!metaRaw || metaRaw.url !== url) return null;
+    const etag = typeof metaRaw.etag === 'string' && metaRaw.etag !== '' ? metaRaw.etag : null;
+    const lastModified =
+      typeof metaRaw.lastModified === 'string' && metaRaw.lastModified !== ''
+        ? metaRaw.lastModified
+        : null;
+    if (!etag && !lastModified) return null;
+    const body = readFileSync(resolve(cacheDir, `${cacheKey}.body`));
+    if (body.byteLength === 0 || body.byteLength > maxBytes) return null;
+    return { body, etag, lastModified };
+  } catch {
+    return null;
+  }
+}
+
+function writeFileAtomicSync(targetPath: string, content: Buffer | string): void {
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    writeFileSync(tmpPath, content);
+    renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      rmSync(tmpPath, { force: true });
+    } catch {
+      // Ignore temp cleanup failure.
+    }
+    throw err;
+  }
+}
+
+function persistConditionalCacheEntry(
+  cacheDir: string,
+  cacheKey: string,
+  meta: ConditionalCacheMetaFile,
+  body: Buffer
+): void {
+  try {
+    const bodyPath = resolve(cacheDir, `${cacheKey}.body`);
+    const metaPath = resolve(cacheDir, `${cacheKey}.meta.json`);
+    if (!meta.etag && !meta.lastModified) {
+      rmSync(bodyPath, { force: true });
+      rmSync(metaPath, { force: true });
+      return;
+    }
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileAtomicSync(bodyPath, body);
+    writeFileAtomicSync(
+      metaPath,
+      JSON.stringify({ url: meta.url, etag: meta.etag, lastModified: meta.lastModified })
+    );
+  } catch {
+    // Cache persistence is best-effort and must never fail a sync run.
+  }
+}
+
+async function fetchConditionalParsed<T>(
+  source: string,
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  maxBytes: number,
+  hostPolicy: HostPolicy,
+  headers: Record<string, string>,
+  label: string,
+  parse: (buf: Buffer) => T,
+  cacheDir?: string,
+  cacheKey?: string
+): Promise<{ ok: true; data: T; meta: ConditionalFetchMeta } | { ok: false; failure: SourceFailure }> {
+  const startedAt = performance.now();
+  const elapsedMs = () => Math.round((performance.now() - startedAt) * 100) / 100;
+  const cached =
+    cacheDir && cacheKey
+      ? readConditionalCacheEntry(cacheDir, cacheKey, url, maxBytes)
+      : null;
+
+  const runOnce = (conditional: boolean) => {
+    const conditionalHeaders: Record<string, string> = {};
+    if (conditional && cached) {
+      if (cached.etag) conditionalHeaders['If-None-Match'] = cached.etag;
+      else if (cached.lastModified) conditionalHeaders['If-Modified-Since'] = cached.lastModified;
+    }
+    return fetchIsolatedWithReader<FetchedBodyPayload>(
+      source,
+      url,
+      fetchFn,
+      timeoutMs,
+      async (response, signal) => {
+        if (response.status === 304) {
+          return {
+            status: 304,
+            etag: response.headers.get('etag'),
+            lastModified: response.headers.get('last-modified'),
+            body: null,
+          };
+        }
+        const body = await readResponseBufferWithLimit(response, maxBytes, signal, label);
+        return {
+          status: response.status,
+          etag: response.headers.get('etag'),
+          lastModified: response.headers.get('last-modified'),
+          body,
+        };
+      },
+      hostPolicy,
+      { ...headers, ...conditionalHeaders },
+      undefined,
+      { allowNotModified: true }
+    );
+  };
+
+  const finishFresh = (
+    payload: FetchedBodyPayload
+  ): { ok: true; data: T; meta: ConditionalFetchMeta } | { ok: false; failure: SourceFailure } => {
+    if (!payload.body) {
+      return {
+        ok: false,
+        failure: { source, url, error: `${label} returned empty body (HTTP ${payload.status})` },
+      };
+    }
+    let data: T;
+    try {
+      data = parse(payload.body);
+    } catch (err) {
+      return {
+        ok: false,
+        failure: { source, url, error: err instanceof Error ? err.message : String(err) },
+      };
+    }
+    if (cacheDir && cacheKey) {
+      persistConditionalCacheEntry(
+        cacheDir,
+        cacheKey,
+        { url, etag: payload.etag, lastModified: payload.lastModified },
+        payload.body
+      );
+    }
+    return {
+      ok: true,
+      data,
+      meta: {
+        status: payload.status,
+        durationMs: elapsedMs(),
+        downloadedBytes: payload.body.byteLength,
+        notModified: false,
+        fromCache: false,
+      },
+    };
+  };
+
+  const first = await runOnce(Boolean(cached && (cached.etag || cached.lastModified)));
+  if (!first.ok) return first;
+
+  if (first.data.status === 304) {
+    if (cached) {
+      try {
+        const data = parse(cached.body);
+        return {
+          ok: true,
+          data,
+          meta: {
+            status: 304,
+            durationMs: elapsedMs(),
+            downloadedBytes: 0,
+            notModified: true,
+            fromCache: true,
+          },
+        };
+      } catch {
+        // Corrupted cached JSON body: fall back to unconditional refetch.
+      }
+    }
+    const retry = await runOnce(false);
+    if (!retry.ok) return retry;
+    return finishFresh(retry.data);
+  }
+
+  return finishFresh(first.data);
 }
 
 
@@ -938,7 +1184,8 @@ export async function fetchIsolatedWithReader<T>(
   readBody: (response: Response, signal: AbortSignal) => Promise<T>,
   hostPolicy: HostPolicy = firstPartyHostPolicy,
   headers?: Record<string, string>,
-  externalSignal?: AbortSignal
+  externalSignal?: AbortSignal,
+  options?: { allowNotModified?: boolean }
 ): Promise<{ ok: true; data: T } | { ok: false; failure: SourceFailure }> {
   try {
     const controller = new AbortController();
@@ -960,7 +1207,7 @@ export async function fetchIsolatedWithReader<T>(
         headers: { 'User-Agent': 'ValueRateAI-Sync/1.0', ...(headers ?? {}) },
         hostPolicy,
       });
-      if (!response.ok) {
+      if (!response.ok && !(options?.allowNotModified && response.status === 304)) {
         await response.body?.cancel().catch(() => {});
         return {
           ok: false,

@@ -25,6 +25,36 @@ export interface UnscoredActiveModel {
 }
 
 
+export interface SyncSourceFetchMetric {
+  source: string;
+  status: number | null;
+  durationMs: number;
+  downloadedBytes: number;
+  notModified: boolean;
+  fromCache: boolean;
+}
+
+export interface SyncMetrics {
+  durationMs: number;
+  stages: Record<string, { durationMs: number }>;
+  prefetches: {
+    catalogs: SyncSourceFetchMetric[];
+    epochZip: SyncSourceFetchMetric | null;
+  };
+  totals: {
+    prefetchDownloadedBytes: number;
+    notModifiedCount: number;
+    cacheHitCount: number;
+  };
+  llm: {
+    enabled: boolean;
+    flCalls: number;
+    midCalls: number;
+    totalCalls: number;
+  };
+}
+
+
 export interface SyncReport {
   dryRun: boolean;
   ranAt: string;
@@ -53,6 +83,7 @@ export interface SyncReport {
   informationalPriceConflictsCount?: number;
   informationalPriceConflicts?: PriceConflict[];
   geminiUsage?: GeminiUsageSummary;
+  metrics?: SyncMetrics;
 }
 
 

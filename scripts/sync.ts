@@ -96,7 +96,7 @@ export {
 export { applyQuarantineOverlay };
 export type { QuarantineOverlay } from './sync/quarantine';
 
-export type { SyncReport, UnscoredActiveModel } from './sync/report';
+export type { SyncMetrics, SyncReport, SyncSourceFetchMetric, UnscoredActiveModel } from './sync/report';
 
 export { runSync };
 export type { RunSyncOptions } from './sync/index';
