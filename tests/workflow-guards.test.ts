@@ -1,12 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+
+const execFileAsync = promisify(execFile);
 
 const ROOT = resolve(import.meta.dirname, '..');
 
 function readWorkflow(name: string): string {
-  return readFileSync(resolve(ROOT, '.github/workflows', name), 'utf8');
+  return readFileSync(resolve(ROOT, '.github/workflows', name), 'utf8').replace(/\r\n/g, '\n');
 }
 
 test('deploy workflow builds dist before running tests', () => {
@@ -53,5 +59,138 @@ test('workflow step-level if conditions do not reference secrets directly', () =
         assert.doesNotMatch(line, /secrets\./, `${name}: step-level if references secrets directly`);
       }
     }
+  }
+});
+
+test('deploy workflow runs 4 parallel test shards on shared dist before deploying', () => {
+  const workflow = readWorkflow('deploy-cloudflare.yml');
+  const buildJob = workflow.indexOf('\n  build:\n');
+  const testJob = workflow.indexOf('\n  test:\n');
+  const deployJob = workflow.indexOf('\n  deploy:\n');
+  assert.ok(buildJob > 0 && testJob > buildJob && deployJob > testJob, 'build -> test -> deploy job order');
+
+  const buildBlock = workflow.slice(buildJob, testJob);
+  const testBlock = workflow.slice(testJob, deployJob);
+  const deployBlock = workflow.slice(deployJob);
+
+  assert.match(buildBlock, /name: Build static site/);
+  assert.match(buildBlock, /npm run check:perf/);
+  assert.match(buildBlock, /name: site-dist/);
+  assert.doesNotMatch(buildBlock, /npm test|--test-shard/);
+
+  assert.match(testBlock, /needs: build/);
+  assert.match(testBlock, /fail-fast: false/);
+  assert.match(testBlock, /shard: \[1, 2, 3, 4\]/);
+  const downloadIdx = testBlock.indexOf('name: Download built site dist');
+  const runTestsIdx = testBlock.indexOf('name: Run tests');
+  assert.ok(downloadIdx >= 0 && runTestsIdx > downloadIdx, 'test shards must download dist before running tests');
+  assert.match(testBlock.slice(downloadIdx, runTestsIdx), /name: site-dist/);
+  assert.match(testBlock.slice(runTestsIdx), /--test-shard=\$\{\{ matrix\.shard \}\}\/4 tests\/\*\.test\.ts/);
+
+  assert.match(deployBlock, /needs: test/);
+  assert.doesNotMatch(deployBlock, /npm run build|npm test|--test-shard/);
+  const deployDownloadIdx = deployBlock.indexOf('name: Download built site dist');
+  const wranglerIdx = deployBlock.indexOf('cloudflare/wrangler-action');
+  assert.ok(deployDownloadIdx >= 0 && wranglerIdx > deployDownloadIdx, 'deploy downloads built dist before wrangler deploy');
+});
+
+test('pr-check workflow uses shallow checkout/main fetch and runs sharded tests on verified build', () => {
+  const workflow = readWorkflow('pr-check.yml');
+  assert.doesNotMatch(workflow, /fetch-depth:\s*0/);
+  assert.match(workflow, /fetch-depth:\s*1/);
+  assert.match(workflow, /git fetch --no-tags --depth=1 origin \+refs\/heads\/main:refs\/remotes\/origin\/main/);
+
+  const verifyJob = workflow.indexOf('\n  verify:\n');
+  const testJob = workflow.indexOf('\n  test:\n');
+  assert.ok(verifyJob > 0 && testJob > verifyJob, 'verify job must precede test job');
+
+  const verifyBlock = workflow.slice(verifyJob, testJob);
+  const testBlock = workflow.slice(testJob);
+
+  const buildIdx = verifyBlock.indexOf('name: Build\n');
+  const uploadIdx = verifyBlock.indexOf('name: Upload built site dist for test shards');
+  assert.ok(buildIdx >= 0 && uploadIdx > buildIdx, 'verify uploads dist only after build');
+  assert.match(verifyBlock.slice(uploadIdx), /name: pr-check-site-dist/);
+  assert.match(verifyBlock, /npx tsx scripts\/check-data-regressions\.ts origin\/main/);
+
+  assert.match(testBlock, /needs: verify/);
+  assert.match(testBlock, /shard: \[1, 2, 3, 4\]/);
+  const downloadIdx = testBlock.indexOf('name: Download built site dist');
+  const runTestsIdx = testBlock.indexOf('name: Run tests');
+  assert.ok(downloadIdx >= 0 && runTestsIdx > downloadIdx, 'pr test shards download dist before tests');
+  assert.match(testBlock.slice(downloadIdx, runTestsIdx), /name: pr-check-site-dist/);
+  assert.match(testBlock.slice(runTestsIdx), /--test-shard=\$\{\{ matrix\.shard \}\}\/4 tests\/\*\.test\.ts/);
+});
+
+test('tsx --test --test-shard partitions every test file across 4 shards with no overlap or omission', async () => {
+  const testsDir = resolve(ROOT, 'tests');
+  const testFiles = readdirSync(testsDir)
+    .filter((f) => f.endsWith('.test.ts'))
+    .sort();
+  assert.ok(testFiles.length >= 4, 'expected multiple test files to shard');
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'vr-shard-partition-'));
+  try {
+    const stubPaths = testFiles.map((file) => {
+      const name = basename(file, '.test.ts');
+      const stubPath = join(tmpDir, file);
+      writeFileSync(
+        stubPath,
+        `import { test } from 'node:test'; test(${JSON.stringify(name)}, () => {});\n`,
+        'utf-8'
+      );
+      return stubPath;
+    });
+
+    const require = createRequire(import.meta.url);
+    const tsxCli = require.resolve('tsx/cli');
+    const shardCount = 4;
+
+    const { NODE_TEST_CONTEXT: _ignoredTestContext, ...childEnv } = process.env;
+
+    const outputs = await Promise.all(
+      Array.from({ length: shardCount }, (_, i) =>
+        execFileAsync(
+          process.execPath,
+          [
+            tsxCli,
+            '--test',
+            '--test-reporter=tap',
+            `--test-shard=${i + 1}/${shardCount}`,
+            ...stubPaths,
+          ],
+          { cwd: tmpDir, env: childEnv, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 }
+        ).then(({ stdout }) => stdout)
+      )
+    );
+
+    const shardSets = outputs.map((stdout) => {
+      const names = stdout
+        .split('\n')
+        .map((line) => line.trimEnd())
+        .filter((line) => /^(?:ok|not ok) \d+ - /.test(line))
+        .map((line) => line.replace(/^(?:ok|not ok) \d+ - /, '').replace(/ \([0-9.]+ms\)$/, '').trim());
+      return new Set(names);
+    });
+
+    const sizes = shardSets.map((s) => s.size);
+    assert.ok(sizes.every((n) => n > 0), `every shard non-empty (got sizes ${sizes.join(',')})`);
+    assert.ok(
+      Math.max(...sizes) - Math.min(...sizes) <= 1,
+      `shard file counts balanced (got ${sizes.join(',')})`
+    );
+
+    for (let i = 0; i < shardSets.length; i++) {
+      for (let j = i + 1; j < shardSets.length; j++) {
+        const overlap = [...shardSets[i]].filter((f) => shardSets[j].has(f));
+        assert.deepEqual(overlap, [], `shards ${i + 1} and ${j + 1} must not share files`);
+      }
+    }
+
+    const expectedNames = testFiles.map((f) => basename(f, '.test.ts')).sort();
+    const union = new Set(shardSets.flatMap((s) => [...s]));
+    assert.deepEqual([...union].sort(), expectedNames, 'shards must cover every test file exactly once');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 });
