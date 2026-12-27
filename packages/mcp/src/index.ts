@@ -58,84 +58,215 @@ function loadData(): Datasets {
   return cachedData;
 }
 
+const PRESET_ID_DESCRIPTION =
+  'Task preset id: coding, summarize, reasoning, chat, audio-transcription, image-generation, or video-generation. ' +
+  'Defaults to "coding" when omitted; an unknown id silently falls back to the first preset in task-presets.json (check response presetId for the resolved preset).';
+const PRESET_MONTHLY_RUNS_DESCRIPTION =
+  'Monthly run count used for subscription vs API comparison. Defaults to 300 when omitted (rounded and clamped to at least 1).';
+const BILLING_PERIOD_DESCRIPTION =
+  'Billing period for subscription effective monthly price: "monthly" (default) or "annual" (annual commitment paid monthly).';
+
 const TOOLS = [
   {
     name: 'search_models',
-    description: 'Search verified AI models by name, provider, or modality.',
+    description:
+      'Search verified non-retired AI models (includes active and caution statuses; excludes retired). ' +
+      'Filters combine with AND. Returns { count, items } in catalog order where count is the number of returned items after limit (not total matches).',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string' },
-        provider: { type: 'string' },
-        modality: { type: 'string', enum: ['text', 'audio', 'image', 'video'] },
-        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        query: {
+          type: 'string',
+          description:
+            'Case-insensitive substring matched against model id, apiModelId, name, provider, and summary. Omit or pass "" to match all non-retired models.',
+        },
+        provider: {
+          type: 'string',
+          description:
+            'Case-insensitive EXACT match on full provider display name (whitespace trimmed), not a substring — e.g. "Google DeepMind" (not "google"), "Meta AI" (not "meta"), "OpenAI", "Anthropic", "Z.ai", "xAI". Use query for partial provider names.',
+        },
+        modality: {
+          type: 'string',
+          enum: ['text', 'audio', 'image', 'video'],
+          description: 'Exact model modality filter: text, audio, image, or video. Omit to include all modalities.',
+        },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+          default: 10,
+          description: 'Maximum items to return (clamped to 1–50). Defaults to 10.',
+        },
       },
     },
   },
   {
     name: 'get_task_cost',
-    description: 'Compute cost per task and ValueRate breakdown for one model & task preset.',
+    description:
+      'Compute cost per task (costPerTaskUsd) and ValueRate breakdown for one model and task preset. ' +
+      'valueScore/performanceScore/costScore are null for non-text model/preset combinations; costPerTaskUsd is null when required pricing rates are undisclosed.',
     inputSchema: {
       type: 'object',
       properties: {
-        modelId: { type: 'string' },
-        presetId: { type: 'string' },
-        monthlyRuns: { type: 'integer', minimum: 1 },
-        executionMode: { type: 'string', enum: ['standard', 'batch'] },
-        pricingWindow: { type: 'string', enum: ['standard', 'peak', 'off-peak'] },
+        modelId: {
+          type: 'string',
+          description:
+            'Case-sensitive exact internal catalog model id from search_models (items[].id, e.g. "gemini-3.5-flash-lite") — NOT apiModelId (upstream API slug). Returns { error } if no model has this id.',
+        },
+        presetId: {
+          type: 'string',
+          default: 'coding',
+          description: PRESET_ID_DESCRIPTION,
+        },
+        monthlyRuns: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            'Optional monthly run count used ONLY to compute monthlyApiUsd = costPerTaskUsd × monthlyRuns. Unlike compare_plans/breakeven, there is no numeric default: omitting it returns monthlyApiUsd: null and does not affect costPerTaskUsd.',
+        },
+        executionMode: {
+          type: 'string',
+          enum: ['standard', 'batch'],
+          default: 'standard',
+          description:
+            '"standard" (default) uses standard token rates. "batch" applies the model\'s published batchDiscountPercent when disclosed (>0); if undisclosed, standard rates are used. Batch discount is not stacked on off-peak pricing.',
+        },
+        pricingWindow: {
+          type: 'string',
+          enum: ['standard', 'peak', 'off-peak'],
+          default: 'standard',
+          description:
+            'Pricing window: "standard" (default), "peak", or "off-peak". "off-peak" applies off-peak rates only when published for the model; batch discount is skipped when off-peak applies.',
+        },
       },
       required: ['modelId'],
     },
   },
   {
     name: 'compare_plans',
-    description: 'Compare active paid subscription plans against API pay-as-you-go for a preset.',
+    description:
+      'Compare active paid subscription plans (status="active" and monthlyPriceUsd > 0) against API pay-as-you-go using active models. ' +
+      'All arguments are optional. Returns { presetId, monthlyRuns, rows }; bestDiffUsd = plan effective monthly price − cheapest included-model monthly API cost, so bestDiffUsd > 0 means API is cheaper, < 0 means subscription is cheaper, and null means no comparable priced model.',
     inputSchema: {
       type: 'object',
       properties: {
-        presetId: { type: 'string' },
-        monthlyRuns: { type: 'integer', minimum: 1 },
-        billingPeriod: { type: 'string', enum: ['monthly', 'annual'] },
+        presetId: {
+          type: 'string',
+          default: 'coding',
+          description: PRESET_ID_DESCRIPTION,
+        },
+        monthlyRuns: {
+          type: 'integer',
+          minimum: 1,
+          default: 300,
+          description: PRESET_MONTHLY_RUNS_DESCRIPTION,
+        },
+        billingPeriod: {
+          type: 'string',
+          enum: ['monthly', 'annual'],
+          default: 'monthly',
+          description: BILLING_PERIOD_DESCRIPTION,
+        },
       },
-      required: ['presetId', 'monthlyRuns'],
     },
   },
   {
     name: 'breakeven',
-    description: 'Return breakeven runs/month and verdict for one plan, preset, and monthly usage.',
+    description:
+      'Return breakeven runs/month and cost verdict for one subscription plan across the models listed in its includedModelIds (may be empty for plans without enumerated included models). ' +
+      'Returns { planId, name, presetId, monthlyRuns, includedModels } or { error } when planId is unknown.',
     inputSchema: {
       type: 'object',
       properties: {
-        planId: { type: 'string' },
-        presetId: { type: 'string' },
-        monthlyRuns: { type: 'integer', minimum: 1 },
-        billingPeriod: { type: 'string', enum: ['monthly', 'annual'] },
+        planId: {
+          type: 'string',
+          description:
+            'Case-sensitive exact plan id from compare_plans (rows[].planId, e.g. "chatgpt-plus"). Only required argument.',
+        },
+        presetId: {
+          type: 'string',
+          default: 'coding',
+          description: PRESET_ID_DESCRIPTION,
+        },
+        monthlyRuns: {
+          type: 'integer',
+          minimum: 1,
+          default: 300,
+          description: PRESET_MONTHLY_RUNS_DESCRIPTION,
+        },
+        billingPeriod: {
+          type: 'string',
+          enum: ['monthly', 'annual'],
+          default: 'monthly',
+          description: BILLING_PERIOD_DESCRIPTION,
+        },
       },
-      required: ['planId', 'presetId', 'monthlyRuns'],
+      required: ['planId'],
     },
   },
   {
     name: 'solve_workload',
-    description: 'Solve constrained model selection for a workload (cost/quality/composite).',
+    description:
+      'Solve constrained model selection for a workload (min-cost, max-quality, or composite). ' +
+      'Considers status="active" models only and standard API pricing (batch/off-peak discounts disabled; composite weights fixed at 0.65 performance / 0.35 cost). ' +
+      'Returns { presetId, objective, feasibleCount, excludedCount, recommended, feasibleTop } where feasibleTop holds at most the top 5 feasible candidates, not all of them.',
     inputSchema: {
       type: 'object',
       properties: {
-        presetId: { type: 'string' },
-        monthlyRuns: { type: 'integer', minimum: 1 },
-        objective: { type: 'string', enum: ['min-cost', 'max-quality', 'composite'] },
-        maxMonthlyBudgetUsd: { type: 'number', minimum: 0 },
-        minScore: { type: 'number', minimum: 0, maximum: 100 },
-        directBenchmarkOnly: { type: 'boolean' },
+        presetId: {
+          type: 'string',
+          default: 'coding',
+          description: PRESET_ID_DESCRIPTION,
+        },
+        monthlyRuns: {
+          type: 'integer',
+          minimum: 1,
+          default: 300,
+          description: PRESET_MONTHLY_RUNS_DESCRIPTION,
+        },
+        objective: {
+          type: 'string',
+          enum: ['min-cost', 'max-quality', 'composite'],
+          default: 'composite',
+          description:
+            'Ranking objective for feasible candidates (does NOT relax minScore/budget filters): "min-cost" ranks by lowest monthlyApiUsd, "max-quality" by highest benchmarkScore, and "composite" (default) by compositeScore. Non-text presets always rank by monthlyApiUsd.',
+        },
+        maxMonthlyBudgetUsd: {
+          type: 'number',
+          minimum: 0,
+          description: 'Optional hard filter: exclude models whose monthlyApiUsd exceeds this USD budget. Omit to disable the budget cap.',
+        },
+        minScore: {
+          type: 'number',
+          minimum: 0,
+          maximum: 100,
+          description: 'Optional hard filter for text presets: exclude models with benchmarkScore below this floor (0–100). Ignored for non-text presets; omit to disable.',
+        },
+        directBenchmarkOnly: {
+          type: 'boolean',
+          default: false,
+          description:
+            'For text presets, when true exclude models whose benchmark score comes only from general fallback rather than a preset-specific benchmark. Defaults to false.',
+        },
       },
-      required: ['presetId', 'monthlyRuns'],
     },
   },
   {
     name: 'get_changes',
-    description: 'Return recent pricing/catalog change briefings.',
+    description:
+      'Return recent pricing/catalog change briefings sorted by detection timestamp (detectedAt) descending — newest detected first (not sorted by the YYYY-MM-DD date field). ' +
+      'Returns { count, changes }; count is the number of returned items after limit. No cursor/offset pagination is supported, so briefings older than the newest 50 cannot be fetched.',
     inputSchema: {
       type: 'object',
-      properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } },
+      properties: {
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+          default: 10,
+          description: 'Maximum number of briefings to return, clamped to 1–50. Defaults to 10.',
+        },
+      },
     },
   },
 ] as const;
