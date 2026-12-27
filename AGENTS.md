@@ -10,6 +10,7 @@ ValueRate AI는 AI 모델의 작업 1회당 가성비(Cost per Task)와 구독 �
 ## 2. Directory Map
 - `.github/workflows/` — Actions: `daily-sync.yml`(매시간), `deploy-cloudflare.yml`(main push), `pr-check.yml`(PR), `weekly-audit.yml`(월요일).
 - `data/` — 검증된 JSON 데이터셋: `models.json`, `plans.json`, `briefings.json`, `task-presets.json`, `source-fingerprints.json`, `unverified-quote-retries.json`.
+- `evals/` — 에이전트 실패 사례 eval 데이터셋(`agent-failures.jsonl`, `scripts/eval-agent-failures.ts`·`tests/agent-eval-dataset.test.ts`로 검증).
 - `packages/sdk/` — `@value-rate/sdk` 워크스페이스: zero-dependency SDK/CLI, 빌드 후 `dist/` 사용.
 - `public/` — 정적 에셋: `_headers`, `_redirects`, `favicon.svg`, `logos/`.
 - `scripts/` — Node 빌드/동기화/감사/검증 스크립트(`sync.ts`, `audit.ts`, `validate-data.ts`, `check-tokens.ts`, `check-data-regressions.ts`, `gemini-client.ts`, `pretendard-subset.ts`).
@@ -32,6 +33,7 @@ Root `package.json` scripts(전부 `npm run <script>`):
 - 타입체크: `check`(`tsc --noEmit`)
 - 토큰 검사: `check:tokens`
 - 데이터 검증: `validate:data`
+- 에이전트 eval 데이터셋 실행: `eval`
 - 동기화: `sync`, `sync:dry-run`
 - 감사: `audit`, `audit:fix`
 - 테스트: `test`(`astro sync && tsx --test tests/*.test.ts`)

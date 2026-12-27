@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   BriefingsDatasetSchema,
   CorrectionsDatasetSchema,
@@ -366,7 +367,7 @@ export function loadAndValidateDatasets(
   return { plans, models, briefings, presets, corrections };
 }
 
-if (import.meta.url.endsWith('validate-data.ts') || process.argv[1]?.endsWith('validate-data.ts')) {
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   const enforceFreshness = process.argv.includes('--enforce-freshness');
   const { plans, models, briefings, presets, corrections } = loadAndValidateDatasets(
     process.cwd(),
