@@ -125,7 +125,7 @@ const endpoints = [
       <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
         {endpoints.map(([path, desc]) => (
           <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2">
-            <a href={path} class="font-mono font-semibold text-carbon underline underline-offset-2 hover:text-primary break-all">{path}</a>
+            <a href={path} class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2 hover:text-primary break-all">{path}</a>
             <span class="block text-ink-variant">{desc}</span>
           </li>
         ))}

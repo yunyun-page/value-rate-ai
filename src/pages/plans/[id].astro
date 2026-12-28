@@ -96,7 +96,7 @@ const bindingWindowLabel = capacity.bindingWindow
       {windows.length > 0 ? (
         <div class="space-y-3">
           <h3 class="text-sm font-semibold text-carbon">구조화 쿼터 창 ({windows.length})</h3>
-          <div class="overflow-x-auto">
+          <div tabindex="0" role="region" aria-label="구독 요금제 쿼터 창별 한도와 월 환산 용량 표" class="overflow-x-auto focus-safe-scroller">
             <table class="w-full text-xs text-left">
               <caption class="sr-only">구독 요금제 쿼터 창별 한도와 월 환산 용량</caption>
               <thead>
@@ -172,7 +172,7 @@ const bindingWindowLabel = capacity.bindingWindow
         <ul class="space-y-2 text-xs">
           {relatedBriefings.map((b) => (
             <li>
-              <a href={`/briefings#${b.id}`} class="text-carbon underline underline-offset-2 hover:text-primary">
+              <a href={`/briefings#${b.id}`} class="inline-block min-h-6 align-middle text-carbon underline underline-offset-2 hover:text-primary">
                 [{BRIEFING_TYPE_LABELS[b.type]}] {b.title}
               </a>
               <span class="tnum text-ink-variant"> · {formatUtcDate(b.detectedAt)}</span>

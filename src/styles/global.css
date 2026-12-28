@@ -75,7 +75,7 @@
 
   /* Latin display face + Korean body face (self-hosted WOFF2, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Pretendard Variable', Pretendard, ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
@@ -243,8 +243,8 @@ html {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
-  scroll-padding-top: 5rem;
-  scroll-padding-bottom: 5.5rem;
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -821,6 +821,13 @@ body {
     border-color: var(--color-outline-strong);
   }
 
+  .vr-input:disabled,
+  .vr-select:disabled,
+  .vr-icon-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
   .vr-icon-btn {
     display: inline-flex;
     align-items: center;
@@ -850,6 +857,125 @@ body {
     --vr-focus-ring: var(--color-signal);
   }
 
+  /* Compact model links & route buttons (keeps SSR markup small) */
+  .vr-model-row-link {
+    display: inline-flex;
+    min-height: 1.5rem;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    border-radius: var(--radius-tag);
+    text-underline-offset: 2px;
+  }
+
+  .vr-model-row-link:hover {
+    text-decoration-line: underline;
+  }
+
+  .vr-model-inline-link {
+    display: inline-block;
+    min-height: 1.5rem;
+    vertical-align: middle;
+    font-weight: 600;
+    color: var(--color-carbon);
+    text-underline-offset: 2px;
+  }
+
+  .vr-model-inline-link:hover {
+    color: var(--color-primary);
+    text-decoration-line: underline;
+  }
+
+  .vr-route-btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-btn);
+    border-width: 1px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    transition: color 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
+    cursor: pointer;
+  }
+
+  .vr-route-btn--outline {
+    border-color: var(--color-control-border);
+    background-color: var(--color-stone-low);
+    color: var(--color-carbon);
+  }
+
+  .vr-route-btn--outline:hover {
+    border-color: var(--color-primary);
+  }
+
+  .vr-route-btn--primary {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-paper);
+  }
+
+  .vr-route-btn--fallback {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-paper);
+  }
+
+  .vr-plan-option {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-control-border);
+    background-color: var(--color-paper);
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  .vr-plan-option:hover {
+    border-color: var(--color-outline-strong);
+  }
+
+  .vr-plan-option--selected,
+  .vr-plan-option--selected:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 1px var(--color-primary);
+  }
+
+  .vr-chip-scroller {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-outline-strong) transparent;
+  }
+
+  .vr-chip-scroller::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .vr-chip-scroller::-webkit-scrollbar-thumb {
+    background-color: var(--color-outline-strong);
+    border-radius: var(--radius-pill);
+  }
+
+  .vr-chip-scroller::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  @media (min-width: 640px) {
+    .vr-route-btn {
+      min-height: 0;
+    }
+
+    .vr-plan-option {
+      align-items: center;
+      padding: 1rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .vr-pill,
     .vr-preset-tab,
@@ -865,7 +991,9 @@ body {
     .vr-input,
     .vr-select,
     .vr-icon-btn,
-    .vr-control-outline {
+    .vr-control-outline,
+    .vr-route-btn,
+    .vr-plan-option {
       transition: none;
     }
   }
@@ -876,7 +1004,7 @@ body {
    Offsets cleanly above the /plans floating compare dock when active
    ============================================================================ */
 .back-to-top-btn {
-  bottom: 1.25rem;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
   transition: background-color 120ms ease-out, transform 120ms ease-out, bottom 150ms ease-out;
 }
 
@@ -885,12 +1013,12 @@ body {
 }
 
 body[data-compare-dock-active="true"] .back-to-top-btn {
-  bottom: 8rem;
+  bottom: max(8rem, calc(env(safe-area-inset-bottom) + 6.75rem));
 }
 
 @media (min-width: 640px) {
   body[data-compare-dock-active="true"] .back-to-top-btn {
-    bottom: 5.5rem;
+    bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4.5rem));
   }
 }
 
@@ -1400,5 +1528,98 @@ input[type="range"].ramp-slider::-moz-range-thumb {
     font-size: 0.75rem;
     text-transform: uppercase;
     color: var(--ink-muted);
+  }
+}
+
+/* ============================================================================
+   Safe Areas, Mobile Touch/Form Ergonomics & Reduced Motion
+   ============================================================================ */
+.site-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+.site-header-inner,
+.site-main,
+.site-footer-inner {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.site-footer {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.plan-drawer-header {
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .site-header-inner,
+  .site-main,
+  .site-footer-inner,
+  .plan-drawer-header {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+.compare-dock {
+  bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.5rem));
+}
+
+.plan-drawer-footer {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Prevent iOS Safari from zooming the viewport when focusing form controls. */
+@media (pointer: coarse) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .vr-input,
+  .vr-select {
+    min-height: 2.75rem;
+  }
+
+  .vr-tier-chip,
+  .vr-sort-seg,
+  .vr-pill,
+  .vr-btn-primary,
+  .vr-btn-secondary {
+    min-height: 2.75rem;
+  }
+
+  /* Expand the 28px scroll cue hit area to 44px without changing its visual size. */
+  .pill-scroller-cue::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin,
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  .pill-scroller {
+    animation: none;
+    mask: none;
   }
 }

@@ -115,7 +115,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             <div className="flex flex-wrap items-center gap-3 pt-0.5">
               <a
                 href="/models"
-                className="inline-flex items-center gap-1.5 rounded-btn bg-carbon px-4 py-2 text-xs font-semibold text-paper hover:bg-carbon-hover transition-colors"
+                className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 rounded-btn bg-carbon px-4 py-2 text-xs font-semibold text-paper hover:bg-carbon-hover transition-colors"
               >
                 <span>전체 {totalActiveModels}개 모델 보기</span>
                 <span aria-hidden="true">→</span>
@@ -141,7 +141,12 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                   </span>
                 </div>
                 <div className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon truncate">
-                  {topPick.model.name}
+                  <a
+                    href={`/models/${topPick.model.id}`}
+                    className="inline-block min-h-6 align-middle underline-offset-2 hover:text-primary hover:underline"
+                  >
+                    {topPick.model.name}
+                  </a>
                 </div>
                 <div className="grid grid-cols-3 gap-3 pt-2.5 border-t border-carbon/20">
                   <div className="flex flex-col gap-0.5 min-w-0">
@@ -384,9 +389,14 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                         <ModelLogo model={m} size="sm" boxed />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
-                            <span className="font-semibold leading-snug text-carbon break-words">
-                              {m.name}
-                            </span>
+                            <a
+                              href={`/models/${m.id}`}
+                              className="group inline-flex min-h-6 min-w-0 max-w-full items-center rounded-tag underline-offset-2"
+                            >
+                              <span className="font-semibold leading-snug text-carbon break-words group-hover:text-primary group-hover:underline">
+                                {m.name}
+                              </span>
+                            </a>
                             {!hasOfficialRate && (
                               <span className="vr-badge vr-badge--caution shrink-0 text-xs py-0 px-1.5">
                                 단가 미공개
@@ -519,7 +529,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               aria-expanded={isExpanded}
               data-testid="leaderboard-expand-toggle"
               onClick={() => setExpanded((v) => !v)}
-              className="rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
+              className="inline-flex min-h-11 sm:min-h-0 items-center justify-center rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
             >
               {isExpanded ? `상위 ${DEFAULT_VISIBLE_ROWS}개만 보기` : `전체 ${rankedRows.length}개 보기`}
             </button>

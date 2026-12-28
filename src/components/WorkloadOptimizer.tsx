@@ -63,6 +63,7 @@ import {
 import { ModelLogo } from './ModelLogo';
 import { SrOnlyContext } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
+import { LiveStatus } from './LiveStatus';
 import { readCalculatorCatalog } from '../lib/calculator-catalog';
 import { OBJECTIVE_OPTIONS, PROVENANCE_FILTER_OPTIONS } from '../lib/optimizer-options';
 
@@ -257,6 +258,7 @@ export function WorkloadOptimizer({
     typeof SerializeRoutingPolicyFn | null
   >(null);
   const [copiedKey, setCopiedKey] = useState<'policy' | 'url' | null>(null);
+  const [copyAnnouncementKey, setCopyAnnouncementKey] = useState(0);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -705,6 +707,7 @@ export function WorkloadOptimizer({
       await navigator.clipboard.writeText(artifact.content);
       if (isMountedRef.current) {
         setCopiedKey('policy');
+        setCopyAnnouncementKey((k) => k + 1);
         window.setTimeout(() => {
           if (isMountedRef.current) setCopiedKey(null);
         }, 2000);
@@ -760,6 +763,7 @@ export function WorkloadOptimizer({
       window.history.replaceState(null, '', `?${qs}#optimizer`);
       await navigator.clipboard.writeText(shareUrl);
       setCopiedKey('url');
+      setCopyAnnouncementKey((k) => k + 1);
       window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // Fallback if clipboard API is unavailable
@@ -813,15 +817,14 @@ export function WorkloadOptimizer({
     <div className="space-y-6">
       {/* Mode Switcher: Single Workload vs Multi-Workload Portfolio */}
       <div
-        role="tablist"
+        role="group"
         aria-label="최적화 모드 선택"
         className="flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={optimizerMode === 'single'}
+            aria-pressed={optimizerMode === 'single'}
             onClick={() => setOptimizerMode('single')}
             className={`vr-preset-tab inline-flex items-center gap-1.5 ${
               optimizerMode === 'single' ? 'vr-preset-tab--active' : ''
@@ -832,8 +835,7 @@ export function WorkloadOptimizer({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={optimizerMode === 'portfolio'}
+            aria-pressed={optimizerMode === 'portfolio'}
             onClick={() => setOptimizerMode('portfolio')}
             className={`vr-preset-tab inline-flex items-center gap-1.5 ${
               optimizerMode === 'portfolio' ? 'vr-preset-tab--active' : ''
@@ -856,7 +858,11 @@ export function WorkloadOptimizer({
       {optimizerMode === 'portfolio' ? (
         <Suspense
           fallback={
-            <div className="surface-frame p-6 text-sm text-ink-variant">
+            <div
+              role="status"
+              aria-live="polite"
+              className="surface-frame p-6 text-sm text-ink-variant"
+            >
               포트폴리오 솔버를 불러오는 중...
             </div>
           }
@@ -1277,7 +1283,7 @@ export function WorkloadOptimizer({
             <span className="ledger-label block">2. 최적화 목표</span>
             {isCostOnlyMode ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="vr-tier-chip vr-tier-chip--active">
+                <span className="vr-tier-chip vr-tier-chip--active cursor-default">
                   최저 비용 (네이티브 단가 기준)
                 </span>
               </div>
@@ -1571,7 +1577,12 @@ export function WorkloadOptimizer({
             </div>
 
             <h2 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-accent-ink">
-              {result.recommended.model.name}{' '}
+              <a
+                href={`/models/${result.recommended.model.id}`}
+                className="inline-block min-h-6 align-middle underline-offset-2 hover:underline"
+              >
+                {result.recommended.model.name}
+              </a>{' '}
               <span className="text-base font-medium text-accent-ink/80">
                 ({result.recommended.model.provider})
               </span>
@@ -1795,15 +1806,15 @@ export function WorkloadOptimizer({
                   </caption>
                   <thead>
                     <tr className="border-b border-hairline text-left">
-                      <th className="px-4 py-3 ledger-label min-w-[230px]">순위 · 모델 · 제공사</th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능 점수</th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">월간 API 비용</th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">제약 여유</th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">
+                      <th scope="col" className="px-4 py-3 ledger-label min-w-[230px]">순위 · 모델 · 제공사</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">성능 점수</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">1회당 비용</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">월간 API 비용</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">제약 여유</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">
                         가중 종합 ({perfWeightPct}/{costWeightPct})
                       </th>
-                      <th className="px-4 py-3 ledger-label text-right whitespace-nowrap">2-티어 지정</th>
+                      <th scope="col" className="px-4 py-3 ledger-label text-right whitespace-nowrap">2-티어 지정</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
@@ -1819,7 +1830,7 @@ export function WorkloadOptimizer({
                       key={m.id}
                       className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                     >
-                      <th className="px-4 py-3 text-left font-medium text-carbon vr-th-model">
+                      <th scope="row" className="px-4 py-3 text-left font-medium text-carbon vr-th-model">
                         <div className="flex items-center gap-3">
                           <span
                             className={`tnum text-xs font-semibold w-5 shrink-0 text-center ${
@@ -1831,7 +1842,12 @@ export function WorkloadOptimizer({
                           <ModelLogo model={m} size="sm" boxed />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-carbon truncate">{m.name}</span>
+                              <a
+                                href={`/models/${m.id}`}
+                                className="vr-model-row-link"
+                              >
+                                <span className="font-semibold text-carbon truncate">{m.name}</span>
+                              </a>
                               <span className={`${tierBadge} text-xs py-0 px-1.5`}>
                                 {PERFORMANCE_TIER_LABELS[m.performanceTier]}
                               </span>
@@ -1971,10 +1987,8 @@ export function WorkloadOptimizer({
                               setPrimaryModelId(m.id);
                               setRoutingEnabled(true);
                             }}
-                            className={`rounded-btn border px-2 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                              isPrimary
-                                ? 'bg-accent border-accent text-paper'
-                                : 'border-control-border bg-stone-low text-carbon hover:border-primary'
+                            className={`vr-route-btn ${
+                              isPrimary ? 'vr-route-btn--primary' : 'vr-route-btn--outline'
                             }`}
                           >
                             1차
@@ -1987,10 +2001,8 @@ export function WorkloadOptimizer({
                               setFallbackModelId(m.id);
                               setRoutingEnabled(true);
                             }}
-                            className={`rounded-btn border px-2 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                              isFallback
-                                ? 'bg-primary border-primary text-paper'
-                                : 'border-control-border bg-stone-low text-carbon hover:border-primary'
+                            className={`vr-route-btn ${
+                              isFallback ? 'vr-route-btn--fallback' : 'vr-route-btn--outline'
                             }`}
                           >
                             폴백
@@ -2017,7 +2029,7 @@ export function WorkloadOptimizer({
                   aria-expanded={isFeasibleExpanded}
                   data-testid="optimizer-expand-toggle"
                   onClick={() => setShowAllFeasible((v) => !v)}
-                  className="rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center justify-center rounded-btn border border-outline-strong bg-paper px-4 py-1.5 text-xs font-semibold text-carbon hover:border-carbon hover:bg-stone transition-colors cursor-pointer"
                 >
                   {isFeasibleExpanded
                     ? `상위 ${DEFAULT_VISIBLE_ROWS}개만 보기`
@@ -2482,6 +2494,9 @@ export function WorkloadOptimizer({
               </div>
               <pre
                 id="optimizer-policy-json-preview"
+                tabIndex={0}
+                role="region"
+                aria-label="라우팅 정책 미리보기"
                 className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon"
               >
                 <code>{exportArtifact.content}</code>
@@ -2492,6 +2507,18 @@ export function WorkloadOptimizer({
       </section>
         </>
       )}
+      <LiveStatus
+        message={
+          copiedKey === 'policy'
+            ? `${selectedFormatMeta.label} 정책이 클립보드에 복사되었습니다.`
+            : copiedKey === 'url'
+              ? '공유 URL이 클립보드에 복사되었습니다.'
+              : ''
+        }
+        announcementKey={copyAnnouncementKey}
+        visuallyHidden
+        announceOnMount={false}
+      />
     </div>
     </ErrorBoundary>
   );

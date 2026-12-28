@@ -496,19 +496,19 @@ function BoolCell({ value }: { value: boolean | null }) {
         </div>
 
         {activeSelectedRefs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2.5 sm:pt-3 border-t border-hairline">
-            <span className="ledger-label mr-1">선택됨:</span>
+          <div className="vr-chip-scroller flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto border-t border-hairline pt-2 sm:flex-wrap sm:overflow-visible sm:pt-3">
+            <span className="ledger-label mr-1 shrink-0">선택됨:</span>
             {activeSelectedRefs.map((item) => (
               <span
                 key={item.id}
-                className="inline-flex items-center rounded-full bg-accent pl-3 pr-1 py-0.5 text-xs font-semibold text-paper"
+                className="inline-flex max-w-full min-w-0 shrink-0 items-center whitespace-nowrap rounded-full bg-accent py-0 pl-3 pr-1 text-xs font-semibold text-paper sm:py-0.5"
               >
-                <span className="min-w-0 break-words">{item.name.split(' (')[0]}</span>
+                <span className="min-w-0 truncate">{item.name.split(' (')[0]}</span>
                 <button
                   type="button"
                   aria-label={`${item.name} 비교에서 제거`}
                   onClick={() => (type === 'plans' ? togglePlan(item.id) : toggleModel(item.id))}
-                  className="ml-0.5 inline-flex h-7 w-7 min-h-7 min-w-7 shrink-0 items-center justify-center rounded-full text-paper hover:bg-accent-hover cursor-pointer transition-colors"
+                  className="ml-0.5 inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-paper hover:bg-accent-hover cursor-pointer transition-colors sm:h-7 sm:w-7 sm:min-h-7 sm:min-w-7"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -532,7 +532,7 @@ function BoolCell({ value }: { value: boolean | null }) {
               );
               setSelectionNoticeKey((k) => k + 1);
             }}
-            className="vr-control-outline flex w-full min-h-10 items-center justify-center gap-1.5 rounded-btn bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low cursor-pointer"
+            className="vr-control-outline flex w-full min-h-11 items-center justify-center gap-1.5 rounded-btn bg-stone px-3 py-2 text-xs font-semibold text-carbon hover:bg-stone-low cursor-pointer"
           >
             <span>
               {pickerExpanded
@@ -631,7 +631,7 @@ function BoolCell({ value }: { value: boolean | null }) {
           className="surface-frame px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2 text-xs text-ink-variant"
         >
           <Loader2
-            className="h-3.5 w-3.5 animate-spin text-accent-ink shrink-0"
+            className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-accent-ink shrink-0"
             aria-hidden="true"
           />
           <span>
@@ -671,7 +671,7 @@ function BoolCell({ value }: { value: boolean | null }) {
           <button
             type="button"
             onClick={retryActiveFetch}
-            className="inline-flex items-center gap-1.5 rounded-btn border border-caution-border bg-paper px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer shrink-0"
+            className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 rounded-btn border border-caution-border bg-paper px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-low transition-colors cursor-pointer shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>다시 시도</span>

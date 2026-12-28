@@ -16,7 +16,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="surface-frame p-10 text-center space-y-3">
+    <div className="surface-frame p-6 sm:p-10 text-center space-y-3">
       {icon && (
         <div className="flex justify-center text-ink-variant" aria-hidden="true">
           {icon}

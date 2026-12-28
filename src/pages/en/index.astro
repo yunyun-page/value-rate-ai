@@ -50,7 +50,7 @@ const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'
 
     <section aria-labelledby="top-models-title" class="surface-frame p-5 sm:p-6 space-y-3">
       <h2 id="top-models-title" class="text-lg font-bold text-carbon">Top 5 models by ValueRate score ({codingPreset.label})</h2>
-      <div class="overflow-x-auto">
+      <div tabindex="0" role="region" aria-label="Top 5 models for the coding preset table" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
           <caption class="sr-only">Top 5 models for the coding preset</caption>
           <thead>
@@ -86,7 +86,7 @@ const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'
       <ul class="space-y-2 text-xs">
         {topPlans.map((plan) => (
           <li class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-stone-low px-3 py-2">
-            <a href={`/plans/${plan.id}`} class="font-semibold text-carbon underline underline-offset-2 hover:text-primary">{plan.vendor} {plan.name}</a>
+            <a href={`/plans/${plan.id}`} class="inline-flex min-h-6 items-center font-semibold text-carbon underline underline-offset-2 hover:text-primary">{plan.vendor} {plan.name}</a>
             <span class="tnum text-ink-variant">{formatMonthlyUsd(plan.monthlyPriceUsd)}/mo</span>
           </li>
         ))}
@@ -96,12 +96,12 @@ const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'
     <section aria-labelledby="api-title" class="surface-frame p-5 sm:p-6 space-y-3">
       <h2 id="api-title" class="text-lg font-bold text-carbon">Machine-readable API &amp; agent surfaces</h2>
       <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.json" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.json</a></li>
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/plans.json" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/plans.json</a></li>
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/rankings.json" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/rankings.json</a></li>
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/history.json" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/history.json</a></li>
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/openapi.json" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/openapi.json</a></li>
-        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.csv" class="font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.csv</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/plans.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/plans.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/rankings.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/rankings.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/history.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/history.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/openapi.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/openapi.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.csv" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.csv</a></li>
       </ul>
       <p class="text-xs text-ink-variant leading-relaxed">
         SDK: <code class="vr-inline-code">@value-rate/sdk</code> · MCP server: <code class="vr-inline-code">@value-rate/mcp</code> · Static feed: <a href="/feed.xml" class="underline underline-offset-2">Atom</a> · Corrections: <a href="/corrections" class="underline underline-offset-2">public log</a>
