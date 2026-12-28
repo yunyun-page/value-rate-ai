@@ -204,7 +204,14 @@ export function useSubscriptionBreakeven({
   const handleCompareOtherPlans = () => {
     const select = document.getElementById('breakeven-plan');
     if (select) {
-      select.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      select.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
       select.focus();
     }
   };

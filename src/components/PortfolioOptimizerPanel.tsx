@@ -29,6 +29,7 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import { OBJECTIVE_OPTIONS, PROVENANCE_FILTER_OPTIONS } from '../lib/optimizer-options';
+import { LiveStatus } from './LiveStatus';
 
 export interface PortfolioOptimizerPanelProps {
   models: OptimizerModelInput[];
@@ -65,6 +66,7 @@ export default function PortfolioOptimizerPanel({
 }: PortfolioOptimizerPanelProps) {
   const [showPortfolioPolicyPreview, setShowPortfolioPolicyPreview] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedAnnouncementKey, setCopiedAnnouncementKey] = useState(0);
 
   const portfolioResult = useMemo(
     () =>
@@ -171,6 +173,7 @@ export default function PortfolioOptimizerPanel({
     try {
       await navigator.clipboard.writeText(artifact.content);
       setCopied(true);
+      setCopiedAnnouncementKey((k) => k + 1);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setShowPortfolioPolicyPreview(true);
@@ -586,32 +589,43 @@ export default function PortfolioOptimizerPanel({
             워크로드별 배분 모델 ({portfolioResult.allocations.length}개)
           </h3>
           <div className="surface-frame overflow-hidden">
-            <div className="overflow-x-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="워크로드별 최적 모델 배분표"
+              className="overflow-x-auto focus-safe-scroller"
+            >
               <table className="ledger-table w-full">
+                <caption className="sr-only">워크로드별 최적 모델 배분과 월간 API 비용</caption>
                 <thead>
                   <tr className="border-b border-hairline text-left">
-                    <th className="px-4 py-3 ledger-label">워크로드</th>
-                    <th className="px-4 py-3 ledger-label">배분 모델 · 제공사</th>
-                    <th className="px-4 py-3 ledger-label text-right">월 실행</th>
-                    <th className="px-4 py-3 ledger-label text-right">벤치마크</th>
-                    <th className="px-4 py-3 ledger-label text-right">월간 API 비용</th>
+                    <th scope="col" className="px-4 py-3 ledger-label">워크로드</th>
+                    <th scope="col" className="px-4 py-3 ledger-label">배분 모델 · 제공사</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">월 실행</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">벤치마크</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">월간 API 비용</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {portfolioResult.allocations.map((alloc) => (
                     <tr key={alloc.workload.id} className="vr-row">
-                      <td className="px-4 py-3 text-sm font-semibold text-carbon">
+                      <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-carbon">
                         {alloc.label}
                         {alloc.workload.minScore !== null && (
                           <span className="ml-2 tnum text-xs font-normal text-ink-variant">
                             하한 {alloc.workload.minScore}점
                           </span>
                         )}
-                      </td>
+                      </th>
                       <td className="px-4 py-3 text-sm text-carbon">
                         {alloc.selected ? (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold">{alloc.selected.model.name}</span>
+                            <a
+                              href={`/models/${alloc.selected.model.id}`}
+                              className="inline-flex min-h-6 items-center font-semibold text-carbon underline-offset-2 hover:text-primary hover:underline"
+                            >
+                              {alloc.selected.model.name}
+                            </a>
                             <span className="text-xs text-ink-variant">
                               ({alloc.selected.model.provider})
                             </span>
@@ -668,27 +682,38 @@ export default function PortfolioOptimizerPanel({
             </span>
           </div>
           <div className="surface-frame overflow-hidden">
-            <div className="overflow-x-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="포트폴리오 대비 구독 플랜 비교표"
+              className="overflow-x-auto focus-safe-scroller"
+            >
               <table className="ledger-table w-full">
+                <caption className="sr-only">포트폴리오 워크로드 대비 구독 플랜 공유 크레딧 한도 비교</caption>
                 <thead>
                   <tr className="border-b border-hairline text-left">
-                    <th className="px-4 py-3 ledger-label">플랜</th>
-                    <th className="px-4 py-3 ledger-label text-right">커버 워크로드</th>
-                    <th className="px-4 py-3 ledger-label text-right">크레딧 한도 · 초과분</th>
-                    <th className="px-4 py-3 ledger-label text-right">미포함 API</th>
-                    <th className="px-4 py-3 ledger-label text-right">실질 월 총비용</th>
-                    <th className="px-4 py-3 ledger-label text-right">순수 API 대비</th>
+                    <th scope="col" className="px-4 py-3 ledger-label">플랜</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">커버 워크로드</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">크레딧 한도 · 초과분</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">미포함 API</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">실질 월 총비용</th>
+                    <th scope="col" className="px-4 py-3 ledger-label text-right">순수 API 대비</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {portfolioResult.planComparisons.slice(0, 10).map((cmp) => (
                     <tr key={cmp.plan.id} className="vr-row">
-                      <td className="px-4 py-3 text-sm text-carbon">
-                        <div className="font-semibold">{cmp.plan.name}</div>
+                      <th scope="row" className="px-4 py-3 text-left text-sm text-carbon">
+                        <a
+                          href={`/plans/${cmp.plan.id}`}
+                          className="inline-flex min-h-6 items-center font-semibold text-carbon underline-offset-2 hover:text-primary hover:underline"
+                        >
+                          {cmp.plan.name}
+                        </a>
                         <div className="text-xs text-ink-variant">
                           {cmp.plan.vendor} · 기본 {formatMonthlyUsd(cmp.baseMonthlyPriceUsd)}/월
                         </div>
-                      </td>
+                      </th>
                       <td className="px-4 py-3 text-right tnum text-xs text-carbon">
                         {cmp.coveredWorkloadCount}/{cmp.totalWorkloadCount}개
                       </td>
@@ -778,11 +803,22 @@ export default function PortfolioOptimizerPanel({
           </div>
         </div>
         {showPortfolioPolicyPreview && portfolioPolicyArtifact && (
-          <pre className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon">
+          <pre
+            tabIndex={0}
+            role="region"
+            aria-label="포트폴리오 라우팅 정책 JSON 미리보기"
+            className="rounded-btn border border-hairline bg-stone-low p-4 overflow-x-auto tnum text-xs leading-relaxed text-carbon"
+          >
             <code>{portfolioPolicyArtifact.content}</code>
           </pre>
         )}
       </section>
+      <LiveStatus
+        message={copied ? '포트폴리오 JSON이 클립보드에 복사되었습니다.' : ''}
+        announcementKey={copiedAnnouncementKey}
+        visuallyHidden
+        announceOnMount={false}
+      />
     </div>
   );
 }

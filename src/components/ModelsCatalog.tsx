@@ -360,7 +360,7 @@ function ModelsCatalogInner({
                   type="button"
                   aria-pressed={viewMode === 'cards'}
                   onClick={() => setViewMode('cards')}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
+                  className={`inline-flex min-h-11 sm:min-h-0 cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
                     viewMode === 'cards' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
                   }`}
                 >
@@ -376,7 +376,7 @@ function ModelsCatalogInner({
                     }
                     setViewMode('table');
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
+                  className={`inline-flex min-h-11 sm:min-h-0 cursor-pointer items-center gap-1 rounded-tag px-2.5 py-1 text-xs transition-colors ${
                     viewMode === 'table' ? 'bg-paper text-carbon font-semibold' : 'text-ink-variant hover:text-carbon'
                   }`}
                 >
@@ -390,7 +390,7 @@ function ModelsCatalogInner({
                 aria-expanded={mobileFiltersOpen}
                 aria-controls="models-secondary-filters"
                 onClick={() => setMobileFiltersOpen((open) => !open)}
-                className="sm:hidden inline-flex cursor-pointer items-center gap-1.5 rounded-btn border border-control-border bg-stone-low px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
+                className="sm:hidden inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-btn border border-control-border bg-stone-low px-3 py-1.5 text-xs font-semibold text-carbon hover:bg-stone-hover transition-colors"
                 data-mobile-filter-toggle
               >
                 <span>상세 필터 · 정렬</span>
@@ -889,7 +889,7 @@ function ModelsCatalogInner({
                       <div className="flex items-start gap-2.5">
                         <ModelLogo model={model} size="sm" boxed />
                         <div className="min-w-0">
-                          <div className="font-semibold text-carbon">{model.name}</div>
+                          <a href={`/models/${model.id}`} className="inline-block min-h-6 max-w-full break-words font-semibold text-carbon underline-offset-2 hover:text-primary hover:underline">{model.name}</a>
                           <div className="tnum text-xs font-normal text-ink-variant">
                             {model.provider} · {MODEL_MODALITY_LABELS[model.modality]}
                           </div>

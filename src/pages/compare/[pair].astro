@@ -97,7 +97,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
 
     <section aria-labelledby="spec-title" class="surface-frame p-5 sm:p-6 space-y-3">
       <h2 id="spec-title" class="text-lg font-bold text-carbon">기본 스펙 · 단가</h2>
-      <div class="overflow-x-auto">
+      <div tabindex="0" role="region" aria-label={`${a.name}와 ${b.name} 기본 스펙 비교표`} class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
           <caption class="sr-only">{a.name}와 {b.name} 기본 스펙 비교</caption>
           <thead>
@@ -154,7 +154,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
 
     <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-3">
       <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 작업당 비용 · 종합 점수</h2>
-      <div class="overflow-x-auto">
+      <div tabindex="0" role="region" aria-label="프리셋별 두 모델의 작업당 비용과 가성비 점수 표" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
           <caption class="sr-only">프리셋별 두 모델의 작업당 비용과 가성비 점수</caption>
           <thead>

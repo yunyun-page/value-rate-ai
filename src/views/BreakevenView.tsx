@@ -758,7 +758,12 @@ const {
                       <tr key={row.modelId} className="vr-row">
                         <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-carbon">{row.modelName}</span>
+                            <a
+                              href={`/models/${row.modelId}`}
+                              className="vr-model-inline-link"
+                            >
+                              {row.modelName}
+                            </a>
                             <span className="tnum text-xs font-normal text-ink-variant">
                               · {row.provider}
                             </span>
@@ -937,11 +942,7 @@ const {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setComparePlanId(plan.id)}
-                className={`cursor-pointer rounded-card p-3.5 sm:p-4 flex items-start sm:items-center justify-between gap-3 text-left transition-colors ${
-                  selected
-                    ? 'bg-paper border-2 border-primary'
-                    : 'bg-paper border border-control-border hover:border-outline-strong'
-                }`}
+                className={`vr-plan-option ${selected ? 'vr-plan-option--selected' : ''}`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold leading-snug text-carbon break-words">

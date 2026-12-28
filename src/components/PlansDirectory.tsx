@@ -257,6 +257,7 @@ function PlansDirectoryInner({ plans, kpis }: PlansDirectoryProps) {
           action={{
             label: '필터 초기화',
             onClick: () => {
+              setFilterDebounceMs(0);
               setActiveTab('all');
               setSearchQuery('');
               setIncludeCautionRetired(false);
@@ -303,7 +304,7 @@ function PlansDirectoryInner({ plans, kpis }: PlansDirectoryProps) {
                           isOpen
                             ? 'border-primary ring-1 ring-primary'
                             : isFeatured
-                              ? 'border-2 border-carbon'
+                              ? 'border-carbon ring-1 ring-carbon'
                               : isCautionOrRetired
                                 ? 'border-caution-border'
                                 : ''

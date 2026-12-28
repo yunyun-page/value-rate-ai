@@ -35,7 +35,7 @@ export function AssumptionsDisclosure({
       className="surface-frame px-4 py-2.5 text-xs text-ink-variant"
       data-assumptions-disclosure
     >
-      <summary className="cursor-pointer select-none font-medium text-carbon min-h-6 inline-flex items-center gap-1.5">
+      <summary className="cursor-pointer select-none font-medium text-carbon min-h-11 sm:min-h-6 inline-flex items-center gap-1.5">
         <span>가정 · 한계 · 마지막 확인일</span>
         <span className="tnum font-normal text-ink-variant">({verifiedLabel})</span>
       </summary>

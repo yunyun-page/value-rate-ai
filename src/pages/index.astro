@@ -135,12 +135,15 @@ function formatShortDate(iso: string): string {
           </a>
         </div>
         <div class="divide-y divide-hairline">
+          {recentBriefings.length === 0 && (
+            <p class="py-2 text-xs text-ink-variant">최근 등록된 브리핑이 없습니다.</p>
+          )}
           {recentBriefings.map((b) => (
             <a
               href={`/briefings#${b.id}`}
-              class="flex items-center justify-between gap-3 py-2 text-xs hover:bg-stone-low/60 -mx-2 px-2 rounded-tag transition-colors"
+              class="flex min-h-11 items-center justify-between gap-3 py-2 text-xs hover:bg-stone-low/60 -mx-2 px-2 rounded-tag transition-colors"
             >
-              <span class="font-medium text-carbon truncate">
+              <span class="min-w-0 font-medium text-carbon truncate">
                 {splitInlineCode(b.title).map((seg) => seg.text).join('')}
               </span>
               <span class="tnum text-ink-variant shrink-0 whitespace-nowrap">
