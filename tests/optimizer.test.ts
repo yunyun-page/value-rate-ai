@@ -117,9 +117,9 @@ describe('client-side constraint solver', () => {
     const relaxedRes = solveWorkload(models, plans, presets, relaxedQuery);
 
     assert.equal(strictRes.recommended?.model.id, 'anthropic-claude-haiku-5-5');
-    // meta-muse-ember-1.1 pricing was reset to null by PR #42 (:free guard), so the solver picks the next best fallback model.
-    assert.equal(relaxedRes.recommended?.model.id, 'mistralai-mistral-5-flash');
-    assert.equal(relaxedRes.recommended?.usedGeneralFallback, true);
+    // After Epoch AI benchmark refresh (haiku-5-5 coding 71.9 > mistral-5-flash general 71.6), the direct model stays optimal even when fallback is allowed.
+    assert.equal(relaxedRes.recommended?.model.id, 'anthropic-claude-haiku-5-5');
+    assert.equal(relaxedRes.recommended?.usedGeneralFallback, false);
   });
 
   it('parameterizes composite scoring weights with 65/35 default backward compatibility', () => {
@@ -1375,12 +1375,12 @@ describe('multi-turn agentic optimization, reasoning limits, URL round-trip, and
     const sonnetExcluded = res.excluded.find((e) => e.model.id === 'anthropic-claude-sonnet-5-5');
     assert.ok(sonnetExcluded, 'expected anthropic-claude-sonnet-5-5 to be excluded');
     assert.ok(sonnetExcluded.reasons.includes('exceeds-max-output'));
-    assert.equal(sonnetExcluded.cacheWriteRatesUndisclosed, true);
+    assert.equal(sonnetExcluded.cacheWriteRatesUndisclosed, false);
 
     // anthropic-claude-haiku-5-5 (isReasoning=false, ctx=1M, maxOut=128k): peak total = 620k + 50k = 670k <= 1M, out = 50k <= 128k -> feasible!
     const haikuFeasible = res.feasible.find((f) => f.model.id === 'anthropic-claude-haiku-5-5');
     assert.ok(haikuFeasible, 'expected non-reasoning anthropic-claude-haiku-5-5 to remain feasible');
-    assert.equal(haikuFeasible.cacheWriteRatesUndisclosed, true);
+    assert.equal(haikuFeasible.cacheWriteRatesUndisclosed, false);
 
     // evaluateTwoTierRouting must flag limit violations on reasoning fallback exceeding maxOutputTokens
     const twoTier = evaluateTwoTierRouting(models, plans, presets, {
@@ -1395,8 +1395,8 @@ describe('multi-turn agentic optimization, reasoning limits, URL round-trip, and
     assert.equal(twoTier.fallbackExceedsMaxOutput, true);
     assert.equal(twoTier.hasLimitViolation, true);
     assert.equal(twoTier.blendedMonthlyUsd, null);
-    assert.equal(twoTier.primaryCacheWriteRatesUndisclosed, true);
-    assert.equal(twoTier.fallbackCacheWriteRatesUndisclosed, true);
+    assert.equal(twoTier.primaryCacheWriteRatesUndisclosed, false);
+    assert.equal(twoTier.fallbackCacheWriteRatesUndisclosed, false);
   });
 
   it('round-trips agentic parameters through shareable URLs and exported RoutingPolicy JSON', () => {

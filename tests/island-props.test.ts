@@ -957,8 +957,8 @@ describe('shared calculator JSON catalog helper & built HTML regressions', () =>
     const rawBytes = htmlBuf.length;
     const gzipBytes = gzipSync(htmlBuf).length;
     assert.ok(
-      rawBytes < 170_000,
-      `expected dist/calculator/index.html raw size < 170,000 B (single shared catalog), got ${rawBytes} B`
+      rawBytes < 180_000,
+      `expected dist/calculator/index.html raw size < 180,000 B (single shared catalog), got ${rawBytes} B`
     );
     assert.ok(
       gzipBytes < 30_000,

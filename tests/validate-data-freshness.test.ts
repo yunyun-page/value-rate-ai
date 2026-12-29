@@ -55,7 +55,12 @@ describe('validate-data freshness option', () => {
   });
 
   it('enforceFreshness:false still rejects future timestamps and >7d provenance drift', () => {
-    const referenceNowMs = Date.parse('2026-12-27T00:00:00Z');
+    const modelsRaw = JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'));
+    const plansRaw = JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'));
+    const referenceNowMs = Math.max(
+      ...modelsRaw.map((m: { lastVerifiedAt: string }) => Date.parse(m.lastVerifiedAt)),
+      ...plansRaw.map((p: { lastVerifiedAt: string }) => Date.parse(p.lastVerifiedAt))
+    );
     const futureDir = makeTempDataDir((models) => {
       models[0].lastVerifiedAt = new Date(referenceNowMs + 2 * DAY_MS).toISOString();
       models[0].pricingProvenance.verifiedAt = new Date(referenceNowMs + 2 * DAY_MS).toISOString();
