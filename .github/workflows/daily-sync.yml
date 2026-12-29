@@ -14,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  checks: read
   issues: write
   actions: write
 
@@ -132,10 +133,13 @@ jobs:
           npm run build
           npx tsx scripts/check-data-regressions.ts origin/main
 
-      - name: Commit data updates (normal path)
+      - name: Commit data updates via PR (normal path)
         id: commit
         if: steps.verify_clean.outcome == 'success' && steps.verify_clean.outputs.has_changes == 'true' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           if git diff --quiet -- data/models.json data/plans.json data/briefings.json; then
             echo "content_changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -158,15 +162,24 @@ jobs:
             echo "변경 없음 — 커밋 생략"
             exit 0
           fi
-          git commit -m "chore(data): hourly 1st-party sync $(date -u +%Y-%m-%dT%H:00Z)"
-          git push
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          BRANCH="bot/daily-sync-${STAMP}-${{ github.run_id }}"
+          COMMIT_MSG="chore(data): hourly 1st-party sync $(date -u +%Y-%m-%dT%H:00Z)"
+          git checkout -b "$BRANCH"
+          git commit -m "$COMMIT_MSG"
+          git push origin "$BRANCH"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          PR_URL="$(gh pr create --base main --head "$BRANCH" --title "$COMMIT_MSG" --body "정기 1st-party 가격/플랜 동기화 결과입니다. 필수 체크 통과 후 자동 머지 및 배포됩니다.")"
+          PR_NUMBER="$(gh pr view "$PR_URL" --json number -q .number)"
+          sleep 8
+          CHECK_COUNT="$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" --jq '.total_count // 0')"
+          if [ "$CHECK_COUNT" -eq 0 ]; then
+            echo "GITHUB_TOKEN PR check-runs 없음 → pr-check.yml 디스패치"
+            gh workflow run pr-check.yml --ref "$BRANCH" -f ref="$BRANCH"
+          fi
+          gh pr merge "$PR_NUMBER" --auto --squash --delete-branch || echo "auto-merge 설정 건너뜀 (auto-merge.yml이 처리)"
 
-      # GITHUB_TOKEN 푸시는 push 이벤트를 트리거하지 않으므로 배포를 명시 호출 (검증된 clean 데이터 변경 시에만)
-      - name: Trigger Cloudflare Pages deploy
-        if: steps.commit.outcome == 'success' && steps.commit.outputs.content_changed == 'true' && inputs.dry_run != true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run deploy-cloudflare.yml --ref main
+      # 머지 후 배포는 auto-merge.yml이 deploy-cloudflare.yml을 호출하여 처리합니다.
 
       # 2) 이상치 격리 / 전역 게이트 리뷰 PR 준비: 최신 main 위에 격리 오버레이를 적용하고 4종 검증을 실행한 뒤 결과를 PR 본문에 포함
       - name: Apply quarantine overlay and verify review snapshot
