@@ -1,0 +1,82 @@
+name: Auto Merge PR (after PR Check)
+
+on:
+  workflow_run:
+    workflows:
+      - 'PR Check (validate + typecheck + build + data regression guards)'
+    types:
+      - completed
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-merge-main
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    if: >-
+      (github.event.workflow_run.event == 'pull_request' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_branch != 'main')) &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Find and squash-merge eligible PR
+        id: merge
+        run: |
+          PR_JSON="$(gh pr list \
+            --repo "${{ github.repository }}" \
+            --state open \
+            --base main \
+            --head "$HEAD_BRANCH" \
+            --json number,isDraft,headRefOid,headRefName,labels,isCrossRepository,mergeStateStatus \
+            --jq '.[0] // empty')"
+
+          if [ -z "$PR_JSON" ]; then
+            echo "No open PR targeting main for branch $HEAD_BRANCH — skip"
+            exit 0
+          fi
+
+          PR_NUMBER="$(jq -r '.number' <<< "$PR_JSON")"
+          IS_DRAFT="$(jq -r '.isDraft' <<< "$PR_JSON")"
+          IS_CROSS_REPO="$(jq -r '.isCrossRepository' <<< "$PR_JSON")"
+          CURRENT_SHA="$(jq -r '.headRefOid' <<< "$PR_JSON")"
+          HAS_BLOCK_LABEL="$(jq -r '[.labels[].name] | any(. == "sync-anomaly" or . == "do-not-merge")' <<< "$PR_JSON")"
+
+          if [ "$IS_DRAFT" = "true" ]; then
+            echo "PR #$PR_NUMBER is Draft — skip"
+            exit 0
+          fi
+          if [ "$IS_CROSS_REPO" = "true" ]; then
+            echo "PR #$PR_NUMBER is from a fork — skip"
+            exit 0
+          fi
+          if [ "$HEAD_BRANCH" = "bot/daily-sync-review" ] || [ "$HEAD_BRANCH" = "bot/weekly-audit-fixes" ] || [ "$HAS_BLOCK_LABEL" = "true" ]; then
+            echo "PR #$PR_NUMBER requires manual review — skip"
+            exit 0
+          fi
+          if [ "$CURRENT_SHA" != "$HEAD_SHA" ]; then
+            echo "PR #$PR_NUMBER head moved ($HEAD_SHA -> $CURRENT_SHA) — wait for newer CI run"
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUMBER" \
+            --repo "${{ github.repository }}" \
+            --squash \
+            --delete-branch \
+            --match-head-commit "$HEAD_SHA"
+
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger Cloudflare Pages deploy after bot merge
+        if: steps.merge.outputs.merged == 'true'
+        run: gh workflow run deploy-cloudflare.yml --repo "${{ github.repository }}" --ref main
