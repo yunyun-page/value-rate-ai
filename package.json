@@ -28,7 +28,7 @@
     "test:coverage": "astro sync && tsx --test --experimental-test-coverage tests/*.test.ts"
   },
   "dependencies": {
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/react": "^7.1.11",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@google/genai": "^3.12.0",
