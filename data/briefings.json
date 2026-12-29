@@ -1,5 +1,125 @@
 [
   {
+    "id": "brief-2026-12-29-new-meta-muse-ember-1-1-paid",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "type": "new-model",
+    "severity": "info",
+    "title": "Muse Ember 1.1 카탈로그 신규 편입",
+    "summary": "Meta AI의 Muse Ember 1.1 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "meta-muse-ember-1.1-paid"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": null,
+      "after": "$0.07 / $0.35 per 1M"
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://www.llama.com/models/",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-29-new-moonshotai-kimi-k3-2-flash",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "type": "new-model",
+    "severity": "info",
+    "title": "Kimi K3.2 Flash 카탈로그 신규 편입",
+    "summary": "Moonshot AI의 Kimi K3.2 Flash 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "moonshotai-kimi-k3.2-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": null,
+      "after": "$0.3 / $1.2 per 1M"
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://platform.moonshot.ai/docs/pricing/chat"
+    ]
+  },
+  {
+    "id": "brief-2026-12-29-price-mistralai-mistral-large-4",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "type": "price-drop",
+    "severity": "signal",
+    "title": "Mistral Large 4 Preview API 단가 인하 감지",
+    "summary": "카탈로그/문서 동기화에서 Mistral Large 4 Preview의 입력/출력 1M 단가 인하이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "mistralai-mistral-large-4"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.7 / $2.1",
+      "after": "$0.5 / $1.5",
+      "priceChanges": [
+        {
+          "modelId": "mistralai-mistral-large-4",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.7,
+            "cachedInputPer1M": 0.07,
+            "outputPer1M": 2.1
+          },
+          "after": {
+            "inputPer1M": 0.5,
+            "cachedInputPer1M": 0.07,
+            "outputPer1M": 1.5
+          },
+          "deltaPercent": {
+            "input": -28.57,
+            "cachedInput": 0,
+            "output": -28.57
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": -27.17,
+          "previousParetoLeader": "deepseek-v4.1-flash",
+          "newParetoLeader": "deepseek-v4.1-flash",
+          "paretoLeaderChanged": false
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": -26.92,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "meta-muse-ember-1.1-paid",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": -28.17,
+          "previousParetoLeader": "mistralai-mistral-5-nano",
+          "newParetoLeader": "meta-muse-ember-1.1-paid",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": -28.1,
+          "previousParetoLeader": "anthropic-claude-haiku-5-5",
+          "newParetoLeader": "meta-muse-ember-1.1-paid",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://mistral.ai/pricing",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
     "id": "brief-2026-12-23-gemini-3-8-flash-price-increase-notice",
     "date": "2026-12-23",
     "detectedAt": "2026-12-23T09:00:00Z",
