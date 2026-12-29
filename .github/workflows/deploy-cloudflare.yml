@@ -76,7 +76,7 @@ jobs:
         run: npm ci
 
       - name: Download built site dist
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: site-dist
           path: dist
@@ -102,7 +102,7 @@ jobs:
           node-version: '22'
 
       - name: Download built site dist
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: site-dist
           path: dist
