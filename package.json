@@ -47,7 +47,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.0",
-    "playwright": "^1.53.0",
+    "playwright": "^1.66.1",
     "subset-font": "^2.10.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
