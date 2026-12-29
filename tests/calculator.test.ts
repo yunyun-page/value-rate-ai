@@ -1031,7 +1031,7 @@ describe('multi-turn agentic breakeven & peak token limit validation', () => {
     assert.equal(grok.exceedsMaxOutput, false);
     assert.equal(sonnet.exceedsContextWindow, false);
     assert.equal(sonnet.exceedsMaxOutput, true);
-    assert.equal(sonnet.cacheWriteRatesUndisclosed, true);
+    assert.equal(sonnet.cacheWriteRatesUndisclosed, false);
     assert.equal(haiku.exceedsContextWindow, false);
     assert.equal(haiku.exceedsMaxOutput, false);
   });
@@ -1060,8 +1060,8 @@ describe('off-peak pricingWindow in calculator', () => {
 
     const flashStd = stdRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
     const flashOff = offPeakRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
-    assert.equal(Number(flashStd.monthlyApiUsd!.toFixed(2)), 24.6);
-    assert.equal(Number(flashOff.monthlyApiUsd!.toFixed(2)), 12.3);
+    assert.equal(Number(flashStd.monthlyApiUsd!.toFixed(2)), 15.69);
+    assert.equal(Number(flashOff.monthlyApiUsd!.toFixed(2)), 7.89);
     assert.equal(flashOff.appliedOffPeak, true);
 
     // Peak-only model stays unchanged
@@ -1093,7 +1093,8 @@ describe('off-peak pricingWindow in calculator', () => {
       monthlyRuns: summarizePreset.runsPerMonthHeavy,
       pricingWindow: 'off-peak',
     });
-    assert.equal(bePeak.subscriptionCheaper, true);
+    // cachedInputPer1M=0.003 drops standard summarize monthly API to $15.69 (< $20 Plus)
+    assert.equal(bePeak.subscriptionCheaper, false);
     assert.equal(beOff.subscriptionCheaper, false);
     assert.ok(beOff.breakevenRunsPerMonth! > bePeak.breakevenRunsPerMonth!);
   });
