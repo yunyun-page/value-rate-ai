@@ -79,8 +79,7 @@ const benchmarkNotice = buildBenchmarkNotice(hasBenchmark, pricedCount);
 const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effectiveOnlyComplete, activeSort, rows.length, visibleRows.length, completeCount);
   return (
     <section aria-labelledby="leaderboard-title" className="space-y-4">
-      {/* Option D: Compact Halftone Executive Hero + #1 Sunflower Spotlight */}
-      <div className="halftone-hero surface-frame bg-stone-low/70 p-4 sm:p-6">
+      <div className="terminal-hero surface-frame bg-stone-low/70 p-4 sm:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <div className="lg:col-span-7 flex flex-col gap-3.5 min-w-0">
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
@@ -159,16 +158,6 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 <div className="grid grid-cols-3 gap-2 pt-1">
                   <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
                     <span className="text-2xs font-medium text-ink-variant">
-                      {isNativePreset ? '단위 단가' : '지능당 단가'}
-                    </span>
-                    <span className="tnum text-sm sm:text-base font-bold text-primary truncate">
-                      {isNativePreset
-                        ? formatNativePricing(topPick.model.officialPricing) ?? '미공개'
-                        : formatCostPerIntelligence(topPick.costPerIntelligence, currency)}
-                    </span>
-                  </div>
-                  <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
-                    <span className="text-2xs font-medium text-ink-variant">
                       {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
                     </span>
                     <span className="tnum text-sm sm:text-base font-bold text-carbon truncate">
@@ -179,6 +168,21 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     <span className="text-2xs font-medium text-ink-variant">AA 지능</span>
                     <span className="tnum text-sm sm:text-base font-bold text-carbon truncate">
                       {topPick.intelligence !== null ? topPick.intelligence.toFixed(1) : '미집계'}
+                    </span>
+                  </div>
+                  <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
+                    <span className="text-2xs font-medium text-ink-variant">
+                      {isNativePreset ? '제공사' : '2위 대비 절감'}
+                    </span>
+                    <span className="tnum text-sm sm:text-base font-bold text-primary truncate">
+                      {isNativePreset
+                        ? topPick.model.provider
+                        : rankedRows.length > 1 &&
+                            topPick.costPerIntelligence !== null &&
+                            rankedRows[1].row.costPerIntelligence !== null &&
+                            rankedRows[1].row.costPerIntelligence > 0
+                          ? `${Math.round(((rankedRows[1].row.costPerIntelligence - topPick.costPerIntelligence) / rankedRows[1].row.costPerIntelligence) * 100)}%`
+                          : '—'}
                     </span>
                   </div>
                 </div>
@@ -246,9 +250,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="hidden xl:inline tnum text-xs text-ink-variant">
-              기준: {formatPresetScenario(preset)}
-            </span>
+            {isNativePreset && (
+              <span className="hidden xl:inline tnum text-xs text-ink-variant">
+                기준: {formatPresetScenario(preset)}
+              </span>
+            )}
             <button
               type="button"
               disabled={preset.modality !== 'text'}

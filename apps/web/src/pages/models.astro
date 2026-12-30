@@ -34,7 +34,7 @@ const models = projectInitialCatalogModels(rawModels, rawPresets[0], DESKTOP_PAG
 
 <BaseLayout
   title="AI 모델 카탈로그"
-  description="모델별 API 단가(입력·캐시·출력), 단가 출처 티어(1차 문서·복수/단일 카탈로그·정적 시드)와 작업당 비용을 비교하는 AI 모델 카탈로그"
+  description="모델별 API 단가(입력·캐시·출력), 단가 출처 티어(1차 문서·복수/단일 카탈로그·정적 시드)와 지능 인덱스 당 공급 단가(1억 입력·캐시 98%·1:100)를 비교하는 AI 모델 카탈로그"
   currentPath="/models"
 >
   <div class="space-y-3 sm:space-y-8">
@@ -42,7 +42,7 @@ const models = projectInitialCatalogModels(rawModels, rawPresets[0], DESKTOP_PAG
       eyebrow="MODEL CATALOG · PRICING PROVENANCE LEDGER"
       title="AI 모델 카탈로그"
       titleId="models-title"
-      description="모델별 API 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 작업 프리셋 기준 1회당 예상 비용을 단가 출처 티어와 함께 비교합니다."
+      description="모델별 API 단가(입력 / 캐시 / 출력, 1M 토큰 USD)와 지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100)를 단가 출처 티어와 함께 비교합니다."
     >
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 sm:pt-2 tnum text-xs" aria-label="단가 출처 티어별 모델 수">
         <span class="vr-badge vr-badge--accent">1차 문서 검증 {provenance['first-party-doc']}</span>

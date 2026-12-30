@@ -90,8 +90,8 @@
   --scroll-fade-paper-clear: rgba(255, 255, 255, 0);
   --scroll-shadow-ink: rgba(15, 23, 42, 0.14);
   --scroll-shadow-clear: rgba(15, 23, 42, 0);
-  --halftone-dot-navy: rgba(15, 23, 42, 0.05);
-  --halftone-dot-vermilion: rgba(16, 185, 129, 0.07);
+  --grid-line-subtle: rgba(15, 23, 42, 0.05);
+  --hero-glow-primary: rgba(16, 185, 129, 0.07);
 
   /* Dark palette source values (ui-ux-pro-max OLED Dark Terminal) */
   --dark-paper: #0B1120;
@@ -131,8 +131,8 @@
   --dark-scroll-fade-paper-clear: rgba(11, 17, 32, 0);
   --dark-scroll-shadow-ink: rgba(0, 0, 0, 0.5);
   --dark-scroll-shadow-clear: rgba(0, 0, 0, 0);
-  --dark-halftone-dot-navy: rgba(148, 163, 184, 0.07);
-  --dark-halftone-dot-vermilion: rgba(52, 211, 153, 0.09);
+  --dark-grid-line-subtle: rgba(148, 163, 184, 0.07);
+  --dark-hero-glow-primary: rgba(52, 211, 153, 0.09);
 }
 
 [data-theme="dark"] {
@@ -174,8 +174,8 @@
   --scroll-fade-paper-clear: var(--dark-scroll-fade-paper-clear);
   --scroll-shadow-ink: var(--dark-scroll-shadow-ink);
   --scroll-shadow-clear: var(--dark-scroll-shadow-clear);
-  --halftone-dot-navy: var(--dark-halftone-dot-navy);
-  --halftone-dot-vermilion: var(--dark-halftone-dot-vermilion);
+  --grid-line-subtle: var(--dark-grid-line-subtle);
+  --hero-glow-primary: var(--dark-hero-glow-primary);
   color-scheme: dark;
 }
 
@@ -219,8 +219,8 @@
     --scroll-fade-paper-clear: var(--dark-scroll-fade-paper-clear);
     --scroll-shadow-ink: var(--dark-scroll-shadow-ink);
     --scroll-shadow-clear: var(--dark-scroll-shadow-clear);
-    --halftone-dot-navy: var(--dark-halftone-dot-navy);
-    --halftone-dot-vermilion: var(--dark-halftone-dot-vermilion);
+    --grid-line-subtle: var(--dark-grid-line-subtle);
+    --hero-glow-primary: var(--dark-hero-glow-primary);
     color-scheme: dark;
   }
 }
@@ -324,11 +324,11 @@ body {
   transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
 
-.halftone-hero {
+.terminal-hero {
   background-image:
-    radial-gradient(circle at 86% 18%, var(--halftone-dot-vermilion) 0%, transparent 48%),
-    linear-gradient(to right, var(--halftone-dot-navy) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--halftone-dot-navy) 1px, transparent 1px);
+    radial-gradient(circle at 86% 18%, var(--hero-glow-primary) 0%, transparent 48%),
+    linear-gradient(to right, var(--grid-line-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-subtle) 1px, transparent 1px);
   background-size: 100% 100%, 24px 24px, 24px 24px;
   background-position: 0 0, 0 0, 0 0;
 }
@@ -345,7 +345,7 @@ body {
 }
 
 /* ============================================================================
-   Shared Control, Pill & Badge Primitives (Citrus Ledger — zero cool slate)
+   Shared Control, Pill & Badge Primitives (Precision Slate & Emerald Terminal)
    ============================================================================ */
 @layer components {
   /* Preset Tab Button (Row 1 in unified toolbar) */
@@ -392,7 +392,7 @@ body {
     }
   }
 
-  /* Tier Filter Chip — warm deep citrus active state (replaces cool #1F2937) */
+  /* Tier Filter Chip — high-contrast active state */
   .vr-tier-chip {
     display: inline-flex;
     align-items: center;
@@ -1234,7 +1234,7 @@ dialog.plan-drawer[open] {
   background: linear-gradient(to left, var(--color-stone-low) 35%, var(--scroll-fade-paper-clear));
 }
 
-/* Citrus Range Slider */
+/* Terminal Range Slider */
 input[type="range"].ramp-slider {
   -webkit-appearance: none;
   appearance: none;

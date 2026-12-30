@@ -20,7 +20,6 @@
     ".astro/types.d.ts",
     "apps/web/.astro/types.d.ts",
     "apps/web/src/**/*",
-    "apps/redirect-aiplanpick/src/**/*",
     "packages/pricing-core/src/**/*",
     "packages/pricing-core/tests/**/*",
     "shared/**/*",

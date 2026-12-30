@@ -1,22 +1,30 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getTaskPresets, getModelProvenanceSummary } from '../../lib/data';
-import { valueRateBreakdownForPreset } from '../../../../../shared/pricing';
-import { formatMonthlyUsd, formatTaskCostUsd, formatUsdRate, PROVENANCE_TIER_LABELS } from '../../lib/format';
+import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getModelProvenanceSummary } from '../../lib/data';
+import { calcSupplyCostPerIntelligence, supplyCostUsdForModel } from '../../../../../shared/pricing';
+import { selectBestSupplyEndpoint } from '../../../../../packages/pricing-core/src/router';
+import { formatMonthlyUsd, formatUsdRate, PROVENANCE_TIER_LABELS } from '../../lib/format';
 
 const models = getVerifiedModels();
 const plans = getVerifiedPlans();
 const briefings = getVerifiedBriefings();
-const presets = getTaskPresets();
 const provenance = getModelProvenanceSummary(models);
-const codingPreset = presets.find((p) => p.id === 'coding') ?? presets[0];
 const topModels = models
   .filter((m) => m.status === 'active' && m.modality === 'text')
-  .map((m) => ({
-    model: m,
-    breakdown: valueRateBreakdownForPreset(m, codingPreset),
-  }))
-  .sort((a, b) => (b.breakdown.valueScore ?? -1) - (a.breakdown.valueScore ?? -1))
+  .map((m) => {
+    const best = selectBestSupplyEndpoint(m);
+    const supplyCostUsd = best.costUsd ?? supplyCostUsdForModel(m).supplyCostUsd;
+    const intelligence = m.benchmarks.general ?? null;
+    const costPerIntelligence = calcSupplyCostPerIntelligence(supplyCostUsd, intelligence);
+    return {
+      model: m,
+      supplyCostUsd,
+      intelligence,
+      costPerIntelligence,
+    };
+  })
+  .filter((row) => row.costPerIntelligence !== null)
+  .sort((a, b) => (a.costPerIntelligence as number) - (b.costPerIntelligence as number))
   .slice(0, 5);
 const topPlans = [...plans]
   .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
@@ -25,13 +33,13 @@ const topPlans = [...plans]
 const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'];
 ---
 
-<BaseLayout title="English Overview" description="Verified first-party AI model pricing, cost per task, subscription plan ledger, and machine-readable static API." currentPath="/en/" lang="en">
+<BaseLayout title="English Overview" description="Supply cost per Artificial Analysis Intelligence Index point (100M input · 98% cache · 1:100) via OpenRouter pricing, subscription plan ledger, and static API." currentPath="/en/" lang="en">
   <div class="space-y-5">
     <header class="surface-frame p-5 sm:p-6 space-y-3">
-      <span class="ledger-label">ENGLISH OVERVIEW · 1ST-PARTY VERIFIED</span>
-      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">AI model cost-per-task &amp; subscription plan ledger</h1>
+      <span class="ledger-label">ENGLISH OVERVIEW · ARTIFICIAL ANALYSIS × OPENROUTER</span>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">Supply cost per intelligence point &amp; subscription plan ledger</h1>
       <p class="text-sm text-ink-variant leading-relaxed">
-        ValueRate AI compares AI models by estimated cost per task and tracks subscription plans using first-party official sources only.
+        ValueRate AI ranks AI models by supply cost per Artificial Analysis Intelligence Index point (100M input · 98% cache · 1:100 output ratio) using OpenRouter host pricing and first-party official sources only.
         Undisclosed values are never estimated and are preserved as null.
       </p>
       <div class="flex flex-wrap gap-2 pt-1">
@@ -49,30 +57,32 @@ const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'
     </header>
 
     <section aria-labelledby="top-models-title" class="surface-frame p-5 sm:p-6 space-y-3">
-      <h2 id="top-models-title" class="text-lg font-bold text-carbon">Top 5 models by ValueRate score ({codingPreset.label})</h2>
-      <div tabindex="0" role="region" aria-label="Top 5 models for the coding preset table" class="overflow-x-auto focus-safe-scroller">
+      <h2 id="top-models-title" class="text-lg font-bold text-carbon">Top 5 models by supply cost per AA Intelligence point (100M input · 98% cache · 1:100)</h2>
+      <div tabindex="0" role="region" aria-label="Top 5 models by supply cost per intelligence point table" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
-          <caption class="sr-only">Top 5 models for the coding preset</caption>
+          <caption class="sr-only">Top 5 models by supply cost per intelligence point</caption>
           <thead>
             <tr class="border-b border-hairline text-ink-variant">
               <th scope="col" class="py-2 pr-3">Model</th>
               <th scope="col" class="py-2 pr-3">Provider</th>
               <th scope="col" class="py-2 pr-3 text-right">Input / Output</th>
-              <th scope="col" class="py-2 pr-3 text-right">Cost / task</th>
-              <th scope="col" class="py-2 pr-3 text-right">Value score</th>
+              <th scope="col" class="py-2 pr-3 text-right">Supply Cost (100M)</th>
+              <th scope="col" class="py-2 pr-3 text-right">AA Intelligence</th>
+              <th scope="col" class="py-2 pr-3 text-right">Cost / pt</th>
               <th scope="col" class="py-2">Provenance</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-hairline tnum">
-            {topModels.map(({ model, breakdown }) => (
+            {topModels.map(({ model, supplyCostUsd, intelligence, costPerIntelligence }) => (
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium text-carbon">
                   <a href={`/models/${model.id}`} class="underline underline-offset-2 hover:text-primary">{model.name}</a>
                 </th>
                 <td class="py-2 pr-3">{model.provider}</td>
                 <td class="py-2 pr-3 text-right">{formatUsdRate(model.officialPricing.inputPer1M)} / {formatUsdRate(model.officialPricing.outputPer1M)}</td>
-                <td class="py-2 pr-3 text-right">{breakdown.costPerTask === null ? 'n/a' : formatTaskCostUsd(breakdown.costPerTask)}</td>
-                <td class="py-2 pr-3 text-right font-semibold">{breakdown.valueScore === null ? '—' : breakdown.valueScore.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right">{supplyCostUsd === null ? 'n/a' : `$${supplyCostUsd.toFixed(2)}`}</td>
+                <td class="py-2 pr-3 text-right">{intelligence === null ? '—' : intelligence.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right font-semibold text-primary">{costPerIntelligence === null ? '—' : `$${costPerIntelligence.toFixed(4)}`}</td>
                 <td class="py-2">{PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}</td>
               </tr>
             ))}

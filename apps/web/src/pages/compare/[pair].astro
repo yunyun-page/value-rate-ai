@@ -2,7 +2,12 @@
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getVerifiedModels, getTaskPresets } from '../../lib/data';
-import { costPerTaskFromPreset, valueRateBreakdownForPreset } from '../../../../../shared/pricing';
+import {
+  calcSupplyCostPerIntelligence,
+  costPerTaskFromPreset,
+  supplyCostUsdForModel,
+} from '../../../../../shared/pricing';
+import { selectBestSupplyEndpoint } from '../../../../../packages/pricing-core/src/router';
 import {
   formatContextTokens,
   formatTaskCostUsd,
@@ -24,9 +29,19 @@ export const getStaticPaths: GetStaticPaths = () => {
   const pairSpecs = new Map<string, { aId: string; bId: string; presetId: string }>();
   for (const preset of textPresets) {
     const ranked = [...activeTextModels].sort((a, b) => {
-      const va = valueRateBreakdownForPreset(a, preset).valueScore ?? -1;
-      const vb = valueRateBreakdownForPreset(b, preset).valueScore ?? -1;
-      if (vb !== va) return vb - va;
+      const score = (m: typeof a) => {
+        const supply = selectBestSupplyEndpoint(m).costUsd ?? supplyCostUsdForModel(m).supplyCostUsd;
+        const intel =
+          preset.primaryMetric === 'coding'
+            ? (m.benchmarks.coding ?? m.benchmarks.general ?? null)
+            : preset.primaryMetric === 'reasoning'
+              ? (m.benchmarks.reasoning ?? m.benchmarks.general ?? null)
+              : (m.benchmarks.general ?? null);
+        return calcSupplyCostPerIntelligence(supply, intel) ?? Number.POSITIVE_INFINITY;
+      };
+      const ca = score(a);
+      const cb = score(b);
+      if (ca !== cb) return ca - cb;
       return a.name.localeCompare(b.name);
     });
     const top = ranked.slice(0, 4);
@@ -56,27 +71,32 @@ const meta = (m: typeof a) => ({
   provenance: PROVENANCE_TIER_LABELS[m.pricingProvenance.tier],
 });
 const presetRows = presets.map((preset) => {
+  const isText = preset.modality === 'text';
   const rows = pair.map((m) => {
-    if (preset.modality !== 'text' || m.modality !== 'text') {
+    if (!isText || m.modality !== 'text') {
       return {
         cost: costPerTaskFromPreset(m, preset),
-        value: null as number | null,
-        perf: null as number | null,
+        costPerIntelligence: null as number | null,
       };
     }
-    const breakdown = valueRateBreakdownForPreset(m, preset);
+    const supply = selectBestSupplyEndpoint(m).costUsd ?? supplyCostUsdForModel(m).supplyCostUsd;
+    const intel =
+      preset.primaryMetric === 'coding'
+        ? (m.benchmarks.coding ?? m.benchmarks.general ?? null)
+        : preset.primaryMetric === 'reasoning'
+          ? (m.benchmarks.reasoning ?? m.benchmarks.general ?? null)
+          : (m.benchmarks.general ?? null);
     return {
-      cost: breakdown.costPerTask,
-      value: breakdown.valueScore,
-      perf: breakdown.performanceScore,
+      cost: supply,
+      costPerIntelligence: calcSupplyCostPerIntelligence(supply, intel),
     };
   });
-  return { preset, rows };
+  return { preset, isText, rows };
 });
 const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetId;
 ---
 
-<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 단가·작업당 비용·벤치마크 비교 (${focusPreset} 기준)`} currentPath="/compare">
+<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 공급 단가(1억 입력·캐시 98%·1:100)·AA 지능 인덱스 당 단가 비교 (${focusPreset} 기준)`} currentPath="/compare">
   <div class="space-y-5">
     <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
       <a href="/compare" class="vr-touch-link">← 비교 도구</a>
@@ -89,7 +109,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
       <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">
         {a.name} <span class="text-ink-variant">vs</span> {b.name}
       </h1>
-      <p class="text-xs text-ink-variant">두 모델의 공식 단가·작업당 비용·벤치마크를 나란히 비교합니다.</p>
+      <p class="text-xs text-ink-variant">두 모델의 공식 단가·지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100)·벤치마크를 나란히 비교합니다.</p>
       <div class="flex flex-wrap gap-2 pt-2">
         <a href={`/compare?type=models&ids=${encodeURIComponent(a.id)},${encodeURIComponent(b.id)}`} class="vr-btn-secondary text-xs px-3.5 py-2">전체 비교표 열기</a>
       </div>
@@ -153,34 +173,42 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
     </section>
 
     <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-3">
-      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 작업당 비용 · 종합 점수</h2>
-      <div tabindex="0" role="region" aria-label="프리셋별 두 모델의 작업당 비용과 가성비 점수 표" class="overflow-x-auto focus-safe-scroller">
+      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 공급 단가 (1억 · 캐시 98% · 1:100) · 지능당 단가</h2>
+      <div tabindex="0" role="region" aria-label="프리셋별 두 모델의 공급 단가와 지능당 단가 표" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
-          <caption class="sr-only">프리셋별 두 모델의 작업당 비용과 가성비 점수</caption>
+          <caption class="sr-only">프리셋별 두 모델의 공급 단가와 지능 인덱스 당 단가</caption>
           <thead>
             <tr class="border-b border-hairline text-ink-variant">
               <th scope="col" class="py-2 pr-3">프리셋</th>
-              <th scope="col" class="py-2 pr-3 text-right">{a.name} 비용</th>
-              <th scope="col" class="py-2 pr-3 text-right">{a.name} 점수</th>
-              <th scope="col" class="py-2 pr-3 text-right">{b.name} 비용</th>
-              <th scope="col" class="py-2 text-right">{b.name} 점수</th>
+              <th scope="col" class="py-2 pr-3 text-right">{a.name} 공급</th>
+              <th scope="col" class="py-2 pr-3 text-right">{a.name} $/pt</th>
+              <th scope="col" class="py-2 pr-3 text-right">{b.name} 공급</th>
+              <th scope="col" class="py-2 text-right">{b.name} $/pt</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-hairline tnum">
-            {presetRows.map(({ preset, rows }) => (
+            {presetRows.map(({ preset, isText, rows }) => (
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium text-carbon">{preset.label}</th>
-                <td class="py-2 pr-3 text-right">{rows[0].cost === null ? '미공개' : formatTaskCostUsd(rows[0].cost)}</td>
-                <td class="py-2 pr-3 text-right">{rows[0].value === null ? '—' : rows[0].value.toFixed(1)}</td>
-                <td class="py-2 pr-3 text-right">{rows[1].cost === null ? '미공개' : formatTaskCostUsd(rows[1].cost)}</td>
-                <td class="py-2 text-right">{rows[1].value === null ? '—' : rows[1].value.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right">
+                  {rows[0].cost === null ? '미공개' : isText ? `$${rows[0].cost.toFixed(2)}` : formatTaskCostUsd(rows[0].cost)}
+                </td>
+                <td class="py-2 pr-3 text-right font-semibold text-primary">
+                  {rows[0].costPerIntelligence === null ? '—' : `$${rows[0].costPerIntelligence.toFixed(4)}`}
+                </td>
+                <td class="py-2 pr-3 text-right">
+                  {rows[1].cost === null ? '미공개' : isText ? `$${rows[1].cost.toFixed(2)}` : formatTaskCostUsd(rows[1].cost)}
+                </td>
+                <td class="py-2 text-right font-semibold text-primary">
+                  {rows[1].costPerIntelligence === null ? '—' : `$${rows[1].costPerIntelligence.toFixed(4)}`}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p class="text-xs text-ink-variant leading-relaxed">
-        작업당 비용은 프리셋 토큰 가정과 공식 단가 기반 추정치이며, 세금·지역 가격·협상 할인·툴 호출 수수료는 제외됩니다.
+        텍스트 프리셋은 1억 토큰 입력(캐시 98%) · 출력 1M(1:100) 공급 단가를 Artificial Analysis 지능 인덱스로 나눈 $/pt 기준이며, 비텍스트 프리셋은 작업당 단가를 표시합니다.
       </p>
     </section>
   </div>

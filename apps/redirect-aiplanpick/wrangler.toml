@@ -1,6 +1,0 @@
-name = "redirect-aiplanpick"
-main = "src/index.ts"
-compatibility_date = "2025-06-01"
-routes = [
-  { pattern = "aiplanpick.yunyun.page/*", zone_name = "yunyun.page" }
-]

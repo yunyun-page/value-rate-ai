@@ -1998,7 +1998,7 @@ export function buildDatasetJsonLd(
     '@context': 'https://schema.org',
     '@type': 'Dataset',
     name: 'ValueRate AI — AI Model Pricing Provenance & Subscription Plan Ledger',
-    description: `Provenance-tracked AI model API pricing (four-tier pricingProvenance: first-party-doc, multi-catalog, single-catalog, static-seed), Epoch AI benchmarks, cost-per-task rankings across all ${presets.length} task presets, Pareto leaders, and subscription plan catalog updated daily.`,
+    description: `Provenance-tracked AI model API pricing (four-tier pricingProvenance: first-party-doc, multi-catalog, single-catalog, static-seed), OpenRouter host pricing, Artificial Analysis Intelligence Index benchmarks, supply cost per intelligence point (100M input · 98% cache · 1:100), Pareto leaders, and subscription plan catalog updated daily.`,
     url: SITE_URL,
     version: API_SCHEMA_VERSION,
     dateModified: latestVerifiedAt,

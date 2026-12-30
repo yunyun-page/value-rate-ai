@@ -7,7 +7,7 @@ interface BudgetDecisionPackProps {
   verifiedDate?: string;
 }
 
-export function BudgetDecisionPack({ plans, verifiedDate = '2026-12-29' }: BudgetDecisionPackProps) {
+export function BudgetDecisionPack({ plans, verifiedDate = new Date().toISOString().slice(0, 10) }: BudgetDecisionPackProps) {
   const [teamSize, setTeamSize] = useState<number>(8);
   const [weeklyHours, setWeeklyHours] = useState<number>(20);
   const [policy, setPolicy] = useState<'uniform' | 'mixed'>('mixed');

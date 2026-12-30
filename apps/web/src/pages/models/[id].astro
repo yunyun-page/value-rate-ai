@@ -3,10 +3,12 @@ import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getVerifiedModels, getVerifiedPlans, getTaskPresets } from '../../lib/data';
 import {
+  calcSupplyCostPerIntelligence,
   costPerTaskFromPreset,
   summarizeHostPricing,
-  valueRateBreakdownForPreset,
+  supplyCostUsdForModel,
 } from '../../../../../shared/pricing';
+import { selectBestSupplyEndpoint } from '../../../../../packages/pricing-core/src/router';
 import {
   formatContextTokens,
   formatMonthlyUsd,
@@ -42,38 +44,46 @@ const statusLabel = STATUS_LABELS[model.status];
 const sourceCount = model.sourceUrls.length;
 const relatedPlans = plans.filter((p) => p.includedModelIds.includes(model.id));
 const hostRows = summarizeHostPricing(model);
+const hostMetaById = new Map((model.hosts ?? []).map((h) => [h.hostId, h]));
 const priceHistory = model.priceHistory ?? [];
 const empirical = model.empiricalProfile ?? null;
+
+const bestSupply = model.modality === 'text' ? selectBestSupplyEndpoint(model) : null;
+const supplyCostUsd =
+  model.modality === 'text'
+    ? (bestSupply?.costUsd ?? supplyCostUsdForModel(model).supplyCostUsd)
+    : null;
 
 const presetRows = presets.map((preset) => {
   if (preset.modality !== 'text' || model.modality !== 'text') {
     const cost = costPerTaskFromPreset(model, preset);
     return {
       preset,
+      isText: false,
       cost,
-      value: null as number | null,
-      perf: null as number | null,
-      costScore: null as number | null,
-      metric: null as string | null,
-      usedFallback: false,
+      intelligence: null as number | null,
+      costPerIntelligence: null as number | null,
     };
   }
-  const breakdown = valueRateBreakdownForPreset(model, preset);
+  const intelligence =
+    preset.primaryMetric === 'coding'
+      ? (model.benchmarks.coding ?? model.benchmarks.general ?? null)
+      : preset.primaryMetric === 'reasoning'
+        ? (model.benchmarks.reasoning ?? model.benchmarks.general ?? null)
+        : (model.benchmarks.general ?? null);
   return {
     preset,
-    cost: breakdown.costPerTask,
-    value: breakdown.valueScore,
-    perf: breakdown.performanceScore,
-    costScore: breakdown.costScore,
-    metric: breakdown.metric,
-    usedFallback: breakdown.usedGeneralFallback,
+    isText: true,
+    cost: supplyCostUsd,
+    intelligence,
+    costPerIntelligence: calcSupplyCostPerIntelligence(supplyCostUsd, intelligence),
   };
 });
 
 const serviceTiers = model.officialPricing.serviceTiers ?? [];
 const cacheWriteByTtl = model.officialPricing.cacheWriteByTtl ?? [];
-const pageTitle = `${model.name} 단가 · 작업당 비용`;
-const description = `${model.name}(${model.provider}) 공식 API 단가, 작업 프리셋별 예상 비용, 벤치마크, 출처 티어와 가격 이력.`;
+const pageTitle = `${model.name} 단가 · 지능 인덱스 당 공급 단가`;
+const description = `${model.name}(${model.provider}) 공식·OpenRouter 호스트 API 단가, 지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100), Artificial Analysis 벤치마크, 출처 티어와 가격 이력.`;
 ---
 
 <BaseLayout title={pageTitle} description={description} currentPath="/models">
@@ -177,34 +187,36 @@ const description = `${model.name}(${model.provider}) 공식 API 단가, 작업 
     </section>
 
     <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-4">
-      <h2 id="preset-title" class="text-lg font-bold text-carbon">작업 프리셋별 예상 비용</h2>
-      <div tabindex="0" role="region" aria-label="작업 프리셋별 예상 작업당 비용과 종합 점수 표" class="overflow-x-auto focus-safe-scroller">
+      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 지능 인덱스 당 공급 단가 (1억 입력 · 캐시 98% · 1:100)</h2>
+      <div tabindex="0" role="region" aria-label="프리셋별 공급 단가와 AA 지능 인덱스 당 단가 표" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
-          <caption class="sr-only">작업 프리셋별 예상 작업당 비용과 종합 점수</caption>
+          <caption class="sr-only">프리셋별 공급 단가(1억 입력·캐시 98%·1:100)와 AA 지능 인덱스 당 단가</caption>
           <thead>
             <tr class="border-b border-hairline text-ink-variant">
               <th scope="col" class="py-2 pr-3">프리셋</th>
-              <th scope="col" class="py-2 pr-3 text-right">작업당 비용</th>
-              <th scope="col" class="py-2 pr-3 text-right">성능 점수</th>
-              <th scope="col" class="py-2 pr-3 text-right">비용 효율</th>
-              <th scope="col" class="py-2 text-right">종합 점수</th>
+              <th scope="col" class="py-2 pr-3 text-right">공급 단가 (1억)</th>
+              <th scope="col" class="py-2 pr-3 text-right">AA 지능</th>
+              <th scope="col" class="py-2 text-right">지능당 단가 ($/pt)</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-hairline tnum">
             {presetRows.map((row) => (
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium text-carbon">{row.preset.label}</th>
-                <td class="py-2 pr-3 text-right">{row.cost === null ? '미공개' : formatTaskCostUsd(row.cost)}</td>
-                <td class="py-2 pr-3 text-right">{row.perf === null ? '미집계' : row.perf.toFixed(1)}</td>
-                <td class="py-2 pr-3 text-right">{row.costScore === null ? '—' : row.costScore.toFixed(1)}</td>
-                <td class="py-2 text-right font-semibold">{row.value === null ? '—' : row.value.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right">
+                  {row.cost === null ? '미공개' : row.isText ? `$${row.cost.toFixed(2)}` : formatTaskCostUsd(row.cost)}
+                </td>
+                <td class="py-2 pr-3 text-right">{row.intelligence === null ? '미집계' : row.intelligence.toFixed(1)}</td>
+                <td class="py-2 text-right font-semibold text-primary">
+                  {row.costPerIntelligence === null ? '—' : `$${row.costPerIntelligence.toFixed(4)}`}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p class="text-xs text-ink-variant leading-relaxed">
-        작업당 비용은 프리셋 토큰 가정(입력/캐시/출력)과 공식 단가로 계산한 추정치입니다. 세금·지역 가격·협상 할인·툴 호출 수수료는 제외됩니다.
+        텍스트 프리셋은 1억 토큰 입력(미캐시 2M + 캐시 98M, 캐시 98%) · 출력 1M(1:100) 기준 공급 단가를 Artificial Analysis 지능 인덱스로 나눈 값($/pt)입니다. 비텍스트 프리셋은 작업당 단가를 표시합니다.
       </p>
     </section>
 
@@ -244,22 +256,31 @@ const description = `${model.name}(${model.provider}) 공식 API 단가, 작업 
                 <th scope="col" class="py-2 pr-3">호스트</th>
                 <th scope="col" class="py-2 pr-3">유형</th>
                 <th scope="col" class="py-2 pr-3 text-right">입력</th>
+                <th scope="col" class="py-2 pr-3 text-right">캐시 입력</th>
                 <th scope="col" class="py-2 pr-3 text-right">출력</th>
                 <th scope="col" class="py-2 pr-3 text-right">Blended</th>
+                <th scope="col" class="py-2 pr-3">양자화</th>
+                <th scope="col" class="py-2 pr-3">ZDR</th>
                 <th scope="col" class="py-2">확인일</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-hairline tnum">
-              {hostRows.map((host) => (
-                <tr>
-                  <th scope="row" class="py-2 pr-3 font-medium text-carbon">{host.hostName}</th>
-                  <td class="py-2 pr-3">{host.hostType}</td>
-                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.inputPer1M)}</td>
-                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.outputPer1M)}</td>
-                  <td class="py-2 pr-3 text-right">{formatUsdRate(host.blendedRatePer1M)}</td>
-                  <td class="py-2">{formatUtcDate(host.verifiedAt)}</td>
-                </tr>
-              ))}
+              {hostRows.map((host) => {
+                const rawHost = hostMetaById.get(host.hostId);
+                return (
+                  <tr>
+                    <th scope="row" class="py-2 pr-3 font-medium text-carbon">{host.hostName}</th>
+                    <td class="py-2 pr-3">{host.hostType}</td>
+                    <td class="py-2 pr-3 text-right">{formatUsdRate(host.inputPer1M)}</td>
+                    <td class="py-2 pr-3 text-right">{formatUsdRate(host.cachedInputPer1M)}</td>
+                    <td class="py-2 pr-3 text-right">{formatUsdRate(host.outputPer1M)}</td>
+                    <td class="py-2 pr-3 text-right">{formatUsdRate(host.blendedRatePer1M)}</td>
+                    <td class="py-2 pr-3">{rawHost?.quantization ?? '—'}</td>
+                    <td class="py-2 pr-3">{rawHost?.zdr ? '지원' : '—'}</td>
+                    <td class="py-2">{formatUtcDate(host.verifiedAt)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
