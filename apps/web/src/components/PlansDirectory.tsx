@@ -112,7 +112,8 @@ function readPlansModelsFromDom(): PlansPageModel[] {
   }
 }
 
-function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectoryProps) {
+function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: PlansDirectoryProps) {
+  const [plans, setPlans] = useState<Plan[]>(() => initialPlans);
   const [models, setModels] = useState<PlansPageModel[]>(() => modelsProp ?? []);
   const [bucket, setBucket] = useState<PlanBucket>('best');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -141,6 +142,20 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
     if (!modelsProp) {
       setModels(readPlansModelsFromDom());
     }
+    // 전체 구독 플랜(26개 벤더 · 80+ 플랜) 및 호스트 단가를 API에서 비동기 확장 수화
+    let cancelled = false;
+    void Promise.all([
+      fetch('/api/v1/plans.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/v1/models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([plansPayload, modelsPayload]) => {
+      if (cancelled) return;
+      if (plansPayload?.data && Array.isArray(plansPayload.data) && plansPayload.data.length > initialPlans.length) {
+        setPlans(plansPayload.data as Plan[]);
+      }
+      if (!modelsProp && modelsPayload?.data && Array.isArray(modelsPayload.data)) {
+        setModels(modelsPayload.data as PlansPageModel[]);
+      }
+    });
     setCurrency(getActiveCurrency());
     const params = new URLSearchParams(window.location.search);
     if (params.size > 0) {
@@ -171,7 +186,7 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
     }
     const openId = params.get('open');
     if (openId) {
-      const target = plans.find((p) => p.id === openId);
+      const target = initialPlans.find((p) => p.id === openId);
       if (target) {
         if (target.status !== 'active') setIncludeCautionRetired(true);
         setSelectedPlan(target);
@@ -184,8 +199,11 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
       if (detail === 'USD' || detail === 'KRW') setCurrency(detail);
     };
     window.addEventListener('valuerate:currency-change', onCurrency);
-    return () => window.removeEventListener('valuerate:currency-change', onCurrency);
-  }, [plans, modelsProp]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('valuerate:currency-change', onCurrency);
+    };
+  }, [initialPlans, modelsProp]);
 
   // Keep URL query synchronized after hydration
   useEffect(() => {

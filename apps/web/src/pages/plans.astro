@@ -8,12 +8,22 @@ import { PlansDirectory } from '../components/PlansDirectory';
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
 const kpis = getPlanKpis(plans);
+
+// 초기 HTML gzip 예산(18KB) 유지를 위해 가격대·벤더 대표 플랜 12개만 SSR 인라인 전달.
+// 클라이언트 마운트 시 PlansDirectory가 /api/v1/plans.json·/api/v1/models.json으로 전체 플랜을 수화한다.
+const activePlans = plans.filter((p) => p.status === 'active');
+const seedByVendor = new Map<string, typeof plans[number]>();
+for (const p of activePlans) {
+  if (!seedByVendor.has(p.vendor)) seedByVendor.set(p.vendor, p);
+  if (seedByVendor.size >= 12) break;
+}
+const seedPlans = [...seedByVendor.values()];
 const plansModelsJson = JSON.stringify(
   projectPlansPageModels(models).filter((m) =>
-    plans.some((p) => p.includedModelIds.includes(m.id))
+    seedPlans.some((p) => p.includedModelIds.includes(m.id))
   )
 ).replaceAll('<', '\\u003c');
-const plansForDirectory = plans.map((p) => ({
+const plansForDirectory = seedPlans.map((p) => ({
   ...p,
   priceHistory: undefined,
   bestForTasks: p.bestForTasks.slice(0, 1),

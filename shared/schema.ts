@@ -54,6 +54,7 @@ export const FIRST_PARTY_DOMAINS = [
   'huggingface.co',
 
   // AI 구독 요금제 공식 페이지 (가성비 구독 플랜 원장 기준)
+  'gemini.google',
   'gemini.google.com',
   'one.google.com',
   'workspace.google.com',
@@ -65,8 +66,25 @@ export const FIRST_PARTY_DOMAINS = [
   'x.ai',
   'cursor.com',
   'windsurf.com',
+  'devin.ai',
   'replit.com',
+  'lovable.dev',
+  'v0.app',
+  'vercel.com',
+  'bolt.new',
+  'kiro.dev',
+  'trae.ai',
+  'factory.com',
+  'warp.dev',
+  'ampcode.com',
+  'augmentcode.com',
+  'jetbrains.com',
+  'kilo.ai',
+  'qodo.ai',
   'perplexity.ai',
+  'manus.im',
+  'kimi.com',
+  'poe.com',
 
   // 공식 벤치마크 출처 (Artificial Analysis Data API, Epoch AI Benchmarking Hub, 공용 폴백 리더보드)
   'artificialanalysis.ai',

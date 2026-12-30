@@ -60,9 +60,9 @@ jobs:
       - name: Check benchmark API key provisioning
         run: |
           if [ -z "${ARTIFICIAL_ANALYSIS_API_KEY:-}" ]; then
-            echo "::warning title=Missing ARTIFICIAL_ANALYSIS_API_KEY::ARTIFICIAL_ANALYSIS_API_KEY secret is not configured. Artificial Analysis benchmark ingestion will be skipped and only Epoch AI and public fallback benchmark feeds will be used."
+            echo "::notice title=Public Artificial Analysis leaderboard enabled::ARTIFICIAL_ANALYSIS_API_KEY secret is not configured; public leaderboard sync (npm run sync:aa) will be used without an API key."
           else
-            echo "ARTIFICIAL_ANALYSIS_API_KEY is configured — Artificial Analysis benchmark ingestion enabled."
+            echo "ARTIFICIAL_ANALYSIS_API_KEY is configured — Artificial Analysis API + public leaderboard ingestion enabled."
           fi
 
       - name: Restore conditional catalog cache
@@ -82,6 +82,23 @@ jobs:
           else
             npm run sync
           fi
+
+      # 매시간 동기화에서도 최종 가격=OpenRouter(/endpoints), 최종 점수=Artificial Analysis 기준으로 일원화
+      - name: Align prices to OpenRouter and scores to Artificial Analysis
+        if: >-
+          inputs.dry_run != true &&
+          (
+            steps.sync.outcome == 'success' ||
+            (
+              steps.sync.outputs.requires_review == 'true' &&
+              steps.sync.outputs.global_blocked != 'true' &&
+              steps.sync.outputs.has_quarantine == 'true'
+            )
+          )
+        continue-on-error: true
+        run: |
+          npm run sync:openrouter
+          npm run sync:aa
 
       - name: Upload sync report artifact
         if: always()

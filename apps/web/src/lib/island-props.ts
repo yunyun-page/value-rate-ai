@@ -253,49 +253,70 @@ export type PlansPageModel = Pick<
   }>;
 };
 
+import { selectBestSupplyEndpoint } from '../../../../packages/pricing-core/src/index';
+import type { ModelHostPricing } from '../../../../shared/schema';
+
+function compactHostsForSupplyPricing(model: Model): ModelHostPricing[] | undefined {
+  const hosts = model.hosts?.filter((h) => h.available);
+  if (!hosts || hosts.length === 0) return undefined;
+  const pick: ModelHostPricing[] = [];
+  const seen = new Set<string>();
+  const add = (h: ModelHostPricing | null | undefined) => {
+    if (!h || seen.has(h.hostId)) return;
+    seen.add(h.hostId);
+    pick.push({
+      hostId: h.hostId.startsWith('openrouter-') ? `or-${pick.length}` : h.hostId,
+      hostName: h.provider ?? h.hostName,
+      hostType: h.hostType,
+      available: true,
+      ...(h.router ? { router: h.router } : {}),
+      ...(h.provider ? { provider: h.provider } : {}),
+      inputPer1M: h.inputPer1M,
+      cachedInputPer1M: h.cachedInputPer1M,
+      outputPer1M: h.outputPer1M,
+      ...(h.platformFeePct != null ? { platformFeePct: h.platformFeePct } : {}),
+      ...(h.zdr ? { zdr: true } : {}),
+      ...(h.quantization && h.quantization !== 'unknown' ? { quantization: h.quantization } : {}),
+      ...(h.isFreeTier ? { isFreeTier: true } : {}),
+      ...(h.uptimePct != null && h.uptimePct < 99 ? { uptimePct: h.uptimePct } : {}),
+      verifiedAt: '',
+    });
+  };
+  const minSel = selectBestSupplyEndpoint(model, { priceBasis: 'router-min', includePlatformFee: false });
+  const verSel = selectBestSupplyEndpoint(model, { priceBasis: 'router-verified', includePlatformFee: false });
+  add(minSel.endpoint);
+  add(verSel.endpoint);
+  if (pick.length === 0) {
+    add(hosts.find((h) => h.hostId === 'openrouter') ?? hosts[0]);
+  }
+  return pick;
+}
+
 export function projectPlansPageModels(models: Model[]): PlansPageModel[] {
   return models
     .filter((m) => m.status === 'active' && m.modality === 'text')
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      provider: m.provider,
-      modality: m.modality,
-      isReasoning: m.isReasoning,
-      benchmarks: {
-        general: m.benchmarks.general,
-        coding: m.benchmarks.coding,
-        reasoning: m.benchmarks.reasoning,
-      },
-      officialPricing: {
-        inputPer1M: m.officialPricing.inputPer1M,
-        cachedInputPer1M: m.officialPricing.cachedInputPer1M,
-        outputPer1M: m.officialPricing.outputPer1M,
-        batchDiscountPercent: m.officialPricing.batchDiscountPercent,
-      },
-      ...(m.hosts && m.hosts.length > 0
-        ? {
-            hosts: m.hosts
-              .filter((h) => h.available)
-              .map((h) => ({
-                hostId: h.hostId,
-                hostName: h.router === 'openrouter' ? 'OR' : h.hostName,
-                hostType: h.hostType,
-                available: true,
-                ...(h.router ? { router: h.router } : {}),
-                ...(h.provider ? { provider: h.provider } : {}),
-                inputPer1M: h.inputPer1M,
-                cachedInputPer1M: h.cachedInputPer1M,
-                outputPer1M: h.outputPer1M,
-                ...(h.platformFeePct != null ? { platformFeePct: h.platformFeePct } : {}),
-                ...(h.zdr ? { zdr: true } : {}),
-                ...(h.quantization && h.quantization !== 'unknown' ? { quantization: h.quantization } : {}),
-                ...(h.isFreeTier ? { isFreeTier: true } : {}),
-                verifiedAt: '',
-              })),
-          }
-        : {}),
-    }));
+    .map((m) => {
+      const compactHosts = compactHostsForSupplyPricing(m);
+      return {
+        id: m.id,
+        name: m.name,
+        provider: m.provider,
+        modality: m.modality,
+        isReasoning: m.isReasoning,
+        benchmarks: {
+          general: m.benchmarks.general,
+          coding: m.benchmarks.coding,
+          reasoning: m.benchmarks.reasoning,
+        },
+        officialPricing: {
+          inputPer1M: m.officialPricing.inputPer1M,
+          cachedInputPer1M: m.officialPricing.cachedInputPer1M,
+          outputPer1M: m.officialPricing.outputPer1M,
+          batchDiscountPercent: m.officialPricing.batchDiscountPercent,
+        },
+        ...(compactHosts ? { hosts: compactHosts.map((h) => ({ ...h, verifiedAt: '' })) } : {}),
+      };
+    });
 }
 
 export function projectTaskPresets(presets: TaskPreset[]): ProjectedTaskPreset[] {
@@ -365,10 +386,20 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
         sources: m.pricingProvenance.sources,
         verifiedAt: m.pricingProvenance.verifiedAt,
       },
-      ...(m.empiricalProfile !== undefined ? { empiricalProfile: m.empiricalProfile } : {}),
-      ...(m.hosts !== undefined ? { hosts: m.hosts } : {}),
-      ...(m.priceHistory !== undefined ? { priceHistory: m.priceHistory } : {}),
-      ...(m.firstSeenAt !== undefined ? { firstSeenAt: m.firstSeenAt } : {}),
+      ...(m.empiricalProfile !== undefined
+        ? {
+            empiricalProfile: m.empiricalProfile
+              ? {
+                  source: m.empiricalProfile.source,
+                  taskCostUsd: m.empiricalProfile.taskCostUsd,
+                  outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
+                  ttftSeconds: null,
+                  measuredAt: m.empiricalProfile.measuredAt,
+                }
+              : null,
+          }
+        : {}),
+      ...(m.hosts !== undefined ? { hosts: compactHostsForSupplyPricing(m) } : {}),
     }));
 }
 
@@ -613,10 +644,20 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
           : {}),
       },
       pricingProvenance: m.pricingProvenance,
-      ...(m.empiricalProfile !== undefined ? { empiricalProfile: m.empiricalProfile } : {}),
-      ...(m.hosts !== undefined ? { hosts: m.hosts } : {}),
-      ...(m.priceHistory !== undefined ? { priceHistory: m.priceHistory } : {}),
-      ...(m.firstSeenAt !== undefined ? { firstSeenAt: m.firstSeenAt } : {}),
+      ...(m.empiricalProfile !== undefined
+        ? {
+            empiricalProfile: m.empiricalProfile
+              ? {
+                  source: m.empiricalProfile.source,
+                  taskCostUsd: m.empiricalProfile.taskCostUsd,
+                  outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
+                  ttftSeconds: null,
+                  measuredAt: m.empiricalProfile.measuredAt,
+                }
+              : null,
+          }
+        : {}),
+      ...(m.hosts !== undefined ? { hosts: compactHostsForSupplyPricing(m) } : {}),
     }));
 }
 

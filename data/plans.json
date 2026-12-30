@@ -25,7 +25,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "rate_limited_unlimited",
     "limitRiskBase": {
       "steady": "medium",
@@ -63,7 +63,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -105,7 +105,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -157,7 +157,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -196,7 +196,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -236,7 +236,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -274,7 +274,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -315,7 +315,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -367,7 +367,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "low",
@@ -410,7 +410,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -460,7 +460,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "medium",
@@ -509,7 +509,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -560,7 +560,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -613,7 +613,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -650,7 +650,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -687,7 +687,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -725,7 +725,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -762,7 +762,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -799,7 +799,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -810,5 +810,2402 @@
     "perks": {
       "includesCodingAgent": true
     }
+  },
+  {
+    "id": "google-ai-free",
+    "vendor": "Google",
+    "name": "Google AI Free",
+    "category": "general",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "기본 Gemini 액세스 및 15 GB 클라우드 스토리지",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "google-gemini-helium",
+      "google-gemini-3.8-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://gemini.google/subscriptions/",
+      "https://one.google.com/about/google-ai-plans/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "storageTb": 0.015,
+      "includesCodingAgent": false
+    }
+  },
+  {
+    "id": "google-ai-plus",
+    "vendor": "Google",
+    "name": "Google AI Plus",
+    "category": "general",
+    "priceTier": "budget",
+    "monthlyPriceUsd": 4.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Gemini 확장 액세스 · Gemini Helium · Gmail 연동 · 400 GB 스토리지",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "google-gemini-helium",
+      "google-gemini-3.8-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://gemini.google/subscriptions/",
+      "https://one.google.com/about/google-ai-plans/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "storageTb": 0.4,
+      "includesCodingAgent": false
+    }
+  },
+  {
+    "id": "google-ai-pro",
+    "vendor": "Google",
+    "name": "Google AI Pro",
+    "category": "general",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 19.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Gemini 4 Neon 확장 한도 · Antigravity 확장 레이트 리밋 · 5 TB 스토리지",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "google-gemini-4-neon",
+      "google-gemini-4-carbon",
+      "google-gemini-helium",
+      "google-gemini-3.8-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://gemini.google/subscriptions/",
+      "https://one.google.com/about/google-ai-plans/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 12,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "storageTb": 5,
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "google-ai-ultra-5x",
+    "vendor": "Google",
+    "name": "Google AI Ultra (5x)",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 99.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Pro 대비 5배 한도 · 20 TB 스토리지 · YouTube Premium 포함",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "google-gemini-4-neon",
+      "google-gemini-4-carbon",
+      "google-gemini-helium",
+      "google-gemini-3.8-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://gemini.google/subscriptions/",
+      "https://one.google.com/about/google-ai-plans/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "storageTb": 20,
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "google-ai-ultra-20x",
+    "vendor": "Google",
+    "name": "Google AI Ultra (20x)",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 199.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Pro 대비 20배 한도 · 30 TB 스토리지 · 최상위 에이전트 우선 접근",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "google-gemini-4-neon",
+      "google-gemini-4-carbon",
+      "google-gemini-helium",
+      "google-gemini-3.8-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "reasoning",
+      "multimodal"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://gemini.google/subscriptions/",
+      "https://one.google.com/about/google-ai-plans/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 12,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "storageTb": 30,
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "devin-free",
+    "vendor": "Devin",
+    "name": "Devin Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "경량 에이전트 쿼터 · 무제한 인라인 편집 및 Tab 자동완성",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-haiku-5-5",
+      "openai-gpt-6-luna"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://devin.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "devin-pro",
+    "vendor": "Devin",
+    "name": "Devin Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "전체 모델 · Devin Cloud 에이전트 · 동시 2세션 · 추가 사용 API 단가 결제",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://devin.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "devin-max",
+    "vendor": "Devin",
+    "name": "Devin Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "대폭 확장된 주간 쿼터 · Devin Bots · 동시 4세션",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://devin.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "devin-teams",
+    "vendor": "Devin",
+    "name": "Devin Teams",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 80,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "최대 100명 공유 온디맨드 크레딧 · SSO 및 멀티플레이어 세션",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://devin.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "replit-core",
+    "vendor": "Replit",
+    "name": "Replit Core",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": 18,
+    "quotaType": "credits",
+    "quotaSummary": "월 $20 모델 크레딧 · Free Mode 월 30시간 · 무제한 앱 배포",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 20,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://replit.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "replit-pro",
+    "vendor": "Replit",
+    "name": "Replit Pro",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 100,
+    "annualMonthlyPriceUsd": 90,
+    "quotaType": "credits",
+    "quotaSummary": "월 $100 모델 크레딧 · 최대 15명 협업 · DB 28일 롤백",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 100,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://replit.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "lovable-free",
+    "vendor": "Lovable",
+    "name": "Lovable Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "무료 기본 크레딧 · lovable.app 도메인 5개 · 무제한 협업자",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://lovable.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "lovable-pro",
+    "vendor": "Lovable",
+    "name": "Lovable Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 25,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 100 크레딧 (1개월 이월) · 온디맨드 크레딧 추가 구매 · 커스텀 도메인",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://lovable.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "lovable-business",
+    "vendor": "Lovable",
+    "name": "Lovable Business",
+    "category": "team",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 50,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 100 비즈니스 크레딧 · SSO·역할 권한·팀 협업",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://lovable.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "v0-free",
+    "vendor": "Vercel",
+    "name": "v0 Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "일 7메시지 제한 · Vercel 배포 및 GitHub 동기화",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://v0.app/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "v0-plus",
+    "vendor": "Vercel",
+    "name": "v0 Plus",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 30,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $30 크레딧 포함 + 로그인 시 일 $2 무료 크레딧",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 30,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://v0.app/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "v0-business",
+    "vendor": "Vercel",
+    "name": "v0 Business",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 100,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $30 크레딧 + 일 $2 로그인 크레딧 · 기본 학습 opt-out",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 30,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://v0.app/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "bolt-free",
+    "vendor": "StackBlitz",
+    "name": "Bolt.new Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "월 100만 토큰 (일 30만 토큰 상한)",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://bolt.new/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 1000000,
+        "unit": "tokens",
+        "basis": "published"
+      }
+    ],
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "bolt-pro",
+    "vendor": "StackBlitz",
+    "name": "Bolt.new Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 25,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "월 1,000만 토큰 (일 한도 없음 · 토큰 이월)",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://bolt.new/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 10000000,
+        "unit": "tokens",
+        "basis": "published"
+      }
+    ],
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "bolt-teams",
+    "vendor": "StackBlitz",
+    "name": "Bolt.new Teams",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 30,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "좌석당 월간 토큰 풀 및 중앙 팀 결제",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://bolt.new/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "mistral-vibe-free",
+    "vendor": "Mistral AI",
+    "name": "Mistral Vibe Free",
+    "category": "general",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "기본 메시지·웹 검색·100+ 커넥터 무료",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "mistralai-mistral-5-flash",
+      "mistralai-mistral-5-nano",
+      "mistralai-mistral-large-4"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://mistral.ai/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null
+  },
+  {
+    "id": "mistral-vibe-pro",
+    "vendor": "Mistral AI",
+    "name": "Mistral Vibe Pro",
+    "category": "coding",
+    "priceTier": "budget",
+    "monthlyPriceUsd": 14.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "CLI/IDE/웹 종일 코딩 · Mistral 5 Flash 및 Nano 포함",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "mistralai-mistral-5-flash",
+      "mistralai-mistral-5-nano",
+      "mistralai-mistral-large-4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://mistral.ai/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "mistral-vibe-max",
+    "vendor": "Mistral AI",
+    "name": "Mistral Vibe Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 74.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Pro 대비 5배 사용량 · 피크타임 우선 처리",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "mistralai-mistral-5-flash",
+      "mistralai-mistral-5-nano",
+      "mistralai-mistral-large-4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://mistral.ai/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "mistral-vibe-team",
+    "vendor": "Mistral AI",
+    "name": "Mistral Vibe Team",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 24.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "좌석당 팀 협업 워크스페이스 및 확장 사용량",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "mistralai-mistral-5-flash",
+      "mistralai-mistral-5-nano",
+      "mistralai-mistral-large-4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://mistral.ai/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kiro-free",
+    "vendor": "Kiro",
+    "name": "Kiro Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 50 크레딧 · Claude 및 오픈웨이트 모델",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kiro.dev/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kiro-pro",
+    "vendor": "Kiro",
+    "name": "Kiro Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 1,000 크레딧 · 추가 크레딧 $0.04/크레딧",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kiro.dev/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 6,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kiro-pro-plus",
+    "vendor": "Kiro",
+    "name": "Kiro Pro+",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 40,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 2,000 크레딧 · 추가 크레딧 $0.04/크레딧",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kiro.dev/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 6,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kiro-pro-max",
+    "vendor": "Kiro",
+    "name": "Kiro Pro Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 100,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 5,000 크레딧 · 추가 크레딧 $0.04/크레딧",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kiro.dev/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 6,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kiro-power",
+    "vendor": "Kiro",
+    "name": "Kiro Power",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 10,000 크레딧 · 추가 크레딧 $0.04/크레딧",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "anthropic-claude-haiku-5-5"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kiro.dev/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 6,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "trae-free",
+    "vendor": "TRAE",
+    "name": "TRAE Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Auto 모드 제한 사용량 및 기본 자동완성",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.trae.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "trae-pro",
+    "vendor": "TRAE",
+    "name": "TRAE Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $20 모델 사용 크레딧 · 무제한 자동완성 · 클라우드 동시 10작업",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 20,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.trae.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "trae-pro-plus",
+    "vendor": "TRAE",
+    "name": "TRAE Pro+",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 60,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $60 모델 사용 크레딧 (Pro 3배) · 클라우드 동시 15작업",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 60,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.trae.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "trae-ultra",
+    "vendor": "TRAE",
+    "name": "TRAE Ultra",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $200 모델 사용 크레딧 (Pro 10배) · 클라우드 동시 20작업",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 200,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.trae.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "factory-free",
+    "vendor": "Factory",
+    "name": "Factory Free (BYO)",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "unlimited",
+    "quotaSummary": "BYO 추론(자체 API 키·기존 구독 연결) 무료 플랫폼",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://factory.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "factory-pro",
+    "vendor": "Factory",
+    "name": "Factory Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Desktop/CLI/SDK 소프트웨어 개발 에이전트 · 전체 모델 지원",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://factory.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "factory-plus",
+    "vendor": "Factory",
+    "name": "Factory Plus",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 100,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Pro 대비 약 5배 표준 사용량 · Droid 클라우드 환경",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://factory.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "factory-max",
+    "vendor": "Factory",
+    "name": "Factory Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Pro 대비 약 10배 표준 사용량 · 신기능 조기 액세스",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://factory.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "warp-free",
+    "vendor": "Warp",
+    "name": "Warp Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Warp Terminal · Agent CLI 기본 무료",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.warp.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "warp-build",
+    "vendor": "Warp",
+    "name": "Warp Build",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": 18,
+    "quotaType": "credits",
+    "quotaSummary": "월간 AI 크레딧 및 클라우드 에이전트 액세스",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.warp.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 7,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "warp-max",
+    "vendor": "Warp",
+    "name": "Warp Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": 180,
+    "quotaType": "credits",
+    "quotaSummary": "대용량 개인 에이전트 실행 크레딧 풀",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.warp.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 7,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "warp-factories-scale",
+    "vendor": "Warp",
+    "name": "Warp Factories Scale",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 250,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "팀 최대 50석 · 월 $150 사용 크레딧 포함 + 종량제",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": 150,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.warp.dev/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "amp-hobby",
+    "vendor": "Amp",
+    "name": "Amp Hobby",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "unlimited",
+    "quotaSummary": "BYOK·기존 구독 연동 무료 + Amp 종량제 크레딧",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ampcode.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "amp-megawatt",
+    "vendor": "Amp",
+    "name": "Amp Megawatt",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 $20 Amp 크레딧 + 45,000 orb 분 포함",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 20,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ampcode.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "amp-gigawatt",
+    "vendor": "Amp",
+    "name": "Amp Gigawatt",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "대용량 Amp 크레딧 및 확장 orb 연산 시간 포함",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 200,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://ampcode.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "augment-standard",
+    "vendor": "Augment Code",
+    "name": "Augment Standard",
+    "category": "team",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "팀 최대 50석 플랫 $20/월 · 월 $20 LLM·컨텍스트 크레딧 포함",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 20,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.augmentcode.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "augment-business",
+    "vendor": "Augment Code",
+    "name": "Augment Business",
+    "category": "team",
+    "priceTier": "power",
+    "monthlyPriceUsd": 100,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "팀 최대 50석 플랫 $100/월 · 월 $100 LLM·컨텍스트 크레딧 포함",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 100,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.augmentcode.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "jetbrains-ai-free",
+    "vendor": "JetBrains",
+    "name": "JetBrains AI Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 3 AI 크레딧 + 무제한 로컬 코드 자동완성",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": 3,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.jetbrains.com/store/ai/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null
+  },
+  {
+    "id": "jetbrains-ai-pro",
+    "vendor": "JetBrains",
+    "name": "JetBrains AI Pro",
+    "category": "coding",
+    "priceTier": "budget",
+    "monthlyPriceUsd": 10,
+    "annualMonthlyPriceUsd": 8.33,
+    "quotaType": "credits",
+    "quotaSummary": "월 10 AI 크레딧($10 상당) + Junie·IDE 에이전트",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 10,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.jetbrains.com/store/ai/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "jetbrains-ai-ultimate",
+    "vendor": "JetBrains",
+    "name": "JetBrains AI Ultimate",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 30,
+    "annualMonthlyPriceUsd": 25,
+    "quotaType": "credits",
+    "quotaSummary": "월 35 AI 크레딧($35 상당) + 대용량 멀티모델 에이전트",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 35,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.jetbrains.com/store/ai/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kilo-free",
+    "vendor": "Kilo Code",
+    "name": "Kilo Code Free",
+    "category": "coding",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "unlimited",
+    "quotaSummary": "개인 무료 플랫폼 + BYOK / 종량제 추론",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kilo.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kilo-teams",
+    "vendor": "Kilo Code",
+    "name": "Kilo Code Teams",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 15,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "unlimited",
+    "quotaSummary": "좌석당 $15/월 · 팀 관리·공유 커스텀 에이전트·중앙 결제",
+    "overagePolicy": "payg-api",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://kilo.ai/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "qodo-pro-team",
+    "vendor": "Qodo",
+    "name": "Qodo Pro Team",
+    "category": "team",
+    "priceTier": "team",
+    "monthlyPriceUsd": 30,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 2,000 팀 공유 크레딧($0.015/크레딧) · 멀티에이전트 PR 리뷰",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": 30,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.qodo.ai/pricing/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "perplexity-pro",
+    "vendor": "Perplexity",
+    "name": "Perplexity Pro",
+    "category": "general",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": 16.67,
+    "quotaType": "rolling-window",
+    "quotaSummary": "멀티모델 선택·딥 리서치·무제한 파일 업로드",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "reasoning",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.perplexity.ai/pro"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10
+  },
+  {
+    "id": "perplexity-max",
+    "vendor": "Perplexity",
+    "name": "Perplexity Max",
+    "category": "general",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": 166.67,
+    "quotaType": "rolling-window",
+    "quotaSummary": "최상위 딥 리서치·Perplexity Computer 및 프론티어 모델 우선 접근",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "reasoning",
+      "summarize",
+      "coding"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.perplexity.ai/pro"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10
+  },
+  {
+    "id": "manus-free",
+    "vendor": "Manus",
+    "name": "Manus Free",
+    "category": "general",
+    "priceTier": "free",
+    "monthlyPriceUsd": 0,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "일 300 크레딧 (월 1,500 상한) · 자율 에이전트 체험",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "reasoning"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://manus.im/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "estimated",
+    "apiValueMultiplier": null
+  },
+  {
+    "id": "manus-pro",
+    "vendor": "Manus",
+    "name": "Manus Pro",
+    "category": "general",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 20,
+    "annualMonthlyPriceUsd": 17,
+    "quotaType": "credits",
+    "quotaSummary": "월 4,000 크레딧 · 병렬 20작업·Wide Research",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "reasoning",
+      "summarize",
+      "coding"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://manus.im/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 7
+  },
+  {
+    "id": "manus-max",
+    "vendor": "Manus",
+    "name": "Manus Max",
+    "category": "general",
+    "priceTier": "power",
+    "monthlyPriceUsd": 200,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 40,000 크레딧 · 비즈니스 자율 작업·우선 지원",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-opus-5-6",
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon"
+    ],
+    "bestForTasks": [
+      "reasoning",
+      "summarize",
+      "coding"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://manus.im/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 7
+  },
+  {
+    "id": "zai-coding-lite",
+    "vendor": "Z.AI",
+    "name": "GLM Coding Lite",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 18,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "5시간 2,000 / 주간 10,000 크레딧 · GLM-5.4 & 5.3-Flash",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "z-ai-glm-5.4",
+      "glm-5.3-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://z.ai/subscribe",
+      "https://docs.z.ai/devpack/overview"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 12,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "zai-coding-pro",
+    "vendor": "Z.AI",
+    "name": "GLM Coding Pro",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 80,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "5시간 12,000 / 주간 60,000 크레딧 · 데일리 코딩 에이전트",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "z-ai-glm-5.4",
+      "glm-5.3-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://z.ai/subscribe",
+      "https://docs.z.ai/devpack/overview"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "zai-coding-max",
+    "vendor": "Z.AI",
+    "name": "GLM Coding Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 168,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "5시간 28,000 / 주간 140,000 크레딧 · 멀티에이전트",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "z-ai-glm-5.4",
+      "glm-5.3-flash"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://z.ai/subscribe",
+      "https://docs.z.ai/devpack/overview"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "meteringType": "5h_rolling",
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "minimax-m-go",
+    "vendor": "MiniMax",
+    "name": "MiniMax M Plan Go",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 22,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "M Plan 1x 기준 · MiniMax M4 코딩 에이전트 구독",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "minimax-m4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://platform.minimax.io/docs/m-plan/intro"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "minimax-m-explore",
+    "vendor": "MiniMax",
+    "name": "MiniMax M Plan Explore",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 55,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "M Plan 3x 사용량 · 데일리 멀티턴 코딩",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "minimax-m4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://platform.minimax.io/docs/m-plan/intro"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "minimax-m-build",
+    "vendor": "MiniMax",
+    "name": "MiniMax M Plan Build",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 132,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "M Plan 7.5x 사용량 · 장문·대규모 에이전트",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "minimax-m4"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://platform.minimax.io/docs/m-plan/intro"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kimi-code-plus",
+    "vendor": "Moonshot AI",
+    "name": "Kimi Code Plus",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 19,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "Kimi Code CLI/IDE 기본 멤버십 · Kimi K3.2 Flash",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "moonshotai-kimi-k3.2-flash",
+      "moonshotai-kimi-k3.1-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.kimi.com/membership/pricing",
+      "https://www.kimi.com/code/docs/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 11,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kimi-code-pro",
+    "vendor": "Moonshot AI",
+    "name": "Kimi Code Pro",
+    "category": "coding",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 39,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "고속 큐 및 확장 쿼터 · Kimi Code",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "moonshotai-kimi-k3.2-flash",
+      "moonshotai-kimi-k3.1-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.kimi.com/membership/pricing",
+      "https://www.kimi.com/code/docs/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kimi-code-max",
+    "vendor": "Moonshot AI",
+    "name": "Kimi Code Max",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "대용량 에이전트 크레딧 풀 · Kimi Code",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "moonshotai-kimi-k3.2-flash",
+      "moonshotai-kimi-k3.1-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.kimi.com/membership/pricing",
+      "https://www.kimi.com/code/docs/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "kimi-code-ultra",
+    "vendor": "Moonshot AI",
+    "name": "Kimi Code Ultra",
+    "category": "coding",
+    "priceTier": "power",
+    "monthlyPriceUsd": 199,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "rolling-window",
+    "quotaSummary": "최상위 병렬 에이전트 풀 · Kimi Code",
+    "overagePolicy": "hard-cap",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "moonshotai-kimi-k3.2-flash",
+      "moonshotai-kimi-k3.1-pro"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.kimi.com/membership/pricing",
+      "https://www.kimi.com/code/docs/"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 10,
+    "perks": {
+      "includesCodingAgent": true
+    }
+  },
+  {
+    "id": "poe-standard",
+    "vendor": "Poe",
+    "name": "Poe Standard",
+    "category": "general",
+    "priceTier": "budget",
+    "monthlyPriceUsd": 4.99,
+    "annualMonthlyPriceUsd": 4.17,
+    "quotaType": "credits",
+    "quotaSummary": "일 10,000 컴퓨트 포인트 · 멀티모델 통합",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://poe.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 6
+  },
+  {
+    "id": "poe-pro",
+    "vendor": "Poe",
+    "name": "Poe Pro",
+    "category": "general",
+    "priceTier": "standard",
+    "monthlyPriceUsd": 19.99,
+    "annualMonthlyPriceUsd": null,
+    "quotaType": "credits",
+    "quotaSummary": "월 약 660,000 컴퓨트 포인트 · 멀티모델 통합",
+    "overagePolicy": "topup-credits",
+    "monthlyCreditAllowanceUsd": null,
+    "overageCreditMultiplier": null,
+    "includedModelIds": [
+      "anthropic-claude-sonnet-5-6",
+      "openai-gpt-6-2-sol",
+      "google-gemini-4-neon",
+      "deepseek-v4.1-flash"
+    ],
+    "bestForTasks": [
+      "chat",
+      "reasoning",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://poe.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T07:47:15.424Z",
+    "valueMeasurementType": "community",
+    "apiValueMultiplier": 8
   }
 ]

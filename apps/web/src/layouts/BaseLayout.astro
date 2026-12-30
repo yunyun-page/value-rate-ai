@@ -63,9 +63,12 @@ const commandPaletteItems = [
   { kind: 'preset', label: '구독 vs API 3중 손익분기', href: '/calculator?mode=breakeven' },
   { kind: 'preset', label: '2-티어 라우팅 & Budget Pack', href: '/calculator?mode=routing' },
   ...models
-    .filter((m) => m.status !== 'retired')
+    .filter((m) => m.status === 'active')
+    .slice(0, 12)
     .map((m) => ({ kind: 'model', label: `${m.name} · ${m.provider}`, href: `/models/${m.id}` })),
-  ...plans.map((p) => ({ kind: 'plan', label: `${p.name} · ${p.vendor}`, href: `/plans/${p.id}` })),
+  ...Array.from(new Map(plans.filter((p) => p.status === 'active').map((p) => [p.vendor, p])).values())
+    .slice(0, 16)
+    .map((p) => ({ kind: 'plan', label: `${p.name} · ${p.vendor}`, href: `/plans/${p.id}` })),
 ];
 const commandPaletteJson = JSON.stringify(commandPaletteItems).replaceAll('<', '\\u003c');
 

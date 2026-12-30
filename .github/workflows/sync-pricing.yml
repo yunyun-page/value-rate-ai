@@ -57,6 +57,15 @@ jobs:
         continue-on-error: true
         run: npm run sync:catalogs
 
+      - name: Check 1st-party plan pricing pages
+        continue-on-error: true
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm run sync:plans -- --dry-run
+          else
+            npm run sync:plans
+          fi
+
       - name: Validate datasets and check drift
         run: |
           npm run validate:data
