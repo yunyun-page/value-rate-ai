@@ -20,6 +20,7 @@ import {
   type UsagePattern,
 } from '../../../../packages/pricing-core/src/index';
 import type { PlansPageModel } from '../lib/island-props';
+import { readPlansPageModels } from '../lib/plans-page-models';
 import {
   formatMonthlyUsd,
   PLAN_CATEGORY_LABELS,
@@ -101,20 +102,9 @@ export function PlansDirectory(props: PlansDirectoryProps) {
   );
 }
 
-function readPlansModelsFromDom(): PlansPageModel[] {
-  if (typeof document === 'undefined') return [];
-  const el = document.getElementById('plans-page-models');
-  if (!el?.textContent) return [];
-  try {
-    return JSON.parse(el.textContent) as PlansPageModel[];
-  } catch {
-    return [];
-  }
-}
-
 function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: PlansDirectoryProps) {
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans);
-  const [models, setModels] = useState<PlansPageModel[]>(() => modelsProp ?? []);
+  const [models, setModels] = useState<PlansPageModel[]>(() => modelsProp ?? readPlansPageModels());
   const [bucket, setBucket] = useState<PlanBucket>('best');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
@@ -137,11 +127,8 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate models JSON + URL query state on mount
+  // Hydrate full plans/models + URL query state on mount
   useEffect(() => {
-    if (!modelsProp) {
-      setModels(readPlansModelsFromDom());
-    }
     // 전체 구독 플랜(26개 벤더 · 80+ 플랜) 및 호스트 단가를 API에서 비동기 확장 수화
     let cancelled = false;
     void Promise.all([
@@ -152,7 +139,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
       if (plansPayload?.data && Array.isArray(plansPayload.data) && plansPayload.data.length > initialPlans.length) {
         setPlans(plansPayload.data as Plan[]);
       }
-      if (!modelsProp && modelsPayload?.data && Array.isArray(modelsPayload.data)) {
+      if (!modelsProp && modelsPayload?.data && Array.isArray(modelsPayload.data) && modelsPayload.data.length > 0) {
         setModels(modelsPayload.data as PlansPageModel[]);
       }
     });
