@@ -1,6 +1,7 @@
 import { ErrorBoundary } from './ErrorBoundary';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
 import { useTaskCostLeaderboard } from '../hooks/useTaskCostLeaderboard';
+import type { CostBasisMode } from '../engine/leaderboard';
 import { LeaderboardSection } from '../views/LeaderboardView';
 import { ParetoScatterChart } from './ParetoScatterChart';
 import type { PriceBasis } from '../../../../packages/pricing-core/src/index';
@@ -29,12 +30,14 @@ function TaskCostLeaderboardInner({
   activePlanCount,
 }: TaskCostLeaderboardProps) {
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
+  const [costMode, setCostMode] = useState<CostBasisMode>('aa-task');
   const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
 
   const ctrl = useTaskCostLeaderboard(models, presets, activeModelCount, {
     priceBasis,
     includeFee,
+    costMode,
   });
 
   useEffect(() => {
@@ -72,7 +75,24 @@ function TaskCostLeaderboardInner({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-paper px-3 py-2">
-        <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="비용 기준 선택">
+            {([
+              ['aa-task', 'AA 작업당 비용 (최신 API)'],
+              ['supply-100m', '1억 공급 단가 (98% 캐시)'],
+            ] as const).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={costMode === val}
+                onClick={() => setCostMode(val)}
+                className={`vr-sort-seg ${costMode === val ? 'vr-sort-seg--active' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
           {([
             ['router-min', 'OpenRouter 기준'],
             ['router-verified', 'OpenRouter ZDR'],
@@ -89,6 +109,7 @@ function TaskCostLeaderboardInner({
             </button>
           ))}
         </div>
+        </div>
         <div className="flex items-center gap-2 text-xs">
           {priceBasis !== 'official' && (
             <button
@@ -101,7 +122,9 @@ function TaskCostLeaderboardInner({
             </button>
           )}
           <span className="tnum text-ink-variant hidden sm:inline">
-            1억 입력 · 캐시 98% · 1:100 · AA 지능 × OpenRouter · {currency}
+            {costMode === 'aa-task'
+              ? `AA 실측 작업 × 최신 OpenRouter · ${currency}`
+              : `1억 입력 · 캐시 98% · 1:100 · ${currency}`}
           </span>
         </div>
       </div>
@@ -110,6 +133,7 @@ function TaskCostLeaderboardInner({
         data={scatterData}
         currency={currency}
         presetLabel={ctrl.preset.label}
+        costMode={costMode}
       />
 
       <LeaderboardSection

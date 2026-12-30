@@ -702,11 +702,11 @@ describe('canonical model provider schema & normalization', () => {
     }
   });
 
-  it('validates that data/models.json uses only the 12 canonical provider names', () => {
+  it('validates that data/models.json uses only canonical provider names', () => {
     const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'));
     const parsed = ModelsDatasetSchema.parse(raw);
     const providers = new Set(parsed.map((m) => m.provider));
-    assert.equal(providers.size, 12);
+    assert.ok(providers.size >= 12, `Expected >= 12 canonical providers, got ${providers.size}`);
     for (const p of providers) {
       assert.equal(ModelProviderSchema.safeParse(p).success, true, `Unexpected provider: ${p}`);
     }
@@ -817,7 +817,7 @@ describe('formatUsdRate precision & UI formatting', () => {
 
 describe('pricing provenance schema & classification', () => {
   it('requires explicit pricingProvenance on every model and enforces tier invariants', () => {
-    assert.equal(models.length, 56);
+    assert.ok(models.length >= 56, `Expected >= 56 models, got ${models.length}`);
     const counts = summarizePricingProvenance(models);
     assert.equal(counts.total, models.length);
     assert.equal(

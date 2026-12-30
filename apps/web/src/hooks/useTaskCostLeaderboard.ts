@@ -8,6 +8,7 @@ import {
   isCompleteLeaderboardRow,
   rankLeaderboardRows,
   sortLeaderboardRows,
+  type CostBasisMode,
   type LeaderboardRow,
   type RankedLeaderboardRow,
   type SortMode,
@@ -17,6 +18,7 @@ import {
 export interface UseTaskCostLeaderboardOptions {
   priceBasis?: PriceBasis;
   includeFee?: boolean;
+  costMode?: CostBasisMode;
 }
 
 export interface LeaderboardState {
@@ -50,6 +52,7 @@ export interface UseTaskCostLeaderboardReturn {
   hasBenchmark: boolean;
   availableSortModes: SortMode[];
   activeSort: SortMode;
+  costMode: CostBasisMode;
   paretoMap: Map<string, boolean>;
   completeCount: number;
   effectiveOnlyComplete: boolean;
@@ -70,6 +73,7 @@ export function useTaskCostLeaderboard(
 ) {
   const priceBasis: PriceBasis = options.priceBasis ?? 'router-min';
   const includeFee: boolean = options.includeFee ?? false;
+  const costMode: CostBasisMode = options.costMode ?? 'aa-task';
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -85,8 +89,8 @@ export function useTaskCostLeaderboard(
   const totalActiveModels = activeModelCount ?? models.length;
 
   const rows = useMemo(
-    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow, priceBasis, includeFee),
-    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee]
+    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode),
+    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode]
   );
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
@@ -152,6 +156,7 @@ export function useTaskCostLeaderboard(
     hasBenchmark,
     availableSortModes,
     activeSort,
+    costMode,
     paretoMap,
     completeCount,
     effectiveOnlyComplete,

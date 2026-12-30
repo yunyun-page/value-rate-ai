@@ -69,12 +69,14 @@ const {
   isExpanded,
   displayedRows,
   activeSort,
+  costMode,
   availableSortModes,
 } = ctrl;
 const isNativePreset = preset.modality !== 'text';
+const isAaTaskMode = !isNativePreset && costMode === 'aa-task';
 const totalActivePlans = activePlanCount;
 const rateHeaderLabel = buildRateHeaderLabel(preset.modality);
-const tableLabels = buildTableLabels(isNativePreset) as React.CSSProperties;
+const tableLabels = buildTableLabels(isNativePreset, costMode) as React.CSSProperties;
 const benchmarkNotice = buildBenchmarkNotice(hasBenchmark, pricedCount);
 const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effectiveOnlyComplete, activeSort, rows.length, visibleRows.length, completeCount);
   return (
@@ -83,10 +85,14 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <div className="lg:col-span-7 flex flex-col gap-3.5 min-w-0">
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
-              1억 입력 · 캐시 98% · 입출력 1:100 · {preset.label}
+              {isAaTaskMode
+                ? `AA 실측 작업당 비용 × 최신 OpenRouter API · ${preset.label}`
+                : `1억 입력 · 캐시 98% · 입출력 1:100 · ${preset.label}`}
             </span>
             <h1 id="leaderboard-title" className="display-h1 text-2xl sm:text-hero text-carbon">
-              지능 인덱스 당 공급 단가, 한눈에 비교
+              {isAaTaskMode
+                ? '최신 API 기준 AA 작업당 비용, 한눈에 비교'
+                : '지능 인덱스 당 공급 단가, 한눈에 비교'}
             </h1>
 
             <ScrollablePillStrip
@@ -158,7 +164,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 <div className="grid grid-cols-3 gap-2 pt-1">
                   <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
                     <span className="text-2xs font-medium text-ink-variant">
-                      {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
+                      {isNativePreset || isAaTaskMode ? '작업당 비용' : '공급 단가 (1억)'}
                     </span>
                     <span className="tnum text-sm sm:text-base font-bold text-carbon truncate">
                       {topPick.cost !== null ? formatSupplyCost(topPick.cost, currency, isNativePreset) : '미공개'}
@@ -202,19 +208,44 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 )}
                 {topPick.model.empiricalProfile?.taskCostUsd != null && (
                   <p className="text-xs text-carbon/85 leading-relaxed" data-empirical-profile-line>
-                    실측 작업당 비용({topPick.model.empiricalProfile.source}):{' '}
-                    {formatTaskCostUsd(topPick.model.empiricalProfile.taskCostUsd)}
-                    {topPick.cost !== null
-                      ? (() => {
-                          const cmp = compareEmpiricalAndModeled(
-                            topPick.cost,
-                            topPick.model.empiricalProfile
-                          );
-                          return cmp.deltaPercent === null
-                            ? ''
-                            : ` (가정 기반 ${formatTaskCostUsd(topPick.cost)} 대비 ${cmp.deltaPercent > 0 ? '+' : ''}${cmp.deltaPercent}%)`;
-                        })()
-                      : ''}
+                    {isNativePreset ? (
+                      <>
+                        실측 작업당 비용({topPick.model.empiricalProfile.source}):{' '}
+                        {formatTaskCostUsd(topPick.model.empiricalProfile.taskCostUsd)}
+                        {topPick.cost !== null
+                          ? (() => {
+                              const cmp = compareEmpiricalAndModeled(
+                                topPick.cost,
+                                topPick.model.empiricalProfile
+                              );
+                              return cmp.deltaPercent === null
+                                ? ''
+                                : ` (가정 기반 ${formatTaskCostUsd(topPick.cost)} 대비 ${cmp.deltaPercent > 0 ? '+' : ''}${cmp.deltaPercent}%)`;
+                            })()
+                          : ''}
+                      </>
+                    ) : isAaTaskMode && topPick.aaRepricedTaskCostUsd !== null ? (
+                      <>
+                        AA 원시 평가 비용 {formatTaskCostUsd(topPick.model.empiricalProfile.taskCostUsd)} → 최신 API 재산정{' '}
+                        <strong className="tnum text-primary">{formatTaskCostUsd(topPick.aaRepricedTaskCostUsd)}</strong>
+                        {topPick.aaRepriced && topPick.aaPriceRatio !== null
+                          ? ` (${topPick.aaPriceRatio.toFixed(2)}×)`
+                          : ''}
+                        {topPick.model.empiricalProfile.outputSpeedTps != null
+                          ? ` · 출력 ${topPick.model.empiricalProfile.outputSpeedTps} tok/s`
+                          : ''}
+                      </>
+                    ) : (
+                      <>
+                        AA 실측 작업당 비용(최신 API):{' '}
+                        {formatTaskCostUsd(
+                          topPick.aaRepricedTaskCostUsd ?? topPick.model.empiricalProfile.taskCostUsd
+                        )}
+                        {topPick.model.empiricalProfile.outputSpeedTps != null
+                          ? ` · 출력 ${topPick.model.empiricalProfile.outputSpeedTps} tok/s`
+                          : ''}
+                      </>
+                    )}
                   </p>
                 )}
               </div>
@@ -328,7 +359,9 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               style={tableLabels as React.CSSProperties}
             >
               <caption id="task-cost-caption" className="sr-only">
-                1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준 지능 인덱스 당 공급 단가 리더보드
+                {isAaTaskMode
+                  ? 'AA 실측 작업당 비용 최신 OpenRouter API 재산정 리더보드'
+                  : '1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준 지능 인덱스 당 공급 단가 리더보드'}
               </caption>
               <colgroup>
                 <col style={{ width: '35%' }} />
@@ -350,7 +383,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                   AA 지능
                 </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap">
-                  {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
+                  {isNativePreset || isAaTaskMode ? '작업당 비용' : '공급 단가 (1억)'}
                 </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap">
                   {isNativePreset ? '단위 단가' : '1M 단가'}{' '}
@@ -383,7 +416,13 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                   row.costPerIntelligence !== null &&
                   row.intelligence !== null &&
                   row.cost !== null
-                    ? `공급 ${formatSupplyCost(row.cost, currency)} ÷ AA 지능 ${row.intelligence.toFixed(1)} = ${formatCostPerIntelligence(row.costPerIntelligence, currency)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
+                    ? isAaTaskMode
+                      ? `AA 작업당 ${formatSupplyCost(row.cost, currency)}${
+                          row.aaRepriced && row.rawAaTaskCostUsd !== null && row.aaPriceRatio !== null
+                            ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
+                            : ''
+                        } ÷ AA 지능 ${row.intelligence.toFixed(1)} = ${formatCostPerIntelligence(row.costPerIntelligence, currency)} (${row.providerLabel} 기준)`
+                      : `공급 ${formatSupplyCost(row.cost, currency)} ÷ AA 지능 ${row.intelligence.toFixed(1)} = ${formatCostPerIntelligence(row.costPerIntelligence, currency)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
                     : pendingReason ?? undefined;
 
                 return (
@@ -552,7 +591,10 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
 
         <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-variant">
           <span className="tnum">
-            {preset.label} · 산정 완료 {completeCount}개 / 전체 {rows.length}개 · Artificial Analysis 지능 × OpenRouter 공급 단가 (1억 입력 · 캐시 98% · 1:100)
+            {preset.label} · 산정 완료 {completeCount}개 / 전체 {rows.length}개 ·{' '}
+            {isAaTaskMode
+              ? 'AA 실측 작업당 비용(최신 OpenRouter 재산정) 기준'
+              : 'Artificial Analysis 지능 × OpenRouter 공급 단가 (1억 입력 · 캐시 98% · 1:100)'}
           </span>
           {hasMoreRows && (
             <button
@@ -575,7 +617,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
       </div>
 
       <AssumptionsDisclosure
-        scope="지능 인덱스 당 공급 단가 리더보드 (1억 입력 · 캐시 98% · 입출력 1:100)"
+        scope={
+          isAaTaskMode
+            ? 'AA 실측 작업당 비용 리더보드 (최신 OpenRouter API 단가 재산정)'
+            : '지능 인덱스 당 공급 단가 리더보드 (1억 입력 · 캐시 98% · 입출력 1:100)'
+        }
         latestVerifiedAt={
           models
             .map((m) => m.pricingProvenance.verifiedAt)
@@ -585,11 +631,19 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         }
         recordCount={rows.length}
         undisclosedCount={rows.filter((r) => r.cost === null || r.intelligence === null).length}
-        scenario={isNativePreset ? formatPresetScenario(preset) : '미캐시 2M + 캐시 98M + 출력 1M (캐시 미지원 시 입력단가 적용)'}
+        scenario={
+          isNativePreset
+            ? formatPresetScenario(preset)
+            : isAaTaskMode
+              ? 'AA 평가 원시 작업당 비용 × (최신 API 단가 ÷ AA 평가 시점 단가)'
+              : '미캐시 2M + 캐시 98M + 출력 1M (캐시 미지원 시 입력단가 적용)'
+        }
         extra={[
           {
             label: '지능당 단가',
-            value: '공급 단가(1억 입력·캐시 98%·출력 1M) ÷ AA 지능 인덱스 (낮을수록 우수)',
+            value: isAaTaskMode
+              ? 'AA 재산정 작업당 비용 ÷ AA 지능 인덱스 (낮을수록 우수)'
+              : '공급 단가(1억 입력·캐시 98%·출력 1M) ÷ AA 지능 인덱스 (낮을수록 우수)',
           },
           {
             label: '파레토',

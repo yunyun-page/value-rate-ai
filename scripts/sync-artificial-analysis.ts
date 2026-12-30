@@ -22,6 +22,9 @@ interface AaReleaseEntry {
   intelligenceIndex: number | null;
   scores: Record<string, number | null>;
   intelligenceIndexCostPerTask: number | null;
+  price1mInputTokens: number | null;
+  cacheHitPrice: number | null;
+  price1mOutputTokens: number | null;
   outputSpeed: number | null;
   timeToFirstAnswerToken: number | null;
 }
@@ -60,6 +63,8 @@ const EXPLICIT_AA_ALIASES: Record<string, string[]> = {
   'meta-muse-wonder': ['muse-wonder', 'muse wonder'],
   'meta-muse-glimmer-1.5': ['muse-glimmer-1-5', 'muse glimmer 1 5'],
   'meta-muse-spark-open': ['muse-spark-open', 'muse spark open'],
+  'tencent-hy4.1-flash': ['tencent-hy4-1-flash', 'hy4 1 flash', 'hy4-1-flash'],
+  'tencent-hy4-flash': ['tencent-hy4-flash', 'tencent hy4 flash', 'hy4 flash'],
 };
 
 function round1(value: number): number {
@@ -150,6 +155,9 @@ function parseAaEntriesFromHtml(html: string): AaReleaseEntry[] {
         intelligenceIndex,
         scores,
         intelligenceIndexCostPerTask: toFiniteNumber(obj.intelligenceIndexCostPerTask),
+        price1mInputTokens: toFiniteNumber(obj.price1mInputTokens),
+        cacheHitPrice: toFiniteNumber(obj.cacheHitPrice),
+        price1mOutputTokens: toFiniteNumber(obj.price1mOutputTokens),
         outputSpeed: toFiniteNumber(obj.outputSpeed),
         timeToFirstAnswerToken: toFiniteNumber(obj.timeToFirstAnswerToken),
       });
@@ -328,6 +336,9 @@ async function main() {
       outputTokensPerTask: null,
       outputSpeedTps: rep.outputSpeed !== null ? round1(rep.outputSpeed) : null,
       timeToFirstAnswerTokenSec: rep.timeToFirstAnswerToken !== null ? Math.round(rep.timeToFirstAnswerToken * 10) / 10 : null,
+      ...(rep.price1mInputTokens !== null && rep.price1mInputTokens >= 0 ? { aaInputPer1M: rep.price1mInputTokens } : {}),
+      ...(rep.cacheHitPrice !== null && rep.cacheHitPrice >= 0 ? { aaCachedInputPer1M: rep.cacheHitPrice } : {}),
+      ...(rep.price1mOutputTokens !== null && rep.price1mOutputTokens >= 0 ? { aaOutputPer1M: rep.price1mOutputTokens } : {}),
       measuredAt: nowIso,
       sourceUrl: AA_LEADERBOARD_URL,
     };

@@ -11,6 +11,7 @@ import {
   buildPlanStacks,
   parseGlobalUrlState,
   pruneDominatedModels,
+  repriceEmpiricalTaskCost,
   selectBestEndpoint,
   selectBestSupplyEndpoint,
   serializeGlobalUrlState,
@@ -540,5 +541,51 @@ describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M 
       { id: 'a', cpi: calcSupplyCostPerIntelligence(1.68, 34.2)! },
     ].sort((x, y) => x.cpi - y.cpi);
     assert.equal(ranked[0].id, 'a');
+  });
+
+  it('reprices AA empirical task cost using live API token rates', () => {
+    // Cache-aware ratio: AA (2*0.3 + 98*0.006 + 1.2 = 2.388) -> Live (2*0.15 + 98*0.003 + 0.6 = 1.194) => 0.5x
+    const scaled = repriceEmpiricalTaskCost(
+      {
+        taskCostUsd: 1.0,
+        aaInputPer1M: 0.3,
+        aaCachedInputPer1M: 0.006,
+        aaOutputPer1M: 1.2,
+      },
+      { inputPer1M: 0.15, cachedInputPer1M: 0.003, outputPer1M: 0.6 }
+    );
+    assert.ok(scaled);
+    assert.equal(scaled.repriced, true);
+    assert.equal(Math.round(scaled.priceRatio * 1000) / 1000, 0.5);
+    assert.equal(Math.round(scaled.taskCostUsd * 1000) / 1000, 0.5);
+
+    // Identical rates => 1.0x unchanged, with 5.5% fee
+    const withFee = repriceEmpiricalTaskCost(
+      {
+        taskCostUsd: 0.1,
+        aaInputPer1M: 0.07,
+        aaCachedInputPer1M: 0.002,
+        aaOutputPer1M: 0.35,
+      },
+      { inputPer1M: 0.07, cachedInputPer1M: 0.002, outputPer1M: 0.35 },
+      { includePlatformFee: true }
+    );
+    assert.ok(withFee);
+    assert.equal(withFee.repriced, true);
+    assert.equal(Math.round(withFee.taskCostUsd * 10000) / 10000, 0.1055);
+
+    // Missing AA baseline rates => fallback to raw AA task cost
+    const fallback = repriceEmpiricalTaskCost(
+      { taskCostUsd: 0.25 },
+      { inputPer1M: 0.1, cachedInputPer1M: 0.01, outputPer1M: 0.5 }
+    );
+    assert.ok(fallback);
+    assert.equal(fallback.repriced, false);
+    assert.equal(fallback.priceRatio, 1);
+    assert.equal(fallback.taskCostUsd, 0.25);
+
+    // Invalid / null empirical profile => null
+    assert.equal(repriceEmpiricalTaskCost(null, { inputPer1M: 1, outputPer1M: 2 }), null);
+    assert.equal(repriceEmpiricalTaskCost({ taskCostUsd: null }, { inputPer1M: 1, outputPer1M: 2 }), null);
   });
 });

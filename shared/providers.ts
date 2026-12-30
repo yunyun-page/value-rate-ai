@@ -11,6 +11,7 @@ export const CANONICAL_MODEL_PROVIDERS = [
   'MiniMax',
   'Mistral AI',
   'Moonshot AI',
+  'Tencent',
 ] as const;
 
 export type ModelProvider = (typeof CANONICAL_MODEL_PROVIDERS)[number];
@@ -44,6 +45,8 @@ const PROVIDER_NAME_ALIASES: ReadonlyMap<string, ModelProvider> = new Map([
   ['moonshotai', 'Moonshot AI'],
   ['moonshot ai', 'Moonshot AI'],
   ['kimi', 'Moonshot AI'],
+  ['tencent', 'Tencent'],
+  ['hunyuan', 'Tencent'],
 ]);
 
 export function normalizeProviderName(raw: string): ModelProvider | null {
