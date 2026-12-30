@@ -199,8 +199,8 @@ export function calcPlanMetrics(
   options: PlanMetricsOptions
 ): PlanMetricResult[] {
   const presetId = options.presetId ?? 'coding';
-  const priceBasis: PriceBasis = options.priceBasis ?? 'official';
-  const includePlatformFee = options.includePlatformFee !== false;
+  const priceBasis: PriceBasis = options.priceBasis ?? 'router-min';
+  const includePlatformFee = options.includePlatformFee === true;
   const billing: BillingMode = options.billing ?? 'monthly';
   const mode: PlanSelectionMode = options.mode ?? 'balanced';
   const cutlineRatio = Math.max(0.5, Math.min(1.0, options.cutlineRatio ?? 0.9));

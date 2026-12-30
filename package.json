@@ -27,6 +27,7 @@
     "sync": "tsx scripts/sync.ts",
     "sync:dry-run": "tsx scripts/sync.ts --dry-run",
     "sync:openrouter": "tsx scripts/sync-openrouter.ts",
+    "sync:aa": "tsx scripts/sync-artificial-analysis.ts",
     "sync:catalogs": "tsx scripts/sync-catalogs.ts",
     "audit": "tsx scripts/audit.ts",
     "audit:fix": "tsx scripts/audit.ts --fix",

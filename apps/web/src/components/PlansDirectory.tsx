@@ -116,8 +116,8 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
   const [models, setModels] = useState<PlansPageModel[]>(() => modelsProp ?? []);
   const [bucket, setBucket] = useState<PlanBucket>('best');
   const [category, setCategory] = useState<CategoryFilter>('all');
-  const [priceBasis, setPriceBasis] = useState<PriceBasis>('official');
-  const [includeFee, setIncludeFee] = useState<boolean>(true);
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
+  const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [metric, setMetric] = useState<PlanMetric>('tasks');
   const [mode, setMode] = useState<PlanSelectionMode>('balanced');
   const [billing, setBilling] = useState<BillingMode>('monthly');
@@ -398,9 +398,9 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5" role="group" aria-label="가격 기준">
             {([
-              ['official', '공식 정가'],
-              ['router-min', '실거래 최저가'],
-              ['router-verified', '신뢰 라우터(ZDR)'],
+              ['router-min', 'OpenRouter 기준'],
+              ['router-verified', 'OpenRouter ZDR'],
+              ['official', '제조사 참고가'],
             ] as const).map(([val, label]) => (
               <button
                 key={val}
@@ -801,7 +801,7 @@ function PlansDirectoryInner({ plans, models: modelsProp, kpis }: PlansDirectory
       </Suspense>
 
       <AssumptionsDisclosure
-        scope="구독 플랜 실효 가치 (공식 정가 vs 라우터 실거래가)"
+        scope="구독 플랜 실효 가치 (점수: Artificial Analysis · 가격: OpenRouter 기준)"
         latestVerifiedAt={kpis.latestVerifiedAt}
         recordCount={filteredMetrics.length}
         scenario={`입력 ${totalInput.toLocaleString()} · 캐시 ${cachePct}% · 출력 ${outputTokens.toLocaleString()} · 추론 ${reasonMult}x · 컷라인 ${Math.round(cutline * 100)}%`}

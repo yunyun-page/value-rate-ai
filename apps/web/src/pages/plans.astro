@@ -31,10 +31,10 @@ const plansForDirectory = plans.map((p) => ({
   <script type="application/json" id="plans-page-models" set:html={plansModelsJson} />
   <div class="space-y-4 sm:space-y-5">
     <SubpageHeader
-      eyebrow="SUBSCRIPTION VALUE ENGINE · LIST VS STREET PRICE"
+      eyebrow="SUBSCRIPTION VALUE ENGINE · ARTIFICIAL ANALYSIS × OPENROUTER"
       title="구독 플랜 실효 가치 비교"
       titleId="plans-title"
-      description={`활성 ${kpis.activeCount}개 공식 플랜 · 무료 ${kpis.freeCount}개 포함 · 정가 vs 라우터 실거래 기준`}
+      description={`활성 ${kpis.activeCount}개 플랜 · 무료 ${kpis.freeCount}개 포함 · Artificial Analysis 점수 · OpenRouter 가격 기준`}
     />
     <PlansDirectory client:load plans={plansForDirectory} kpis={kpis} />
   </div>

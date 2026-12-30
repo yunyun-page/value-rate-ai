@@ -37,12 +37,20 @@ jobs:
       - name: Fetch origin/main baseline
         run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
-      - name: Sync OpenRouter endpoints
+      - name: Sync OpenRouter prices and endpoints
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             npm run sync:openrouter -- --dry-run
           else
             npm run sync:openrouter
+          fi
+
+      - name: Sync Artificial Analysis benchmark scores
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm run sync:aa -- --dry-run
+          else
+            npm run sync:aa
           fi
 
       - name: Cross-check LiteLLM catalog

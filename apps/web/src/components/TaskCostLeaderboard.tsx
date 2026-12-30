@@ -29,8 +29,8 @@ function TaskCostLeaderboardInner({
   activePlanCount,
 }: TaskCostLeaderboardProps) {
   const ctrl = useTaskCostLeaderboard(models, presets, activeModelCount);
-  const [priceBasis, setPriceBasis] = useState<PriceBasis>('official');
-  const [includeFee, setIncludeFee] = useState<boolean>(true);
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
+  const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
 
   useEffect(() => {
@@ -40,6 +40,7 @@ function TaskCostLeaderboardInner({
     if (pb === 'official' || pb === 'router-min' || pb === 'router-verified') {
       setPriceBasis(pb);
     }
+    if (params.get('fee') === '1') setIncludeFee(true);
     if (params.get('fee') === '0') setIncludeFee(false);
     const onCurrency = (e: Event) => {
       const detail = (e as CustomEvent<CurrencyCode>).detail;
@@ -98,9 +99,9 @@ function TaskCostLeaderboardInner({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-stone-low/60 px-3 py-2">
         <div className="inline-flex items-center rounded-btn bg-paper p-0.5 gap-0.5" role="group" aria-label="가격 기준 선택">
           {([
-            ['official', '공식 정가'],
-            ['router-min', '실거래 최저가'],
-            ['router-verified', '신뢰 라우터(ZDR)'],
+            ['router-min', 'OpenRouter 기준'],
+            ['router-verified', 'OpenRouter ZDR'],
+            ['official', '제조사 참고가'],
           ] as const).map(([val, label]) => (
             <button
               key={val}
@@ -126,7 +127,7 @@ function TaskCostLeaderboardInner({
             </label>
           )}
           <span className="tnum text-ink-variant hidden sm:inline">
-            표시 통화: {currency}
+            점수: Artificial Analysis · 가격: OpenRouter · {currency}
           </span>
         </div>
       </div>

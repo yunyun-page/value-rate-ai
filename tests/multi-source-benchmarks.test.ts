@@ -521,10 +521,10 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
 describe('deterministic source precedence and non-text scope guard', () => {
   it('enforces Epoch AI > Artificial Analysis > public fallbacks without overwriting higher-priority scores', () => {
     assert.ok(
-      getBenchmarkSourcePriority('epoch-ai') < getBenchmarkSourcePriority('artificial-analysis')
+      getBenchmarkSourcePriority('artificial-analysis') < getBenchmarkSourcePriority('epoch-ai')
     );
     assert.ok(
-      getBenchmarkSourcePriority('artificial-analysis') < getBenchmarkSourcePriority('swebench')
+      getBenchmarkSourcePriority('epoch-ai') < getBenchmarkSourcePriority('swebench')
     );
     assert.ok(
       getBenchmarkSourcePriority('swebench') < getBenchmarkSourcePriority('livebench')

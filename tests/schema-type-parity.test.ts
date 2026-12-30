@@ -285,7 +285,7 @@ describe('shared/types.ts ↔ shared/schema.ts type parity', () => {
       monthlyRuns: 1500,
       useBatchDiscount: false,
       objective: 'min-cost',
-      minScore: 75,
+      minScore: 30,
       maxMonthlyBudgetUsd: null,
       directBenchmarkOnly: true,
       performanceWeight: 0.65,
@@ -335,7 +335,7 @@ describe('shared/types.ts ↔ shared/schema.ts type parity', () => {
       outputTokens: p.outputTokens,
       monthlyRuns: p.runsPerMonthHeavy,
       useBatchDiscount: false,
-      minScore: 70,
+      minScore: 25,
       directBenchmarkOnly: false,
       weight: idx === 0 ? 2 : 1,
     }));

@@ -1,14 +1,20 @@
 #!/usr/bin/env tsx
 /**
- * OpenRouter Public API 수집 스크립트.
- * data/aliases.json 매핑으로 canonical model ID를 연결해 data/models.json의 hosts[]를 갱신한다.
- * - :free / $0 모델 자동 isFreeTier: true 태깅
- * - fp4 / int4 양자화 자동 태깅
- * - OpenRouter 크레딧 충전 수수료 platformFeePct: 5.5 기본 설정
+ * OpenRouter Public API 기준 가격 동기화 스크립트.
+ * - 모든 매칭 모델의 hosts[] OpenRouter 항목을 최신 단가로 갱신한다.
+ * - 유료 텍스트 모델(!:free && modality==='text')은 officialPricing 단가 기준도
+ *   OpenRouter 표시 단가로 동기화하고, longContext* / batchDiscountPercent / summary / highlights를 보존한다.
+ * - offPeakPricing이 새 기본 단가를 초과하면 ModelSchema 불변조건에 맞춰 비율 보정한다.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Model, ModelAliasEntry, QuantizationType } from '../shared/schema';
+import {
+  isFreeApiModelId,
+  type Model,
+  type ModelAliasEntry,
+  type QuantizationType,
+} from '../shared/schema';
+import { buildCatalogProvenance } from '../shared/provenance';
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 
@@ -41,6 +47,34 @@ function inferQuantization(id: string): QuantizationType {
   return 'unknown';
 }
 
+function reconcileOffPeakForNewBase(model: Model): void {
+  const off = model.officialPricing.offPeakPricing;
+  const baseIn = model.officialPricing.inputPer1M;
+  const baseOut = model.officialPricing.outputPer1M;
+  if (!off || baseIn === null || baseOut === null) return;
+
+  const pct = off.discountPercent;
+  if (pct !== null && pct > 0 && pct <= 100) {
+    const factor = 1 - pct / 100;
+    off.inputPer1M = Math.round(baseIn * factor * 1e6) / 1e6;
+    off.outputPer1M = Math.round(baseOut * factor * 1e6) / 1e6;
+    if (off.cachedInputPer1M !== null && model.officialPricing.cachedInputPer1M !== null) {
+      off.cachedInputPer1M = Math.min(
+        off.cachedInputPer1M,
+        Math.round(model.officialPricing.cachedInputPer1M * 1e6) / 1e6
+      );
+    }
+    return;
+  }
+
+  if (off.inputPer1M !== null && off.inputPer1M > baseIn) {
+    off.inputPer1M = baseIn;
+  }
+  if (off.outputPer1M !== null && off.outputPer1M > baseOut) {
+    off.outputPer1M = baseOut;
+  }
+}
+
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const root = process.cwd();
@@ -61,7 +95,8 @@ async function main() {
   const aliasById = new Map(aliases.map((a) => [a.canonicalId, a]));
 
   const nowIso = new Date().toISOString();
-  let updated = 0;
+  let matchedHosts = 0;
+  let updatedBasePrices = 0;
 
   for (const model of models) {
     const candidates = [model.apiModelId, ...(aliasById.get(model.id)?.openrouter ?? [])];
@@ -103,13 +138,39 @@ async function main() {
     if (idx >= 0) hosts[idx] = { ...hosts[idx], ...entry };
     else hosts.push(entry);
     model.hosts = hosts;
-    updated++;
+    matchedHosts++;
+
+    // 유료 텍스트 모델의 기준 단가(officialPricing)를 OpenRouter 가격으로 직접 동기화
+    if (
+      !isFreeApiModelId(model.apiModelId) &&
+      !isFree &&
+      model.modality === 'text' &&
+      inRate !== null &&
+      outRate !== null
+    ) {
+      model.officialPricing.inputPer1M = inRate;
+      model.officialPricing.outputPer1M = outRate;
+      if (cacheRead !== null) {
+        model.officialPricing.cachedInputPer1M = cacheRead;
+      }
+      if (cacheWrite !== null) {
+        model.officialPricing.cacheWriteInputPer1M = cacheWrite;
+      }
+      reconcileOffPeakForNewBase(model);
+      const built = buildCatalogProvenance(['openrouter'], nowIso);
+      model.pricingProvenance = built.provenance;
+      model.officialPricing.unitNote = 'OpenRouter 공개 카탈로그 기준 단가';
+      model.lastVerifiedAt = nowIso;
+      updatedBasePrices++;
+    }
   }
 
   if (!dryRun) {
     writeFileSync(modelsPath, `${JSON.stringify(models, null, 2)}\n`, 'utf8');
   }
-  console.log(`[sync-openrouter] matched=${updated} total=${models.length} dryRun=${dryRun}`);
+  console.log(
+    `[sync-openrouter] matchedHosts=${matchedHosts} updatedBasePrices=${updatedBasePrices} total=${models.length} dryRun=${dryRun}`
+  );
 }
 
 void main().catch((err) => {

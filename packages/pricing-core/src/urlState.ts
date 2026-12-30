@@ -62,8 +62,8 @@ export interface GlobalUrlState {
 export const DEFAULT_GLOBAL_URL_STATE: GlobalUrlState = {
   tab: '20',
   cat: 'all',
-  priceBasis: 'official',
-  fee: true,
+  priceBasis: 'router-min',
+  fee: false,
   metric: 'tasks',
   mode: 'balanced',
   billing: 'monthly',
