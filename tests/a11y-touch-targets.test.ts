@@ -157,20 +157,16 @@ describe('Mobile touch-target accessibility guard (390x844)', () => {
       await waitForRouteReady(page, '/plans');
 
       const titleButtons = page.locator('button.vr-card-title-btn');
-      const ledgerButtons = page.locator('article button', { hasText: '원장' });
-      const compareButtons = page.locator('article button', { hasText: '비교' });
+      const compareButtons = page.locator('tbody button[aria-label$="비교 담기"]');
 
       const titleCount = await titleButtons.count();
-      const ledgerCount = await ledgerButtons.count();
       const compareCount = await compareButtons.count();
 
       assert.ok(titleCount > 0, 'Expected at least one plan-title button on /plans');
-      assert.equal(ledgerCount, titleCount, 'Expected one 원장 button per plan card');
-      assert.equal(compareCount, titleCount, 'Expected one 비교 button per plan card');
+      assert.equal(compareCount, titleCount, 'Expected one 비교 button per plan row');
 
       for (const [label, locator, count] of [
         ['plan-title', titleButtons, titleCount],
-        ['원장', ledgerButtons, ledgerCount],
         ['비교', compareButtons, compareCount],
       ] as const) {
         for (let i = 0; i < count; i++) {

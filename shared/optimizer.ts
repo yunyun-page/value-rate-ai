@@ -1919,7 +1919,7 @@ export function createDefaultOptimizerQuery(preset: OptimizerPresetInput): Optim
     useBatchDiscount: false,
     useOffPeakPricing: false,
     objective: 'min-cost',
-    minScore: isText ? 75 : null,
+    minScore: isText ? 40 : null,
     maxMonthlyBudgetUsd: null,
     directBenchmarkOnly: isText,
     performanceWeight: DEFAULT_PERFORMANCE_WEIGHT,

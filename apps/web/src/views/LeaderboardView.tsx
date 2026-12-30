@@ -290,7 +290,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               점수 확정 ({completeCount})
             </button>
 
-            <div className="flex items-center gap-0.5" role="group" aria-label="정렬 방식">
+            <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="정렬 방식">
               {availableSortModes.map((mode) => {
                 const active = activeSort === mode;
                 return (
@@ -514,7 +514,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                       )}
                     </td>
 
-                    <td data-col={4} className="px-3 py-3 text-right tnum text-xs text-ink-variant vr-num whitespace-nowrap">
+                    <td data-col={4} className="px-3 py-3 text-right tnum text-xs text-ink-variant vr-num sm:whitespace-nowrap">
                       {hasOfficialRate || row.effectiveInputPer1M !== null ? (
                         isNativePreset ? (
                           <div className="inline-flex flex-col items-end">

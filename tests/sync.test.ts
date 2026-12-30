@@ -2791,7 +2791,7 @@ describe('pricing provenance tier sync & fingerprint guards', () => {
 });
 
 describe('verification date refresh on confirmed syncs', () => {
-  it('refreshes lastVerifiedAt for all 19 plans on unchanged URLs (304 & matching hash) without false briefings', async () => {
+  it('refreshes lastVerifiedAt for all plans on unchanged URLs (304 & matching hash) without false briefings', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-plans-unchanged-'));
     try {
       mkdirSync(join(tempDir, 'data'), { recursive: true });
@@ -2875,7 +2875,7 @@ describe('verification date refresh on confirmed syncs', () => {
         now: new Date(targetIso),
       });
 
-      assert.equal(outPlans.length, 19);
+      assert.equal(outPlans.length, allPlans.length);
       assert.ok(outPlans.every((p) => p.lastVerifiedAt === targetIso));
       assert.deepEqual(report.updatedPlanIds, []);
       assert.equal(report.changedCount, 0);
@@ -4716,6 +4716,12 @@ describe('decoupled cache sync, steady-state verification, and scoped price conf
 
   it('exempts first-party-doc models from catalog price overwrites and third-party conflict detection', async () => {
     const minimax = clone(models).find((m: Model) => m.id === 'minimax-m4')!;
+    minimax.pricingProvenance = {
+      ...minimax.pricingProvenance,
+      tier: 'first-party-doc',
+      sources: ['first-party-doc'],
+      pricingSourceUrl: 'https://platform.minimax.io/docs/pricing/overview',
+    };
     assert.equal(minimax.pricingProvenance.tier, 'first-party-doc');
     const origInput = minimax.officialPricing.inputPer1M;
     const origOutput = minimax.officialPricing.outputPer1M;
@@ -4804,6 +4810,7 @@ describe('fingerprint cache gating, registry sync unification, and bounded uncha
     multiCatalogModel.status = 'active';
     multiCatalogModel.lastVerifiedAt = oldIso;
     multiCatalogModel.pricingProvenance.tier = 'multi-catalog';
+    multiCatalogModel.pricingProvenance.sources = ['openrouter', 'models-dev'];
     multiCatalogModel.pricingProvenance.verifiedAt = oldIso;
 
     const testModels = [verifiedDocModel, seedModel, cautionModel, singleCatalogModel, multiCatalogModel];

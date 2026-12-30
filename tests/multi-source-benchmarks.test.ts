@@ -519,7 +519,7 @@ describe('deterministic 0-to-100 calibration and fallback benchmark parsers', ()
 });
 
 describe('deterministic source precedence and non-text scope guard', () => {
-  it('enforces Epoch AI > Artificial Analysis > public fallbacks without overwriting higher-priority scores', () => {
+  it('enforces Artificial Analysis > Epoch AI > public fallbacks without overwriting higher-priority scores', () => {
     assert.ok(
       getBenchmarkSourcePriority('artificial-analysis') < getBenchmarkSourcePriority('epoch-ai')
     );
@@ -557,7 +557,7 @@ describe('deterministic source precedence and non-text scope guard', () => {
     assert.equal(model.benchmarks.sourceUrl, 'https://epoch.ai/data/eci');
     assert.equal(model.benchmarks.provenance?.coding?.source, 'swebench');
 
-    // Higher-priority Artificial Analysis upgrades SWE-bench coding, still does not overwrite Epoch general
+    // Highest-priority Artificial Analysis upgrades both SWE-bench coding and Epoch general
     const changedAa = applyBenchmarkScoresWithPrecedence(model, {
       general: 70.0,
       coding: 82.1,
@@ -567,10 +567,10 @@ describe('deterministic source precedence and non-text scope guard', () => {
       verifiedAt: '2026-12-20T01:00:00Z',
     });
     assert.equal(changedAa, true);
-    assert.equal(model.benchmarks.general, 88.5);
+    assert.equal(model.benchmarks.general, 70.0);
     assert.equal(model.benchmarks.coding, 82.1);
     assert.equal(model.benchmarks.provenance?.coding?.source, 'artificial-analysis');
-    assert.equal(model.benchmarks.sourceUrl, 'https://epoch.ai/data/eci');
+    assert.equal(model.benchmarks.sourceUrl, 'https://artificialanalysis.ai/api/v2/language/models');
 
     // Non-text models must remain untouched
     const audioModel = makeSyntheticModel({ modality: 'audio' });

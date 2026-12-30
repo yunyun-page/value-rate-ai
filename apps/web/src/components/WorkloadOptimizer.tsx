@@ -120,7 +120,7 @@ function createDefaultPortfolioWorkloads(
     videoSeconds: preset.videoSeconds ?? null,
     monthlyRuns: preset.runsPerMonthHeavy,
     useBatchDiscount: false,
-    minScore: preset.modality === 'text' ? 75 : null,
+    minScore: preset.modality === 'text' ? 40 : null,
     directBenchmarkOnly: preset.modality === 'text',
     weight: 1,
   }));
@@ -574,7 +574,7 @@ export function WorkloadOptimizer({
       videoSeconds: preset.videoSeconds ?? null,
       monthlyRuns: preset.runsPerMonthHeavy,
       minScore: isText
-        ? prev.minScore ?? (prev.objective === 'min-cost' ? 75 : null)
+        ? prev.minScore ?? (prev.objective === 'min-cost' ? 40 : null)
         : null,
       directBenchmarkOnly: isText ? prev.directBenchmarkOnly : false,
     }));
@@ -597,7 +597,7 @@ export function WorkloadOptimizer({
         return {
           ...prev,
           objective: nextObjective,
-          minScore: prev.minScore ?? 75,
+          minScore: prev.minScore ?? 40,
           maxMonthlyBudgetUsd: null,
         };
       }

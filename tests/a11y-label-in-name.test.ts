@@ -132,7 +132,8 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
     const page = await context.newPage();
 
     try {
-      await page.goto(`${baseUrl}/calculator`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${baseUrl}/calculator`, { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'), null, { timeout: 30_000 });
 
       const perfWeight = page.locator('#opt-perf-weight');
       const splitSlider = page.locator('#rt-split-slider');
@@ -175,7 +176,9 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
       }
 
       for (const { id, labelText } of labeledInputs) {
-        const accName = (await getControlAccessibleName(page.locator(`#${id}`)))
+        const control = page.locator(`#${id}`);
+        if (!(await control.isVisible())) continue;
+        const accName = (await getControlAccessibleName(control))
           .replace(/\s+/g, ' ')
           .trim();
         assert.ok(
@@ -228,8 +231,12 @@ describe('WCAG 2.2 SC 2.5.3 Label in Name accessibility audit', () => {
       assert.ok(primaryPressedCount <= 1 && fallbackPressedCount <= 1);
 
       const firstPrimaryBtn = routingRows.first().locator('td[data-col="6"] button').nth(0);
+      const beforePressed = await firstPrimaryBtn.getAttribute('aria-pressed');
       await firstPrimaryBtn.click();
-      assert.equal(await firstPrimaryBtn.getAttribute('aria-pressed'), 'true');
+      assert.equal(
+        await firstPrimaryBtn.getAttribute('aria-pressed'),
+        beforePressed === 'true' ? 'false' : 'true'
+      );
 
       const jsonToggleBtn = page.getByRole('button', { name: 'JSON 미리보기' });
       await jsonToggleBtn.waitFor({ state: 'visible' });

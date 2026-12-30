@@ -49,9 +49,9 @@ const plansForDirectory = seedPlans.map((p) => ({
     <PlansDirectory client:load plans={plansForDirectory} kpis={kpis} />
     <p class="text-xs text-ink-variant tnum flex flex-wrap items-center gap-2 pt-1">
       <span>전체 {kpis.activeCount}개 활성 플랜 원장 다운로드:</span>
-      <a href="/api/v1/plans.json" class="underline underline-offset-2 hover:text-primary">plans.json</a>
+      <a href="/api/v1/plans.json" class="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-primary">plans.json</a>
       <span aria-hidden="true">·</span>
-      <a href="/api/v1/plans.csv" class="underline underline-offset-2 hover:text-primary">plans.csv</a>
+      <a href="/api/v1/plans.csv" class="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-primary">plans.csv</a>
     </p>
   </div>
 </BaseLayout>

@@ -372,20 +372,29 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
 
         {/* Category sub-filters + Search */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2 border-t border-hairline">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORY_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={category === tab.id}
-                onClick={() => setCategory(tab.id)}
-                className={`vr-pill vr-pill--sm ${
-                  category === tab.id ? 'vr-pill--active' : 'vr-pill--outline'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <ScrollablePillStrip
+              ariaLabel="카테고리 필터 탭"
+              prevLabel="이전 카테고리 보기"
+              nextLabel="다음 카테고리 보기"
+              prevTestId="plan-category-scroll-prev"
+              nextTestId="plan-category-scroll-next"
+              wrapperClassName="min-w-0 max-w-full"
+            >
+              {CATEGORY_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={category === tab.id}
+                  onClick={() => setCategory(tab.id)}
+                  className={`vr-pill vr-pill--sm ${
+                    category === tab.id ? 'vr-pill--active' : 'vr-pill--outline'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </ScrollablePillStrip>
             {kpis.cautionOrRetiredCount > 0 && (
               <button
                 type="button"
@@ -414,7 +423,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
       {/* Core Controls Bar (Pricing Basis, Metric, Mode, Billing, Net Cost, Usage Pattern) */}
       <section aria-label="실효 가치 계산 제어 바" className="surface-frame p-3.5 space-y-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5" role="group" aria-label="가격 기준">
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준">
             {([
               ['router-min', 'OpenRouter 기준'],
               ['router-verified', 'OpenRouter ZDR'],
@@ -433,18 +442,17 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
           </div>
 
           {priceBasis !== 'official' && (
-            <label className="inline-flex min-h-9 items-center gap-1.5 rounded-btn border border-control-border bg-paper px-2.5 text-xs font-medium text-carbon cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeFee}
-                onChange={(e) => setIncludeFee(e.target.checked)}
-                className="accent-primary"
-              />
-              <span>수수료 5.5%</span>
-            </label>
+            <button
+              type="button"
+              aria-pressed={includeFee}
+              onClick={() => setIncludeFee((v) => !v)}
+              className={`vr-pill vr-pill--sm min-h-9 ${includeFee ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+            >
+              수수료 5.5%
+            </button>
           )}
 
-          <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5" role="group" aria-label="정렬 지표">
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="정렬 지표">
             <button
               type="button"
               aria-pressed={metric === 'tasks'}
@@ -463,7 +471,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
             </button>
           </div>
 
-          <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5" role="group" aria-label="모델 선택 모드">
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="모델 선택 모드">
             <button
               type="button"
               aria-pressed={mode === 'balanced'}
@@ -482,7 +490,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
             </button>
           </div>
 
-          <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5" role="group" aria-label="결제 주기">
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="결제 주기">
             <button
               type="button"
               aria-pressed={billing === 'monthly'}
@@ -663,7 +671,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
                         <button
                           type="button"
                           onClick={() => fullPlan && setSelectedPlan(fullPlan)}
-                          className="vr-card-title-btn font-bold text-sm text-carbon hover:text-primary text-left"
+                          className="vr-card-title-btn inline-flex min-h-11 sm:min-h-0 items-center font-bold text-sm text-carbon hover:text-primary text-left"
                         >
                           {m.plan.name}
                         </button>
@@ -672,7 +680,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
                           onClick={() => toggleCompare(m.plan.id)}
                           aria-pressed={inCompare}
                           aria-label={`${m.plan.name} 비교 담기`}
-                          className={`vr-pill vr-pill--sm ${
+                          className={`vr-pill vr-pill--sm min-h-11 sm:min-h-0 ${
                             inCompare ? 'vr-pill--active' : 'vr-pill--outline'
                           }`}
                         >
@@ -714,7 +722,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
                         <>
                           <a
                             href={`/models/${m.selectedModel.id}`}
-                            className="font-semibold text-carbon hover:text-primary underline-offset-2 hover:underline"
+                            className="inline-flex min-h-6 items-center font-semibold text-carbon hover:text-primary underline-offset-2 hover:underline"
                           >
                             {m.selectedModel.name}
                           </a>

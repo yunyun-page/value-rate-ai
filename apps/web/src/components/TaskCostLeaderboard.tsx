@@ -72,7 +72,7 @@ function TaskCostLeaderboardInner({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-paper px-3 py-2">
-        <div className="inline-flex items-center rounded-btn bg-paper p-0.5 gap-0.5" role="group" aria-label="가격 기준 선택">
+        <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
           {([
             ['router-min', 'OpenRouter 기준'],
             ['router-verified', 'OpenRouter ZDR'],
@@ -91,15 +91,14 @@ function TaskCostLeaderboardInner({
         </div>
         <div className="flex items-center gap-2 text-xs">
           {priceBasis !== 'official' && (
-            <label className="inline-flex min-h-9 items-center gap-1.5 rounded-btn border border-control-border bg-paper px-2.5 text-carbon cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeFee}
-                onChange={(e) => setIncludeFee(e.target.checked)}
-                className="accent-primary"
-              />
-              <span>수수료 5.5% 포함</span>
-            </label>
+            <button
+              type="button"
+              aria-pressed={includeFee}
+              onClick={() => setIncludeFee((v) => !v)}
+              className={`vr-pill vr-pill--sm min-h-9 ${includeFee ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+            >
+              수수료 5.5% 포함
+            </button>
           )}
           <span className="tnum text-ink-variant hidden sm:inline">
             1억 입력 · 캐시 98% · 1:100 · AA 지능 × OpenRouter · {currency}

@@ -456,7 +456,6 @@ export function projectBreakevenPlans(plans: Plan[]): BreakevenPlan[] {
       ...(p.promotionPriceUsd !== undefined ? { promotionPriceUsd: p.promotionPriceUsd } : {}),
       ...(p.promotionEndsAt !== undefined ? { promotionEndsAt: p.promotionEndsAt } : {}),
       ...(p.listPriceUsd !== undefined ? { listPriceUsd: p.listPriceUsd } : {}),
-      ...(p.priceHistory !== undefined ? { priceHistory: p.priceHistory } : {}),
     }));
 }
 
@@ -527,7 +526,6 @@ export function projectOptimizerPlans(plans: Plan[]): OptimizerPlan[] {
       ...(p.promotionPriceUsd !== undefined ? { promotionPriceUsd: p.promotionPriceUsd } : {}),
       ...(p.promotionEndsAt !== undefined ? { promotionEndsAt: p.promotionEndsAt } : {}),
       ...(p.listPriceUsd !== undefined ? { listPriceUsd: p.listPriceUsd } : {}),
-      ...(p.priceHistory !== undefined ? { priceHistory: p.priceHistory } : {}),
     }));
 }
 

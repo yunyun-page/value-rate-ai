@@ -63,7 +63,11 @@ describe('mobile two-line titles and shared ScrollablePillStrip cues', () => {
         const texts = Array.from(document.querySelectorAll('article.ledger-card h2')).map(
           (el) => (el.textContent ?? '').trim()
         );
-        return texts.some((t) => t.includes('Anthropic: Claude Haiku 5.5'));
+        return (
+          texts.some((t) => t.includes('Anthropic: Claude Haiku 5.5')) &&
+          texts.some((t) => t.includes('Anthropic: Claude Sonnet 5.5')) &&
+          texts.some((t) => t.includes('Anthropic: Claude Opus 5.5'))
+        );
       });
 
       const anthropicAudit = await page.evaluate(() => {
