@@ -29,6 +29,7 @@
     "sync:openrouter": "tsx scripts/sync-openrouter.ts",
     "sync:aa": "tsx scripts/sync-artificial-analysis.ts",
     "sync:plans": "tsx scripts/sync-plans.ts",
+    "sync:plans:browser": "tsx scripts/sync-plans.ts --browser",
     "sync:catalogs": "tsx scripts/sync-catalogs.ts",
     "audit": "tsx scripts/audit.ts",
     "audit:fix": "tsx scripts/audit.ts --fix",

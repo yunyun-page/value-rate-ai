@@ -1149,7 +1149,10 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
             description: string;
             responses: {
               '200': {
-                content: { 'application/json': { schema: JsonSchema } };
+                content: {
+                  'application/json'?: { schema: JsonSchema };
+                  'text/csv'?: { schema: JsonSchema };
+                };
               };
             };
           };
@@ -1388,7 +1391,7 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
     ];
 
     for (const [route, payload] of endpointPayloads) {
-      const responseSchema = spec.paths[route].get.responses['200'].content['application/json'].schema;
+      const responseSchema = spec.paths[route].get.responses['200'].content['application/json']!.schema;
       const errors = validate(payload, responseSchema, route);
       assert.deepEqual(errors, [], `OpenAPI validation failed for ${route}:\n${errors.slice(0, 10).join('\n')}`);
     }

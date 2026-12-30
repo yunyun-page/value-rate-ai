@@ -392,9 +392,11 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
               ? {
                   source: m.empiricalProfile.source,
                   taskCostUsd: m.empiricalProfile.taskCostUsd,
+                  outputTokensPerTask: null,
                   outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
-                  ttftSeconds: null,
+                  timeToFirstAnswerTokenSec: null,
                   measuredAt: m.empiricalProfile.measuredAt,
+                  sourceUrl: null,
                 }
               : null,
           }
@@ -650,9 +652,11 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
               ? {
                   source: m.empiricalProfile.source,
                   taskCostUsd: m.empiricalProfile.taskCostUsd,
+                  outputTokensPerTask: null,
                   outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
-                  ttftSeconds: null,
+                  timeToFirstAnswerTokenSec: null,
                   measuredAt: m.empiricalProfile.measuredAt,
+                  sourceUrl: null,
                 }
               : null,
           }

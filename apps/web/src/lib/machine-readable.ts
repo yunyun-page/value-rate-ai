@@ -74,6 +74,8 @@ import {
   getVerifiedModels,
   getVerifiedPlans,
 } from './data';
+import changelogJson from '../../../../data/changelog.json';
+import fxJson from '../../../../data/fx.json';
 
 export const SITE_URL = 'https://valuerate-ai.yunyun.page';
 export const API_SCHEMA_VERSION = '1.1.0';
@@ -156,6 +158,7 @@ export function textResponse(text: string): Response {
 
 export interface RankingEntry {
   rank: number | null;
+  supplyRank?: number | null;
   modelId: string;
   apiModelId: string;
   name: string;
@@ -283,6 +286,7 @@ export interface RouterPolicyData {
 
 export const RankingEntrySchema = z.object({
   rank: z.number().int().positive().nullable(),
+  supplyRank: z.number().int().positive().nullable().optional(),
   modelId: z.string().min(1),
   apiModelId: z.string().min(1),
   name: z.string().min(1),
@@ -598,6 +602,22 @@ export function buildIndexPayload(
   const provenance = getModelProvenanceSummary(models);
   const latestVerifiedAt = getOverallLatestVerifiedAt(models, plans, briefings);
 
+  const changelogItems = Array.isArray(changelogJson) ? changelogJson : [];
+  const changelogPayload = createApiEnvelope(
+    changelogItems,
+    computeLatestVerifiedAt(
+      changelogItems
+        .map((c) => (typeof (c as { detectedAt?: string }).detectedAt === 'string' ? (c as { detectedAt: string }).detectedAt : ''))
+        .filter(Boolean)
+    ),
+    generatedAt
+  );
+  const fxUpdatedAt =
+    typeof (fxJson as { updatedAt?: string }).updatedAt === 'string'
+      ? (fxJson as { updatedAt: string }).updatedAt
+      : latestVerifiedAt;
+  const fxPayload = createApiEnvelope(fxJson, fxUpdatedAt, generatedAt);
+
   const data: IndexManifestData = {
     datasets: [
       datasetManifestEntry('models', '/api/v1/models.json', modelsPayload, models.length, modelsPayload.latestVerifiedAt),
@@ -607,6 +627,8 @@ export function buildIndexPayload(
       datasetManifestEntry('changes', '/api/v1/changes.json', changesPayload, changesPayload.data.changes.length, changesPayload.latestVerifiedAt),
       datasetManifestEntry('history', '/api/v1/history.json', historyPayload, historyPayload.data.models.length + historyPayload.data.plans.length, historyPayload.latestVerifiedAt),
       datasetManifestEntry('corrections', '/api/v1/corrections.json', correctionsPayload, corrections.length, correctionsPayload.latestVerifiedAt),
+      datasetManifestEntry('changelog', '/api/v1/changelog.json', changelogPayload, changelogItems.length, changelogPayload.latestVerifiedAt),
+      datasetManifestEntry('fx', '/api/v1/fx.json', fxPayload, Object.keys((fxJson as { rates?: Record<string, number> }).rates ?? {}).length, fxUpdatedAt),
     ],
     medianLeadTimeHours: getMedianLeadTimeHours(models),
     provenanceSummary: {
@@ -756,6 +778,17 @@ export function computePresetRankings(
     }
     return entry;
   });
+
+  if (preset.modality === 'text') {
+    const supplyOrder = rankings
+      .filter((r) => r.costPerIntelligenceUsd != null)
+      .sort((a, b) => (a.costPerIntelligenceUsd as number) - (b.costPerIntelligenceUsd as number));
+    const supplyRankMap = new Map<string, number>();
+    supplyOrder.forEach((r, idx) => supplyRankMap.set(r.modelId, idx + 1));
+    for (const r of rankings) {
+      r.supplyRank = supplyRankMap.get(r.modelId) ?? null;
+    }
+  }
 
   const paretoModelIds = rankings.filter((r) => r.isPareto).map((r) => r.modelId);
 
@@ -1562,10 +1595,62 @@ export function buildOpenApiDocument(
       ),
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
-        'Get precomputed cost-per-task and ValueRate rankings',
-        `Returns precomputed valueRateBreakdownForPreset and markParetoOptimal rankings with pricingProvenance across all ${presetCount} task presets for active models.`,
+        'Get precomputed cost-per-task, supply cost per intelligence index, and ValueRate rankings',
+        `Returns precomputed valueRateBreakdownForPreset, markParetoOptimal, and standard supply metrics (supplyCost100mUsd, costPerIntelligenceUsd, supplyRank under 100M input / 98% cache / 1:100 ratio using Artificial Analysis Intelligence Index) across all ${presetCount} task presets for active models.`,
         '#/components/schemas/RankingsEnvelope'
       ),
+      '/api/v1/changelog.json': {
+        get: {
+          operationId: 'getChangelog',
+          summary: 'Get automated and manual pricing/plan changelog entries',
+          description: 'Returns chronological price, plan, and endpoint changelog entries.',
+          responses: {
+            '200': {
+              description: 'Changelog JSON array.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+          },
+        },
+      },
+      '/api/v1/fx.json': {
+        get: {
+          operationId: 'getFxRates',
+          summary: 'Get USD/KRW reference FX snapshot',
+          description: 'Returns the base USD exchange-rate snapshot used for multi-currency display.',
+          responses: {
+            '200': {
+              description: 'FX rates JSON envelope.',
+              content: { 'application/json': { schema: { type: 'object' } } },
+            },
+          },
+        },
+      },
+      '/api/v1/models.csv': {
+        get: {
+          operationId: 'getModelsCsv',
+          summary: 'Export verified models as CSV',
+          description: 'CSV export including official/OpenRouter rates, Artificial Analysis scores, 100M supply cost, cost per intelligence point, and OpenRouter host count.',
+          responses: {
+            '200': {
+              description: 'CSV dataset of models.',
+              content: { 'text/csv': { schema: { type: 'string' } } },
+            },
+          },
+        },
+      },
+      '/api/v1/plans.csv': {
+        get: {
+          operationId: 'getPlansCsv',
+          summary: 'Export verified subscription plans as CSV',
+          description: 'CSV export of all tracked AI subscription plans across coding agents, IDEs, and model vendors.',
+          responses: {
+            '200': {
+              description: 'CSV dataset of plans.',
+              content: { 'text/csv': { schema: { type: 'string' } } },
+            },
+          },
+        },
+      },
       '/api/v1/router-policy.json': jsonGetOp(
         'getRouterPolicy',
         'Get precomputed LLM router policies',
@@ -1842,19 +1927,22 @@ export function buildLlmsTxt(
   return [
     '# ValueRate AI',
     '',
-    '> Verified AI model cost-per-task pricing, benchmark rankings, Pareto leaders, pricing provenance tiers, and subscription plan ledger.',
+    '> Primary benchmark metric: **Supply Cost per Intelligence Index Point** (`supplyCost100mUsd / aaIntelligenceIndex`, lower is better) under 100M input tokens (2M uncached + 98M cached, 98% cache hit rate) and 1M output tokens (1:100 output:input ratio).',
+    '> Benchmarks: **Artificial Analysis Intelligence Index**. Pricing: **OpenRouter Public API** (+ per-provider `/endpoints` and ZDR metadata).',
     '> All machine-readable endpoints are compiled statically at build time, served with `Access-Control-Allow-Origin: *`, and preserve `null` for any undisclosed or unverified pricing/benchmark field.',
     '',
     '## Machine-Readable API Endpoints (v1)',
     '',
-    `- [Verified Models (${models.length} total, ${activeModelsCount} active)](${SITE_URL}/api/v1/models.json): Official API pricing per 1M tokens, native modality rates, \`pricingProvenance\`, context windows, benchmarks, and 1st-party \`sourceUrls\`.`,
+    `- [Verified Models (${models.length} total, ${activeModelsCount} active)](${SITE_URL}/api/v1/models.json): Official/OpenRouter API pricing per 1M tokens, per-provider \`hosts[]\` (ZDR, quantization, uptime, TPS), \`pricingProvenance\`, Artificial Analysis benchmarks, and 1st-party \`sourceUrls\`.`,
     `- [Verified Subscription Plans (${plans.length} total, ${activePlansCount} active)](${SITE_URL}/api/v1/plans.json): Monthly/annual prices, quota types, credit allowances, overage policies, and included models.`,
     `- [Task Presets (${presets.length} workloads)](${SITE_URL}/api/v1/presets.json): Canonical workload profiles (tokens and native modality units, light/heavy monthly runs) for: ${presetIds}.`,
     `- [Verified Briefings (${briefings.length} entries)](${SITE_URL}/api/v1/briefings.json): Automated price drops, price increases, new models, plan updates, quota changes, and deprecations sorted newest-first.`,
     `- [Structured Drift Changes](${SITE_URL}/api/v1/changes.json): Machine-readable numeric \`priceChanges\` and \`presetImpacts\` (cost delta percent and Pareto leader shifts) for automated budget and drift governance.`,
-    `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`costPerTask\`, \`costPerTaskUsd\`, \`valueScore\`, \`performanceScore\`, \`costScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
+    `- [Precomputed Rankings](${SITE_URL}/api/v1/rankings.json): Precomputed \`supplyCost100mUsd\`, \`costPerIntelligenceUsd\`, \`supplyRank\` (ascending $/pt), \`costPerTask\`, \`valueScore\`, \`performanceScore\`, and \`isPareto\` flags across all ${presets.length} presets.`,
     `- [LLM Router Policy](${SITE_URL}/api/v1/router-policy.json): Per-preset \`bestValue\`, \`lowestCost\`, \`highestPerformance\`, \`paretoFrontier\`, \`fallbackChain\`, and tier picks for automated routing.`,
     `- [Price History](${SITE_URL}/api/v1/history.json): Half-open [from, to) price history spans for models and plans.`,
+    `- [Changelog](${SITE_URL}/api/v1/changelog.json): Chronological price, plan, and endpoint change timeline.`,
+    `- [FX Rates](${SITE_URL}/api/v1/fx.json): USD/KRW reference exchange rate snapshot.`,
     `- [Public Corrections](${SITE_URL}/api/v1/corrections.json): Publicly logged pricing/data corrections with official source URLs.`,
     `- [Dataset Manifest](${SITE_URL}/api/v1/index.json): Per-dataset SHA-256 hash prefixes, byte sizes, record counts, median new-model lead time, and provenance summary for conditional caching.`,
     `- [OpenAPI 3.1.0 Specification](${SITE_URL}/api/v1/openapi.json): Complete Zod-generated machine-readable schema for all \`/api/v1/*.json\` endpoints and nullable pricing fields.`,
@@ -1867,6 +1955,7 @@ export function buildLlmsTxt(
     '## Feeds & Discovery',
     '',
     `- [RSS 2.0 Feed](${SITE_URL}/rss.xml): Pricing and catalog change briefings for CI pipelines and feed readers.`,
+    `- [Atom Feed](${SITE_URL}/feed.xml): Atom feed of briefings and pricing corrections.`,
     `- [llms.txt](${SITE_URL}/llms.txt): This plain-text capability index.`,
     '',
     '## Response Envelope & Data Policies',

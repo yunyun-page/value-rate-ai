@@ -16,9 +16,17 @@ interface CrawlEntry {
   status: number | null;
   ok: boolean;
   changed: boolean;
+  browserRendered?: boolean;
   contentHash: string | null;
   priceTokens: string[];
   error?: string;
+}
+
+const PRICE_TOKEN_RE =
+  /(?:\$|¥|€)\s?\d+(?:,\d{3})*(?:\.\d{1,2})?(?:\s*\/\s*(?:mo|month|user|seat|yr|year|월))?/gi;
+
+function extractPriceTokens(text: string): string[] {
+  return [...new Set((text.match(PRICE_TOKEN_RE) ?? []).map((s) => s.replace(/\s+/g, ' ').trim()))].slice(0, 24);
 }
 
 function normalizeText(html: string): string {
@@ -35,6 +43,7 @@ function normalizeText(html: string): string {
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
+  const useBrowser = process.argv.includes('--browser');
   const root = process.cwd();
   const plansPath = resolve(root, 'data/plans.json');
   const fpPath = resolve(root, 'data/source-fingerprints.json');
@@ -66,9 +75,7 @@ async function main() {
       const hash = createHash('sha256').update(text).digest('hex');
       const prevHash = fingerprints[url]?.contentHash ?? null;
       const changed = prevHash !== null && prevHash !== hash;
-      const priceTokens = [
-        ...new Set(text.match(/\$\d+(?:\.\d{1,2})?(?:\s*\/\s*(?:mo|month|user|seat|yr|year))?/gi) ?? []),
-      ].slice(0, 20);
+      const priceTokens = extractPriceTokens(text);
       return { url, status: res.status, ok: true, changed, contentHash: hash, priceTokens };
     } catch (err) {
       return {
@@ -83,7 +90,53 @@ async function main() {
     }
   });
 
+  // CSR(JS 렌더링) 전용 페이지 폴백: priceTokens가 0건인 URL을 Playwright Chromium으로 재추출
+  let browserRecovered = 0;
+  if (useBrowser) {
+    const csrTargets = results.filter((r) => r.ok && r.priceTokens.length === 0);
+    if (csrTargets.length > 0) {
+      try {
+        const pw = await import('playwright');
+        const browser = await pw.chromium.launch({ headless: true });
+        try {
+          for (const entry of csrTargets) {
+            const page = await browser.newPage({ locale: 'en-US' });
+            try {
+              await page.goto(entry.url, { waitUntil: 'networkidle', timeout: 15_000 });
+              const renderedText = (await page.evaluate(() => document.body?.innerText ?? ''))
+                .replace(/\s+/g, ' ')
+                .trim();
+              const tokens = extractPriceTokens(renderedText);
+              if (tokens.length > 0) {
+                const hash = createHash('sha256').update(renderedText).digest('hex');
+                const prevHash = fingerprints[entry.url]?.contentHash ?? null;
+                entry.priceTokens = tokens;
+                entry.contentHash = hash;
+                entry.changed = prevHash !== null && prevHash !== hash;
+                entry.browserRendered = true;
+                browserRecovered++;
+              }
+            } catch (err) {
+              console.warn(
+                `[sync-plans][BROWSER-SKIP] ${entry.url} — ${err instanceof Error ? err.message : String(err)}`
+              );
+            } finally {
+              await page.close();
+            }
+          }
+        } finally {
+          await browser.close();
+        }
+      } catch (err) {
+        console.warn(
+          `[sync-plans][BROWSER-UNAVAILABLE] ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
+  }
+
   const okUrls = new Set(results.filter((r) => r.ok).map((r) => r.url));
+  const withPricesCount = results.filter((r) => r.ok && r.priceTokens.length > 0).length;
   let updatedPlans = 0;
 
   if (!dryRun) {
@@ -109,14 +162,14 @@ async function main() {
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(
     reportPath,
-    `${JSON.stringify({ checkedAt: nowIso, dryRun, totalUrls: urls.length, okCount: okUrls.size, results }, null, 2)}\n`,
+    `${JSON.stringify({ checkedAt: nowIso, dryRun, useBrowser, totalUrls: urls.length, okCount: okUrls.size, withPricesCount, browserRecovered, results }, null, 2)}\n`,
     'utf8'
   );
 
   const failed = results.filter((r) => !r.ok);
   const changed = results.filter((r) => r.changed);
   console.log(
-    `[sync-plans] urls=${urls.length} ok=${okUrls.size} failed=${failed.length} changed=${changed.length} updatedPlans=${updatedPlans} dryRun=${dryRun}`
+    `[sync-plans] urls=${urls.length} ok=${okUrls.size} withPrices=${withPricesCount} browserRecovered=${browserRecovered} failed=${failed.length} changed=${changed.length} updatedPlans=${updatedPlans} dryRun=${dryRun}`
   );
   for (const f of failed) {
     console.warn(`[sync-plans][SKIP] ${f.url} — ${f.error}`);
