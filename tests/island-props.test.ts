@@ -42,9 +42,16 @@ import {
   projectLeaderboardModels,
   projectOptimizerModels,
   projectOptimizerPlans,
+  projectPlansPageModels,
   projectTaskPresets,
   type BreakevenModel,
 } from '../apps/web/src/lib/island-props.ts';
+import {
+  PLANS_PAGE_MODELS_SCRIPT_ID,
+  readPlansPageModels,
+  resetPlansPageModelsCache,
+  setServerPlansPageModels,
+} from '../apps/web/src/lib/plans-page-models.ts';
 import {
   CALCULATOR_CATALOG_SCRIPT_ID,
   readCalculatorCatalog,
@@ -970,6 +977,34 @@ describe('shared calculator JSON catalog helper & built HTML regressions', () =>
     assert.ok(
       gzipBytes < 30_000,
       `expected dist/calculator/index.html gzipped size < 30,000 B (single shared catalog + assumptions disclosure), got ${gzipBytes} B`
+    );
+  });
+});
+
+describe('plans-page-models SSR store and dist/plans regression guard', () => {
+  it('returns server-registered seed models during SSR without document', () => {
+    resetPlansPageModelsCache();
+    const projected = projectPlansPageModels(models).slice(0, 3);
+    setServerPlansPageModels(projected);
+    assert.deepEqual(readPlansPageModels(), projected);
+  });
+
+  it('renders /plans SSR HTML with #plans-page-models and zero empty-model placeholders', (t) => {
+    const plansHtmlPath = resolve(process.cwd(), 'dist/plans/index.html');
+    if (!existsSync(plansHtmlPath)) {
+      t.skip('dist/plans/index.html has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const html = readFileSync(plansHtmlPath, 'utf-8');
+    assert.ok(
+      html.includes(`id="${PLANS_PAGE_MODELS_SCRIPT_ID}"`),
+      `dist/plans/index.html must include #${PLANS_PAGE_MODELS_SCRIPT_ID} JSON script`
+    );
+    assert.equal(
+      (html.match(/포함 모델 없음/g) ?? []).length,
+      0,
+      'dist/plans/index.html must not SSR-render "포함 모델 없음" placeholders'
     );
   });
 });

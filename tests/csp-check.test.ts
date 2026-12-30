@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-function evaluateCspDirectives(token: string | undefined): string[] {
-  const env = { ...process.env };
-  delete env.PUBLIC_CF_ANALYTICS_TOKEN;
-  if (token !== undefined) env.PUBLIC_CF_ANALYTICS_TOKEN = token;
+function evaluateCspConfig(): {
+  directives: string[];
+  scriptResources: string[];
+} {
   const stdout = execFileSync(
     process.execPath,
     [
@@ -15,11 +15,14 @@ function evaluateCspDirectives(token: string | undefined): string[] {
       'tsx',
       '--input-type=module',
       '--eval',
-      'const m = await import("./apps/web/astro.config.mjs"); console.log(JSON.stringify(m.default.security.csp.directives));',
+      'const m = await import("./apps/web/astro.config.mjs"); const csp = m.default.security.csp; console.log(JSON.stringify({ directives: csp.directives, scriptResources: csp.scriptDirective?.resources ?? [] }));',
     ],
-    { cwd: process.cwd(), env, encoding: 'utf-8' }
+    { cwd: process.cwd(), encoding: 'utf-8' }
   );
-  return JSON.parse(stdout.trim()) as string[];
+  return JSON.parse(stdout.trim()) as {
+    directives: string[];
+    scriptResources: string[];
+  };
 }
 
 function connectSrcDirectives(directives: string[]): string[] {
@@ -27,26 +30,32 @@ function connectSrcDirectives(directives: string[]): string[] {
 }
 
 describe('CSP consistency checks', () => {
-  it('keeps connect-src self-only unless an analytics token is configured at build time', () => {
+  it('allows Cloudflare Web Analytics without weakening script-src hash-based CSP', () => {
     const config = readFileSync(resolve(process.cwd(), 'apps/web/astro.config.mjs'), 'utf-8');
-    assert.match(config, /connect-src 'self'/, 'astro.config.mjs must keep connect-src self');
-    assert.doesNotMatch(config, /static\.cloudflareinsights\.com/, 'default CSP must not admit external origins');
+    assert.match(config, /connect-src 'self' https:\/\/cloudflareinsights\.com/, 'astro.config.mjs must allow Cloudflare Insights beacon endpoint');
+    assert.match(config, /https:\/\/static\.cloudflareinsights\.com/, 'astro.config.mjs must allow Cloudflare Insights script origin');
     const headers = readFileSync(resolve(process.cwd(), 'apps/web/public/_headers'), 'utf-8');
     assert.match(headers, /frame-ancestors 'none'/, '_headers frame-ancestors');
   });
 
-  it('emits exactly one connect-src and admits cloudflareinsights.com only when the token env var is non-empty', () => {
-    for (const unsetValue of [undefined, '']) {
-      const withoutToken = evaluateCspDirectives(unsetValue);
-      const connectSrc = connectSrcDirectives(withoutToken);
-      assert.equal(connectSrc.length, 1, `expected single connect-src for token=${String(unsetValue)}`);
-      assert.equal(connectSrc[0], "connect-src 'self'");
-      assert.ok(!withoutToken.some((d) => d.includes('cloudflareinsights.com')));
-    }
-
-    const withToken = evaluateCspDirectives('test-analytics-token');
-    const connectSrc = connectSrcDirectives(withToken);
+  it('emits exactly one connect-src and keeps scriptDirective free of unsafe-inline/unsafe-eval', () => {
+    const { directives, scriptResources } = evaluateCspConfig();
+    const connectSrc = connectSrcDirectives(directives);
     assert.equal(connectSrc.length, 1, 'duplicate connect-src would cause browsers to ignore analytics origin');
     assert.equal(connectSrc[0], "connect-src 'self' https://cloudflareinsights.com");
+
+    assert.ok(scriptResources.includes("'self'"), "scriptDirective must include 'self'");
+    assert.ok(
+      scriptResources.includes('https://static.cloudflareinsights.com'),
+      'scriptDirective must include https://static.cloudflareinsights.com'
+    );
+    assert.ok(
+      !scriptResources.includes("'unsafe-inline'"),
+      "scriptDirective must NOT include 'unsafe-inline'"
+    );
+    assert.ok(
+      !scriptResources.includes("'unsafe-eval'"),
+      "scriptDirective must NOT include 'unsafe-eval'"
+    );
   });
 });

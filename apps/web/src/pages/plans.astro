@@ -3,6 +3,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SubpageHeader from '../components/SubpageHeader.astro';
 import { getVerifiedModels, getVerifiedPlans, getPlanKpis } from '../lib/data';
 import { projectPlansPageModels } from '../lib/island-props';
+import {
+  PLANS_PAGE_MODELS_SCRIPT_ID,
+  serializePlansPageModels,
+  setServerPlansPageModels,
+} from '../lib/plans-page-models';
 import { PlansDirectory } from '../components/PlansDirectory';
 
 const plans = getVerifiedPlans();
@@ -18,11 +23,11 @@ for (const p of activePlans) {
   if (seedByVendor.size >= 12) break;
 }
 const seedPlans = [...seedByVendor.values()];
-const plansModelsJson = JSON.stringify(
-  projectPlansPageModels(models).filter((m) =>
-    seedPlans.some((p) => p.includedModelIds.includes(m.id))
-  )
-).replaceAll('<', '\\u003c');
+const seedModels = projectPlansPageModels(models).filter((m) =>
+  seedPlans.some((p) => p.includedModelIds.includes(m.id))
+);
+setServerPlansPageModels(seedModels);
+const plansModelsJson = serializePlansPageModels(seedModels);
 const plansForDirectory = seedPlans.map((p) => ({
   ...p,
   priceHistory: undefined,
@@ -38,7 +43,7 @@ const plansForDirectory = seedPlans.map((p) => ({
   description="가격대별 AI 구독 플랜의 실효 월 작업량, 공식 정가 vs 라우터 실거래가 가치 배수, 동급 컷라인 대체 비용 비교"
   currentPath="/plans"
 >
-  <script type="application/json" id="plans-page-models" set:html={plansModelsJson} />
+  <script type="application/json" id={PLANS_PAGE_MODELS_SCRIPT_ID} set:html={plansModelsJson} />
   <div class="space-y-4 sm:space-y-5">
     <SubpageHeader
       eyebrow="SUBSCRIPTION VALUE ENGINE · ARTIFICIAL ANALYSIS × OPENROUTER"

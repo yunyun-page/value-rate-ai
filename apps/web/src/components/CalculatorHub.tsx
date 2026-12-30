@@ -63,7 +63,7 @@ function CalculatorHubInner() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-16">
       <nav aria-label="계산기 서브탭" className="surface-frame bg-stone-low/70 p-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
         {TABS.map((t) => {
           const active = mode === t.id;

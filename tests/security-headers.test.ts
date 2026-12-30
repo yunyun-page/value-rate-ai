@@ -128,7 +128,11 @@ describe('built security headers and Astro hash-based CSP in dist/ (when present
         `${relPath} img-src`
       );
       assert.equal(directives.get('font-src'), "'self'", `${relPath} font-src`);
-      assert.equal(directives.get('connect-src'), "'self'", `${relPath} connect-src`);
+      assert.equal(
+        directives.get('connect-src'),
+        "'self' https://cloudflareinsights.com",
+        `${relPath} connect-src`
+      );
       assert.equal(directives.get('object-src'), "'none'", `${relPath} object-src`);
       assert.equal(directives.get('base-uri'), "'self'", `${relPath} base-uri`);
       assert.equal(directives.get('form-action'), "'self'", `${relPath} form-action`);
@@ -142,6 +146,10 @@ describe('built security headers and Astro hash-based CSP in dist/ (when present
 
       const scriptSrc = directives.get('script-src') ?? '';
       assert.ok(scriptSrc.includes("'self'"), `${relPath} script-src must include 'self'`);
+      assert.ok(
+        scriptSrc.includes('https://static.cloudflareinsights.com'),
+        `${relPath} script-src must include https://static.cloudflareinsights.com`
+      );
       assert.match(
         scriptSrc,
         /'sha(?:256|384|512)-[A-Za-z0-9+/=]+'/,
