@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SubpageHeader from '../components/SubpageHeader.astro';
+import { getVerifiedModels, getVerifiedPlans, getPlanKpis } from '../lib/data';
+import { projectPlansPageModels } from '../lib/island-props';
+import { PlansDirectory } from '../components/PlansDirectory';
+
+const plans = getVerifiedPlans();
+const models = getVerifiedModels();
+const kpis = getPlanKpis(plans);
+
+// 초기 HTML gzip 예산(18KB) 유지를 위해 가격대·벤더 대표 플랜 12개만 SSR 인라인 전달.
+// 클라이언트 마운트 시 PlansDirectory가 /api/v1/plans.json·/api/v1/models.json으로 전체 플랜을 수화한다.
+const activePlans = plans.filter((p) => p.status === 'active');
+const seedByVendor = new Map<string, typeof plans[number]>();
+for (const p of activePlans) {
+  if (!seedByVendor.has(p.vendor)) seedByVendor.set(p.vendor, p);
+  if (seedByVendor.size >= 12) break;
+}
+const seedPlans = [...seedByVendor.values()];
+const plansModelsJson = JSON.stringify(
+  projectPlansPageModels(models).filter((m) =>
+    seedPlans.some((p) => p.includedModelIds.includes(m.id))
+  )
+).replaceAll('<', '\\u003c');
+const plansForDirectory = seedPlans.map((p) => ({
+  ...p,
+  priceHistory: undefined,
+  bestForTasks: p.bestForTasks.slice(0, 1),
+  sourceUrls: p.sourceUrls.slice(0, 1),
+  quotaSummary: p.quotaSummary ? p.quotaSummary.slice(0, 80) : null,
+  cautionReason: p.status === 'active' ? null : p.cautionReason,
+}));
+---
+
+<BaseLayout
+  title="구독 플랜 실효 가치 엔진"
+  description="가격대별 AI 구독 플랜의 실효 월 작업량, 공식 정가 vs 라우터 실거래가 가치 배수, 동급 컷라인 대체 비용 비교"
+  currentPath="/plans"
+>
+  <script type="application/json" id="plans-page-models" set:html={plansModelsJson} />
+  <div class="space-y-4 sm:space-y-5">
+    <SubpageHeader
+      eyebrow="SUBSCRIPTION VALUE ENGINE · ARTIFICIAL ANALYSIS × OPENROUTER"
+      title="구독 플랜 실효 가치 비교"
+      titleId="plans-title"
+      description={`활성 ${kpis.activeCount}개 플랜 · 무료 ${kpis.freeCount}개 포함 · Artificial Analysis 점수 · OpenRouter 가격 기준`}
+    />
+    <PlansDirectory client:load plans={plansForDirectory} kpis={kpis} />
+    <p class="text-xs text-ink-variant tnum flex flex-wrap items-center gap-2 pt-1">
+      <span>전체 {kpis.activeCount}개 활성 플랜 원장 다운로드:</span>
+      <a href="/api/v1/plans.json" class="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-primary">plans.json</a>
+      <span aria-hidden="true">·</span>
+      <a href="/api/v1/plans.csv" class="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-primary">plans.csv</a>
+    </p>
+  </div>
+</BaseLayout>

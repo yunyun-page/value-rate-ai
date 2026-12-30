@@ -148,7 +148,10 @@ export async function startAstroTestServer(options?: { timeoutMs?: number }): Pr
   // Windows처럼 Astro dev 시작이 느린 환경에서 테스트 파일 간 직렬화 대기 시간을 확보합니다.
   const releaseLock = await acquireStartupLock(cwd, 300_000);
   try {
-    proc = spawn(process.execPath, [astroBin, 'dev', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'], {
+    proc = spawn(
+      process.execPath,
+      [astroBin, 'dev', '--root', 'apps/web', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'],
+      {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {

@@ -145,7 +145,7 @@ describe('TaskCostLeaderboard InfoTooltip accessibility', () => {
       };
 
       await verifyKeyboardFlow('[data-testid="pareto-tooltip-trigger"]', '파레토 최적');
-      await verifyKeyboardFlow('[data-testid="score-tooltip-trigger"]', '65%');
+      await verifyKeyboardFlow('[data-testid="score-tooltip-trigger"]', 'AA 지능');
     } finally {
       await page.close();
     }

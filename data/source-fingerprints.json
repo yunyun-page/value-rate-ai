@@ -110,8 +110,8 @@
   "https://www.anthropic.com/pricing": {
     "etag": null,
     "lastModified": null,
-    "contentHash": "242e2b52260da447e1761a12a415881d8fbcf05b722cd40ef2081ab66ff4b77e",
-    "lastCheckedAt": "2026-12-29T10:13:39Z"
+    "contentHash": "b40861ed830304f9a65214d61c8ef481917b7b7267894af93edf6c0ad6fcc2ad",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://platform.moonshot.ai": {
     "etag": null,
@@ -123,31 +123,31 @@
     "etag": null,
     "lastModified": null,
     "contentHash": "50a4122943273ad2f00ea92bff9c7cb6235e199f745321cb4272aa1857840463",
-    "lastCheckedAt": "2026-12-29T10:13:39Z"
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://learn.chatgpt.com/docs/pricing": {
     "etag": "W/\"53f70263f14031a1a255609b0a3d4a12\"",
     "lastModified": "Sun, 20 Dec 2026 06:46:39 GMT",
-    "contentHash": "ff5741d3481a02257c81db615cc95c4ddc3a9b45e29868d09d7191699bdb8cfb",
-    "lastCheckedAt": "2026-12-20T10:34:06Z"
+    "contentHash": "26acb3fdfd31317d946319043421253ecdd28103ba9d81fb421e64afa1a7ac19",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers": {
     "etag": null,
     "lastModified": null,
-    "contentHash": "4acb0b22030670f739243a2f973ee85126748d4edb5746ad022257a14fd244fc",
-    "lastCheckedAt": "2026-12-23T05:07:05Z"
+    "contentHash": "82c428a80dd99a326eeb825083931167e3190c95dbe5970931d114635e8301e7",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://github.com/features/copilot/plans": {
     "etag": "W/\"410b50c365c90f0999e4309b738d57e1\"",
     "lastModified": null,
-    "contentHash": "9097d6610626f50890c9b783fb0c037f9f53e39cdbf4a56c81af3f95f169d71d",
-    "lastCheckedAt": "2026-12-29T10:13:39Z"
+    "contentHash": "4649307ae2f0d800e5e2f1efbc503bb618cfae5de01e5e7a87b94088bea96c60",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://grok.com/pricing": {
     "etag": null,
     "lastModified": null,
-    "contentHash": "ef22f56fcaf4ab91ef4d230f9321f00b80ea7fab1eb3901caef958ef854010dd",
-    "lastCheckedAt": "2026-12-29T10:13:39Z"
+    "contentHash": "7dec925ee654c4ef5464c5141c31800953b933fbc890db9142f034ddeaf34028",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   },
   "https://docs.z.ai/guides/overview/pricing": {
     "etag": null,
@@ -184,5 +184,105 @@
     "lastModified": "Tue, 29 Dec 2026 07:12:44 GMT",
     "contentHash": "4bef96cb292c77936d1c4c8a8c976b8a975ded3132368b9777e48109c0ff7edb",
     "lastCheckedAt": "2026-12-29T10:13:39Z"
+  },
+  "https://gemini.google/subscriptions/": {
+    "contentHash": "2ed1106b93d0629c5bc77be8e1d5096f373138e67d669ce73a30bccdb5efb57e",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://one.google.com/about/google-ai-plans/": {
+    "contentHash": "90fe161cfb9226d8f0ad75cce9e12d8b21a75b5ac29d43dd48075dd9f75c9da4",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://devin.ai/pricing": {
+    "contentHash": "1ff7d019fc5b46fbc45e06b415e18d2c2d5d4d9dcb39824e2c225aed41a73304",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://replit.com/pricing": {
+    "contentHash": "c663b67a4be4dcd6e03d1577e3368c97875c8483697ba1b55bd2fbe7b7762bec",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://lovable.dev/pricing": {
+    "contentHash": "935111217493924bff8a0b98bf08e2ae95c31b4d6801d7a941351efa6181c0ea",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://v0.app/pricing": {
+    "contentHash": "e6cdf20abb9eb5deb83f6cca62bb8a386896d562701183ff415d9fb44b6030e5",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://bolt.new/pricing": {
+    "contentHash": "4bd257b5543fb8dc27405025e5850f110e1d145403a4746ce83fca787dd70eec",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://mistral.ai/pricing/": {
+    "contentHash": "7dc83cd3ecc24dcd47181278499fe939be89cc80e9161a2c02cc2234feff921d",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://kiro.dev/pricing/": {
+    "contentHash": "3070a3ecf9f9e0183d0e92131883fe694be29693993732bd5206e8f6381c6359",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.trae.ai/pricing": {
+    "contentHash": "30c05ff4133517e8ddc1afabe30f92e89270c3431ad2ddfde315b3a8fb8671ec",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://factory.com/pricing": {
+    "contentHash": "7d0cf806a1566906ab1f6cc40041438c873969256becfb96749039f2ddbdbd07",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.warp.dev/pricing": {
+    "contentHash": "0b7e395e009e9b50be7d8d93866a836a7dc955c881c3af87801f998c0509b902",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://ampcode.com/pricing": {
+    "contentHash": "5860bb1f697e56c64362bef937b8f9fa5bfed27408c21b8de5b4ec3ae9559e5d",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.augmentcode.com/pricing": {
+    "contentHash": "31b4dee67a35d41c9a373b2b807ab58301bfe0f5de3c6bc79b0c94df66ebfb7c",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.jetbrains.com/store/ai/": {
+    "contentHash": "ccad520594e191fa466591c259ba4571a292e64e8ed6d504c0afdce80564792c",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://kilo.ai/pricing": {
+    "contentHash": "0dc49586a3e46682d3892f6e78b8cf9dc60b2e9cefa9103976055f94e32cd3fd",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.qodo.ai/pricing/": {
+    "contentHash": "6b3121d1120ede4549a575e724956352dbd4d4e43c65067bbff51185bf11016b",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.perplexity.ai/pro": {
+    "contentHash": "d7a507c5919d7ea80b252208e29fa6fe56b0bd19a0fa469eea7aab64dec28601",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://manus.im/pricing": {
+    "contentHash": "1db4c9c5f2703ef35a41e62286afbef8429366b0b26d373017f89791e5c08009",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://z.ai/subscribe": {
+    "contentHash": "fd0f3a90cdb177f1172955235c2677c85cdc26f0ac19afb6ff3d7dc625985f77",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://docs.z.ai/devpack/overview": {
+    "contentHash": "0db8d7f8cb3d2d143ecab01ea2013f3e52a7b840895ff160ebf207e662bdb555",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://platform.minimax.io/docs/m-plan/intro": {
+    "contentHash": "098171ad20a64691c3eef08fb83d0013f7b7b74aecd21fdc3f60df6e36b9ec5f",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.kimi.com/membership/pricing": {
+    "contentHash": "525ac940425dc958a2c603209c2bfc90e9183f655df22f30ca37809190e1d589",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://www.kimi.com/code/docs/": {
+    "contentHash": "f05433474466b7e960d87e5340e112d743a3fb17e1b3ee4134b2a752480e0f59",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
+  },
+  "https://poe.com/pricing": {
+    "contentHash": "59382d5e67c34a515b01627a7d6e56e7fdb0bb34089a2835cf533577586adfbb",
+    "lastCheckedAt": "2026-12-30T08:14:56.917Z"
   }
 }

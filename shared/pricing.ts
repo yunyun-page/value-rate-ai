@@ -91,6 +91,7 @@ export interface TaskCostOptions {
 export interface ResolvedTaskCost {
   costPerTask: number | null;
   appliedLongContext: boolean;
+  cliffTurnIndex: number | null;
   longContextRatesUndisclosed: boolean;
   cacheWriteRatesUndisclosed: boolean;
   appliedBatchDiscountPercent: number | null;
@@ -280,6 +281,7 @@ export function resolveTaskCost(
   const configuredCacheWriteRate = ttlWriteRate ?? p.cacheWriteInputPer1M ?? null;
 
   let appliedLongContext = false;
+  let cliffTurnIndex: number | null = null;
   let longContextRatesUndisclosed = false;
   let cacheWriteRatesUndisclosed = false;
   let appliedOffPeak = false;
@@ -307,6 +309,9 @@ export function resolveTaskCost(
     let turnAppliedOffPeak = false;
 
     if (exceedsThreshold) {
+      if (cliffTurnIndex === null) {
+        cliffTurnIndex = turn + 1;
+      }
       if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
         inputRate = p.longContextInputPer1M;
         cachedRate = p.longContextCachedInputPer1M ?? p.longContextInputPer1M;
@@ -355,6 +360,7 @@ export function resolveTaskCost(
       return {
         costPerTask: null,
         appliedLongContext,
+        cliffTurnIndex,
         longContextRatesUndisclosed,
         cacheWriteRatesUndisclosed,
         appliedBatchDiscountPercent: null,
@@ -406,6 +412,7 @@ export function resolveTaskCost(
   return {
     costPerTask: cost,
     appliedLongContext,
+    cliffTurnIndex,
     longContextRatesUndisclosed,
     cacheWriteRatesUndisclosed,
     appliedBatchDiscountPercent,
@@ -435,6 +442,7 @@ export function resolvePresetTaskCost(
   ): ResolvedTaskCost => ({
     costPerTask: null,
     appliedLongContext: false,
+    cliffTurnIndex: null,
     longContextRatesUndisclosed: false,
     cacheWriteRatesUndisclosed: false,
     appliedBatchDiscountPercent: null,
@@ -498,6 +506,7 @@ export function resolvePresetTaskCost(
   return {
     costPerTask: cost,
     appliedLongContext: false,
+    cliffTurnIndex: null,
     longContextRatesUndisclosed: false,
     cacheWriteRatesUndisclosed: false,
     appliedBatchDiscountPercent,
@@ -936,6 +945,101 @@ export function compareEmpiricalAndModeled(
     modeledUsd,
     empiricalUsd,
     deltaPercent: Math.round(((empiricalUsd - modeledUsd) / empiricalUsd) * 1000) / 10,
+  };
+}
+
+/**
+ * 표준 공급 워크로드:
+ * 1억 토큰 입력(미캐시 2M + 캐시 98M, 캐시 적중률 98%), 입출력 비율 1:100(출력 1M).
+ */
+export const STANDARD_SUPPLY_WORKLOAD = {
+  totalInputTokens: 100_000_000,
+  cacheHitRate: 0.98,
+  inputTokens: 2_000_000,
+  cachedInputTokens: 98_000_000,
+  outputTokens: 1_000_000,
+  outputToInputRatio: 0.01,
+} as const;
+
+export function calcSupplyCostPerIntelligence(
+  supplyCostUsd: number | null,
+  intelligenceIndex: number | null
+): number | null {
+  if (
+    supplyCostUsd === null ||
+    intelligenceIndex === null ||
+    !Number.isFinite(supplyCostUsd) ||
+    !Number.isFinite(intelligenceIndex) ||
+    supplyCostUsd < 0 ||
+    intelligenceIndex <= 0
+  ) {
+    return null;
+  }
+  return supplyCostUsd / intelligenceIndex;
+}
+
+/**
+ * 공식 단가 기준 1억 입력 · 캐시 98% · 입출력 1:100 공급 단가(USD)를 계산한다.
+ * - 누적 공급량 기준이므로 단일 턴 longContextThreshold 할증을 적용하지 않는다.
+ * - 캐시 단가 미지원(null/undefined) 시 inputPer1M으로 대체한다.
+ * - Off-Peak와 Batch 할인은 중복 적용하지 않는다(Off-Peak 우선).
+ */
+export function supplyCostUsdForModel(
+  model: PricedModel,
+  options: Pick<TaskCostOptions, 'pricingWindow' | 'executionMode'> = {}
+): {
+  supplyCostUsd: number | null;
+  appliedOffPeak: boolean;
+  usedFallbackCachedRate: boolean;
+} {
+  const p = model.officialPricing;
+  const offPeak =
+    options.pricingWindow === 'off-peak' ? (p.offPeakPricing ?? null) : null;
+  const useOffPeakRates =
+    offPeak !== null && (offPeak.inputPer1M !== null || offPeak.outputPer1M !== null);
+
+  const inputPer1M = useOffPeakRates
+    ? (offPeak.inputPer1M ?? p.inputPer1M)
+    : p.inputPer1M;
+  const outputPer1M = useOffPeakRates
+    ? (offPeak.outputPer1M ?? p.outputPer1M)
+    : p.outputPer1M;
+  const rawCachedPer1M = useOffPeakRates
+    ? (offPeak.cachedInputPer1M ?? p.cachedInputPer1M)
+    : p.cachedInputPer1M;
+
+  if (inputPer1M === null || outputPer1M === null) {
+    return {
+      supplyCostUsd: null,
+      appliedOffPeak: false,
+      usedFallbackCachedRate: false,
+    };
+  }
+
+  const usedFallbackCachedRate = rawCachedPer1M == null;
+  const cachedPer1M = usedFallbackCachedRate ? inputPer1M : (rawCachedPer1M as number);
+
+  let supplyCostUsd =
+    (STANDARD_SUPPLY_WORKLOAD.inputTokens * inputPer1M +
+      STANDARD_SUPPLY_WORKLOAD.cachedInputTokens * cachedPer1M +
+      STANDARD_SUPPLY_WORKLOAD.outputTokens * outputPer1M) /
+    1_000_000;
+
+  let appliedOffPeak = false;
+  if (useOffPeakRates) {
+    appliedOffPeak = true;
+  } else if (
+    options.executionMode === 'batch' &&
+    p.batchDiscountPercent != null &&
+    p.batchDiscountPercent > 0
+  ) {
+    supplyCostUsd *= 1 - Math.min(100, p.batchDiscountPercent) / 100;
+  }
+
+  return {
+    supplyCostUsd,
+    appliedOffPeak,
+    usedFallbackCachedRate,
   };
 }
 

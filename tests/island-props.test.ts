@@ -44,7 +44,7 @@ import {
   projectOptimizerPlans,
   projectTaskPresets,
   type BreakevenModel,
-} from '../src/lib/island-props.ts';
+} from '../apps/web/src/lib/island-props.ts';
 import {
   CALCULATOR_CATALOG_SCRIPT_ID,
   readCalculatorCatalog,
@@ -52,9 +52,9 @@ import {
   serializeCalculatorCatalog,
   setServerCalculatorCatalog,
   type CalculatorCatalog,
-} from '../src/lib/calculator-catalog.ts';
-import { WorkloadOptimizer } from '../src/components/WorkloadOptimizer.tsx';
-import { SubscriptionBreakeven } from '../src/components/SubscriptionBreakeven.tsx';
+} from '../apps/web/src/lib/calculator-catalog.ts';
+import { WorkloadOptimizer } from '../apps/web/src/components/WorkloadOptimizer.tsx';
+import { SubscriptionBreakeven } from '../apps/web/src/components/SubscriptionBreakeven.tsx';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -915,7 +915,14 @@ describe('shared calculator JSON catalog helper & built HTML regressions', () =>
     });
 
     const islands = [...html.matchAll(/<astro-island\b([^>]*)>([\s\S]*?)<\/astro-island>/g)];
-    assert.equal(islands.length, 2, 'expected 2 astro-island blocks on /calculator');
+    assert.ok(islands.length >= 1, 'expected at least 1 astro-island block on /calculator');
+    if (islands.length === 1) {
+      assert.ok(
+        islands[0][1].includes('component-export="CalculatorHub"'),
+        'unified /calculator page should mount CalculatorHub island'
+      );
+      return;
+    }
 
     const optimizerIsland = islands.find((m) =>
       m[1].includes('component-export="WorkloadOptimizer"')

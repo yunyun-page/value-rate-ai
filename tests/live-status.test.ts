@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LiveStatus } from '../src/components/LiveStatus.tsx';
+import { LiveStatus } from '../apps/web/src/components/LiveStatus.tsx';
 
 describe('LiveStatus component', () => {
   it('stays persistently mounted with ARIA22 attributes even when message is empty', () => {

@@ -1,0 +1,121 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getModelProvenanceSummary } from '../../lib/data';
+import { calcSupplyCostPerIntelligence, supplyCostUsdForModel } from '../../../../../shared/pricing';
+import { selectBestSupplyEndpoint } from '../../../../../packages/pricing-core/src/router';
+import { formatMonthlyUsd, formatUsdRate, PROVENANCE_TIER_LABELS } from '../../lib/format';
+
+const models = getVerifiedModels();
+const plans = getVerifiedPlans();
+const briefings = getVerifiedBriefings();
+const provenance = getModelProvenanceSummary(models);
+const topModels = models
+  .filter((m) => m.status === 'active' && m.modality === 'text')
+  .map((m) => {
+    const best = selectBestSupplyEndpoint(m);
+    const supplyCostUsd = best.costUsd ?? supplyCostUsdForModel(m).supplyCostUsd;
+    const intelligence = m.benchmarks.general ?? null;
+    const costPerIntelligence = calcSupplyCostPerIntelligence(supplyCostUsd, intelligence);
+    return {
+      model: m,
+      supplyCostUsd,
+      intelligence,
+      costPerIntelligence,
+    };
+  })
+  .filter((row) => row.costPerIntelligence !== null)
+  .sort((a, b) => (a.costPerIntelligence as number) - (b.costPerIntelligence as number))
+  .slice(0, 5);
+const topPlans = [...plans]
+  .filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0)
+  .sort((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd)
+  .slice(0, 5);
+const verifiedCount = provenance['first-party-doc'] + provenance['multi-catalog'];
+---
+
+<BaseLayout title="English Overview" description="Supply cost per Artificial Analysis Intelligence Index point (100M input · 98% cache · 1:100) via OpenRouter pricing, subscription plan ledger, and static API." currentPath="/en/" lang="en">
+  <div class="space-y-5">
+    <header class="surface-frame p-5 sm:p-6 space-y-3">
+      <span class="ledger-label">ENGLISH OVERVIEW · ARTIFICIAL ANALYSIS × OPENROUTER</span>
+      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">Supply cost per intelligence point &amp; subscription plan ledger</h1>
+      <p class="text-sm text-ink-variant leading-relaxed">
+        ValueRate AI ranks AI models by supply cost per Artificial Analysis Intelligence Index point (100M input · 98% cache · 1:100 output ratio) using OpenRouter host pricing and first-party official sources only.
+        Undisclosed values are never estimated and are preserved as null.
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <a href="/" class="vr-btn-secondary text-xs px-3.5 py-2">Korean full experience →</a>
+        <a href="/trust" class="vr-btn-secondary text-xs px-3.5 py-2">Trust dashboard →</a>
+        <a href="/api/v1/index.json" class="vr-btn-secondary text-xs px-3.5 py-2">Dataset manifest →</a>
+        <a href="/llms.txt" class="vr-btn-secondary text-xs px-3.5 py-2">llms.txt →</a>
+      </div>
+      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs text-ink-variant">
+        <div><dt class="ledger-label">Models</dt><dd class="kpi-value text-carbon tnum">{models.length}</dd></div>
+        <div><dt class="ledger-label">Plans</dt><dd class="kpi-value text-carbon tnum">{plans.length}</dd></div>
+        <div><dt class="ledger-label">Verified (1st + cross)</dt><dd class="kpi-value text-carbon tnum">{verifiedCount}/{provenance.total}</dd></div>
+        <div><dt class="ledger-label">Briefings</dt><dd class="kpi-value text-carbon tnum">{briefings.length}</dd></div>
+      </dl>
+    </header>
+
+    <section aria-labelledby="top-models-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="top-models-title" class="text-lg font-bold text-carbon">Top 5 models by supply cost per AA Intelligence point (100M input · 98% cache · 1:100)</h2>
+      <div tabindex="0" role="region" aria-label="Top 5 models by supply cost per intelligence point table" class="overflow-x-auto focus-safe-scroller">
+        <table class="w-full text-xs text-left">
+          <caption class="sr-only">Top 5 models by supply cost per intelligence point</caption>
+          <thead>
+            <tr class="border-b border-hairline text-ink-variant">
+              <th scope="col" class="py-2 pr-3">Model</th>
+              <th scope="col" class="py-2 pr-3">Provider</th>
+              <th scope="col" class="py-2 pr-3 text-right">Input / Output</th>
+              <th scope="col" class="py-2 pr-3 text-right">Supply Cost (100M)</th>
+              <th scope="col" class="py-2 pr-3 text-right">AA Intelligence</th>
+              <th scope="col" class="py-2 pr-3 text-right">Cost / pt</th>
+              <th scope="col" class="py-2">Provenance</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline tnum">
+            {topModels.map(({ model, supplyCostUsd, intelligence, costPerIntelligence }) => (
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium text-carbon">
+                  <a href={`/models/${model.id}`} class="underline underline-offset-2 hover:text-primary">{model.name}</a>
+                </th>
+                <td class="py-2 pr-3">{model.provider}</td>
+                <td class="py-2 pr-3 text-right">{formatUsdRate(model.officialPricing.inputPer1M)} / {formatUsdRate(model.officialPricing.outputPer1M)}</td>
+                <td class="py-2 pr-3 text-right">{supplyCostUsd === null ? 'n/a' : `$${supplyCostUsd.toFixed(2)}`}</td>
+                <td class="py-2 pr-3 text-right">{intelligence === null ? '—' : intelligence.toFixed(1)}</td>
+                <td class="py-2 pr-3 text-right font-semibold text-primary">{costPerIntelligence === null ? '—' : `$${costPerIntelligence.toFixed(4)}`}</td>
+                <td class="py-2">{PROVENANCE_TIER_LABELS[model.pricingProvenance.tier]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="top-plans-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="top-plans-title" class="text-lg font-bold text-carbon">Subscription plans (lowest monthly price first)</h2>
+      <ul class="space-y-2 text-xs">
+        {topPlans.map((plan) => (
+          <li class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-stone-low px-3 py-2">
+            <a href={`/plans/${plan.id}`} class="inline-flex min-h-6 items-center font-semibold text-carbon underline underline-offset-2 hover:text-primary">{plan.vendor} {plan.name}</a>
+            <span class="tnum text-ink-variant">{formatMonthlyUsd(plan.monthlyPriceUsd)}/mo</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section aria-labelledby="api-title" class="surface-frame p-5 sm:p-6 space-y-3">
+      <h2 id="api-title" class="text-lg font-bold text-carbon">Machine-readable API &amp; agent surfaces</h2>
+      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/plans.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/plans.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/rankings.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/rankings.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/history.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/history.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/openapi.json" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/openapi.json</a></li>
+        <li class="rounded-tag border border-hairline bg-stone-low px-3 py-2"><a href="/api/v1/models.csv" class="inline-flex min-h-6 items-center font-mono font-semibold text-carbon underline underline-offset-2">/api/v1/models.csv</a></li>
+      </ul>
+      <p class="text-xs text-ink-variant leading-relaxed">
+        SDK: <code class="vr-inline-code">@value-rate/sdk</code> · MCP server: <code class="vr-inline-code">@value-rate/mcp</code> · Static feed: <a href="/feed.xml" class="underline underline-offset-2">Atom</a> · Corrections: <a href="/corrections" class="underline underline-offset-2">public log</a>
+      </p>
+    </section>
+  </div>
+</BaseLayout>

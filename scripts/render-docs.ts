@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getVerifiedCorrections, getTaskPresets, getMedianLeadTimeHours } from '../src/lib/data';
+import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getVerifiedCorrections, getTaskPresets, getMedianLeadTimeHours } from '../apps/web/src/lib/data';
 import { summarizePricingProvenance } from '../shared/provenance';
 
 const BEGIN_MARKER = '<!-- BEGIN GENERATED: DATASET_STATS -->';

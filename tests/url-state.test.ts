@@ -20,7 +20,7 @@ import {
   parseCompareSearch,
   parseCompareSearchFromIndex,
   parseModelsSearch,
-} from '../src/lib/url-state';
+} from '../apps/web/src/lib/url-state';
 import { parseOptimizerStateFromQuery } from '../shared/optimizer';
 
 const plans = PlansDatasetSchema.parse(
@@ -34,10 +34,10 @@ const presets = TaskPresetsDatasetSchema.parse(
 );
 
 describe('url-state helpers', () => {
-  it('parseCompareIds trims, deduplicates, and caps at 4 items', () => {
+  it('parseCompareIds trims, deduplicates, and caps at 5 items', () => {
     assert.deepEqual(
-      parseCompareIds(' a, b , a, c, d, e '),
-      ['a', 'b', 'c', 'd']
+      parseCompareIds(' a, b , a, c, d, e, f '),
+      ['a', 'b', 'c', 'd', 'e']
     );
     assert.deepEqual(parseCompareIds(null), []);
     assert.deepEqual(parseCompareIds(' , , '), []);
@@ -147,7 +147,7 @@ describe('url-state helpers', () => {
     }
   });
 
-  it('buildCompareUrl includes preset only in model mode and caps ids at 4', () => {
+  it('buildCompareUrl includes preset only in model mode and caps ids at 5', () => {
     assert.equal(
       buildCompareUrl({ type: 'plans', ids: ['p1', 'p2'], presetId: 'coding' }),
       '/compare?type=plans&ids=p1%2Cp2'
@@ -155,10 +155,10 @@ describe('url-state helpers', () => {
     assert.equal(
       buildCompareUrl({
         type: 'models',
-        ids: ['m1', 'm2', 'm3', 'm4', 'm5'],
+        ids: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'],
         presetId: 'reasoning',
       }),
-      '/compare?type=models&ids=m1%2Cm2%2Cm3%2Cm4&preset=reasoning'
+      '/compare?type=models&ids=m1%2Cm2%2Cm3%2Cm4%2Cm5&preset=reasoning'
     );
   });
 
@@ -240,7 +240,7 @@ describe('url-state helpers', () => {
     assert.equal(parsedOff.query.useBatchDiscount, false);
 
     const optimizerSrc = readFileSync(
-      new URL('../src/components/WorkloadOptimizer.tsx', import.meta.url),
+      new URL('../apps/web/src/components/WorkloadOptimizer.tsx', import.meta.url),
       'utf8'
     );
     const guardMatch = optimizerSrc.match(/const hasOptimizerParam\s*=\s*\[([\s\S]*?)\]\.some/);

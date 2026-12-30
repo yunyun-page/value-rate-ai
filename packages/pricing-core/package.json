@@ -1,0 +1,25 @@
+{
+  "name": "@value-rate/pricing-core",
+  "version": "1.0.0",
+  "description": "Pure TypeScript calculation engine for ValueRate AI × AiPlanPick unified pricing, router street-price selection, Pareto frontier, plan metrics, triple break-even, and URL state.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/packages/pricing-core/src/index.js",
+  "types": "./dist/packages/pricing-core/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/packages/pricing-core/src/index.d.ts",
+      "import": "./dist/packages/pricing-core/src/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "npm run clean && tsc -p tsconfig.json"
+  }
+}

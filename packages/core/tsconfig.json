@@ -20,7 +20,8 @@
     "../../shared/pricing.ts",
     "../../shared/calculator.ts",
     "../../shared/optimizer.ts",
-    "../../shared/drift.ts"
+    "../../shared/drift.ts",
+    "../pricing-core/src/**/*.ts"
   ],
   "exclude": ["dist", "node_modules"]
 }

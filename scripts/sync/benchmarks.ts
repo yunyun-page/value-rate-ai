@@ -9,13 +9,13 @@ import {
 import { normalizeHtmlToText } from '../../shared/html';
 /**
  * 결정적 벤치마크 출처 우선순위 (낮을수록 우선순위 높음)
- * 1) Epoch AI Benchmarking Hub
- * 2) Artificial Analysis Data API
+ * 1) Artificial Analysis (Intelligence Index 기준)
+ * 2) Epoch AI Benchmarking Hub
  * 3) 공용 폴백 피드 (SWE-bench -> LiveBench -> Arena -> 1차 모델 카드)
  */
 export const BENCHMARK_SOURCE_PRIORITY: Record<BenchmarkSourceId, number> = {
-  'epoch-ai': 1,
-  'artificial-analysis': 2,
+  'artificial-analysis': 1,
+  'epoch-ai': 2,
   swebench: 3,
   livebench: 4,
   arena: 5,

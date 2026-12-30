@@ -54,6 +54,7 @@ export const FIRST_PARTY_DOMAINS = [
   'huggingface.co',
 
   // AI 구독 요금제 공식 페이지 (가성비 구독 플랜 원장 기준)
+  'gemini.google',
   'gemini.google.com',
   'one.google.com',
   'workspace.google.com',
@@ -65,8 +66,25 @@ export const FIRST_PARTY_DOMAINS = [
   'x.ai',
   'cursor.com',
   'windsurf.com',
+  'devin.ai',
   'replit.com',
+  'lovable.dev',
+  'v0.app',
+  'vercel.com',
+  'bolt.new',
+  'kiro.dev',
+  'trae.ai',
+  'factory.com',
+  'warp.dev',
+  'ampcode.com',
+  'augmentcode.com',
+  'jetbrains.com',
+  'kilo.ai',
+  'qodo.ai',
   'perplexity.ai',
+  'manus.im',
+  'kimi.com',
+  'poe.com',
 
   // 공식 벤치마크 출처 (Artificial Analysis Data API, Epoch AI Benchmarking Hub, 공용 폴백 리더보드)
   'artificialanalysis.ai',
@@ -273,6 +291,119 @@ export const PriceHistoryListSchema = z
     }
   });
 
+export const QuantizationTypeSchema = z.enum([
+  'native',
+  'bf16',
+  'fp16',
+  'fp8',
+  'int8',
+  'fp4',
+  'int4',
+  'unknown',
+]);
+export type QuantizationType = z.infer<typeof QuantizationTypeSchema>;
+
+export const EndpointRouterSchema = z.enum([
+  'official',
+  'openrouter',
+  'direct_serverless',
+]);
+export type EndpointRouter = z.infer<typeof EndpointRouterSchema>;
+
+export const EffortLevelSchema = z.enum([
+  'none',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+]);
+export type EffortLevel = z.infer<typeof EffortLevelSchema>;
+
+export const MeteringTypeSchema = z.enum([
+  '5h_rolling',
+  'weekly_cap',
+  'monthly_credit_pool',
+  'rate_limited_unlimited',
+]);
+export type MeteringType = z.infer<typeof MeteringTypeSchema>;
+
+export const LimitRiskLevelSchema = z.enum(['low', 'medium', 'high']);
+export type LimitRiskLevel = z.infer<typeof LimitRiskLevelSchema>;
+
+export const MeasurementTypeSchema = z.enum([
+  'official',
+  'measured',
+  'community',
+  'estimated',
+]);
+export type MeasurementType = z.infer<typeof MeasurementTypeSchema>;
+
+export const PlanLimitRiskBaseSchema = z.object({
+  steady: LimitRiskLevelSchema,
+  bursty: LimitRiskLevelSchema,
+});
+export type PlanLimitRiskBase = z.infer<typeof PlanLimitRiskBaseSchema>;
+
+export const PlanPerksSchema = z.object({
+  apiCreditRebateUsd: z.number().min(0).optional(),
+  storageTb: z.number().min(0).optional(),
+  storageValuationUsdPerTb: z.number().min(0).optional(),
+  includesCodingAgent: z.boolean().optional(),
+  notes: z.array(z.string().min(1)).optional(),
+});
+export type PlanPerks = z.infer<typeof PlanPerksSchema>;
+
+export const PlanRegionalPriceSchema = z.object({
+  webUsd: z.number().min(0).optional(),
+  appStoreUsd: z.number().min(0).optional(),
+  localCurrency: z.string().min(3).max(4).optional(),
+  localAmount: z.number().min(0).optional(),
+});
+export type PlanRegionalPrice = z.infer<typeof PlanRegionalPriceSchema>;
+
+export const ModelEffortBenchmarkSchema = z.object({
+  effort: EffortLevelSchema,
+  overallScore: z.number().min(0).max(100).optional(),
+  codingScore: z.number().min(0).max(100).optional(),
+  reasoningScore: z.number().min(0).max(100).optional(),
+  agentScore: z.number().min(0).max(100).optional(),
+  reasoningTokenMultiplier: z.number().min(1).default(1),
+  avgTimePerTaskMin: z.number().min(0).optional(),
+  isScoreConfirmed: z.boolean(),
+});
+export type ModelEffortBenchmark = z.infer<typeof ModelEffortBenchmarkSchema>;
+
+export const FxRatesSchema = z.object({
+  base: z.literal('USD'),
+  rates: z.record(z.string(), z.number().positive()),
+  updatedAt: IsoDateTimeSchema,
+  source: z.string().min(1),
+});
+export type FxRates = z.infer<typeof FxRatesSchema>;
+
+export const ChangelogEntrySchema = z.object({
+  id: z.string().min(1),
+  date: PriceHistoryDateSchema,
+  detectedAt: IsoDateTimeSchema,
+  category: z.enum(['official-price', 'router-street', 'plan', 'new-model', 'endpoint']),
+  targetType: z.enum(['model', 'plan', 'endpoint']),
+  targetId: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  deltaPct: z.number().nullable().optional(),
+  sourceUrl: z.string().url().optional(),
+});
+export type ChangelogEntry = z.infer<typeof ChangelogEntrySchema>;
+
+export const ModelAliasEntrySchema = z.object({
+  canonicalId: z.string().min(1),
+  openrouter: z.array(z.string().min(1)).optional(),
+  litellm: z.array(z.string().min(1)).optional(),
+  genaiPrices: z.array(z.string().min(1)).optional(),
+});
+export type ModelAliasEntry = z.infer<typeof ModelAliasEntrySchema>;
+
 export const PlanSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -293,6 +424,12 @@ export const PlanSchema = z
     promotionEndsAt: PriceHistoryDateSchema.nullable().optional(),
     listPriceUsd: z.number().min(0).nullable().optional(),
     priceHistory: PriceHistoryListSchema.optional(),
+    meteringType: MeteringTypeSchema.optional(),
+    limitRiskBase: PlanLimitRiskBaseSchema.optional(),
+    apiValueMultiplier: z.number().min(0).nullable().optional(),
+    valueMeasurementType: MeasurementTypeSchema.optional(),
+    perks: PlanPerksSchema.optional(),
+    regionalPrices: z.record(z.string(), PlanRegionalPriceSchema).optional(),
     includedModelIds: z.array(z.string().min(1)).min(1),
     bestForTasks: z.array(z.string().min(1)).min(1),
     status: RecordStatusSchema,
@@ -537,10 +674,23 @@ export const ModelHostPricingSchema = z.object({
   hostName: z.string().min(1),
   hostType: z.enum(['first-party', 'cloud', 'gateway', 'reseller']),
   available: z.boolean().default(true),
+  router: EndpointRouterSchema.optional(),
+  provider: z.string().min(1).optional(),
   inputPer1M: z.number().min(0).nullable(),
   cachedInputPer1M: z.number().min(0).nullable().default(null),
+  cacheWriteInputPer1M: z.number().min(0).nullable().optional(),
   outputPer1M: z.number().min(0).nullable(),
+  perRequestFeeUsd: z.number().min(0).optional(),
+  platformFeePct: z.number().min(0).max(100).optional(),
+  zdr: z.boolean().optional(),
+  quantization: QuantizationTypeSchema.optional(),
+  isFreeTier: z.boolean().optional(),
+  freeRateLimitNote: z.string().optional(),
   contextWindow: z.number().int().positive().nullable().optional(),
+  maxOutputTokens: z.number().int().positive().nullable().optional(),
+  tps: z.number().min(0).nullable().optional(),
+  ttftMs: z.number().min(0).nullable().optional(),
+  uptimePct: z.number().min(0).max(100).nullable().optional(),
   provenanceTier: z
     .enum(['first-party-doc', 'multi-catalog', 'single-catalog', 'static-seed', 'host-catalog'])
     .optional(),
@@ -600,6 +750,10 @@ export const ModelSchema = z
     empiricalProfile: EmpiricalProfileSchema.nullable().optional(),
     hosts: z.array(ModelHostPricingSchema).max(64).optional(),
     priceHistory: PriceHistoryListSchema.optional(),
+    openWeights: z.boolean().optional(),
+    knowledgeCutoff: z.string().min(1).optional(),
+    effortBenchmarks: z.array(ModelEffortBenchmarkSchema).max(16).optional(),
+    selfHostEstMonthlyUsd: z.number().min(0).nullable().optional(),
   })
   .superRefine((model, ctx) => {
     const issue = (path: (string | number)[], message: string) =>

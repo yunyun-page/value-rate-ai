@@ -1,0 +1,170 @@
+[
+  {
+    "id": "chg-brief-2026-12-29-new-meta-muse-ember-1-1-paid",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "meta-muse-ember-1.1-paid",
+    "title": "Muse Ember 1.1 카탈로그 신규 편입",
+    "summary": "Meta AI의 Muse Ember 1.1 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "sourceUrl": "https://www.llama.com/models/"
+  },
+  {
+    "id": "chg-brief-2026-12-29-new-moonshotai-kimi-k3-2-flash",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "moonshotai-kimi-k3.2-flash",
+    "title": "Kimi K3.2 Flash 카탈로그 신규 편입",
+    "summary": "Moonshot AI의 Kimi K3.2 Flash 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "sourceUrl": "https://platform.moonshot.ai/docs/pricing/chat"
+  },
+  {
+    "id": "chg-brief-2026-12-29-price-mistralai-mistral-large-4",
+    "date": "2026-12-29",
+    "detectedAt": "2026-12-29T10:13:39Z",
+    "category": "official-price",
+    "targetType": "model",
+    "targetId": "mistralai-mistral-large-4",
+    "title": "Mistral Large 4 Preview API 단가 인하 감지",
+    "summary": "카탈로그/문서 동기화에서 Mistral Large 4 Preview의 입력/출력 1M 단가 인하가 감지되었습니다.",
+    "deltaPct": -28.57,
+    "sourceUrl": "https://mistral.ai/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-23-gemini-3-8-flash-price-increase-notice",
+    "date": "2026-12-23",
+    "detectedAt": "2026-12-23T09:00:00Z",
+    "category": "official-price",
+    "targetType": "model",
+    "targetId": "google-gemini-3.8-flash",
+    "title": "Google Gemini 3.8 Flash 2027-01-01 공식 API 단가 인상 예정",
+    "summary": "Google 공식 가격표 기준 Gemini 3.8 Flash는 2026-12-31까지 현행 단가($0.75/$3.75, 캐시 $0.075)가 유지되며 2027-01-01부터 $1.50/$7.50(캐시 $0.15)로 2배 인상 예정입니다.",
+    "deltaPct": 100,
+    "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-22-chatgpt-pro-100-quota",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "plan",
+    "targetType": "plan",
+    "targetId": "chatgpt-pro-100",
+    "title": "OpenAI ChatGPT Pro 100 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 100의 공식 한도 요약이 갱신되었습니다.",
+    "sourceUrl": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+  },
+  {
+    "id": "chg-brief-2026-12-22-chatgpt-pro-200-quota",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "plan",
+    "targetType": "plan",
+    "targetId": "chatgpt-pro-200",
+    "title": "OpenAI ChatGPT Pro 200 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 200의 공식 한도 요약이 갱신되었습니다.",
+    "sourceUrl": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+  },
+  {
+    "id": "chg-brief-2026-12-22-chatgpt-pro-500-quota",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "plan",
+    "targetType": "plan",
+    "targetId": "chatgpt-pro-500",
+    "title": "OpenAI ChatGPT Pro 500 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 OpenAI ChatGPT Pro 500의 공식 한도 요약이 갱신되었습니다.",
+    "sourceUrl": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+  },
+  {
+    "id": "chg-brief-2026-12-22-claude-max-quota",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "plan",
+    "targetType": "plan",
+    "targetId": "claude-max",
+    "title": "Anthropic Claude Max 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 Anthropic Claude Max의 공식 한도 요약이 갱신되었습니다.",
+    "sourceUrl": "https://www.anthropic.com/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-22-claude-ultra-quota",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "plan",
+    "targetType": "plan",
+    "targetId": "claude-ultra",
+    "title": "Anthropic Claude Ultra 한도 변경 감지",
+    "summary": "공식 문서 구조화 추출로 Anthropic Claude Ultra의 공식 한도 요약이 갱신되었습니다.",
+    "sourceUrl": "https://www.anthropic.com/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-22-new-anthropic-claude-sonnet-5-6",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "anthropic-claude-sonnet-5-6",
+    "title": "Claude Sonnet 5.6 카탈로그 신규 편입",
+    "summary": "Anthropic의 Claude Sonnet 5.6 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "sourceUrl": "https://www.anthropic.com/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-22-new-anthropic-claude-opus-5-6",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "anthropic-claude-opus-5-6",
+    "title": "Claude Opus 5.6 카탈로그 신규 편입",
+    "summary": "Anthropic의 Claude Opus 5.6 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "sourceUrl": "https://www.anthropic.com/pricing"
+  },
+  {
+    "id": "chg-brief-2026-12-22-new-openai-gpt-6-2-cyber",
+    "date": "2026-12-22",
+    "detectedAt": "2026-12-22T11:05:04Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "openai-gpt-6.2-cyber",
+    "title": "GPT-6.2 Cyber 카탈로그 신규 편입",
+    "summary": "OpenAI의 GPT-6.2 Cyber 모델이 공개 API 카탈로그 동기화를 통해 신규 편입되었습니다.",
+    "sourceUrl": "https://platform.openai.com/docs/models"
+  },
+  {
+    "id": "chg-brief-2026-12-09-muse-ember-price",
+    "date": "2026-12-09",
+    "detectedAt": "2026-12-09T00:05:12Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "meta-muse-ember-1.1",
+    "title": "Meta Muse Ember 1.1 공식 카탈로그 편입 정정 (1M 컨텍스트 · 무료 변형)",
+    "summary": "기존 시드 데이터($0.07/$0.35, 256K)를 공식 카탈로그 실측으로 정정했다. Muse Ember 1.1은 컨텍스트 1,048,576·최대 출력 524,288이며 공개 카탈로그에는 무료 변형으로만 등재돼 있고, 유료 전작 Muse Ember는 입력 $0.10·출력 $0.50 per 1M이다.",
+    "sourceUrl": "https://ai.meta.com"
+  },
+  {
+    "id": "chg-brief-2026-12-07-glm-53-flash-drop",
+    "date": "2026-12-07",
+    "detectedAt": "2026-12-07T00:03:44Z",
+    "category": "official-price",
+    "targetType": "model",
+    "targetId": "glm-5.3-flash",
+    "title": "Z.ai GLM 5.3 Flash 공식 출력 단가 23% 인하 및 캐시 단가 $0.04 적용",
+    "summary": "Z.ai 공식 API 가격표 갱신에 따라 GLM 5.3 Flash의 출력 단가가 $0.65에서 $0.50/1M로 인하되었으며 캐시 입력 단가 $0.04/1M가 적용되었습니다.",
+    "deltaPct": 0,
+    "sourceUrl": "https://docs.z.ai"
+  },
+  {
+    "id": "chg-brief-2026-11-29-cohere-transcribe-nano",
+    "date": "2026-11-29",
+    "detectedAt": "2026-11-29T00:06:02Z",
+    "category": "new-model",
+    "targetType": "model",
+    "targetId": "cohere-transcribe-2.0",
+    "title": "Cohere Transcribe 2.0 & Transcribe Nano 음성 STT 라인업 추가",
+    "summary": "실시간 보이스 에이전트용 초저가 STT 모델 Cohere Transcribe Nano($0.002/분)와 화자 분리 특화 Transcribe 2.0($0.006/분)이 음성 카탈로그에 편입되었습니다.",
+    "sourceUrl": "https://docs.cohere.com"
+  }
+]

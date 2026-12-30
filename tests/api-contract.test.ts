@@ -1,16 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { APIContext } from 'astro';
-import { GET as getModels } from '../src/pages/api/v1/models.json.ts';
-import { GET as getPlans } from '../src/pages/api/v1/plans.json.ts';
-import { GET as getPresets } from '../src/pages/api/v1/presets.json.ts';
-import { GET as getBriefings } from '../src/pages/api/v1/briefings.json.ts';
-import { GET as getRankings } from '../src/pages/api/v1/rankings.json.ts';
-import { GET as getRouterPolicy } from '../src/pages/api/v1/router-policy.json.ts';
-import { GET as getHistory } from '../src/pages/api/v1/history.json.ts';
-import { GET as getCorrections } from '../src/pages/api/v1/corrections.json.ts';
-import { GET as getIndex } from '../src/pages/api/v1/index.json.ts';
-import { API_SCHEMA_VERSION, HistoryApiResponseSchema } from '../src/lib/machine-readable';
+import { GET as getModels } from '../apps/web/src/pages/api/v1/models.json.ts';
+import { GET as getPlans } from '../apps/web/src/pages/api/v1/plans.json.ts';
+import { GET as getPresets } from '../apps/web/src/pages/api/v1/presets.json.ts';
+import { GET as getBriefings } from '../apps/web/src/pages/api/v1/briefings.json.ts';
+import { GET as getRankings } from '../apps/web/src/pages/api/v1/rankings.json.ts';
+import { GET as getRouterPolicy } from '../apps/web/src/pages/api/v1/router-policy.json.ts';
+import { GET as getHistory } from '../apps/web/src/pages/api/v1/history.json.ts';
+import { GET as getCorrections } from '../apps/web/src/pages/api/v1/corrections.json.ts';
+import { GET as getIndex } from '../apps/web/src/pages/api/v1/index.json.ts';
+import { API_SCHEMA_VERSION, HistoryApiResponseSchema } from '../apps/web/src/lib/machine-readable';
 import {
   ModelSchema,
   PriceHistoryListSchema,

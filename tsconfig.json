@@ -6,8 +6,9 @@
     "paths": {
       "@shared/*": ["./shared/*"],
       "@data/*": ["./data/*"],
-      "@components/*": ["./src/components/*"],
-      "@lib/*": ["./src/lib/*"]
+      "@pricing-core/*": ["./packages/pricing-core/src/*"],
+      "@components/*": ["./apps/web/src/components/*"],
+      "@lib/*": ["./apps/web/src/lib/*"]
     },
     "resolveJsonModule": true,
     "moduleResolution": "bundler",
@@ -17,11 +18,14 @@
   },
   "include": [
     ".astro/types.d.ts",
-    "src/**/*",
+    "apps/web/.astro/types.d.ts",
+    "apps/web/src/**/*",
+    "packages/pricing-core/src/**/*",
+    "packages/pricing-core/tests/**/*",
     "shared/**/*",
     "scripts/**/*",
     "tests/**/*",
     "data/**/*.json"
   ],
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["dist", "node_modules", "apps/web/node_modules", "packages/*/dist"]
 }

@@ -1,0 +1,27 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "paths": {
+      "@shared/*": ["../../shared/*"],
+      "@data/*": ["../../data/*"],
+      "@pricing-core/*": ["../../packages/pricing-core/src/*"],
+      "@components/*": ["./src/components/*"],
+      "@lib/*": ["./src/lib/*"]
+    },
+    "resolveJsonModule": true,
+    "moduleResolution": "bundler",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["node"]
+  },
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*",
+    "../../shared/**/*",
+    "../../packages/pricing-core/src/**/*",
+    "../../data/**/*.json"
+  ],
+  "exclude": ["dist", "node_modules"]
+}
