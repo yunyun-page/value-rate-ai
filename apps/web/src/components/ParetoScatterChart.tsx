@@ -181,15 +181,27 @@ export function ParetoScatterChart({
 
           {/* Cutline */}
           {cutlineY >= PAD_T && cutlineY <= HEIGHT - PAD_B && (
-            <line
-              x1={PAD_L}
-              y1={cutlineY}
-              x2={WIDTH - PAD_R}
-              y2={cutlineY}
-              stroke="var(--color-caution-border)"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-            />
+            <g>
+              <line
+                x1={PAD_L}
+                y1={cutlineY}
+                x2={WIDTH - PAD_R}
+                y2={cutlineY}
+                stroke="var(--color-caution-border)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+              />
+              <text
+                x={WIDTH - PAD_R - 2}
+                y={Math.max(PAD_T + 10, cutlineY - 4)}
+                textAnchor="end"
+                fill="var(--color-caution-ink)"
+                fontSize="9"
+                fontWeight="600"
+              >
+                {`CUTLINE ${Math.round(cutlineRatio * 100)}%`}
+              </text>
+            </g>
           )}
 
           {/* Pareto Frontier Line */}
@@ -202,32 +214,44 @@ export function ParetoScatterChart({
             />
           )}
 
-          {/* Points */}
+          {/* Points (dual ring for Pareto-optimal to avoid color-only encoding) */}
           {valid.map((d) => {
             const isPareto = frontierIds.has(d.id);
             const isActive = activePoint?.id === d.id;
+            const r = isActive ? radiusOf(d) + 2 : radiusOf(d);
             return (
-              <circle
-                key={d.id}
-                cx={xOf(d.cost)}
-                cy={yOf(d.score)}
-                r={isActive ? radiusOf(d) + 2 : radiusOf(d)}
-                fill={isPareto ? 'var(--color-primary)' : 'var(--color-accent)'}
-                fillOpacity={isPareto ? 0.92 : 0.5}
-                stroke={isActive ? 'var(--color-carbon)' : 'var(--color-paper)'}
-                strokeWidth={isActive ? 2 : 1}
-                aria-hidden="true"
-                onMouseEnter={() => setActiveId(d.id)}
-                onClick={() => setActiveId(d.id)}
-                className="cursor-pointer"
-              />
+              <g key={d.id} aria-hidden="true">
+                {isPareto && (
+                  <circle
+                    cx={xOf(d.cost)}
+                    cy={yOf(d.score)}
+                    r={r + 3.5}
+                    fill="none"
+                    stroke="var(--color-primary)"
+                    strokeOpacity="0.45"
+                    strokeWidth="1.5"
+                  />
+                )}
+                <circle
+                  cx={xOf(d.cost)}
+                  cy={yOf(d.score)}
+                  r={r}
+                  fill={isPareto ? 'var(--color-primary)' : 'var(--color-accent)'}
+                  fillOpacity={isPareto ? 0.95 : 0.45}
+                  stroke={isActive ? 'var(--color-carbon)' : 'var(--color-paper)'}
+                  strokeWidth={isActive ? 2 : 1}
+                  onMouseEnter={() => setActiveId(d.id)}
+                  onClick={() => setActiveId(d.id)}
+                  className="cursor-pointer"
+                />
+              </g>
             );
           })}
         </svg>
       </div>
 
       {activePoint && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-tag bg-stone-low/70 px-3 py-1.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-hairline bg-stone-low px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <a
               href={`/models/${activePoint.id}`}

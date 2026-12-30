@@ -22,42 +22,42 @@
 }
 
 /* ============================================================================
-   ValueRate AI — Halftone Tide (Stitch DESIGN.md)
-   Warm archival cream · deep navy ink · vermilion primary · sunflower signal
+   ValueRate AI — Precision Slate & Emerald Terminal (ui-ux-pro-max)
+   OLED Dark-First + Crisp Swiss Light dual theme · Emerald quant accent
    ============================================================================ */
 
 @theme {
-  --color-paper: #FBF8F3;
-  --color-stone: #F3ECE0;
-  --color-stone-low: #EFE2CC;
-  --color-stone-hover: #E9DAC0;
-  --color-stone-high: #E4D3B6;
-  --color-carbon: #1A2440;
-  --color-carbon-hover: #262F4C;
-  --color-carbon-soft: #2E3959;
-  --color-ink-variant: #3C4664;
-  --color-outline-strong: #545D7D;
-  --color-primary: #B62513;
-  --color-primary-hover: #910A00;
-  --color-vermilion: #E2452F;
-  --color-signal: #FFD23F;
-  --color-signal-hover: #F5C324;
-  --color-signal-bar: #B08D00;
-  --color-signal-tint: #FFF3C4;
-  --color-accent: #006687;
-  --color-accent-hover: #004D66;
-  --color-accent-tint: #E1F3FF;
-  --color-accent-ink: #003548;
-  --color-hairline: #DDD0BA;
-  --color-highlight-row: #FFF6D6;
-  --color-control-border: #7A705F;
-  --color-caution-bg: #FFEFCC;
-  --color-caution-ink: #574500;
-  --color-caution-border: #8F6F00;
+  --color-paper: #FFFFFF;
+  --color-stone: #F8FAFC;
+  --color-stone-low: #F1F5F9;
+  --color-stone-hover: #E2E8F0;
+  --color-stone-high: #CBD5E1;
+  --color-carbon: #0F172A;
+  --color-carbon-hover: #1E293B;
+  --color-carbon-soft: #334155;
+  --color-ink-variant: #475569;
+  --color-outline-strong: #64748B;
+  --color-primary: #047857;
+  --color-primary-hover: #065F46;
+  --color-vermilion: #059669;
+  --color-signal: #10B981;
+  --color-signal-hover: #059669;
+  --color-signal-bar: #047857;
+  --color-signal-tint: #D1FAE5;
+  --color-accent: #0369A1;
+  --color-accent-hover: #075985;
+  --color-accent-tint: #E0F2FE;
+  --color-accent-ink: #0C4A6E;
+  --color-hairline: #E2E8F0;
+  --color-highlight-row: #ECFDF5;
+  --color-control-border: #64748B;
+  --color-caution-bg: #FEF3C7;
+  --color-caution-ink: #78350F;
+  --color-caution-border: #92400E;
 
   --radius-tag: 4px;
-  --radius-btn: 8px;
-  --radius-card: 12px;
+  --radius-btn: 6px;
+  --radius-card: 10px;
   --radius-pill: 9999px;
 
   --text-2xs: 0.625rem;
@@ -71,7 +71,7 @@
   --text-hero: 2.5rem;
   --text-hero--line-height: 1.15;
 
-  --shadow-overlay: 0 8px 24px rgba(26, 36, 64, 0.14);
+  --shadow-overlay: 0 10px 30px rgba(2, 6, 23, 0.14);
 
   /* Latin display face + Korean body face (self-hosted WOFF2, loaded in BaseLayout) */
   --font-sans: 'Plus Jakarta Sans', 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
@@ -79,60 +79,60 @@
 }
 
 :root {
-  --ink-muted: #3C4664;
-  --ink-subtle: rgba(26, 36, 64, 0.66);
-  --border-strong: rgba(26, 36, 64, 0.24);
+  --ink-muted: #475569;
+  --ink-subtle: rgba(15, 23, 42, 0.66);
+  --border-strong: rgba(15, 23, 42, 0.22);
   --slider-track: var(--color-control-border);
-  --backdrop-scrim: rgba(26, 36, 64, 0.36);
-  --shadow-drawer: -8px 0 28px rgba(26, 36, 64, 0.16);
-  --shadow-slider-thumb: 0 1px 4px rgba(26, 36, 64, 0.25);
-  --shadow-overlay: 0 8px 24px rgba(26, 36, 64, 0.14);
-  --scroll-fade-paper-clear: rgba(251, 248, 243, 0);
-  --scroll-shadow-ink: rgba(26, 36, 64, 0.14);
-  --scroll-shadow-clear: rgba(26, 36, 64, 0);
-  --halftone-dot-navy: rgba(26, 36, 64, 0.075);
-  --halftone-dot-vermilion: rgba(226, 69, 47, 0.065);
+  --backdrop-scrim: rgba(2, 6, 23, 0.48);
+  --shadow-drawer: -8px 0 28px rgba(2, 6, 23, 0.18);
+  --shadow-slider-thumb: 0 1px 4px rgba(2, 6, 23, 0.28);
+  --shadow-overlay: 0 10px 30px rgba(2, 6, 23, 0.14);
+  --scroll-fade-paper-clear: rgba(255, 255, 255, 0);
+  --scroll-shadow-ink: rgba(15, 23, 42, 0.14);
+  --scroll-shadow-clear: rgba(15, 23, 42, 0);
+  --halftone-dot-navy: rgba(15, 23, 42, 0.05);
+  --halftone-dot-vermilion: rgba(16, 185, 129, 0.07);
 
-  /* Dark palette source values (referenced only via var() outside :root/@theme) */
-  --dark-paper: #121722;
-  --dark-stone: #0D111A;
-  --dark-stone-low: #1B2230;
-  --dark-stone-hover: #242D40;
-  --dark-stone-high: #2B364D;
-  --dark-carbon: #F3EEE5;
+  /* Dark palette source values (ui-ux-pro-max OLED Dark Terminal) */
+  --dark-paper: #0B1120;
+  --dark-stone: #020617;
+  --dark-stone-low: #111827;
+  --dark-stone-hover: #1E293B;
+  --dark-stone-high: #273449;
+  --dark-carbon: #F8FAFC;
   --dark-carbon-hover: #FFFFFF;
-  --dark-carbon-soft: #DDD7CC;
-  --dark-ink-variant: #C7C1B6;
-  --dark-outline-strong: #9CA6C2;
-  --dark-primary: #FF8E7A;
-  --dark-primary-hover: #FFB4A8;
-  --dark-vermilion: #FF8A75;
-  --dark-signal: #7A5C00;
-  --dark-signal-hover: #8E6C00;
-  --dark-signal-bar: #D4A72C;
-  --dark-signal-tint: #352C12;
-  --dark-accent: #6ECBF2;
-  --dark-accent-hover: #9BDDF8;
-  --dark-accent-tint: #10303F;
-  --dark-accent-ink: #A9E2FA;
-  --dark-caution-bg: #3B2E0E;
-  --dark-caution-ink: #FFE08A;
-  --dark-caution-border: #C9A227;
-  --dark-hairline: #333C52;
-  --dark-highlight-row: #2C2717;
-  --dark-control-border: #8490AE;
-  --dark-ink-muted: #C7C1B6;
-  --dark-ink-subtle: rgba(243, 238, 229, 0.72);
-  --dark-border-strong: rgba(243, 238, 229, 0.28);
-  --dark-backdrop-scrim: rgba(5, 8, 14, 0.62);
-  --dark-shadow-drawer: -8px 0 28px rgba(0, 0, 0, 0.45);
-  --dark-shadow-slider-thumb: 0 1px 4px rgba(0, 0, 0, 0.5);
-  --dark-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --dark-scroll-fade-paper-clear: rgba(18, 23, 34, 0);
-  --dark-scroll-shadow-ink: rgba(0, 0, 0, 0.4);
+  --dark-carbon-soft: #E2E8F0;
+  --dark-ink-variant: #94A3B8;
+  --dark-outline-strong: #64748B;
+  --dark-primary: #34D399;
+  --dark-primary-hover: #6EE7B7;
+  --dark-vermilion: #22C55E;
+  --dark-signal: #10B981;
+  --dark-signal-hover: #34D399;
+  --dark-signal-bar: #22C55E;
+  --dark-signal-tint: #064E3B;
+  --dark-accent: #38BDF8;
+  --dark-accent-hover: #7DD3FC;
+  --dark-accent-tint: #0C4A6E;
+  --dark-accent-ink: #BAE6FD;
+  --dark-caution-bg: #2E2107;
+  --dark-caution-ink: #FDE047;
+  --dark-caution-border: #EAB308;
+  --dark-hairline: #1E293B;
+  --dark-highlight-row: #06281E;
+  --dark-control-border: #64748B;
+  --dark-ink-muted: #94A3B8;
+  --dark-ink-subtle: rgba(248, 250, 252, 0.72);
+  --dark-border-strong: rgba(148, 163, 184, 0.28);
+  --dark-backdrop-scrim: rgba(2, 6, 23, 0.74);
+  --dark-shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.6);
+  --dark-shadow-slider-thumb: 0 1px 4px rgba(0, 0, 0, 0.6);
+  --dark-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.58);
+  --dark-scroll-fade-paper-clear: rgba(11, 17, 32, 0);
+  --dark-scroll-shadow-ink: rgba(0, 0, 0, 0.5);
   --dark-scroll-shadow-clear: rgba(0, 0, 0, 0);
-  --dark-halftone-dot-navy: rgba(243, 238, 229, 0.06);
-  --dark-halftone-dot-vermilion: rgba(255, 142, 122, 0.07);
+  --dark-halftone-dot-navy: rgba(148, 163, 184, 0.07);
+  --dark-halftone-dot-vermilion: rgba(52, 211, 153, 0.09);
 }
 
 [data-theme="dark"] {
@@ -326,10 +326,11 @@ body {
 
 .halftone-hero {
   background-image:
-    radial-gradient(circle, var(--halftone-dot-navy) 1.1px, transparent 1.1px),
-    radial-gradient(circle, var(--halftone-dot-vermilion) 1px, transparent 1px);
-  background-size: 10px 10px, 16px 16px;
-  background-position: 0 0, 5px 5px;
+    radial-gradient(circle at 86% 18%, var(--halftone-dot-vermilion) 0%, transparent 48%),
+    linear-gradient(to right, var(--halftone-dot-navy) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--halftone-dot-navy) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 0 0;
 }
 
 .ledger-card:hover {

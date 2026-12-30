@@ -134,51 +134,56 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
 
           <div className="lg:col-span-5">
             {topPick ? (
-              <div className="rounded-card border-2 border-carbon bg-signal p-4 sm:p-5 text-carbon flex flex-col gap-3">
+              <div className="rounded-card border-2 border-primary bg-paper p-4 sm:p-5 text-carbon flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-tag bg-carbon px-2.5 py-0.5 tnum text-xs font-semibold text-signal whitespace-nowrap">
-                    {preset.label} 1위{topPickIsPareto ? ' · PARETO' : ''}
+                  <span className="rounded-tag bg-primary px-2.5 py-0.5 tnum text-xs font-bold text-paper whitespace-nowrap">
+                    RANK #01 · BEST $/PT{topPickIsPareto ? ' · PARETO' : ''}
                   </span>
-                  <span className="tnum text-xs font-medium text-carbon/80 truncate">
+                  <span className="tnum text-xs font-medium text-ink-variant truncate">
                     {topPick.model.provider}
                   </span>
                 </div>
-                <div className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon truncate">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <a
                     href={`/models/${topPick.model.id}`}
-                    className="inline-block min-h-6 align-middle underline-offset-2 hover:text-primary hover:underline"
+                    className="inline-block min-h-6 text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon underline-offset-2 hover:text-primary hover:underline truncate"
                   >
                     {topPick.model.name}
                   </a>
+                  <span className="kpi-value text-primary shrink-0">
+                    {isNativePreset
+                      ? formatNativePricing(topPick.model.officialPricing) ?? '미공개'
+                      : formatCostPerIntelligence(topPick.costPerIntelligence, currency)}
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-3 pt-2.5 border-t border-carbon/20">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
+                    <span className="text-2xs font-medium text-ink-variant">
                       {isNativePreset ? '단위 단가' : '지능당 단가'}
                     </span>
-                    <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
+                    <span className="tnum text-sm sm:text-base font-bold text-primary truncate">
                       {isNativePreset
                         ? formatNativePricing(topPick.model.officialPricing) ?? '미공개'
                         : formatCostPerIntelligence(topPick.costPerIntelligence, currency)}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">
+                  <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
+                    <span className="text-2xs font-medium text-ink-variant">
                       {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
                     </span>
-                    <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
+                    <span className="tnum text-sm sm:text-base font-bold text-carbon truncate">
                       {topPick.cost !== null ? formatSupplyCost(topPick.cost, currency, isNativePreset) : '미공개'}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">AA 지능</span>
-                    <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
+                  <div className="rounded-btn bg-stone-low p-2.5 flex flex-col gap-0.5 min-w-0">
+                    <span className="text-2xs font-medium text-ink-variant">AA 지능</span>
+                    <span className="tnum text-sm sm:text-base font-bold text-carbon truncate">
                       {topPick.intelligence !== null ? topPick.intelligence.toFixed(1) : '미집계'}
                     </span>
                   </div>
                 </div>
                 {rankedRows.length > 1 && (
-                  <p className="text-xs text-carbon/85 leading-relaxed" data-leaderboard-why-sentence>
+                  <p className="text-xs text-ink-variant leading-relaxed" data-leaderboard-why-sentence>
                     2위 {rankedRows[1].row.model.name} 대비{' '}
                     {!isNativePreset &&
                     topPick.costPerIntelligence !== null &&
@@ -383,8 +388,8 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     <th scope="row" className="px-3 py-2.5 text-left font-medium text-carbon vr-th-model max-w-[440px]">
                       <div className="flex items-start sm:items-center gap-2">
                         {rank === 1 ? (
-                          <span className="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-tag bg-signal px-1.5 tnum text-xs font-bold text-carbon">
-                            1위
+                          <span className="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-tag bg-primary px-1.5 tnum text-xs font-bold text-paper">
+                            #01
                           </span>
                         ) : (
                           <span className="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-tag border border-hairline bg-stone-low px-1.5 tnum text-xs font-semibold text-ink-variant">

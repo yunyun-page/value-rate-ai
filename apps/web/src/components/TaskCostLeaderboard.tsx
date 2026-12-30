@@ -71,7 +71,7 @@ function TaskCostLeaderboardInner({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-stone-low/60 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline bg-paper px-3 py-2">
         <div className="inline-flex items-center rounded-btn bg-paper p-0.5 gap-0.5" role="group" aria-label="가격 기준 선택">
           {([
             ['router-min', 'OpenRouter 기준'],

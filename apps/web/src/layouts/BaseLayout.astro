@@ -87,12 +87,7 @@ function isActive(href: string) {
       (function () {
         try {
           var stored = localStorage.getItem('valuerate-theme');
-          var theme =
-            stored === 'dark' || stored === 'light'
-              ? stored
-              : window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
+          var theme = stored === 'light' || stored === 'dark' ? stored : 'dark';
           document.documentElement.setAttribute('data-theme', theme);
         } catch (e) {
           /* no-op */
@@ -125,8 +120,8 @@ function isActive(href: string) {
   </head>
   <body class="min-h-screen flex flex-col">
     <a href="#main-content" class="skip-link">{lang === 'en' ? 'Skip to main content' : '본문으로 건너뛰기'}</a>
-    <!-- Halftone Tide Sticky Navigation Shell -->
-    <header class="site-header sticky top-0 z-30 border-b border-hairline bg-stone/95 backdrop-blur-xs">
+    <!-- Precision Slate & Emerald Terminal Sticky Navigation Shell -->
+    <header class="site-header sticky top-0 z-30 border-b border-hairline bg-paper/85 backdrop-blur-md">
       <div class="site-header-inner mx-auto max-w-[1240px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         <div class="brand-lockup flex flex-nowrap select-none items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
           <a
@@ -155,7 +150,7 @@ function isActive(href: string) {
             class="flex shrink-0 select-none whitespace-nowrap items-center gap-2 group focus-visible:outline-primary"
           >
             <span
-              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-btn bg-carbon text-paper tnum text-xs font-bold tracking-tight"
+              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-btn bg-primary text-paper tnum text-xs font-bold tracking-tight"
               aria-hidden="true"
             >
               VR
@@ -172,7 +167,7 @@ function isActive(href: string) {
             <summary
               class="list-none [&::-webkit-details-marker]:hidden cursor-pointer inline-flex min-h-6 min-w-6 items-center gap-1.5 rounded-full border border-control-border bg-paper px-2.5 py-0.5 tnum text-xs font-medium text-ink-variant hover:border-outline-strong hover:text-carbon transition-colors select-none focus-visible:outline-primary"
             >
-              <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
+              <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>
               <span>1차 검증 {provenance['first-party-doc']}/{provenance.total} · 카탈로그 {catalogCount}</span>
               <svg
                 width="12"
