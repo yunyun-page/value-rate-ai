@@ -314,3 +314,92 @@ export function calcSupplyCostPerIntelligence(
   }
   return supplyCostUsd / intelligenceIndex;
 }
+
+export interface EmpiricalTaskPriceInput {
+  taskCostUsd: number | null;
+  aaInputPer1M?: number | null;
+  aaCachedInputPer1M?: number | null;
+  aaOutputPer1M?: number | null;
+}
+
+export interface LiveTokenRatesInput {
+  inputPer1M: number | null;
+  cachedInputPer1M?: number | null;
+  outputPer1M: number | null;
+}
+
+export interface RepricedEmpiricalTaskCost {
+  taskCostUsd: number;
+  rawAaTaskCostUsd: number;
+  priceRatio: number;
+  repriced: boolean;
+}
+
+/**
+ * Artificial Analysis 실측 작업당 비용(taskCostUsd)에 최신 API 단가를 대입해 비례 재산정한다.
+ * - 캐시 단가가 AA/최신 양쪽에 모두 있으면 (2×in + 98×cache + 1×out) 비중으로 비율 산출
+ * - 그 외에는 (3×in + 1×out) 비중으로 비율 산출
+ * - AA 기준 단가가 미공개이면 원시 비용을 유지하고 repriced: false 반환
+ */
+export function repriceEmpiricalTaskCost(
+  empirical: EmpiricalTaskPriceInput | null | undefined,
+  liveRates: LiveTokenRatesInput,
+  options: { includePlatformFee?: boolean } = {}
+): RepricedEmpiricalTaskCost | null {
+  if (
+    !empirical ||
+    empirical.taskCostUsd === null ||
+    !Number.isFinite(empirical.taskCostUsd) ||
+    empirical.taskCostUsd < 0
+  ) {
+    return null;
+  }
+
+  const rawAaTaskCostUsd = empirical.taskCostUsd;
+  const feeMult = options.includePlatformFee ? 1.055 : 1;
+  const aaIn = empirical.aaInputPer1M ?? null;
+  const aaOut = empirical.aaOutputPer1M ?? null;
+  const aaCache = empirical.aaCachedInputPer1M ?? null;
+  const liveIn = liveRates.inputPer1M;
+  const liveOut = liveRates.outputPer1M;
+  const liveCache = liveRates.cachedInputPer1M ?? null;
+
+  if (
+    aaIn !== null &&
+    aaOut !== null &&
+    liveIn !== null &&
+    liveOut !== null &&
+    Number.isFinite(aaIn) &&
+    Number.isFinite(aaOut) &&
+    Number.isFinite(liveIn) &&
+    Number.isFinite(liveOut)
+  ) {
+    const useCacheBasis =
+      aaCache !== null &&
+      liveCache !== null &&
+      Number.isFinite(aaCache) &&
+      Number.isFinite(liveCache);
+    const aaBasis = useCacheBasis
+      ? 2 * aaIn + 98 * aaCache + 1 * aaOut
+      : 3 * aaIn + 1 * aaOut;
+    const liveBasis = useCacheBasis
+      ? 2 * liveIn + 98 * liveCache + 1 * liveOut
+      : 3 * liveIn + 1 * liveOut;
+    if (aaBasis > 0) {
+      const priceRatio = liveBasis / aaBasis;
+      return {
+        taskCostUsd: rawAaTaskCostUsd * priceRatio * feeMult,
+        rawAaTaskCostUsd,
+        priceRatio,
+        repriced: true,
+      };
+    }
+  }
+
+  return {
+    taskCostUsd: rawAaTaskCostUsd * feeMult,
+    rawAaTaskCostUsd,
+    priceRatio: 1,
+    repriced: false,
+  };
+}

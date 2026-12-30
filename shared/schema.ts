@@ -51,6 +51,9 @@ export const FIRST_PARTY_DOMAINS = [
   'platform.moonshot.ai',
   'kimi.ai',
   'platform.kimi.ai',
+  'tencent.com',
+  'cloud.tencent.com',
+  'hunyuan.tencent.com',
   'huggingface.co',
 
   // AI 구독 요금제 공식 페이지 (가성비 구독 플랜 원장 기준)
@@ -705,6 +708,9 @@ export const EmpiricalProfileSchema = z.object({
   outputTokensPerTask: z.number().min(0).nullable().default(null),
   outputSpeedTps: z.number().min(0).nullable().default(null),
   timeToFirstAnswerTokenSec: z.number().min(0).nullable().default(null),
+  aaInputPer1M: z.number().min(0).nullable().optional(),
+  aaCachedInputPer1M: z.number().min(0).nullable().optional(),
+  aaOutputPer1M: z.number().min(0).nullable().optional(),
   measuredAt: IsoDateTimeSchema,
   sourceUrl: PricingSourceUrlSchema.nullable(),
 });

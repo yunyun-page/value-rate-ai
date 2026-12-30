@@ -6,6 +6,7 @@ import {
   type PricingWindow,
 } from '../../../../shared/pricing';
 import {
+  repriceEmpiricalTaskCost,
   selectBestSupplyEndpoint,
   type PriceBasis,
 } from '../../../../packages/pricing-core/src/index';
@@ -15,13 +16,14 @@ import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props'
 
 export type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
 export type SortMode = 'value' | 'intelligence' | 'cost';
+export type CostBasisMode = 'aa-task' | 'supply-100m';
 
 export const DEFAULT_VISIBLE_ROWS = 8;
 
 export const SORT_LABELS: Record<SortMode, string> = {
   value: '지능당 단가순',
   intelligence: '지능 인덱스순',
-  cost: '공급 단가순',
+  cost: '비용순',
 };
 
 export const TIER_LABELS: Record<TierFilter, string> = {
@@ -70,7 +72,7 @@ export function formatSupplyCost(
   }
   if (value === 0) return currency === 'KRW' ? '₩0' : '$0.00';
   if (currency === 'KRW') return formatMoney(value, currency);
-  const decimals = value < 0.1 ? 3 : 2;
+  const decimals = value < 1 ? 4 : 2;
   return `$${value.toFixed(decimals)}`;
 }
 
@@ -89,6 +91,11 @@ export function formatCostPerIntelligence(
 export interface LeaderboardRow {
   model: LeaderboardModel;
   cost: number | null;
+  supplyCostUsd: number | null;
+  aaRepricedTaskCostUsd: number | null;
+  rawAaTaskCostUsd: number | null;
+  aaPriceRatio: number | null;
+  aaRepriced: boolean;
   costPerIntelligence: number | null;
   costScore: number | null;
   intelligence: number | null;
@@ -109,7 +116,8 @@ export function buildLeaderboardRows(
   tierFilter: TierFilter,
   pricingWindow: PricingWindow,
   priceBasis: PriceBasis = 'router-min',
-  includeFee = false
+  includeFee = false,
+  costMode: CostBasisMode = 'aa-task'
 ): LeaderboardRow[] {
   const isTextPreset = preset.modality === 'text';
 
@@ -122,6 +130,11 @@ export function buildLeaderboardRows(
         return {
           model: m,
           cost: breakdown.costPerTask,
+          supplyCostUsd: null,
+          aaRepricedTaskCostUsd: null,
+          rawAaTaskCostUsd: m.empiricalProfile?.taskCostUsd ?? null,
+          aaPriceRatio: null,
+          aaRepriced: false,
           costPerIntelligence: null,
           costScore: breakdown.costScore,
           intelligence: breakdown.performanceScore,
@@ -166,12 +179,7 @@ export function buildLeaderboardRows(
 
       const detail = intelligenceDetailForPreset(m, preset.id);
       const intelligence = detail?.score ?? null;
-      const supplyCost = sel.costUsd;
-      const costPerIntelligence = calcSupplyCostPerIntelligence(supplyCost, intelligence);
-      const appliedOffPeak =
-        pricingWindow === 'off-peak' &&
-        (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
-        supplyCost !== null;
+      const supplyCostUsd = sel.costUsd;
       const effectiveInputPer1M = sel.endpoint
         ? sel.endpoint.inputPer1M
         : m.officialPricing.inputPer1M;
@@ -182,9 +190,31 @@ export function buildLeaderboardRows(
         ? sel.endpoint.outputPer1M
         : m.officialPricing.outputPer1M;
 
+      const repricedAa = repriceEmpiricalTaskCost(
+        m.empiricalProfile,
+        {
+          inputPer1M: effectiveInputPer1M,
+          cachedInputPer1M: effectiveCachedPer1M,
+          outputPer1M: effectiveOutputPer1M,
+        },
+        { includePlatformFee: includeFee }
+      );
+      const aaRepricedTaskCostUsd = repricedAa?.taskCostUsd ?? null;
+      const activeCost = costMode === 'aa-task' ? aaRepricedTaskCostUsd : supplyCostUsd;
+      const costPerIntelligence = calcSupplyCostPerIntelligence(activeCost, intelligence);
+      const appliedOffPeak =
+        pricingWindow === 'off-peak' &&
+        (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
+        supplyCostUsd !== null;
+
       return {
         model: m,
-        cost: supplyCost,
+        cost: activeCost,
+        supplyCostUsd,
+        aaRepricedTaskCostUsd,
+        rawAaTaskCostUsd: repricedAa?.rawAaTaskCostUsd ?? null,
+        aaPriceRatio: repricedAa?.priceRatio ?? null,
+        aaRepriced: repricedAa?.repriced ?? false,
         costPerIntelligence,
         costScore: null,
         intelligence,
@@ -282,11 +312,15 @@ export function buildLeaderboardSummary(
       } · ${SORT_LABELS[activeSort]} 정렬: 전체 ${totalRows}개 중 ${visibleCount}개 표시 (산정 완료 ${completeCount}개).`;
 }
 
-export function buildTableLabels(isNativePreset: boolean): Record<string, string> {
+export function buildTableLabels(
+  isNativePreset: boolean,
+  costMode: CostBasisMode = 'aa-task'
+): Record<string, string> {
   return {
     '--label-1': isNativePreset ? '"단위 단가"' : '"지능당 단가"',
     '--label-2': '"AA 지능"',
-    '--label-3': isNativePreset ? '"작업당 비용"' : '"공급 단가 (1억)"',
+    '--label-3':
+      isNativePreset || costMode === 'aa-task' ? '"작업당 비용"' : '"공급 단가 (1억)"',
     '--label-4': isNativePreset ? '"단위 단가"' : '"1M 단가"',
     '--label-5': '"비교"',
   };

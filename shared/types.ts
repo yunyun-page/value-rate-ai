@@ -15,7 +15,8 @@ export type ModelProvider =
   | 'Cohere'
   | 'MiniMax'
   | 'Mistral AI'
-  | 'Moonshot AI';
+  | 'Moonshot AI'
+  | 'Tencent';
 
 export type RecordStatus = 'active' | 'caution' | 'retired';
 
@@ -317,6 +318,9 @@ export interface EmpiricalProfile {
   outputTokensPerTask: number | null;
   outputSpeedTps: number | null;
   timeToFirstAnswerTokenSec: number | null;
+  aaInputPer1M?: number | null;
+  aaCachedInputPer1M?: number | null;
+  aaOutputPer1M?: number | null;
   measuredAt: string;
   sourceUrl: string | null;
 }

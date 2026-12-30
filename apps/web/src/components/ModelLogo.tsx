@@ -17,6 +17,7 @@ const providerLogos: Record<ModelProvider, string> = {
   MiniMax: 'minimax-color',
   'Mistral AI': 'mistral-color',
   'Moonshot AI': 'moonshot',
+  Tencent: 'tencent',
 };
 
 export type ModelLogoModel = Pick<Model, 'apiModelId' | 'provider'>;

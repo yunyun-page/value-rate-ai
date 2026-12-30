@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { computeParetoFrontier } from '../../../../packages/pricing-core/src/index';
 import { formatMoney, type CurrencyCode } from '../lib/currency';
+import type { CostBasisMode } from '../engine/leaderboard';
 
 export interface ParetoScatterDatum {
   id: string;
@@ -19,6 +20,7 @@ interface ParetoScatterChartProps {
   cutlineRatio?: number;
   currency?: CurrencyCode;
   presetLabel: string;
+  costMode?: CostBasisMode;
 }
 
 const WIDTH = 680;
@@ -33,7 +35,9 @@ export function ParetoScatterChart({
   cutlineRatio = 0.9,
   currency = 'USD',
   presetLabel,
+  costMode = 'aa-task',
 }: ParetoScatterChartProps) {
+  const costLabel = costMode === 'aa-task' ? '작업당 비용 (최신 API)' : '공급 단가 (1억)';
   const [sizeMetric, setSizeMetric] = useState<'context' | 'tps'>('context');
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -95,7 +99,10 @@ export function ParetoScatterChart({
             2D 파레토 프론티어 ({presetLabel})
           </h2>
           <p className="text-2xs text-ink-variant">
-            공급 단가(1억 입력·캐시 98%·1:100, 로그) vs AA 지능 · 점선: 컷라인({Math.round(cutlineRatio * 100)}%, {cutlineScore.toFixed(1)}점)
+            {costMode === 'aa-task'
+              ? 'AA 작업당 비용(최신 OpenRouter 재산정, 로그)'
+              : '공급 단가(1억 입력·캐시 98%·1:100, 로그)'}{' '}
+            vs AA 지능 · 점선: 컷라인({Math.round(cutlineRatio * 100)}%, {cutlineScore.toFixed(1)}점)
           </p>
         </div>
         <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5 text-2xs">
@@ -122,7 +129,7 @@ export function ParetoScatterChart({
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label="공급 단가(1억 입력·캐시 98%·1:100, 로그 스케일) 대비 AA 지능 인덱스 파레토 차트"
+          aria-label={`${costLabel} 대비 AA 지능 인덱스 파레토 차트`}
           className="w-full h-auto block"
         >
           {/* Grid */}
@@ -272,10 +279,10 @@ export function ParetoScatterChart({
             )}
             <span>AA 지능 <strong>{activePoint.score.toFixed(1)}</strong></span>
             <span>
-              공급 단가{' '}
+              {costLabel}{' '}
               <strong>
                 {formatMoney(activePoint.cost, currency, {
-                  decimals: activePoint.cost >= 1 ? 2 : 3,
+                  decimals: activePoint.cost >= 1 ? 2 : 4,
                 })}
               </strong>
             </span>

@@ -31,6 +31,8 @@ const PROVIDER_ALIASES: ReadonlyMap<string, string> = new Map([
   ['mistral-ai', 'mistralai'],
   ['mistral ai', 'mistralai'],
   ['mistralai', 'mistralai'],
+  ['tencent', 'tencent'],
+  ['hunyuan', 'tencent'],
   ['github', 'github'],
   ['cognition', 'devin'],
   ['devin', 'devin'],
@@ -104,6 +106,7 @@ export const MODEL_AUDIT_REGISTRY: Readonly<Record<string, readonly string[]>> =
   minimax: ['https://platform.minimax.io/docs/pricing/overview'],
   cohere: ['https://cohere.com/pricing', 'https://docs.cohere.com'],
   mistralai: ['https://mistral.ai/pricing', 'https://docs.mistral.ai'],
+  tencent: ['https://cloud.tencent.com/document/product/1729/97731'],
 };
 
 /**
