@@ -125,26 +125,26 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
     "officialPricing": {
-      "inputPer1M": 0.075,
-      "outputPer1M": 0.25,
-      "cachedInputPer1M": 0.015,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.5,
+      "cachedInputPer1M": 0.03,
       "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -152,15 +152,15 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "openrouter"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -172,17 +172,17 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.25523963888213,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 60.7,
-      "timeToFirstAnswerTokenSec": 102.9,
+      "outputSpeedTps": 61.1,
+      "timeToFirstAnswerTokenSec": 105.2,
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.03,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -203,7 +203,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot-flex",
@@ -219,11 +219,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-near-ai-near-ai-fp8",
@@ -239,11 +239,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-pearl-research-pearl-research-fp4",
@@ -259,11 +259,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot",
@@ -280,29 +280,10 @@
         "quantization": "unknown",
         "isFreeTier": false,
         "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
-      },
-      {
-        "hostId": "openrouter-fireworks-fireworks-flex",
-        "hostName": "Fireworks (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Fireworks",
-        "inputPer1M": 0.075,
-        "cachedInputPer1M": 0.015,
-        "outputPer1M": 0.25,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "unknown",
-        "isFreeTier": false,
         "uptimePct": 100,
-        "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-kt-kt-fp8",
@@ -318,11 +299,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-pareto-inference-pareto-inference-nvfp4",
@@ -338,11 +319,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-openinference-open-inference-fp4",
@@ -353,16 +334,16 @@
         "provider": "OpenInference",
         "inputPer1M": 0.1,
         "cachedInputPer1M": 0.015,
-        "outputPer1M": 0.45,
+        "outputPer1M": 0.38,
         "platformFeePct": 5.5,
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-streamlake-streamlake-fp8",
@@ -378,11 +359,31 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1024000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
+      },
+      {
+        "hostId": "openrouter-doubleword-doubleword-fp4",
+        "hostName": "Doubleword (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "Doubleword",
+        "inputPer1M": 0.1,
+        "cachedInputPer1M": 0.018,
+        "outputPer1M": 0.34,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "fp4",
+        "isFreeTier": false,
+        "contextWindow": 1048576,
+        "uptimePct": 100,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-cohere-cohere-nvfp4",
@@ -398,11 +399,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-digitalocean-digitalocean",
@@ -418,11 +419,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-coreweave-coreweave-nvfp4",
@@ -438,11 +439,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -542,37 +543,37 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         }
       }
     },
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
     "officialPricing": {
-      "inputPer1M": 0.15,
-      "outputPer1M": 0.47,
-      "cachedInputPer1M": 0.016,
-      "cacheWriteInputPer1M": 0.2,
+      "inputPer1M": 0.113,
+      "outputPer1M": 0.382,
+      "cachedInputPer1M": 0.014,
+      "cacheWriteInputPer1M": 0.177,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
     },
     "pricingProvenance": {
       "tier": "single-catalog",
       "sources": [
-        "openrouter"
+        "models.dev"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -585,17 +586,17 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 88.4,
-      "timeToFirstAnswerTokenSec": 77.8,
+      "outputSpeedTps": 89,
+      "timeToFirstAnswerTokenSec": 82.6,
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.016,
       "aaOutputPer1M": 0.47,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -617,7 +618,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -634,11 +635,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba",
@@ -655,11 +656,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -793,8 +794,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -813,8 +814,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -833,8 +834,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -853,8 +854,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -873,8 +874,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -893,8 +894,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -913,8 +914,8 @@
         "zdr": false,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -933,8 +934,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -972,8 +973,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -992,8 +993,8 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1012,8 +1013,8 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1024000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1159,8 +1160,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1179,8 +1180,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1199,8 +1200,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1336,8 +1337,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1357,8 +1358,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1378,8 +1379,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1399,8 +1400,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1420,8 +1421,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1815,8 +1816,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1836,8 +1837,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1857,8 +1858,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1878,8 +1879,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1899,8 +1900,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -1920,8 +1921,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2057,8 +2058,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2078,8 +2079,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2099,8 +2100,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2120,8 +2121,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2309,8 +2310,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2330,8 +2331,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2351,8 +2352,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2372,8 +2373,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2538,8 +2539,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2559,8 +2560,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2580,8 +2581,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2601,8 +2602,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2622,8 +2623,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2643,8 +2644,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2809,8 +2810,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2830,8 +2831,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2851,8 +2852,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2872,8 +2873,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -2893,8 +2894,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3200,8 +3201,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol-pro/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3371,8 +3372,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3631,8 +3632,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3782,8 +3783,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3803,8 +3804,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3824,8 +3825,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3845,8 +3846,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -3866,8 +3867,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4015,8 +4016,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4036,8 +4037,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4057,8 +4058,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4078,8 +4079,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4099,8 +4100,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4236,8 +4237,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4257,8 +4258,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4278,8 +4279,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4299,8 +4300,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4320,8 +4321,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4341,8 +4342,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4490,8 +4491,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4511,8 +4512,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4532,8 +4533,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4553,8 +4554,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4827,8 +4828,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 500000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4847,8 +4848,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 500000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -4867,8 +4868,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 500000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5053,8 +5054,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5073,8 +5074,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5093,8 +5094,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5113,8 +5114,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5288,8 +5289,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5308,8 +5309,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5328,8 +5329,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5348,8 +5349,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5515,8 +5516,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5535,8 +5536,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5555,8 +5556,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5744,8 +5745,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-argon/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -5816,26 +5817,26 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
     "officialPricing": {
-      "inputPer1M": 0.084,
-      "outputPer1M": 0.24,
-      "cachedInputPer1M": 0.01,
+      "inputPer1M": 0.21,
+      "outputPer1M": 0.6,
+      "cachedInputPer1M": 0.025,
       "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -5843,15 +5844,16 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · Vercel AI Gateway)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "multi-catalog",
       "sources": [
-        "openrouter"
+        "models.dev",
+        "vercel-ai-gateway"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "혼합 전문가(MoE) 구조",
@@ -5864,17 +5866,17 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.9659074401496406,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 164.1,
-      "timeToFirstAnswerTokenSec": 49.5,
+      "outputSpeedTps": 167.3,
+      "timeToFirstAnswerTokenSec": 50,
       "aaInputPer1M": 0.21,
       "aaCachedInputPer1M": 0.025,
       "aaOutputPer1M": 0.6,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -5895,7 +5897,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-contributor",
@@ -5911,11 +5913,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-zdr",
@@ -5931,11 +5933,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -6063,8 +6065,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6083,8 +6085,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6103,8 +6105,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6243,8 +6245,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6263,8 +6265,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6283,8 +6285,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6303,8 +6305,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6323,8 +6325,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6343,8 +6345,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6363,8 +6365,8 @@
         "zdr": false,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6383,8 +6385,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 262144,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6403,8 +6405,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6423,8 +6425,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6443,8 +6445,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6463,8 +6465,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6576,8 +6578,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-max-0902/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6597,8 +6599,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-max-0902/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -6641,7 +6643,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
+      "general": 65.5,
       "coding": 9.6,
       "reasoning": 24.5,
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
@@ -6649,21 +6651,26 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
+        },
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
-      "inputPer1M": 0.89908,
-      "outputPer1M": 1.79816,
-      "cachedInputPer1M": 0.07448,
+      "inputPer1M": 0.66,
+      "outputPer1M": 1.98,
+      "cachedInputPer1M": 0.022,
       "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -6671,13 +6678,13 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가",
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)",
       "offPeakPricing": {
-        "inputPer1M": 0.44954,
-        "outputPer1M": 0.89908,
+        "inputPer1M": 0.45,
+        "outputPer1M": 0.85,
         "cachedInputPer1M": null,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": 50,
+        "discountPercent": null,
         "scheduleUtc": [
           {
             "daysOfWeek": [
@@ -6704,10 +6711,10 @@
     "pricingProvenance": {
       "tier": "single-catalog",
       "sources": [
-        "openrouter"
+        "models.dev"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "추론 모델",
@@ -6720,17 +6727,17 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 77.1,
-      "timeToFirstAnswerTokenSec": 53.3,
+      "outputSpeedTps": 78.5,
+      "timeToFirstAnswerTokenSec": 51.8,
       "aaInputPer1M": 1.32,
       "aaCachedInputPer1M": 0.044,
       "aaOutputPer1M": 3.96,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -6741,9 +6748,9 @@
         "available": true,
         "router": "openrouter",
         "provider": "OpenRouter",
-        "inputPer1M": 0.89908,
-        "cachedInputPer1M": 0.07448,
-        "outputPer1M": 1.79816,
+        "inputPer1M": 0.9,
+        "cachedInputPer1M": 0.08,
+        "outputPer1M": 1.7,
         "platformFeePct": 5.5,
         "zdr": false,
         "quantization": "unknown",
@@ -6751,27 +6758,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
-      },
-      {
-        "hostId": "openrouter-baidu-baidu-fp8",
-        "hostName": "Baidu (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Baidu",
-        "inputPer1M": 0.89908,
-        "cachedInputPer1M": 0.07448,
-        "outputPer1M": 1.79816,
-        "platformFeePct": 5.5,
-        "zdr": false,
-        "quantization": "fp8",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-siliconflow-siliconflow-fp8",
@@ -6787,11 +6774,11 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 93.3,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-flex",
@@ -6807,31 +6794,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
-      },
-      {
-        "hostId": "openrouter-inworld-inworld-us",
-        "hostName": "Inworld (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Inworld",
-        "inputPer1M": 1.3,
-        "cachedInputPer1M": 0.1,
-        "outputPer1M": 2.6,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "unknown",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8",
@@ -6847,11 +6814,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-fp8",
@@ -6867,11 +6834,11 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -6887,11 +6854,31 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
+      },
+      {
+        "hostId": "openrouter-baidu-baidu-fp8",
+        "hostName": "Baidu (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "Baidu",
+        "inputPer1M": 1.69,
+        "cachedInputPer1M": 0.14,
+        "outputPer1M": 3.38,
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "fp8",
+        "isFreeTier": false,
+        "contextWindow": 1048576,
+        "uptimePct": 100,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-priority",
@@ -6907,11 +6894,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-azure-azure-us",
@@ -6927,11 +6914,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -7049,8 +7036,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7070,8 +7057,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7091,8 +7078,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7112,8 +7099,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7133,8 +7120,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7154,8 +7141,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7287,8 +7274,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7308,8 +7295,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7329,8 +7316,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7350,8 +7337,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7512,8 +7499,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7533,8 +7520,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7816,8 +7803,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7836,8 +7823,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7856,8 +7843,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -7955,17 +7942,34 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "general": 69.1,
+      "coding": 53.1,
+      "reasoning": 73.7,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 65536,
     "officialPricing": {
-      "inputPer1M": 0.825,
-      "outputPer1M": 4.125,
-      "cachedInputPer1M": 0.0825,
+      "inputPer1M": 1.5,
+      "outputPer1M": 7.5,
+      "cachedInputPer1M": 0.15,
       "cacheWriteInputPer1M": 0.041667,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -7973,15 +7977,15 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
     },
     "pricingProvenance": {
       "tier": "single-catalog",
       "sources": [
-        "openrouter"
+        "models.dev"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -7994,7 +7998,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -8014,7 +8018,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-flex",
@@ -8031,11 +8035,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -8052,11 +8056,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -8073,11 +8077,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -8094,11 +8098,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -8115,11 +8119,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -8136,11 +8140,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "effortBenchmarks": [
@@ -8176,21 +8180,38 @@
     "name": "DeepSeek V4 Flash 0731",
     "provider": "DeepSeek",
     "modality": "text",
-    "status": "active",
+    "status": "retired",
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": null,
-      "coding": null,
-      "reasoning": null,
-      "sourceUrl": null
+      "general": 63.1,
+      "coding": 32.7,
+      "reasoning": 62.1,
+      "sourceUrl": "https://epoch.ai/data/eci",
+      "provenance": {
+        "general": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        },
+        "coding": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        },
+        "reasoning": {
+          "source": "epoch-ai",
+          "sourceUrl": "https://epoch.ai/data/eci",
+          "verifiedAt": "2026-12-30T20:29:26Z"
+        }
+      }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
-      "inputPer1M": 0.09,
-      "outputPer1M": 0.18,
-      "cachedInputPer1M": 0.018,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.6,
+      "cachedInputPer1M": 0.003,
       "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -8198,13 +8219,13 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가",
+      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)",
       "offPeakPricing": {
         "inputPer1M": 0.045,
         "outputPer1M": 0.09,
         "cachedInputPer1M": null,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": 50,
+        "discountPercent": null,
         "scheduleUtc": [
           {
             "daysOfWeek": [
@@ -8231,10 +8252,10 @@
     "pricingProvenance": {
       "tier": "single-catalog",
       "sources": [
-        "openrouter"
+        "models.dev"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "대용량 컨텍스트",
@@ -8242,12 +8263,12 @@
       "오프피크 할인"
     ],
     "summary": "DeepSeek V4 Flash 0731은 대규모 컨텍스트 창을 지원하는 추론 모델입니다. 오프피크 시간대 할인 혜택을 제공합니다.",
-    "cautionReason": null,
+    "cautionReason": "공식 문서 단종 확인 (Tier 1)",
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -8266,7 +8287,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-cohere-cohere-fp8",
@@ -8282,11 +8303,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-flex",
@@ -8302,11 +8323,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-streamlake-streamlake-fp8",
@@ -8322,11 +8343,11 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1024000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8",
@@ -8342,11 +8363,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-priority",
@@ -8362,31 +8383,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
-      },
-      {
-        "hostId": "openrouter-siliconflow-siliconflow-fp8",
-        "hostName": "SiliconFlow (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "SiliconFlow",
-        "inputPer1M": 0.13,
-        "cachedInputPer1M": 0.028,
-        "outputPer1M": 0.28,
-        "platformFeePct": 5.5,
-        "zdr": false,
-        "quantization": "fp8",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-baidu-baidu-fp8",
@@ -8405,7 +8406,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-azure-azure-us",
@@ -8421,11 +8422,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-parasail-parasail-fp8",
@@ -8441,11 +8442,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "effortBenchmarks": [
@@ -8590,8 +8591,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-max/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8611,8 +8612,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-max/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8759,8 +8760,8 @@
         "zdr": false,
         "quantization": "int4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8779,8 +8780,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 262144,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8799,8 +8800,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8819,8 +8820,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 262144,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8839,8 +8840,8 @@
         "zdr": true,
         "quantization": "bf16",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8859,8 +8860,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8879,8 +8880,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8899,8 +8900,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8919,8 +8920,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8939,8 +8940,8 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8960,8 +8961,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -8980,8 +8981,8 @@
         "zdr": false,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -9083,8 +9084,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-1.3/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -9103,8 +9104,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-1.3/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -9324,26 +9325,26 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 256000,
     "officialPricing": {
-      "inputPer1M": 0.042,
-      "outputPer1M": 0.12,
-      "cachedInputPer1M": 0.005,
+      "inputPer1M": 0.105,
+      "outputPer1M": 0.3,
+      "cachedInputPer1M": 0.0125,
       "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -9351,15 +9352,16 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · Vercel AI Gateway)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "multi-catalog",
       "sources": [
-        "openrouter"
+        "models.dev",
+        "vercel-ai-gateway"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "미스트랄 AI",
@@ -9371,17 +9373,17 @@
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.5667236506824219,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 280.3,
-      "timeToFirstAnswerTokenSec": 29.1,
+      "outputSpeedTps": 283,
+      "timeToFirstAnswerTokenSec": 29.7,
       "aaInputPer1M": 0.105,
       "aaCachedInputPer1M": 0.0125,
       "aaOutputPer1M": 0.3,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -9402,7 +9404,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-contributor",
@@ -9418,11 +9420,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-nano/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-zdr",
@@ -9438,11 +9440,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-nano/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -9475,26 +9477,26 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-30T20:42:22.616Z"
+          "verifiedAt": "2026-12-30T12:28:10.019Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 1048576,
     "officialPricing": {
-      "inputPer1M": 0.3,
-      "outputPer1M": 8,
-      "cachedInputPer1M": 0.15,
+      "inputPer1M": 2,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 0.2,
       "cacheWriteInputPer1M": 2,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -9502,15 +9504,16 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
+      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · Vercel AI Gateway)"
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "multi-catalog",
       "sources": [
-        "openrouter"
+        "models.dev",
+        "vercel-ai-gateway"
       ],
-      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-30T20:42:21.800Z"
+      "pricingSourceUrl": "https://models.dev/api.json",
+      "verifiedAt": "2026-12-30T20:29:26Z"
     },
     "highlights": [
       "고성능 추론",
@@ -9523,17 +9526,17 @@
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-30T20:42:21.800Z",
+    "lastVerifiedAt": "2026-12-30T20:29:26Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 4.552916161504331,
       "outputTokensPerTask": null,
-      "outputSpeedTps": 35.5,
-      "timeToFirstAnswerTokenSec": 161.9,
+      "outputSpeedTps": 35.4,
+      "timeToFirstAnswerTokenSec": 171,
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-30T20:42:22.616Z",
+      "measuredAt": "2026-12-30T12:28:10.019Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -9554,7 +9557,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-ornn-ornn-mxfp4",
@@ -9570,11 +9573,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4",
@@ -9590,11 +9593,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot",
@@ -9610,11 +9613,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-thinking-machines-thinkingmachines-fp4",
@@ -9630,11 +9633,31 @@
         "zdr": false,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
+      },
+      {
+        "hostId": "openrouter-morph-morph-fp8",
+        "hostName": "Morph (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "Morph",
+        "inputPer1M": 0.88,
+        "cachedInputPer1M": 0.108,
+        "outputPer1M": 5.7,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "fp8",
+        "isFreeTier": false,
+        "contextWindow": 1048576,
+        "uptimePct": 100,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4-us",
@@ -9650,11 +9673,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-wafer-wafer-us",
@@ -9670,31 +9693,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
-      },
-      {
-        "hostId": "openrouter-morph-morph-fp8",
-        "hostName": "Morph (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Morph",
-        "inputPer1M": 0.986,
-        "cachedInputPer1M": 0.121,
-        "outputPer1M": 6.38,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "fp8",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-us-spot",
@@ -9710,11 +9713,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-relace-relace-fp4",
@@ -9730,11 +9733,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-kt-kt-mxfp4",
@@ -9750,11 +9753,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-mxfp4",
@@ -9770,11 +9773,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-mxfp4-us",
@@ -9790,11 +9793,11 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-30T20:42:21.800Z"
+        "verifiedAt": "2026-12-30T12:25:09.813Z"
       }
     ],
     "openWeights": true,
@@ -9921,8 +9924,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 524288,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -9941,8 +9944,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -9980,8 +9983,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10000,8 +10003,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10020,8 +10023,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10147,8 +10150,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10186,8 +10189,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10206,8 +10209,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10226,8 +10229,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10710,8 +10713,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10730,8 +10733,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10750,8 +10753,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10897,8 +10900,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -10917,8 +10920,8 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11051,8 +11054,8 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11071,8 +11074,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 262144,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11091,8 +11094,8 @@
         "zdr": true,
         "quantization": "fp4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11111,8 +11114,8 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11131,8 +11134,8 @@
         "zdr": false,
         "quantization": "int4",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11251,8 +11254,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 524288,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11271,8 +11274,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 262144,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11291,8 +11294,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11311,8 +11314,8 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 524288,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
@@ -11331,8 +11334,8 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
+        "uptimePct": 100,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
         "verifiedAt": "2026-12-30T20:42:21.800Z"
