@@ -232,7 +232,10 @@ function contrastRatio(hexA: string, hexB: string): number {
 }
 
 describe('WCAG 2.2 SC 1.4.11 non-text contrast tokens', () => {
-  const cssPath = path.join(REPO_ROOT, 'src', 'styles', 'global.css');
+  const monorepoCssPath = path.join(REPO_ROOT, 'apps', 'web', 'src', 'styles', 'global.css');
+  const cssPath = fs.existsSync(monorepoCssPath)
+    ? monorepoCssPath
+    : path.join(REPO_ROOT, 'src', 'styles', 'global.css');
   const cssText = fs.readFileSync(cssPath, 'utf8');
   const tokens = parseThemeHexTokens(cssText);
 

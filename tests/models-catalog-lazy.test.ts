@@ -20,13 +20,13 @@ import {
   projectCatalogTaskPresets,
   projectInitialCatalogModels,
   projectTaskPresets,
-} from '../src/lib/island-props.ts';
+} from '../apps/web/src/lib/island-props.ts';
 import {
   loadFullCatalogModels,
   MODELS_CATALOG_API_URL,
   resetFullCatalogModelsCache,
-} from '../src/lib/catalog-loader.ts';
-import { DESKTOP_PAGE_SIZE, MOBILE_PAGE_SIZE } from '../src/lib/pagination.ts';
+} from '../apps/web/src/lib/catalog-loader.ts';
+import { DESKTOP_PAGE_SIZE, MOBILE_PAGE_SIZE } from '../apps/web/src/lib/pagination.ts';
 import {
   launchTestBrowser,
   startAstroTestServer,

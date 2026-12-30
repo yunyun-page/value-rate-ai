@@ -25,7 +25,17 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "rate_limited_unlimited",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    }
   },
   {
     "id": "chatgpt-go",
@@ -53,7 +63,17 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 6.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "chatgpt-plus",
@@ -85,7 +105,28 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": 14,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
+    "regionalPrices": {
+      "US": {
+        "webUsd": 20,
+        "appStoreUsd": 20
+      },
+      "KR": {
+        "webUsd": 20,
+        "localCurrency": "KRW",
+        "localAmount": 29000
+      }
+    }
   },
   {
     "id": "chatgpt-pro-100",
@@ -116,7 +157,17 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "chatgpt-pro-200",
@@ -145,7 +196,17 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 9,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "chatgpt-pro-500",
@@ -175,7 +236,17 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z"
+    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "claude-free",
@@ -203,7 +274,17 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    }
   },
   {
     "id": "claude-pro",
@@ -234,7 +315,28 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": 16,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
+    "regionalPrices": {
+      "US": {
+        "webUsd": 20,
+        "appStoreUsd": 22
+      },
+      "KR": {
+        "webUsd": 20,
+        "localCurrency": "KRW",
+        "localAmount": 29000
+      }
+    }
   },
   {
     "id": "claude-max",
@@ -265,7 +367,18 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 12,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 100,
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "claude-ultra",
@@ -297,7 +410,18 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 11,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 200,
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "copilot-free",
@@ -336,7 +460,17 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "official",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "copilot-pro",
@@ -375,7 +509,18 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 1.5,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 15,
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "copilot-pro-plus",
@@ -415,7 +560,18 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 1.8,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 70,
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "copilot-max",
@@ -457,7 +613,18 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 2,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 200,
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "grok-free",
@@ -483,7 +650,17 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    }
   },
   {
     "id": "grok-plus",
@@ -510,7 +687,17 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "grok-premium",
@@ -538,7 +725,17 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 7.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "grok-super",
@@ -565,7 +762,17 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 8.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   },
   {
     "id": "grok-ultra",
@@ -592,6 +799,16 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 9,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    }
   }
 ]

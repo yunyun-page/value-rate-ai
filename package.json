@@ -4,28 +4,35 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "description": "ValueRate AI — Cost-per-task AI model comparison & subscription plan ledger directory",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "astro dev --root apps/web",
+    "build": "astro build --root apps/web",
     "build:sdk": "npm --workspace @value-rate/sdk run build",
     "build:core": "npm --workspace @value-rate/core run build",
+    "build:pricing-core": "npm --workspace @value-rate/pricing-core run build",
     "build:mcp": "npm --workspace @value-rate/mcp run build",
-    "preview": "astro preview",
+    "preview": "astro preview --root apps/web",
     "check": "tsc --noEmit",
     "check:tokens": "tsx scripts/check-tokens.ts",
     "check:perf": "tsx scripts/check-perf-budget.ts",
     "docs:render": "tsx scripts/render-docs.ts",
     "eval": "tsx scripts/eval-agent-failures.ts",
     "validate:data": "tsx scripts/validate-data.ts",
+    "validate:diff": "tsx scripts/validate-and-diff.ts",
+    "build:feeds": "tsx scripts/build-feeds.ts",
     "sync": "tsx scripts/sync.ts",
     "sync:dry-run": "tsx scripts/sync.ts --dry-run",
+    "sync:openrouter": "tsx scripts/sync-openrouter.ts",
+    "sync:catalogs": "tsx scripts/sync-catalogs.ts",
     "audit": "tsx scripts/audit.ts",
     "audit:fix": "tsx scripts/audit.ts --fix",
-    "test": "astro sync && tsx --test tests/*.test.ts",
-    "test:coverage": "astro sync && tsx --test --experimental-test-coverage tests/*.test.ts"
+    "test:core": "tsx --test packages/pricing-core/tests/*.test.ts",
+    "test": "astro sync --root apps/web && tsx --test tests/*.test.ts packages/pricing-core/tests/*.test.ts",
+    "test:coverage": "astro sync --root apps/web && tsx --test --experimental-test-coverage tests/*.test.ts packages/pricing-core/tests/*.test.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.11",

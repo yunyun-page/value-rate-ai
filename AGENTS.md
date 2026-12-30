@@ -8,14 +8,17 @@ ValueRate AI는 AI 모델의 작업 1회당 가성비(Cost per Task)와 구독 �
 핵심 스택: Astro 7(정적 사이트) + React Islands + Tailwind CSS 4, TypeScript + Zod 4, Node.js 스크립트, GitHub Actions, Cloudflare Pages. Zero-dependency 워크스페이스 `packages/sdk`가 CLI/SDK를 제공합니다.
 
 ## 2. Directory Map
-- `.github/workflows/` — Actions: `daily-sync.yml`(매시간), `deploy-cloudflare.yml`(main push), `pr-check.yml`(PR), `weekly-audit.yml`(월요일).
-- `data/` — 검증된 JSON 데이터셋: `models.json`, `plans.json`, `briefings.json`, `task-presets.json`, `source-fingerprints.json`, `unverified-quote-retries.json`.
+- `.github/workflows/` — Actions: `daily-sync.yml`(매시간), `sync-pricing.yml`(일일 라우터/카탈로그), `deploy-cloudflare.yml`(main push), `pr-check.yml`(PR), `weekly-audit.yml`(월요일).
+- `apps/web/` — 통합 Astro 7 정적 사이트 + React Islands (`src/`, `public/`, `astro.config.mjs`, 빌드 출력은 루트 `dist/`).
+- `apps/redirect-aiplanpick/` — `aiplanpick.yunyun.page` → `valuerate-ai.yunyun.page/plans/` HTTP 301 Cloudflare Worker.
+- `data/` — 검증된 JSON 데이터셋: `models.json`, `plans.json`, `briefings.json`, `task-presets.json`, `aliases.json`, `fx.json`, `changelog.json`, `source-fingerprints.json`, `unverified-quote-retries.json`.
 - `evals/` — 에이전트 실패 사례 eval 데이터셋(`agent-failures.jsonl`, `scripts/eval-agent-failures.ts`·`tests/agent-eval-dataset.test.ts`로 검증).
+- `packages/pricing-core/` — 순수 TypeScript 통합 계산 엔진 (`cost.ts`, `router.ts`, `pareto.ts`, `plans.ts`, `breakeven.ts`, `urlState.ts`).
+- `packages/core/` — 공유 도메인 엔진 진입점 (`@value-rate/core`, `pricing-core` re-export).
 - `packages/sdk/` — `@value-rate/sdk` 워크스페이스: zero-dependency SDK/CLI, 빌드 후 `dist/` 사용.
-- `public/` — 정적 에셋: `_headers`, `_redirects`, `favicon.svg`, `logos/`.
-- `scripts/` — Node 빌드/동기화/감사/검증 스크립트(`sync.ts`, `audit.ts`, `validate-data.ts`, `check-tokens.ts`, `check-data-regressions.ts`, `gemini-client.ts`, `pretendard-subset.ts`).
-- `shared/` — 앱/스크립트/SDK 공유 모듈: `schema.ts`, `pricing.ts`, `optimizer.ts`, `calculator.ts`, `safe-fetch.ts`, `providers.ts`, `router-export.ts`.
-- `src/` — Astro 앱: `components/` React Islands, `layouts/`, `lib/`, `pages/`(정적 라우트 + `api/v1/*.json.ts`), `styles/`.
+- `packages/mcp/` — `@value-rate/mcp` 워크스페이스: zero-dependency MCP 서버.
+- `scripts/` — Node 빌드/동기화/감사/검증 스크립트(`sync.ts`, `sync-openrouter.ts`, `sync-catalogs.ts`, `validate-and-diff.ts`, `build-feeds.ts`, `audit.ts`, `validate-data.ts`, `check-tokens.ts`, `check-data-regressions.ts`, `gemini-client.ts`, `pretendard-subset.ts`).
+- `shared/` — 앱/스크립트/SDK 공유 모듈: `schema.ts`, `types.ts`, `pricing.ts`, `optimizer.ts`, `calculator.ts`, `safe-fetch.ts`, `providers.ts`, `router-export.ts`.
 - `tests/` — Node 테스트 스위트 + `helpers/astro-test-server.ts`(Playwright/Astro dev).
 
 ## 3. Core Entry Points

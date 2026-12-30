@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SrOnlyContext, ToggleGroup } from '../src/components/a11y/index.ts';
+import { SrOnlyContext, ToggleGroup } from '../apps/web/src/components/a11y/index.ts';
 
 describe('shared a11y helpers', () => {
   it('ToggleGroup renders role="group" with aria-label and forwards attributes', () => {

@@ -24,7 +24,7 @@ import {
   resolveTaskCost,
 } from '../shared/pricing.ts';
 import { checkModelTokenLimits as optimizerCheckModelTokenLimits } from '../shared/optimizer.ts';
-import { formatMonthlyUsd } from '../src/lib/format.ts';
+import { formatMonthlyUsd } from '../apps/web/src/lib/format.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))

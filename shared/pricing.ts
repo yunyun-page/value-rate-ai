@@ -91,6 +91,7 @@ export interface TaskCostOptions {
 export interface ResolvedTaskCost {
   costPerTask: number | null;
   appliedLongContext: boolean;
+  cliffTurnIndex: number | null;
   longContextRatesUndisclosed: boolean;
   cacheWriteRatesUndisclosed: boolean;
   appliedBatchDiscountPercent: number | null;
@@ -280,6 +281,7 @@ export function resolveTaskCost(
   const configuredCacheWriteRate = ttlWriteRate ?? p.cacheWriteInputPer1M ?? null;
 
   let appliedLongContext = false;
+  let cliffTurnIndex: number | null = null;
   let longContextRatesUndisclosed = false;
   let cacheWriteRatesUndisclosed = false;
   let appliedOffPeak = false;
@@ -307,6 +309,9 @@ export function resolveTaskCost(
     let turnAppliedOffPeak = false;
 
     if (exceedsThreshold) {
+      if (cliffTurnIndex === null) {
+        cliffTurnIndex = turn + 1;
+      }
       if (p.longContextInputPer1M != null && p.longContextOutputPer1M != null) {
         inputRate = p.longContextInputPer1M;
         cachedRate = p.longContextCachedInputPer1M ?? p.longContextInputPer1M;
@@ -355,6 +360,7 @@ export function resolveTaskCost(
       return {
         costPerTask: null,
         appliedLongContext,
+        cliffTurnIndex,
         longContextRatesUndisclosed,
         cacheWriteRatesUndisclosed,
         appliedBatchDiscountPercent: null,
@@ -406,6 +412,7 @@ export function resolveTaskCost(
   return {
     costPerTask: cost,
     appliedLongContext,
+    cliffTurnIndex,
     longContextRatesUndisclosed,
     cacheWriteRatesUndisclosed,
     appliedBatchDiscountPercent,
@@ -435,6 +442,7 @@ export function resolvePresetTaskCost(
   ): ResolvedTaskCost => ({
     costPerTask: null,
     appliedLongContext: false,
+    cliffTurnIndex: null,
     longContextRatesUndisclosed: false,
     cacheWriteRatesUndisclosed: false,
     appliedBatchDiscountPercent: null,
@@ -498,6 +506,7 @@ export function resolvePresetTaskCost(
   return {
     costPerTask: cost,
     appliedLongContext: false,
+    cliffTurnIndex: null,
     longContextRatesUndisclosed: false,
     cacheWriteRatesUndisclosed: false,
     appliedBatchDiscountPercent,

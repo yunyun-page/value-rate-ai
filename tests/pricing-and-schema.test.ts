@@ -58,8 +58,8 @@ import {
   isRecordStale,
   PRICE_TIER_ORDER,
   splitInlineCode,
-} from '../src/lib/format.ts';
-import { getFreshnessSummary } from '../src/lib/data.ts';
+} from '../apps/web/src/lib/format.ts';
+import { getFreshnessSummary } from '../apps/web/src/lib/data.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))

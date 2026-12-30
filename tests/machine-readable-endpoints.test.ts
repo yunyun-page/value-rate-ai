@@ -42,20 +42,20 @@ import {
   escapeXml,
   type RankingEntry,
   type RouterPolicyCandidate,
-} from '../src/lib/machine-readable.ts';
-import { getModelProvenanceSummary } from '../src/lib/data.ts';
-import { GET as getModels } from '../src/pages/api/v1/models.json.ts';
-import { GET as getPlans } from '../src/pages/api/v1/plans.json.ts';
-import { GET as getPresets } from '../src/pages/api/v1/presets.json.ts';
-import { GET as getBriefings } from '../src/pages/api/v1/briefings.json.ts';
-import { GET as getRankings } from '../src/pages/api/v1/rankings.json.ts';
-import { GET as getRouterPolicy } from '../src/pages/api/v1/router-policy.json.ts';
-import { GET as getHistory } from '../src/pages/api/v1/history.json.ts';
-import { GET as getCorrections } from '../src/pages/api/v1/corrections.json.ts';
-import { GET as getIndex } from '../src/pages/api/v1/index.json.ts';
-import { GET as getOpenApi } from '../src/pages/api/v1/openapi.json.ts';
-import { GET as getRss } from '../src/pages/rss.xml.ts';
-import { GET as getLlmsTxt } from '../src/pages/llms.txt.ts';
+} from '../apps/web/src/lib/machine-readable.ts';
+import { getModelProvenanceSummary } from '../apps/web/src/lib/data.ts';
+import { GET as getModels } from '../apps/web/src/pages/api/v1/models.json.ts';
+import { GET as getPlans } from '../apps/web/src/pages/api/v1/plans.json.ts';
+import { GET as getPresets } from '../apps/web/src/pages/api/v1/presets.json.ts';
+import { GET as getBriefings } from '../apps/web/src/pages/api/v1/briefings.json.ts';
+import { GET as getRankings } from '../apps/web/src/pages/api/v1/rankings.json.ts';
+import { GET as getRouterPolicy } from '../apps/web/src/pages/api/v1/router-policy.json.ts';
+import { GET as getHistory } from '../apps/web/src/pages/api/v1/history.json.ts';
+import { GET as getCorrections } from '../apps/web/src/pages/api/v1/corrections.json.ts';
+import { GET as getIndex } from '../apps/web/src/pages/api/v1/index.json.ts';
+import { GET as getOpenApi } from '../apps/web/src/pages/api/v1/openapi.json.ts';
+import { GET as getRss } from '../apps/web/src/pages/rss.xml.ts';
+import { GET as getLlmsTxt } from '../apps/web/src/pages/llms.txt.ts';
 
 const dummyContext = {} as APIContext;
 const rootDir = process.cwd();
@@ -1208,14 +1208,14 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
       assert.ok(schemas[componentName], `OpenAPI missing component schema ${componentName}`);
     }
 
-    assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 22);
+    assert.equal(Object.keys(schemas.Model.properties ?? {}).length, 26);
     assert.equal(Object.keys(schemas.OfficialPricing.properties ?? {}).length, 16);
     assert.ok(schemas.OfficialPricing.properties?.cacheWriteInputPer1M);
     assert.ok(schemas.OfficialPricing.properties?.longContextCacheWriteInputPer1M);
     assert.ok(schemas.OfficialPricing.properties?.serviceTiers);
     assert.ok(schemas.OfficialPricing.properties?.cacheWriteByTtl);
     assert.ok(schemas.Model.properties?.hosts);
-    assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 24);
+    assert.equal(Object.keys(schemas.Plan.properties ?? {}).length, 30);
     assert.equal(Object.keys(schemas.TaskPreset.properties ?? {}).length, 16);
     assert.ok(schemas.TaskPreset.properties?.turnsPerRun);
     assert.ok(schemas.TaskPreset.properties?.contextGrowthPerTurn);
@@ -1512,7 +1512,7 @@ describe('OpenAPI 3.1.0, RSS 2.0, llms.txt, and headers', () => {
   });
 
   it('public/_headers configures CORS, Content-Type, and Cache-Control for /api/v1/*, /rss.xml, and /llms.txt', () => {
-    const headersPath = resolve(rootDir, 'public/_headers');
+    const headersPath = resolve(rootDir, 'apps/web/public/_headers');
     assert.ok(existsSync(headersPath), 'public/_headers must exist');
     const content = readFileSync(headersPath, 'utf-8');
     assert.match(content, /^\/api\/v1\/\*/m);

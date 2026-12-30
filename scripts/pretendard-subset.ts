@@ -92,7 +92,12 @@ function collectFilesRecursive(dir: string, predicate: (name: string) => boolean
  */
 export function collectCodebaseKoreanChars(rootDir: string): Set<string> {
   const chars = new Set<string>();
-  const dirs = [join(rootDir, 'src'), join(rootDir, 'shared'), join(rootDir, 'data')];
+  const dirs = [
+    existsSync(join(rootDir, 'apps/web/src')) ? join(rootDir, 'apps/web/src') : join(rootDir, 'src'),
+    join(rootDir, 'packages/pricing-core/src'),
+    join(rootDir, 'shared'),
+    join(rootDir, 'data'),
+  ];
 
   for (const dir of dirs) {
     const files = collectFilesRecursive(dir, (name) => /\.(astro|tsx?|json)$/i.test(name));
@@ -197,7 +202,10 @@ export function pretendardSubsetIntegration(): AstroIntegration {
     name: 'valuerate-pretendard-subset',
     hooks: {
       'astro:config:setup': ({ config, updateConfig }) => {
-        rootDir = fileURLToPath(config.root);
+        const configRoot = fileURLToPath(config.root);
+        rootDir = existsSync(join(configRoot, 'node_modules/pretendard'))
+          ? configRoot
+          : resolve(configRoot, '../..');
 
         let devFontPromise: Promise<Buffer> | null = null;
         const getDevFont = () => {

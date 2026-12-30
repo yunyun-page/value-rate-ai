@@ -18,12 +18,12 @@ import {
   formatTaskCostUsd,
   formatThresholdTokens,
   PERFORMANCE_TIER_LABELS,
-} from '../src/lib/format.ts';
+} from '../apps/web/src/lib/format.ts';
 import {
   projectCompareModels,
   projectComparePlans,
   projectTaskPresets,
-} from '../src/lib/island-props.ts';
+} from '../apps/web/src/lib/island-props.ts';
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))

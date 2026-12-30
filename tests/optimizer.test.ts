@@ -31,7 +31,7 @@ import {
   projectOptimizerModels,
   projectOptimizerPlans,
   projectTaskPresets,
-} from '../src/lib/island-props.ts';
+} from '../apps/web/src/lib/island-props.ts';
 
 const models = ModelsDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/models.json'), 'utf-8'))
@@ -865,8 +865,8 @@ describe('optimizer bundle & import hygiene', () => {
     }
 
     const jsFiles = readdirSync(astroAssetsDir).filter((file) => file.endsWith('.js'));
-    const optimizerChunk = jsFiles.find((file) => /^WorkloadOptimizer\..+\.js$/.test(file));
-    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js chunk');
+    const optimizerChunk = jsFiles.find((file) => /^(?:WorkloadOptimizer|CalculatorHub)\..+\.js$/.test(file));
+    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js or CalculatorHub.*.js chunk');
 
     const optimizerPath = resolve(astroAssetsDir, optimizerChunk);
     const optimizerSize = statSync(optimizerPath).size;
@@ -897,24 +897,24 @@ describe('optimizer bundle & import hygiene', () => {
 
   it('keeps WorkloadOptimizer.tsx free of static runtime imports from shared/router-export.ts', () => {
     const source = readFileSync(
-      resolve(process.cwd(), 'src/components/WorkloadOptimizer.tsx'),
+      resolve(process.cwd(), 'apps/web/src/components/WorkloadOptimizer.tsx'),
       'utf-8'
     );
 
     assert.match(
       source,
-      /from\s+['"]\.\.\/\.\.\/shared\/router-export-formats(?:\.ts)?['"]/,
+      /from\s+['"](?:\.\.\/)+shared\/router-export-formats(?:\.ts)?['"]/,
       'WorkloadOptimizer.tsx should import format metadata from shared/router-export-formats'
     );
     assert.match(
       source,
-      /import\(\s*['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]\s*\)/,
+      /import\(\s*['"](?:\.\.\/)+shared\/router-export(?:\.ts)?['"]\s*\)/,
       'WorkloadOptimizer.tsx should dynamically import shared/router-export'
     );
 
     const staticRouterExportImports = [
       ...source.matchAll(
-        /import\s+([^;]*?)\s+from\s+['"]\.\.\/\.\.\/shared\/router-export(?:\.ts)?['"]/g
+        /import\s+([^;]*?)\s+from\s+['"](?:\.\.\/)+shared\/router-export(?:\.ts)?['"]/g
       ),
     ];
     for (const match of staticRouterExportImports) {
@@ -934,8 +934,8 @@ describe('optimizer bundle & import hygiene', () => {
     }
 
     const jsFiles = readdirSync(astroAssetsDir).filter((file) => file.endsWith('.js'));
-    const optimizerChunk = jsFiles.find((file) => /^WorkloadOptimizer\..+\.js$/.test(file));
-    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js chunk');
+    const optimizerChunk = jsFiles.find((file) => /^(?:WorkloadOptimizer|CalculatorHub)\..+\.js$/.test(file));
+    assert.ok(optimizerChunk, 'expected built dist/_astro/WorkloadOptimizer.*.js or CalculatorHub.*.js chunk');
 
     const optimizerPath = resolve(astroAssetsDir, optimizerChunk);
     const optimizerSize = statSync(optimizerPath).size;

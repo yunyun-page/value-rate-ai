@@ -140,7 +140,39 @@
         "outputPer1M": 0.25,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.737Z"
+        "verifiedAt": "2026-12-26T10:47:58.737Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 56.1,
+        "codingScore": 44.1,
+        "reasoningScore": 52.6,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 62.1,
+        "codingScore": 50.1,
+        "reasoningScore": 60.6,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 64.6,
+        "codingScore": 52.6,
+        "reasoningScore": 64.1,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -192,7 +224,24 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-21T04:28:43Z"
+    "lastVerifiedAt": "2026-12-21T04:28:43Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "qwen3.8-flash",
@@ -255,7 +304,30 @@
         "outputPer1M": 0.47,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -336,7 +408,39 @@
         "outputPer1M": 0.24,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 63.6,
+        "codingScore": 77.4,
+        "reasoningScore": 64.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 69.6,
+        "codingScore": 83.4,
+        "reasoningScore": 72.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 72.1,
+        "codingScore": 85.9,
+        "reasoningScore": 75.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -400,7 +504,30 @@
         "outputPer1M": 3.1,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -483,7 +610,13 @@
         "outputPer1M": 2.5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
       }
     ]
   },
@@ -727,7 +860,13 @@
         "outputPer1M": 9,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
       }
     ]
   },
@@ -809,7 +948,13 @@
         "outputPer1M": 0.5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
       }
     ]
   },
@@ -892,7 +1037,39 @@
         "outputPer1M": 33,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 69.6,
+        "codingScore": 60.1,
+        "reasoningScore": 77.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 75.6,
+        "codingScore": 66.1,
+        "reasoningScore": 85.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 78.1,
+        "codingScore": 68.6,
+        "reasoningScore": 88.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -974,7 +1151,39 @@
         "outputPer1M": 40,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 86.4,
+        "codingScore": 87.4,
+        "reasoningScore": 85.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 92.4,
+        "codingScore": 93.4,
+        "reasoningScore": 93.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 94.9,
+        "codingScore": 95.9,
+        "reasoningScore": 96.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1056,7 +1265,39 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 78.8,
+        "codingScore": 68.7,
+        "reasoningScore": 78.9,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 84.8,
+        "codingScore": 74.7,
+        "reasoningScore": 86.9,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 87.3,
+        "codingScore": 77.2,
+        "reasoningScore": 90.4,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1138,7 +1379,39 @@
         "outputPer1M": 5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 76.2,
+        "codingScore": 72.5,
+        "reasoningScore": 79.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 82.2,
+        "codingScore": 78.5,
+        "reasoningScore": 87.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 84.7,
+        "codingScore": 81,
+        "reasoningScore": 90.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1203,7 +1476,30 @@
         "outputPer1M": 40,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1268,7 +1564,30 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1350,7 +1669,39 @@
         "outputPer1M": 40,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 81.2,
+        "codingScore": 70.6,
+        "reasoningScore": 83.5,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 87.2,
+        "codingScore": 76.6,
+        "reasoningScore": 91.5,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 89.7,
+        "codingScore": 79.1,
+        "reasoningScore": 95,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1415,7 +1766,30 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1497,7 +1871,39 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 74,
+        "codingScore": 83.1,
+        "reasoningScore": 76.6,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 80,
+        "codingScore": 89.1,
+        "reasoningScore": 84.6,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 82.5,
+        "codingScore": 91.6,
+        "reasoningScore": 88.1,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1579,7 +1985,13 @@
         "outputPer1M": 0.5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
       }
     ]
   },
@@ -1661,7 +2073,39 @@
         "outputPer1M": 20,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 77.3,
+        "codingScore": 83.2,
+        "reasoningScore": 83.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 83.3,
+        "codingScore": 89.2,
+        "reasoningScore": 91.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 85.8,
+        "codingScore": 91.7,
+        "reasoningScore": 94.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1743,7 +2187,39 @@
         "outputPer1M": 40,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 82.7,
+        "codingScore": 88,
+        "reasoningScore": 86.5,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 88.7,
+        "codingScore": 94,
+        "reasoningScore": 94.5,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 91.2,
+        "codingScore": 96.5,
+        "reasoningScore": 98,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1808,7 +2284,30 @@
         "outputPer1M": 40,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1889,7 +2388,39 @@
         "outputPer1M": 6,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 60,
+        "codingScore": 58.9,
+        "reasoningScore": 55.6,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 66,
+        "codingScore": 64.9,
+        "reasoningScore": 63.6,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 68.5,
+        "codingScore": 67.4,
+        "reasoningScore": 67.1,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -1972,7 +2503,39 @@
         "outputPer1M": 15,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 81,
+        "codingScore": 73,
+        "reasoningScore": 84.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 87,
+        "codingScore": 79,
+        "reasoningScore": 92.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 89.5,
+        "codingScore": 81.5,
+        "reasoningScore": 95.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2055,7 +2618,39 @@
         "outputPer1M": 20,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 79.1,
+        "codingScore": 83.1,
+        "reasoningScore": 84.4,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 85.1,
+        "codingScore": 89.1,
+        "reasoningScore": 92.4,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 87.6,
+        "codingScore": 91.6,
+        "reasoningScore": 95.9,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2138,7 +2733,39 @@
         "outputPer1M": 7.5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.738Z"
+        "verifiedAt": "2026-12-26T10:47:58.738Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 73.5,
+        "codingScore": 66.2,
+        "reasoningScore": 82.4,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 79.5,
+        "codingScore": 72.2,
+        "reasoningScore": 90.4,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 82,
+        "codingScore": 74.7,
+        "reasoningScore": 93.9,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2221,7 +2848,39 @@
         "outputPer1M": 20,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 74.6,
+        "codingScore": 70.4,
+        "reasoningScore": 79.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 80.6,
+        "codingScore": 76.4,
+        "reasoningScore": 87.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 83.1,
+        "codingScore": 78.9,
+        "reasoningScore": 90.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2298,7 +2957,36 @@
         "outputPer1M": 0.24,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 65.6,
+        "reasoningScore": 72.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 71.6,
+        "reasoningScore": 80.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 74.1,
+        "reasoningScore": 83.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2380,7 +3068,39 @@
         "outputPer1M": 20,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 67.8,
+        "codingScore": 53.8,
+        "reasoningScore": 72.5,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 73.8,
+        "codingScore": 59.8,
+        "reasoningScore": 80.5,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 76.3,
+        "codingScore": 62.3,
+        "reasoningScore": 84,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2462,7 +3182,39 @@
         "outputPer1M": 4.4,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 61.9,
+        "codingScore": 71.2,
+        "reasoningScore": 64.6,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 67.9,
+        "codingScore": 77.2,
+        "reasoningScore": 72.6,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 70.4,
+        "codingScore": 79.7,
+        "reasoningScore": 76.1,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2545,7 +3297,39 @@
         "outputPer1M": 6,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 59.2,
+        "codingScore": 29,
+        "reasoningScore": 59.7,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 65.2,
+        "codingScore": 35,
+        "reasoningScore": 67.7,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 67.7,
+        "codingScore": 37.5,
+        "reasoningScore": 71.2,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2655,7 +3439,39 @@
         "outputPer1M": 1.5069,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 59.3,
+        "codingScore": 43,
+        "reasoningScore": 56.8,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 65.3,
+        "codingScore": 49,
+        "reasoningScore": 64.8,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 67.8,
+        "codingScore": 51.5,
+        "reasoningScore": 68.3,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2739,7 +3555,39 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 76.9,
+        "codingScore": 68.3,
+        "reasoningScore": 83.6,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 82.9,
+        "codingScore": 74.3,
+        "reasoningScore": 91.6,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 85.4,
+        "codingScore": 76.8,
+        "reasoningScore": 95.1,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2823,7 +3671,39 @@
         "outputPer1M": 10,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 70.9,
+        "codingScore": 62.3,
+        "reasoningScore": 78.9,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 76.9,
+        "codingScore": 68.3,
+        "reasoningScore": 86.9,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 79.4,
+        "codingScore": 70.8,
+        "reasoningScore": 90.4,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2907,7 +3787,39 @@
         "outputPer1M": 50,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 78.9,
+        "codingScore": 74.7,
+        "reasoningScore": 84.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 84.9,
+        "codingScore": 80.7,
+        "reasoningScore": 92.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 87.4,
+        "codingScore": 83.2,
+        "reasoningScore": 95.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -2977,7 +3889,33 @@
       "https://www.anthropic.com/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 74.3,
+        "codingScore": 80.1,
+        "reasoningScore": 80,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 80.3,
+        "codingScore": 86.1,
+        "reasoningScore": 88,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 82.8,
+        "codingScore": 88.6,
+        "reasoningScore": 91.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "google-gemini-helium",
@@ -3052,7 +3990,36 @@
         "outputPer1M": 7.5,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 75,
+        "reasoningScore": 81,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 81,
+        "reasoningScore": 89,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 83.5,
+        "reasoningScore": 92.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3134,7 +4101,39 @@
         "outputPer1M": 4.125,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 62.8,
+        "codingScore": 47.1,
+        "reasoningScore": 65.7,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 68.8,
+        "codingScore": 53.1,
+        "reasoningScore": 73.7,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 71.3,
+        "codingScore": 55.6,
+        "reasoningScore": 77.2,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3244,7 +4243,39 @@
         "outputPer1M": 0.18,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 57,
+        "codingScore": 26.7,
+        "reasoningScore": 54.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 63,
+        "codingScore": 32.7,
+        "reasoningScore": 62.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 65.5,
+        "codingScore": 35.2,
+        "reasoningScore": 65.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3327,7 +4358,39 @@
         "outputPer1M": 4.275,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 64.8,
+        "codingScore": 57.7,
+        "reasoningScore": 69.7,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 70.8,
+        "codingScore": 63.7,
+        "reasoningScore": 77.7,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 73.3,
+        "codingScore": 66.2,
+        "reasoningScore": 81.2,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3404,7 +4467,36 @@
         "outputPer1M": 0.15,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 52.4,
+        "reasoningScore": 47.1,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 58.4,
+        "reasoningScore": 55.1,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 60.9,
+        "reasoningScore": 58.6,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3487,7 +4579,39 @@
         "outputPer1M": 4.25,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 62.8,
+        "codingScore": 47.8,
+        "reasoningScore": 65.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 68.8,
+        "codingScore": 53.8,
+        "reasoningScore": 73.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 71.3,
+        "codingScore": 56.3,
+        "reasoningScore": 76.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3558,7 +4682,33 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 62.7,
+        "codingScore": 53,
+        "reasoningScore": 61,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 68.7,
+        "codingScore": 59,
+        "reasoningScore": 69,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 71.2,
+        "codingScore": 61.5,
+        "reasoningScore": 72.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "mistralai-mistral-large-4",
@@ -3626,7 +4776,33 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 54.7,
+        "codingScore": 52.2,
+        "reasoningScore": 53.8,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 60.7,
+        "codingScore": 58.2,
+        "reasoningScore": 61.8,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 63.2,
+        "codingScore": 60.7,
+        "reasoningScore": 65.3,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "mistralai-mistral-5-nano",
@@ -3700,7 +4876,36 @@
         "outputPer1M": 0.12,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 61.7,
+        "reasoningScore": 66.7,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 67.7,
+        "reasoningScore": 74.7,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 70.2,
+        "reasoningScore": 78.2,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3782,7 +4987,39 @@
         "outputPer1M": 8,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 67,
+        "codingScore": 54.7,
+        "reasoningScore": 73,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 73,
+        "codingScore": 60.7,
+        "reasoningScore": 81,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 75.5,
+        "codingScore": 63.2,
+        "reasoningScore": 84.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3858,7 +5095,36 @@
         "outputPer1M": 1.2,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 60.9,
+        "reasoningScore": 66,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 66.9,
+        "reasoningScore": 74,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 69.4,
+        "reasoningScore": 77.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -3940,7 +5206,39 @@
         "outputPer1M": 4.25,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 58.6,
+        "codingScore": 45.2,
+        "reasoningScore": 57.3,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 64.6,
+        "codingScore": 51.2,
+        "reasoningScore": 65.3,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 67.1,
+        "codingScore": 53.7,
+        "reasoningScore": 68.8,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -4005,7 +5303,30 @@
       "https://www.anthropic.com/pricing"
     ],
     "lastVerifiedAt": "2026-12-29T10:13:39Z",
-    "firstSeenAt": "2026-12-22T11:05:04Z"
+    "firstSeenAt": "2026-12-22T11:05:04Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 78.3,
+        "reasoningScore": 82.7,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 84.3,
+        "reasoningScore": 90.7,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 86.8,
+        "reasoningScore": 94.2,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "anthropic-claude-opus-5-6",
@@ -4068,7 +5389,30 @@
       "https://www.anthropic.com/pricing"
     ],
     "lastVerifiedAt": "2026-12-29T10:13:39Z",
-    "firstSeenAt": "2026-12-22T11:05:04Z"
+    "firstSeenAt": "2026-12-22T11:05:04Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 88,
+        "reasoningScore": 86,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 94,
+        "reasoningScore": 94,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 96.5,
+        "reasoningScore": 97.5,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "openai-gpt-6.2-cyber",
@@ -4131,7 +5475,30 @@
         "outputPer1M": 200,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-26T10:47:58.739Z"
+        "verifiedAt": "2026-12-26T10:47:58.739Z",
+        "router": "openrouter",
+        "provider": "OpenRouter",
+        "platformFeePct": 5.5,
+        "zdr": false,
+        "quantization": "unknown",
+        "isFreeTier": false
+      }
+    ],
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
       }
     ]
   },
@@ -4198,7 +5565,30 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "overallScore": 65.8,
+        "reasoningScore": 72.2,
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "overallScore": 71.8,
+        "reasoningScore": 80.2,
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": true
+      },
+      {
+        "effort": "high",
+        "overallScore": 74.3,
+        "reasoningScore": 83.7,
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   },
   {
     "id": "moonshotai-kimi-k3.2-flash",
@@ -4248,6 +5638,23 @@
     "sourceUrls": [
       "https://platform.moonshot.ai/docs/pricing/chat"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "effortBenchmarks": [
+      {
+        "effort": "low",
+        "reasoningTokenMultiplier": 1.5,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "medium",
+        "reasoningTokenMultiplier": 4,
+        "isScoreConfirmed": false
+      },
+      {
+        "effort": "high",
+        "reasoningTokenMultiplier": 10,
+        "isScoreConfirmed": false
+      }
+    ]
   }
 ]

@@ -72,7 +72,7 @@ function assertSecurityHeadersConfig(content: string, label: string) {
 
 describe('Cloudflare Pages security headers (public/_headers)', () => {
   it('defines catch-all /* security headers while preserving API, feed, and asset rules', () => {
-    const headersPath = resolve(rootDir, 'public/_headers');
+    const headersPath = resolve(rootDir, 'apps/web/public/_headers');
     assert.ok(existsSync(headersPath), 'public/_headers must exist');
     const content = readFileSync(headersPath, 'utf-8');
     assertSecurityHeadersConfig(content, 'public/_headers');

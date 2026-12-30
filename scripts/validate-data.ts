@@ -15,7 +15,7 @@ import {
   formatProvenanceSummaryLine,
   summarizePricingProvenance,
 } from '../shared/provenance';
-import { STALE_THRESHOLD_DAYS } from '../src/lib/format';
+import { STALE_THRESHOLD_DAYS } from '../apps/web/src/lib/format';
 
 const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
 const PER_1M_PRICING_RE = /(?:per\s*1m|\/\s*1m\b|1m\s*(?:토큰|tokens?))/i;

@@ -1,0 +1,71 @@
+name: Daily Pricing Sync (OpenRouter + Catalogs)
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run without writing data files'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync-pricing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch origin/main baseline
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+
+      - name: Sync OpenRouter endpoints
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm run sync:openrouter -- --dry-run
+          else
+            npm run sync:openrouter
+          fi
+
+      - name: Cross-check LiteLLM catalog
+        continue-on-error: true
+        run: npm run sync:catalogs
+
+      - name: Validate datasets and check drift
+        run: |
+          npm run validate:data
+          npm run validate:diff -- origin/main
+
+      - name: Check core tests
+        run: npm run test:core
+
+      - name: Create review PR when data changed
+        if: inputs.dry_run != true
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: bot/sync-pricing
+          delete-branch: true
+          labels: needs-manual-review
+          title: 'chore(pricing): 일일 라우터 실거래가 및 카탈로그 동기화'
+          body: |
+            OpenRouter / LiteLLM 공개 카탈로그 기반 일일 자동 수집 결과입니다.
+            이상치(±50% 급변 또는 $0 급락) 여부를 확인한 뒤 병합하세요.
+          commit-message: 'chore(pricing): daily router and catalog sync'

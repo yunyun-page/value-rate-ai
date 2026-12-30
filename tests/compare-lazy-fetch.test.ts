@@ -12,15 +12,15 @@ import {
   loadCompareModels,
   loadComparePlans,
   resetCompareCatalogCache,
-} from '../src/lib/compare-loader.ts';
+} from '../apps/web/src/lib/compare-loader.ts';
 import {
   projectCompareModels,
   projectComparePlans,
-} from '../src/lib/island-props.ts';
+} from '../apps/web/src/lib/island-props.ts';
 import {
   getDefaultCompareModelIds,
   getDefaultComparePlanIds,
-} from '../src/lib/url-state.ts';
+} from '../apps/web/src/lib/url-state.ts';
 import {
   launchTestBrowser,
   startAstroTestServer,

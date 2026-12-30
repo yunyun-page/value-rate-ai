@@ -16,7 +16,7 @@ import { solveWorkload } from '../shared/optimizer.ts';
 import {
   buildRouterPolicyPayload,
   computePresetRankings,
-} from '../src/lib/machine-readable.ts';
+} from '../apps/web/src/lib/machine-readable.ts';
 import { assertPricingProvenanceHygiene } from '../scripts/validate-data.ts';
 import {
   applyBenchmarkScoresWithPrecedence,

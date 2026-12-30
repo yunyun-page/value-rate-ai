@@ -1,0 +1,7 @@
+{
+  "name": "@value-rate/redirect-aiplanpick",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker for HTTP 301 permanent redirect from aiplanpick.yunyun.page to valuerate-ai.yunyun.page/plans/"
+}

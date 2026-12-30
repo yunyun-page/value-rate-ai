@@ -1,0 +1,730 @@
+[
+  {
+    "canonicalId": "meta-muse-ember-1.1",
+    "openrouter": [
+      "meta/muse-ember-1.1:free"
+    ],
+    "litellm": [
+      "meta/muse-ember-1.1:free",
+      "muse-ember-1.1:free"
+    ],
+    "genaiPrices": [
+      "meta/muse-ember-1.1:free"
+    ]
+  },
+  {
+    "canonicalId": "glm-5.3-flash",
+    "openrouter": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "litellm": [
+      "z-ai/glm-5.3-flash",
+      "glm-5.3-flash"
+    ],
+    "genaiPrices": [
+      "z-ai/glm-5.3-flash"
+    ]
+  },
+  {
+    "canonicalId": "glm-5.4-economy",
+    "openrouter": [
+      "z-ai/glm-5.4-economy"
+    ],
+    "litellm": [
+      "z-ai/glm-5.4-economy",
+      "glm-5.4-economy"
+    ],
+    "genaiPrices": [
+      "z-ai/glm-5.4-economy"
+    ]
+  },
+  {
+    "canonicalId": "qwen3.8-flash",
+    "openrouter": [
+      "qwen/qwen3.8-flash"
+    ],
+    "litellm": [
+      "qwen/qwen3.8-flash",
+      "qwen3.8-flash"
+    ],
+    "genaiPrices": [
+      "qwen/qwen3.8-flash"
+    ]
+  },
+  {
+    "canonicalId": "deepseek-v4.1-flash",
+    "openrouter": [
+      "deepseek/deepseek-v4.1-flash"
+    ],
+    "litellm": [
+      "deepseek/deepseek-v4.1-flash",
+      "deepseek-v4.1-flash"
+    ],
+    "genaiPrices": [
+      "deepseek/deepseek-v4.1-flash"
+    ]
+  },
+  {
+    "canonicalId": "minimax-m4",
+    "openrouter": [
+      "minimax/minimax-m4"
+    ],
+    "litellm": [
+      "minimax/minimax-m4",
+      "minimax-m4"
+    ],
+    "genaiPrices": [
+      "minimax/minimax-m4"
+    ]
+  },
+  {
+    "canonicalId": "gemini-3.5-flash-lite",
+    "openrouter": [
+      "google/gemini-3.5-flash-lite"
+    ],
+    "litellm": [
+      "google/gemini-3.5-flash-lite",
+      "gemini-3.5-flash-lite"
+    ],
+    "genaiPrices": [
+      "google/gemini-3.5-flash-lite"
+    ]
+  },
+  {
+    "canonicalId": "cohere-transcribe-2.0",
+    "openrouter": [
+      "cohere/transcribe-2.0"
+    ],
+    "litellm": [
+      "cohere/transcribe-2.0",
+      "transcribe-2.0"
+    ],
+    "genaiPrices": [
+      "cohere/transcribe-2.0"
+    ]
+  },
+  {
+    "canonicalId": "cohere-transcribe-nano",
+    "openrouter": [
+      "cohere/transcribe-nano"
+    ],
+    "litellm": [
+      "cohere/transcribe-nano",
+      "transcribe-nano"
+    ],
+    "genaiPrices": [
+      "cohere/transcribe-nano"
+    ]
+  },
+  {
+    "canonicalId": "nano-banana-3",
+    "openrouter": [
+      "google/nano-banana-3"
+    ],
+    "litellm": [
+      "google/nano-banana-3",
+      "nano-banana-3"
+    ],
+    "genaiPrices": [
+      "google/nano-banana-3"
+    ]
+  },
+  {
+    "canonicalId": "gemini-omni-1.2-flash",
+    "openrouter": [
+      "google/gemini-omni-1.2-flash"
+    ],
+    "litellm": [
+      "google/gemini-omni-1.2-flash",
+      "gemini-omni-1.2-flash"
+    ],
+    "genaiPrices": [
+      "google/gemini-omni-1.2-flash"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-luna",
+    "openrouter": [
+      "openai/gpt-6-luna"
+    ],
+    "litellm": [
+      "openai/gpt-6-luna",
+      "gpt-6-luna"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6-luna"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-5-6-sol",
+    "openrouter": [
+      "openai/gpt-5.6-sol"
+    ],
+    "litellm": [
+      "openai/gpt-5.6-sol",
+      "gpt-5.6-sol"
+    ],
+    "genaiPrices": [
+      "openai/gpt-5.6-sol"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-3-astra",
+    "openrouter": [
+      "openai/gpt-6.3-astra"
+    ],
+    "litellm": [
+      "openai/gpt-6.3-astra",
+      "gpt-6.3-astra"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.3-astra"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-2-sol",
+    "openrouter": [
+      "openai/gpt-6.2-sol"
+    ],
+    "litellm": [
+      "openai/gpt-6.2-sol",
+      "gpt-6.2-sol"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.2-sol"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-1-terra",
+    "openrouter": [
+      "openai/gpt-6.1-terra"
+    ],
+    "litellm": [
+      "openai/gpt-6.1-terra",
+      "gpt-6.1-terra"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.1-terra"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-2-astra-pro",
+    "openrouter": [
+      "openai/gpt-6.2-astra-pro"
+    ],
+    "litellm": [
+      "openai/gpt-6.2-astra-pro",
+      "gpt-6.2-astra-pro"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.2-astra-pro"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-2-sol-pro",
+    "openrouter": [
+      "openai/gpt-6.2-sol-pro"
+    ],
+    "litellm": [
+      "openai/gpt-6.2-sol-pro",
+      "gpt-6.2-sol-pro"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.2-sol-pro"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-2-astra",
+    "openrouter": [
+      "openai/gpt-6.2-astra"
+    ],
+    "litellm": [
+      "openai/gpt-6.2-astra",
+      "gpt-6.2-astra"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.2-astra"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-1-sol-pro",
+    "openrouter": [
+      "openai/gpt-6.1-sol-pro"
+    ],
+    "litellm": [
+      "openai/gpt-6.1-sol-pro",
+      "gpt-6.1-sol-pro"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.1-sol-pro"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-sonnet-5-5",
+    "openrouter": [
+      "anthropic/claude-sonnet-5.5"
+    ],
+    "litellm": [
+      "anthropic/claude-sonnet-5.5",
+      "claude-sonnet-5.5"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-sonnet-5.5"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-haiku-5-5",
+    "openrouter": [
+      "anthropic/claude-haiku-5.5"
+    ],
+    "litellm": [
+      "anthropic/claude-haiku-5.5",
+      "claude-haiku-5.5"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-haiku-5.5"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-opus-5-5",
+    "openrouter": [
+      "anthropic/claude-opus-5.5"
+    ],
+    "litellm": [
+      "anthropic/claude-opus-5.5",
+      "claude-opus-5.5"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-opus-5.5"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-fable-5-2",
+    "openrouter": [
+      "anthropic/claude-fable-5.2"
+    ],
+    "litellm": [
+      "anthropic/claude-fable-5.2",
+      "claude-fable-5.2"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-fable-5.2"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-mythos-5-2",
+    "openrouter": [
+      "anthropic/claude-mythos-5.2"
+    ],
+    "litellm": [
+      "anthropic/claude-mythos-5.2",
+      "claude-mythos-5.2"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-mythos-5.2"
+    ]
+  },
+  {
+    "canonicalId": "x-ai-grok-4-7",
+    "openrouter": [
+      "x-ai/grok-4.7"
+    ],
+    "litellm": [
+      "x-ai/grok-4.7",
+      "grok-4.7"
+    ],
+    "genaiPrices": [
+      "x-ai/grok-4.7"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-4-neon",
+    "openrouter": [
+      "google/gemini-4-neon"
+    ],
+    "litellm": [
+      "google/gemini-4-neon",
+      "gemini-4-neon"
+    ],
+    "genaiPrices": [
+      "google/gemini-4-neon"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-4-carbon",
+    "openrouter": [
+      "google/gemini-4-carbon"
+    ],
+    "litellm": [
+      "google/gemini-4-carbon",
+      "gemini-4-carbon"
+    ],
+    "genaiPrices": [
+      "google/gemini-4-carbon"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-4-hydrogen",
+    "openrouter": [
+      "google/gemini-4-hydrogen"
+    ],
+    "litellm": [
+      "google/gemini-4-hydrogen",
+      "gemini-4-hydrogen"
+    ],
+    "genaiPrices": [
+      "google/gemini-4-hydrogen"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-4-argon",
+    "openrouter": [
+      "google/gemini-4-argon"
+    ],
+    "litellm": [
+      "google/gemini-4-argon",
+      "gemini-4-argon"
+    ],
+    "genaiPrices": [
+      "google/gemini-4-argon"
+    ]
+  },
+  {
+    "canonicalId": "mistralai-mistral-5-flash",
+    "openrouter": [
+      "mistralai/mistral-5-flash"
+    ],
+    "litellm": [
+      "mistralai/mistral-5-flash",
+      "mistral-5-flash"
+    ],
+    "genaiPrices": [
+      "mistralai/mistral-5-flash"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-wonder",
+    "openrouter": [
+      "meta/muse-wonder"
+    ],
+    "litellm": [
+      "meta/muse-wonder",
+      "muse-wonder"
+    ],
+    "genaiPrices": [
+      "meta/muse-wonder"
+    ]
+  },
+  {
+    "canonicalId": "z-ai-glm-5.4",
+    "openrouter": [
+      "z-ai/glm-5.4"
+    ],
+    "litellm": [
+      "z-ai/glm-5.4",
+      "glm-5.4"
+    ],
+    "genaiPrices": [
+      "z-ai/glm-5.4"
+    ]
+  },
+  {
+    "canonicalId": "qwen-qwen3.8-max-0902",
+    "openrouter": [
+      "qwen/qwen3.8-max-0902"
+    ],
+    "litellm": [
+      "qwen/qwen3.8-max-0902",
+      "qwen3.8-max-0902"
+    ],
+    "genaiPrices": [
+      "qwen/qwen3.8-max-0902"
+    ]
+  },
+  {
+    "canonicalId": "deepseek-deepseek-v4-pro",
+    "openrouter": [
+      "deepseek/deepseek-v4-pro"
+    ],
+    "litellm": [
+      "deepseek/deepseek-v4-pro",
+      "deepseek-v4-pro"
+    ],
+    "genaiPrices": [
+      "deepseek/deepseek-v4-pro"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6.1-sol",
+    "openrouter": [
+      "openai/gpt-6.1-sol"
+    ],
+    "litellm": [
+      "openai/gpt-6.1-sol",
+      "gpt-6.1-sol"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.1-sol"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-sol",
+    "openrouter": [
+      "openai/gpt-6-sol"
+    ],
+    "litellm": [
+      "openai/gpt-6-sol",
+      "gpt-6-sol"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6-sol"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6-astra",
+    "openrouter": [
+      "openai/gpt-6-astra"
+    ],
+    "litellm": [
+      "openai/gpt-6-astra",
+      "gpt-6-astra"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6-astra"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-fable-5-1",
+    "openrouter": [
+      "anthropic/claude-fable-5-1"
+    ],
+    "litellm": [
+      "anthropic/claude-fable-5-1",
+      "claude-fable-5-1"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-fable-5-1"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-helium",
+    "openrouter": [
+      "google/gemini-helium"
+    ],
+    "litellm": [
+      "google/gemini-helium",
+      "gemini-helium"
+    ],
+    "genaiPrices": [
+      "google/gemini-helium"
+    ]
+  },
+  {
+    "canonicalId": "google-gemini-3.8-flash",
+    "openrouter": [
+      "google/gemini-3.8-flash"
+    ],
+    "litellm": [
+      "google/gemini-3.8-flash",
+      "gemini-3.8-flash"
+    ],
+    "genaiPrices": [
+      "google/gemini-3.8-flash"
+    ]
+  },
+  {
+    "canonicalId": "deepseek-deepseek-v4-flash",
+    "openrouter": [
+      "deepseek/deepseek-v4-flash"
+    ],
+    "litellm": [
+      "deepseek/deepseek-v4-flash",
+      "deepseek-v4-flash"
+    ],
+    "genaiPrices": [
+      "deepseek/deepseek-v4-flash"
+    ]
+  },
+  {
+    "canonicalId": "qwen-qwen4-max",
+    "openrouter": [
+      "qwen/qwen4-max"
+    ],
+    "litellm": [
+      "qwen/qwen4-max",
+      "qwen4-max"
+    ],
+    "genaiPrices": [
+      "qwen/qwen4-max"
+    ]
+  },
+  {
+    "canonicalId": "qwen-qwen4-35b-a3b",
+    "openrouter": [
+      "qwen/qwen4-35b-a3b"
+    ],
+    "litellm": [
+      "qwen/qwen4-35b-a3b",
+      "qwen4-35b-a3b"
+    ],
+    "genaiPrices": [
+      "qwen/qwen4-35b-a3b"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-spark-1.3",
+    "openrouter": [
+      "meta/muse-spark-1.3"
+    ],
+    "litellm": [
+      "meta/muse-spark-1.3",
+      "muse-spark-1.3"
+    ],
+    "genaiPrices": [
+      "meta/muse-spark-1.3"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-ember-1.0",
+    "openrouter": [
+      "meta/muse-ember-1.0"
+    ],
+    "litellm": [
+      "meta/muse-ember-1.0",
+      "muse-ember-1.0"
+    ],
+    "genaiPrices": [
+      "meta/muse-ember-1.0"
+    ]
+  },
+  {
+    "canonicalId": "mistralai-mistral-large-4",
+    "openrouter": [
+      "mistralai/mistral-large-4"
+    ],
+    "litellm": [
+      "mistralai/mistral-large-4",
+      "mistral-large-4"
+    ],
+    "genaiPrices": [
+      "mistralai/mistral-large-4"
+    ]
+  },
+  {
+    "canonicalId": "mistralai-mistral-5-nano",
+    "openrouter": [
+      "mistralai/mistral-5-nano"
+    ],
+    "litellm": [
+      "mistralai/mistral-5-nano",
+      "mistral-5-nano"
+    ],
+    "genaiPrices": [
+      "mistralai/mistral-5-nano"
+    ]
+  },
+  {
+    "canonicalId": "moonshotai-kimi-k3.1-pro",
+    "openrouter": [
+      "moonshotai/kimi-k3.1-pro"
+    ],
+    "litellm": [
+      "moonshotai/kimi-k3.1-pro",
+      "kimi-k3.1-pro"
+    ],
+    "genaiPrices": [
+      "moonshotai/kimi-k3.1-pro"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-glimmer-1.5",
+    "openrouter": [
+      "meta/muse-glimmer-1.5"
+    ],
+    "litellm": [
+      "meta/muse-glimmer-1.5",
+      "muse-glimmer-1.5"
+    ],
+    "genaiPrices": [
+      "meta/muse-glimmer-1.5"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-spark-open",
+    "openrouter": [
+      "meta/muse-spark-open"
+    ],
+    "litellm": [
+      "meta/muse-spark-open",
+      "muse-spark-open"
+    ],
+    "genaiPrices": [
+      "meta/muse-spark-open"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-sonnet-5-6",
+    "openrouter": [
+      "anthropic/claude-sonnet-5-6"
+    ],
+    "litellm": [
+      "anthropic/claude-sonnet-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-sonnet-5-6"
+    ]
+  },
+  {
+    "canonicalId": "anthropic-claude-opus-5-6",
+    "openrouter": [
+      "anthropic/claude-opus-5-6"
+    ],
+    "litellm": [
+      "anthropic/claude-opus-5-6",
+      "claude-opus-5-6"
+    ],
+    "genaiPrices": [
+      "anthropic/claude-opus-5-6"
+    ]
+  },
+  {
+    "canonicalId": "openai-gpt-6.2-cyber",
+    "openrouter": [
+      "openai/gpt-6.2-cyber"
+    ],
+    "litellm": [
+      "openai/gpt-6.2-cyber",
+      "gpt-6.2-cyber"
+    ],
+    "genaiPrices": [
+      "openai/gpt-6.2-cyber"
+    ]
+  },
+  {
+    "canonicalId": "meta-muse-ember-1.1-paid",
+    "openrouter": [
+      "meta/muse-ember-1.1"
+    ],
+    "litellm": [
+      "meta/muse-ember-1.1",
+      "muse-ember-1.1"
+    ],
+    "genaiPrices": [
+      "meta/muse-ember-1.1"
+    ]
+  },
+  {
+    "canonicalId": "moonshotai-kimi-k3.2-flash",
+    "openrouter": [
+      "moonshotai/kimi-k3.2-flash"
+    ],
+    "litellm": [
+      "moonshotai/kimi-k3.2-flash",
+      "kimi-k3.2-flash"
+    ],
+    "genaiPrices": [
+      "moonshotai/kimi-k3.2-flash"
+    ]
+  }
+]

@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SubpageHeader from '../components/SubpageHeader.astro';
+import { getVerifiedPlans, getVerifiedModels, getTaskPresets } from '../lib/data';
+import { CalculatorHub } from '../components/CalculatorHub';
+import {
+  projectOptimizerModels,
+  projectOptimizerPlans,
+  projectTaskPresets,
+} from '../lib/island-props';
+import {
+  CALCULATOR_CATALOG_SCRIPT_ID,
+  serializeCalculatorCatalog,
+  setServerCalculatorCatalog,
+} from '../lib/calculator-catalog';
+
+const rawPlans = getVerifiedPlans();
+const rawModels = getVerifiedModels();
+const rawPresets = getTaskPresets();
+
+const calculatorCatalog = {
+  models: projectOptimizerModels(rawModels),
+  plans: projectOptimizerPlans(rawPlans),
+  presets: projectTaskPresets(rawPresets),
+};
+
+setServerCalculatorCatalog(calculatorCatalog);
+const calculatorCatalogJson = serializeCalculatorCatalog(calculatorCatalog);
+---
+
+<BaseLayout
+  title="통합 시뮬레이터 · 3중 손익분기 & 최적화"
+  description="구독 vs API 3중 손익분기 차트, 멀티턴·롱컨텍스트 절벽 최적화, 2-티어 라우팅 및 팀 예산 품의 팩"
+  currentPath="/calculator"
+>
+  <script
+    type="application/json"
+    id={CALCULATOR_CATALOG_SCRIPT_ID}
+    set:html={calculatorCatalogJson}
+  />
+  <div class="space-y-6">
+    <SubpageHeader
+      eyebrow="UNIFIED SIMULATOR · BREAKEVEN · OPTIMIZER · ROUTING"
+      title="통합 비용 시뮬레이터"
+      titleId="calculator-title"
+      description="공식 정가 vs 라우터 실거래가 3중 손익분기, 멀티턴 롱컨텍스트 가격 절벽 탐지, 2-티어 라우팅 및 Budget Decision Pack을 제공합니다."
+    />
+    <CalculatorHub client:load />
+  </div>
+</BaseLayout>

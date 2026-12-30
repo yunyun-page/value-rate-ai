@@ -87,6 +87,19 @@ type PairProofs = {
     Parity<Types.RoutingPolicyPortfolioAllocation, Schema.RoutingPolicyPortfolioAllocation>
   >;
   RoutingPolicy: Assert<Parity<Types.RoutingPolicy, Schema.RoutingPolicy>>;
+  QuantizationType: Assert<Parity<Types.QuantizationType, Schema.QuantizationType>>;
+  EndpointRouter: Assert<Parity<Types.EndpointRouter, Schema.EndpointRouter>>;
+  EffortLevel: Assert<Parity<Types.EffortLevel, Schema.EffortLevel>>;
+  MeteringType: Assert<Parity<Types.MeteringType, Schema.MeteringType>>;
+  LimitRiskLevel: Assert<Parity<Types.LimitRiskLevel, Schema.LimitRiskLevel>>;
+  MeasurementType: Assert<Parity<Types.MeasurementType, Schema.MeasurementType>>;
+  PlanLimitRiskBase: Assert<Parity<Types.PlanLimitRiskBase, Schema.PlanLimitRiskBase>>;
+  PlanPerks: Assert<Parity<Types.PlanPerks, Schema.PlanPerks>>;
+  PlanRegionalPrice: Assert<Parity<Types.PlanRegionalPrice, Schema.PlanRegionalPrice>>;
+  ModelEffortBenchmark: Assert<Parity<Types.ModelEffortBenchmark, Schema.ModelEffortBenchmark>>;
+  FxRates: Assert<Parity<Types.FxRates, Schema.FxRates>>;
+  ChangelogEntry: Assert<Parity<Types.ChangelogEntry, Schema.ChangelogEntry>>;
+  ModelAliasEntry: Assert<Parity<Types.ModelAliasEntry, Schema.ModelAliasEntry>>;
 };
 
 export type SchemaTypeParityProofs = PairProofs & {
@@ -151,6 +164,19 @@ const PARITY_SCHEMAS: Record<keyof PairProofs, SchemaParser> = {
   RoutingPolicyEndpoint: Schema.RoutingPolicyEndpointSchema,
   RoutingPolicyPortfolioAllocation: Schema.RoutingPolicyPortfolioAllocationSchema,
   RoutingPolicy: Schema.RoutingPolicySchema,
+  QuantizationType: Schema.QuantizationTypeSchema,
+  EndpointRouter: Schema.EndpointRouterSchema,
+  EffortLevel: Schema.EffortLevelSchema,
+  MeteringType: Schema.MeteringTypeSchema,
+  LimitRiskLevel: Schema.LimitRiskLevelSchema,
+  MeasurementType: Schema.MeasurementTypeSchema,
+  PlanLimitRiskBase: Schema.PlanLimitRiskBaseSchema,
+  PlanPerks: Schema.PlanPerksSchema,
+  PlanRegionalPrice: Schema.PlanRegionalPriceSchema,
+  ModelEffortBenchmark: Schema.ModelEffortBenchmarkSchema,
+  FxRates: Schema.FxRatesSchema,
+  ChangelogEntry: Schema.ChangelogEntrySchema,
+  ModelAliasEntry: Schema.ModelAliasEntrySchema,
 };
 
 function readJson(path: string): unknown {
@@ -165,7 +191,7 @@ describe('shared/types.ts ↔ shared/schema.ts type parity', () => {
       .sort();
 
     const names = Object.keys(PARITY_SCHEMAS) as (keyof PairProofs)[];
-    assert.equal(names.length, 47);
+    assert.equal(names.length, 60);
     assert.equal(new Set(names).size, names.length);
     assert.deepEqual([...names].sort(), exportedTypeNames);
 

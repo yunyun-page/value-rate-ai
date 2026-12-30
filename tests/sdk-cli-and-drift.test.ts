@@ -21,8 +21,8 @@ import {
   buildPlansPayload,
   buildPresetsPayload,
   buildRssXml,
-} from '../src/lib/machine-readable.ts';
-import { GET as getChanges } from '../src/pages/api/v1/changes.json.ts';
+} from '../apps/web/src/lib/machine-readable.ts';
+import { GET as getChanges } from '../apps/web/src/pages/api/v1/changes.json.ts';
 import {
   clearSnapshotMemoryCache,
   loadChangesFeed,

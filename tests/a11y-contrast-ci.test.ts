@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const cssPath = resolve(process.cwd(), 'src/styles/global.css');
+const cssPath = resolve(process.cwd(), 'apps/web/src/styles/global.css');
 
 function hexToRgb(hex: string): [number, number, number] | null {
   const raw = hex.replace('#', '');

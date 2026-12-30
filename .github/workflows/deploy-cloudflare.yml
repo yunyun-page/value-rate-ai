@@ -82,7 +82,7 @@ jobs:
           path: dist
 
       - name: Run tests (shard ${{ matrix.shard }}/4)
-        run: npx astro sync && npx tsx --test --test-shard=${{ matrix.shard }}/4 tests/*.test.ts
+        run: npx astro sync --root apps/web && npx tsx --test --test-shard=${{ matrix.shard }}/4 tests/*.test.ts
 
   deploy:
     needs: test

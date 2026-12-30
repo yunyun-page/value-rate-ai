@@ -114,7 +114,7 @@ describe('font bundle and critical CSS regression checks', () => {
     viteCacheDir = mkdtempSync(join(tmpdir(), 'valuerate-font-vite-'));
     const astroBin = resolve(cwd, 'node_modules/astro/bin/astro.mjs');
 
-    execFileSync(process.execPath, [astroBin, 'build', '--outDir', outDir], {
+    execFileSync(process.execPath, [astroBin, 'build', '--root', 'apps/web', '--outDir', outDir], {
       cwd,
       stdio: 'pipe',
       env: {
@@ -273,7 +273,7 @@ describe('font bundle and critical CSS regression checks', () => {
   });
 
   it('configures immutable cache headers for /_astro/* in public/_headers', () => {
-    const headers = readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf8');
+    const headers = readFileSync(resolve(process.cwd(), 'apps/web/public/_headers'), 'utf8');
     assert.match(headers, /\/_astro\/\*\r?\n\s+Cache-Control:\s*public,\s*max-age=31536000,\s*immutable/);
   });
 });

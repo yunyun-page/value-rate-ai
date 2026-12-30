@@ -257,7 +257,8 @@ function findHairlineInteractiveCssPrimitives(
 }
 
 export function auditDesignTokens(rootDir: string): TokenAuditResult {
-  const srcDir = path.join(rootDir, 'src');
+  const monorepoSrcDir = path.join(rootDir, 'apps', 'web', 'src');
+  const srcDir = fs.existsSync(monorepoSrcDir) ? monorepoSrcDir : path.join(rootDir, 'src');
   const uiFiles = walkFiles(srcDir, new Set(['.astro', '.tsx', '.ts']));
   const cssPath = path.join(srcDir, 'styles', 'global.css');
   const violations: TokenViolation[] = [];
@@ -361,7 +362,10 @@ export function auditDesignTokens(rootDir: string): TokenAuditResult {
 
       // 10. Duplicated surface-frame empty-state containers outside src/components/EmptyState.tsx
       const normalizedRelPath = relPath.split(path.sep).join('/');
-      if (normalizedRelPath !== 'src/components/EmptyState.tsx') {
+      if (
+        normalizedRelPath !== 'src/components/EmptyState.tsx' &&
+        normalizedRelPath !== 'apps/web/src/components/EmptyState.tsx'
+      ) {
         const classAttrRe = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/g;
         for (const m of content.matchAll(classAttrRe)) {
           const cls = m[1] ?? m[2] ?? m[3] ?? '';

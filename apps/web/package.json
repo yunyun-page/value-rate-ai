@@ -1,0 +1,12 @@
+{
+  "name": "@value-rate/web",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ValueRate AI × AiPlanPick unified Astro static web app",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  }
+}

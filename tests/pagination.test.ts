@@ -6,7 +6,7 @@ import {
   DESKTOP_PAGE_SIZE,
   getPageSizeForWidth,
   MOBILE_PAGE_SIZE,
-} from '../src/lib/pagination.ts';
+} from '../apps/web/src/lib/pagination.ts';
 
 describe('progressive pagination helpers', () => {
   it('returns 12 below 768px and 20 at 768px or wider', () => {

@@ -15,7 +15,7 @@ function evaluateCspDirectives(token: string | undefined): string[] {
       'tsx',
       '--input-type=module',
       '--eval',
-      'const m = await import("./astro.config.mjs"); console.log(JSON.stringify(m.default.security.csp.directives));',
+      'const m = await import("./apps/web/astro.config.mjs"); console.log(JSON.stringify(m.default.security.csp.directives));',
     ],
     { cwd: process.cwd(), env, encoding: 'utf-8' }
   );
@@ -28,10 +28,10 @@ function connectSrcDirectives(directives: string[]): string[] {
 
 describe('CSP consistency checks', () => {
   it('keeps connect-src self-only unless an analytics token is configured at build time', () => {
-    const config = readFileSync(resolve(process.cwd(), 'astro.config.mjs'), 'utf-8');
+    const config = readFileSync(resolve(process.cwd(), 'apps/web/astro.config.mjs'), 'utf-8');
     assert.match(config, /connect-src 'self'/, 'astro.config.mjs must keep connect-src self');
     assert.doesNotMatch(config, /static\.cloudflareinsights\.com/, 'default CSP must not admit external origins');
-    const headers = readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf-8');
+    const headers = readFileSync(resolve(process.cwd(), 'apps/web/public/_headers'), 'utf-8');
     assert.match(headers, /frame-ancestors 'none'/, '_headers frame-ancestors');
   });
 

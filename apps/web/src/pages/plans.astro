@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SubpageHeader from '../components/SubpageHeader.astro';
+import { getVerifiedModels, getVerifiedPlans, getPlanKpis } from '../lib/data';
+import { projectPlansPageModels } from '../lib/island-props';
+import { PlansDirectory } from '../components/PlansDirectory';
+
+const plans = getVerifiedPlans();
+const models = getVerifiedModels();
+const kpis = getPlanKpis(plans);
+const plansModelsJson = JSON.stringify(
+  projectPlansPageModels(models).filter((m) =>
+    plans.some((p) => p.includedModelIds.includes(m.id))
+  )
+).replaceAll('<', '\\u003c');
+const plansForDirectory = plans.map((p) => ({
+  ...p,
+  priceHistory: undefined,
+  bestForTasks: p.bestForTasks.slice(0, 1),
+  sourceUrls: p.sourceUrls.slice(0, 1),
+  quotaSummary: p.quotaSummary ? p.quotaSummary.slice(0, 80) : null,
+  cautionReason: p.status === 'active' ? null : p.cautionReason,
+}));
+---
+
+<BaseLayout
+  title="구독 플랜 실효 가치 엔진"
+  description="가격대별 AI 구독 플랜의 실효 월 작업량, 공식 정가 vs 라우터 실거래가 가치 배수, 동급 컷라인 대체 비용 비교"
+  currentPath="/plans"
+>
+  <script type="application/json" id="plans-page-models" set:html={plansModelsJson} />
+  <div class="space-y-4 sm:space-y-5">
+    <SubpageHeader
+      eyebrow="SUBSCRIPTION VALUE ENGINE · LIST VS STREET PRICE"
+      title="구독 플랜 실효 가치 비교"
+      titleId="plans-title"
+      description={`활성 ${kpis.activeCount}개 공식 플랜 · 무료 ${kpis.freeCount}개 포함 · 정가 vs 라우터 실거래 기준`}
+    />
+    <PlansDirectory client:load plans={plansForDirectory} kpis={kpis} />
+  </div>
+</BaseLayout>

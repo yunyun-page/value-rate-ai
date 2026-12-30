@@ -64,6 +64,88 @@ export interface PriceHistoryEntry {
   sourceUrl?: string | null;
 }
 
+export type QuantizationType =
+  | 'native'
+  | 'bf16'
+  | 'fp16'
+  | 'fp8'
+  | 'int8'
+  | 'fp4'
+  | 'int4'
+  | 'unknown';
+
+export type EndpointRouter = 'official' | 'openrouter' | 'direct_serverless';
+
+export type EffortLevel = 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export type MeteringType =
+  | '5h_rolling'
+  | 'weekly_cap'
+  | 'monthly_credit_pool'
+  | 'rate_limited_unlimited';
+
+export type LimitRiskLevel = 'low' | 'medium' | 'high';
+
+export type MeasurementType = 'official' | 'measured' | 'community' | 'estimated';
+
+export interface PlanLimitRiskBase {
+  steady: LimitRiskLevel;
+  bursty: LimitRiskLevel;
+}
+
+export interface PlanPerks {
+  apiCreditRebateUsd?: number;
+  storageTb?: number;
+  storageValuationUsdPerTb?: number;
+  includesCodingAgent?: boolean;
+  notes?: string[];
+}
+
+export interface PlanRegionalPrice {
+  webUsd?: number;
+  appStoreUsd?: number;
+  localCurrency?: string;
+  localAmount?: number;
+}
+
+export interface ModelEffortBenchmark {
+  effort: EffortLevel;
+  overallScore?: number;
+  codingScore?: number;
+  reasoningScore?: number;
+  agentScore?: number;
+  reasoningTokenMultiplier: number;
+  avgTimePerTaskMin?: number;
+  isScoreConfirmed: boolean;
+}
+
+export interface FxRates {
+  base: 'USD';
+  rates: Record<string, number>;
+  updatedAt: string;
+  source: string;
+}
+
+export interface ChangelogEntry {
+  id: string;
+  date: string;
+  detectedAt: string;
+  category: 'official-price' | 'router-street' | 'plan' | 'new-model' | 'endpoint';
+  targetType: 'model' | 'plan' | 'endpoint';
+  targetId: string;
+  title: string;
+  summary: string;
+  deltaPct?: number | null;
+  sourceUrl?: string;
+}
+
+export interface ModelAliasEntry {
+  canonicalId: string;
+  openrouter?: string[];
+  litellm?: string[];
+  genaiPrices?: string[];
+}
+
 export interface Plan {
   id: string;
   vendor: string;
@@ -83,6 +165,12 @@ export interface Plan {
   promotionEndsAt?: string | null;
   listPriceUsd?: number | null;
   priceHistory?: PriceHistoryEntry[];
+  meteringType?: MeteringType;
+  limitRiskBase?: PlanLimitRiskBase;
+  apiValueMultiplier?: number | null;
+  valueMeasurementType?: MeasurementType;
+  perks?: PlanPerks;
+  regionalPrices?: Record<string, PlanRegionalPrice>;
   includedModelIds: string[];
   bestForTasks: string[];
   status: RecordStatus;
@@ -201,10 +289,23 @@ export interface ModelHostPricing {
   hostName: string;
   hostType: 'first-party' | 'cloud' | 'gateway' | 'reseller';
   available: boolean;
+  router?: EndpointRouter;
+  provider?: string;
   inputPer1M: number | null;
   cachedInputPer1M: number | null;
+  cacheWriteInputPer1M?: number | null;
   outputPer1M: number | null;
+  perRequestFeeUsd?: number;
+  platformFeePct?: number;
+  zdr?: boolean;
+  quantization?: QuantizationType;
+  isFreeTier?: boolean;
+  freeRateLimitNote?: string;
   contextWindow?: number | null;
+  maxOutputTokens?: number | null;
+  tps?: number | null;
+  ttftMs?: number | null;
+  uptimePct?: number | null;
   provenanceTier?: PricingProvenanceTier | 'host-catalog';
   pricingSourceUrl?: string | null;
   verifiedAt: string;
@@ -243,6 +344,10 @@ export interface Model {
   empiricalProfile?: EmpiricalProfile | null;
   hosts?: ModelHostPricing[];
   priceHistory?: PriceHistoryEntry[];
+  openWeights?: boolean;
+  knowledgeCutoff?: string;
+  effortBenchmarks?: ModelEffortBenchmark[];
+  selfHostEstMonthlyUsd?: number | null;
 }
 
 export interface TaskPreset {
