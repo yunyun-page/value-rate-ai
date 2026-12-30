@@ -1,47 +1,137 @@
 {
   "https://learn.chatgpt.com/docs/pricing": {
-    "contentHash": "1028289567c1f44d6687fbd803ffcf99ac54d4b27208e59478cdc7abd021ab90",
+    "contentHash": "27407cd541468a76fa23ec5fd09fa9aebc43506b488d1f6fa0512b49b7bf515e",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
   "https://cohere.com/pricing": {
     "contentHash": "a585f5ffc31c93cc19cb24728b1cda10801d434eeeee8f2a5c9f42764b14e424",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
-  },
-  "https://platform.openai.com/docs/models": {
-    "contentHash": "6e768cd43031d0762e682d1cbf81adca03f18e51164aef4e5cf787d5355374a4",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
   "https://huggingface.co/Qwen": {
-    "contentHash": "29068f562fd35851e5cacc223ca3457265a9d7a27cc639968745e4f006651e80",
+    "contentHash": "f8cbaf540056ed83b6f7857c7bd740f0f59d29c29d0de47703d55e409d6b96f9",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
   "https://www.anthropic.com/claude/opus": {
     "contentHash": "f43b746a8a5a014124c34c99f159df9f632d912ce72db56d50f8c2ea13b8e43a",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
   "https://www.llama.com/models/": {
     "contentHash": "a6566c71dd77e81bf884f37f31386b47b923f722cd317f49c88d76063cd764d0",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
-  },
-  "https://api-docs.deepseek.com/quick_start/pricing": {
-    "contentHash": "0d4ccd7ce5825db506277136d76b768c135f7ff13f41e6a857def098bb73a03b",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
   "https://docs.mistral.ai": {
     "contentHash": "24abebe83a05ab341dd00564ea70d78da00a33824ec1c2e1e03411b1afe655d7",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   },
-  "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers": {
-    "contentHash": "a0f12a7fbc59a43081b34f8cc3cecaba7adb83efa73c695cb9a44f70b5bbae2f",
+  "https://platform.moonshot.ai/docs/pricing/chat": {
+    "contentHash": "5bafbd7d2f090d40f4745a6e40a97d12e924f205d476f322e8c260d9c0f72e3a",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-29T10:13:39Z"
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://cloud.tencent.com/document/product/1729/97731": {
+    "contentHash": "25e63620bb210a1dd3c8f7dc520e2a3cac2f0beeabf66836212bef6764674877",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.anthropic.com/pricing": {
+    "contentHash": "242e2b52260da447e1761a12a415881d8fbcf05b722cd40ef2081ab66ff4b77e",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://github.com/features/copilot/plans": {
+    "contentHash": "9097d6610626f50890c9b783fb0c037f9f53e39cdbf4a56c81af3f95f169d71d",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://grok.com/pricing": {
+    "contentHash": "ef22f56fcaf4ab91ef4d230f9321f00b80ea7fab1eb3901caef958ef854010dd",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://gemini.google/subscriptions/": {
+    "contentHash": "644786bbd312b22caee96191a3b600406684d89fd809bac3872d3b34341a0ce0",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://one.google.com/about/google-ai-plans/": {
+    "contentHash": "85bee4c95a8f0b0dadeead9a667a4a29559e890246dec6883918056cd42e621a",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://devin.ai/pricing": {
+    "contentHash": "0ddd844d5da89f69e11db031b18efe6790199e41af88aa49d8be5288f3d7ddc4",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://lovable.dev/pricing": {
+    "contentHash": "7a406a62f965f040e96b579e01e8a1f9203971cb3ae6939f4b21f00c189e1893",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://mistral.ai/pricing/": {
+    "contentHash": "63e46a0085c70ad67a0ede8947099fb4e27ded26c31c934707e76d4dfab89c6d",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.trae.ai/pricing": {
+    "contentHash": "79bd53764c8a5081d37b7844a0725788c8e2a4ed16a2741ec714db9eab8a5ebd",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://factory.com/pricing": {
+    "contentHash": "2c9cc5733a39e61bc3ba33bd44f670f23623dd9335f09ae45a624a8a250f0bca",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.warp.dev/pricing": {
+    "contentHash": "458e3fe4da27dc9ebcacce38e43f7cda84032463c32a47cbf2994d0f1144361f",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://ampcode.com/pricing": {
+    "contentHash": "6abf18be8c552789a996dd5248ac962259c5dd65e67470fd406e657c2a8d5833",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.augmentcode.com/pricing": {
+    "contentHash": "2a87f6d827df8d162a5ab62bb3dc9167081370b8aef0b4ba0197b5032ec02ed9",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.jetbrains.com/store/ai/": {
+    "contentHash": "851e7df9de3b187d47fa5389e6fc3a60dbb808392dbb71f15f94b9453bc3996d",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.qodo.ai/pricing/": {
+    "contentHash": "bd19f7a4f06235043e9a2810edb74f5b0efd6fa1cdba9879b23faa5d7a7bf52b",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://manus.im/pricing": {
+    "contentHash": "9199e1ba3afc73582cac12451644b40c7769c50cdcb833e81a9b3601f7134a08",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://z.ai/subscribe": {
+    "contentHash": "d166c4e8f762c0eca462b29f19a984650662f21029d296773c036bbdcbebf2c1",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://docs.z.ai/devpack/overview": {
+    "contentHash": "5372590f6cc97bb2c40c0de67fa4f7beb0e5df7ecc5de88287036119e619a035",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
+  },
+  "https://www.kimi.com/membership/pricing": {
+    "contentHash": "94053e5087b7673b84a33c647ec361b648d596903fa32dcfcced579de546cad2",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-30T20:29:26Z"
   }
 }
