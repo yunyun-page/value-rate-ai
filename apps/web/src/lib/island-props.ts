@@ -8,6 +8,9 @@ import type {
 } from '../../../../shared/schema';
 import type { OptimizerModelInput, OptimizerPlanInput } from '../../../../shared/optimizer';
 import {
+  calcSupplyCostPerIntelligence,
+  intelligenceDetailForPreset,
+  supplyCostUsdForModel,
   valueRateBreakdownForPreset,
   type ValueRateModel,
   type ValueRatePreset,
@@ -622,6 +625,19 @@ export function compareCatalogModelsByValueDesc(
   b: ValueRateModel & { name: string },
   preset: ValueRatePreset
 ): number {
+  if (preset.modality === 'text') {
+    const aSupply = supplyCostUsdForModel(a).supplyCostUsd;
+    const bSupply = supplyCostUsdForModel(b).supplyCostUsd;
+    const aIntel = intelligenceDetailForPreset(a, preset.id)?.score ?? null;
+    const bIntel = intelligenceDetailForPreset(b, preset.id)?.score ?? null;
+    const aCpi = calcSupplyCostPerIntelligence(aSupply, aIntel);
+    const bCpi = calcSupplyCostPerIntelligence(bSupply, bIntel);
+    if (aCpi !== null && bCpi !== null && aCpi !== bCpi) return aCpi - bCpi;
+    if ((aCpi === null) !== (bCpi === null)) return aCpi === null ? 1 : -1;
+    if (aSupply !== null && bSupply !== null && aSupply !== bSupply) return aSupply - bSupply;
+    if ((aSupply === null) !== (bSupply === null)) return aSupply === null ? 1 : -1;
+    return a.name.localeCompare(b.name);
+  }
   const va = valueRateBreakdownForPreset(a, preset).valueScore;
   const vb = valueRateBreakdownForPreset(b, preset).valueScore;
   if (va !== null && vb !== null && va !== vb) return vb - va;

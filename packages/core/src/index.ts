@@ -8,3 +8,7 @@ export * from '../../../shared/calculator.js';
 export * from '../../../shared/optimizer.js';
 export * from '../../../shared/drift.js';
 export * from '../../pricing-core/src/index.js';
+export {
+  STANDARD_SUPPLY_WORKLOAD,
+  calcSupplyCostPerIntelligence,
+} from '../../pricing-core/src/cost.js';

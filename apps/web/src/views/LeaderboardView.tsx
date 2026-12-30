@@ -23,13 +23,15 @@ import {
   buildRateHeaderLabel,
   buildTableLabels,
   DEFAULT_VISIBLE_ROWS,
-  fixedCost,
+  formatCostPerIntelligence,
+  formatSupplyCost,
   rateOrDash,
   SORT_LABELS,
   TIER_LABELS,
   TIER_LABEL_KO,
   type TierFilter,
 } from '../engine/leaderboard';
+import type { CurrencyCode } from '../lib/currency';
 import { compareEmpiricalAndModeled } from '../../../../shared/pricing';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
 import type { UseTaskCostLeaderboardReturn } from '../hooks/useTaskCostLeaderboard';
@@ -39,10 +41,11 @@ export interface LeaderboardViewProps {
   models: LeaderboardModel[];
   presets: ProjectedTaskPreset[];
   activePlanCount: number;
+  currency?: CurrencyCode;
 }
 
 
-export function LeaderboardSection({ ctrl, models, presets, activePlanCount }: LeaderboardViewProps) {
+export function LeaderboardSection({ ctrl, models, presets, activePlanCount, currency = 'USD' }: LeaderboardViewProps) {
 const {
   presetId, setPresetId,
   tierFilter, setTierFilter,
@@ -81,10 +84,10 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <div className="lg:col-span-7 flex flex-col gap-3.5 min-w-0">
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
-              EXECUTIVE FOCUS · {preset.label}
+              1억 입력 · 캐시 98% · 입출력 1:100 · {preset.label}
             </span>
             <h1 id="leaderboard-title" className="display-h1 text-2xl sm:text-hero text-carbon">
-              작업별 가성비 AI 모델, 한눈에 비교
+              지능 인덱스 당 공급 단가, 한눈에 비교
             </h1>
 
             <ScrollablePillStrip
@@ -150,19 +153,25 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 </div>
                 <div className="grid grid-cols-3 gap-3 pt-2.5 border-t border-carbon/20">
                   <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">종합 점수</span>
-                    <span className="kpi-value text-carbon truncate">
-                      {topPick.value !== null ? topPick.value.toFixed(1) : '—'}
+                    <span className="text-xs font-medium text-carbon/80">
+                      {isNativePreset ? '단위 단가' : '지능당 단가'}
                     </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">작업당 비용</span>
                     <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
-                      {topPick.cost !== null ? fixedCost(topPick.cost) : '미공개'}
+                      {isNativePreset
+                        ? formatNativePricing(topPick.model.officialPricing) ?? '미공개'
+                        : formatCostPerIntelligence(topPick.costPerIntelligence, currency)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-medium text-carbon/80">성능</span>
+                    <span className="text-xs font-medium text-carbon/80">
+                      {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
+                    </span>
+                    <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
+                      {topPick.cost !== null ? formatSupplyCost(topPick.cost, currency, isNativePreset) : '미공개'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-xs font-medium text-carbon/80">AA 지능</span>
                     <span className="tnum text-lg sm:text-xl font-bold text-carbon leading-tight pt-1 truncate">
                       {topPick.intelligence !== null ? topPick.intelligence.toFixed(1) : '미집계'}
                     </span>
@@ -171,12 +180,14 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 {rankedRows.length > 1 && (
                   <p className="text-xs text-carbon/85 leading-relaxed" data-leaderboard-why-sentence>
                     2위 {rankedRows[1].row.model.name} 대비{' '}
-                    {topPick.value !== null && rankedRows[1].row.value !== null
-                      ? `종합 ${(topPick.value - rankedRows[1].row.value).toFixed(1)}점 우위`
-                      : '점수 비교 불가'}
-                    {topPick.cost !== null && rankedRows[1].row.cost !== null
-                      ? `, 작업당 비용 ${fixedCost(topPick.cost)} vs ${fixedCost(rankedRows[1].row.cost)}`
-                      : ''}
+                    {!isNativePreset &&
+                    topPick.costPerIntelligence !== null &&
+                    rankedRows[1].row.costPerIntelligence !== null &&
+                    rankedRows[1].row.costPerIntelligence > 0
+                      ? `지능당 ${Math.round(((rankedRows[1].row.costPerIntelligence - topPick.costPerIntelligence) / rankedRows[1].row.costPerIntelligence) * 100)}% 절감 (${formatCostPerIntelligence(topPick.costPerIntelligence, currency)} vs ${formatCostPerIntelligence(rankedRows[1].row.costPerIntelligence, currency)})`
+                      : topPick.cost !== null && rankedRows[1].row.cost !== null
+                        ? `공급 단가 ${formatSupplyCost(topPick.cost, currency, isNativePreset)} vs ${formatSupplyCost(rankedRows[1].row.cost, currency, isNativePreset)}`
+                        : '비교 불가'}
                     .
                   </p>
                 )}
@@ -306,15 +317,15 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               style={tableLabels as React.CSSProperties}
             >
               <caption id="task-cost-caption" className="sr-only">
-                작업 프리셋 기준 비용·성능 종합 가성비 점수 리더보드
+                1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준 지능 인덱스 당 공급 단가 리더보드
               </caption>
               <colgroup>
                 <col style={{ width: '35%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '10%' }} />
                 <col style={{ width: '13%' }} />
-                <col style={{ width: '21%' }} />
-                <col style={{ width: '10%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '22%' }} />
+                <col style={{ width: '9%' }} />
               </colgroup>
               <thead>
                 <tr className="border-b border-hairline text-left">
@@ -322,13 +333,13 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     순위 · 모델
                   </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap text-primary">
-                  종합 점수
+                  {isNativePreset ? '단위 단가' : '지능당 단가'}
                 </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap">
-                  성능
+                  AA 지능
                 </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap">
-                  작업당 비용
+                  {isNativePreset ? '작업당 비용' : '공급 단가 (1억)'}
                 </th>
                 <th scope="col" className="px-3 py-2.5 ledger-label text-right whitespace-nowrap">
                   {isNativePreset ? '단위 단가' : '1M 단가'}{' '}
@@ -357,8 +368,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                         : '벤치마크 대기'
                     : null;
                 const scoreTooltip =
-                  row.value !== null && row.intelligence !== null && row.costScore !== null
-                    ? `종합 ${row.value.toFixed(1)} / 100 = 성능 ${row.intelligence.toFixed(1)} (65%) × 비용효율 ${row.costScore.toFixed(1)} (35%)`
+                  !isNativePreset &&
+                  row.costPerIntelligence !== null &&
+                  row.intelligence !== null &&
+                  row.cost !== null
+                    ? `공급 ${formatSupplyCost(row.cost, currency)} ÷ AA 지능 ${row.intelligence.toFixed(1)} = ${formatCostPerIntelligence(row.costPerIntelligence, currency)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
                     : pendingReason ?? undefined;
 
                 return (
@@ -438,30 +452,32 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     </th>
 
                     <td data-col={1} className="px-3 py-3 text-right tnum vr-num whitespace-nowrap">
-                      {row.value === null ? (
+                      {isNativePreset ? (
+                        <span className="text-xs text-ink-variant">{nativeRateLabel ?? '미공개'}</span>
+                      ) : row.costPerIntelligence === null ? (
                         <span className="text-xs text-ink-variant">{pendingReason}</span>
                       ) : scoreTooltip ? (
                         <InfoTooltip
                           content={scoreTooltip}
-                          ariaLabel={`${row.value.toFixed(1)} /100 — ${m.name} 종합 점수 상세 산출식`}
+                          ariaLabel={`${formatCostPerIntelligence(row.costPerIntelligence, currency)} — ${m.name} 지능당 단가 산출식`}
                           dataTestId="score-tooltip-trigger"
                           className="rounded-tag bg-transparent p-0 text-right cursor-pointer group"
                         >
                           <span
-                            className={`text-base font-bold ${
+                            className={`text-sm font-bold ${
                               rank === 1 ? 'text-primary' : 'text-carbon'
                             } group-hover:underline decoration-dotted underline-offset-2`}
                           >
-                            {row.value.toFixed(1)}
+                            {formatCostPerIntelligence(row.costPerIntelligence, currency)}
                           </span>
                         </InfoTooltip>
                       ) : (
                         <span
-                          className={`text-base font-bold ${
+                          className={`text-sm font-bold ${
                             rank === 1 ? 'text-primary' : 'text-carbon'
                           }`}
                         >
-                          {row.value.toFixed(1)}
+                          {formatCostPerIntelligence(row.costPerIntelligence, currency)}
                         </span>
                       )}
                     </td>
@@ -480,11 +496,15 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                         row.cost === null ? 'text-ink-variant' : 'font-semibold text-carbon'
                       }`}
                     >
-                      {row.cost === null ? <span>미공개</span> : fixedCost(row.cost)}
+                      {row.cost === null ? (
+                        <span>미공개</span>
+                      ) : (
+                        formatSupplyCost(row.cost, currency, isNativePreset)
+                      )}
                     </td>
 
                     <td data-col={4} className="px-3 py-3 text-right tnum text-xs text-ink-variant vr-num whitespace-nowrap">
-                      {hasOfficialRate ? (
+                      {hasOfficialRate || row.effectiveInputPer1M !== null ? (
                         isNativePreset ? (
                           <div className="inline-flex flex-col items-end">
                             <span className="font-semibold text-carbon">{nativeRateLabel}</span>
@@ -493,7 +513,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                             )}
                           </div>
                         ) : (
-                          `${rateOrDash(p.inputPer1M)} / ${rateOrDash(p.outputPer1M)}`
+                          `${rateOrDash(row.effectiveInputPer1M)} / ${rateOrDash(row.effectiveCachedPer1M)} / ${rateOrDash(row.effectiveOutputPer1M)}`
                         )
                       ) : (
                         <span className="text-caution-ink font-medium">미공개</span>
@@ -521,7 +541,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
 
         <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-variant">
           <span className="tnum">
-            {preset.label} · 종합 산정 {completeCount}개 / 전체 {rows.length}개 · Epoch AI 성능 × API 단가
+            {preset.label} · 산정 완료 {completeCount}개 / 전체 {rows.length}개 · Artificial Analysis 지능 × OpenRouter 공급 단가 (1억 입력 · 캐시 98% · 1:100)
           </span>
           {hasMoreRows && (
             <button
@@ -544,7 +564,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
       </div>
 
       <AssumptionsDisclosure
-        scope="작업 프리셋 기준 가성비 리더보드 (가정 기반 작업당 비용 + 벤치마크 성능 점수)"
+        scope="지능 인덱스 당 공급 단가 리더보드 (1억 입력 · 캐시 98% · 입출력 1:100)"
         latestVerifiedAt={
           models
             .map((m) => m.pricingProvenance.verifiedAt)
@@ -554,11 +574,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         }
         recordCount={rows.length}
         undisclosedCount={rows.filter((r) => r.cost === null || r.intelligence === null).length}
-        scenario={formatPresetScenario(preset)}
+        scenario={isNativePreset ? formatPresetScenario(preset) : '미캐시 2M + 캐시 98M + 출력 1M (캐시 미지원 시 입력단가 적용)'}
         extra={[
           {
-            label: '종합 점수',
-            value: '성능 65% × 비용 효율 35% 가중 기하평균 (비용 효율은 로그 스케일, $0.05/1M 이하=100점)',
+            label: '지능당 단가',
+            value: '공급 단가(1억 입력·캐시 98%·출력 1M) ÷ AA 지능 인덱스 (낮을수록 우수)',
           },
           {
             label: '파레토',

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  costPerTaskFromPreset,
-  intelligenceForPreset,
-  markParetoOptimal,
-  type PricingWindow,
-} from '../../../../shared/pricing';
+import { markParetoOptimal, type PricingWindow } from '../../../../shared/pricing';
+import type { PriceBasis } from '../../../../packages/pricing-core/src/index';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
 import {
   buildLeaderboardRows,
@@ -17,6 +13,11 @@ import {
   type SortMode,
   type TierFilter,
 } from '../engine/leaderboard';
+
+export interface UseTaskCostLeaderboardOptions {
+  priceBasis?: PriceBasis;
+  includeFee?: boolean;
+}
 
 export interface LeaderboardState {
   presetId: string;
@@ -64,8 +65,11 @@ export interface UseTaskCostLeaderboardReturn {
 export function useTaskCostLeaderboard(
   models: LeaderboardModel[],
   presets: ProjectedTaskPreset[],
-  activeModelCount: number | undefined
+  activeModelCount: number | undefined,
+  options: UseTaskCostLeaderboardOptions = {}
 ) {
+  const priceBasis: PriceBasis = options.priceBasis ?? 'router-min';
+  const includeFee: boolean = options.includeFee ?? false;
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -81,8 +85,8 @@ export function useTaskCostLeaderboard(
   const totalActiveModels = activeModelCount ?? models.length;
 
   const rows = useMemo(
-    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow),
-    [models, preset, tierFilter, pricingWindow]
+    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow, priceBasis, includeFee),
+    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee]
   );
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
@@ -95,12 +99,12 @@ export function useTaskCostLeaderboard(
   const paretoMap = useMemo(
     () =>
       markParetoOptimal(
-        rows.map((r) => r.model),
+        rows.map((r) => ({ id: r.model.id, cost: r.cost, intelligence: r.intelligence })),
         preset,
-        (m) => costPerTaskFromPreset(m, preset, { pricingWindow }),
-        (m) => intelligenceForPreset(m, preset.id)
+        (r) => r.cost,
+        (r) => r.intelligence
       ),
-    [rows, preset, pricingWindow]
+    [rows, preset]
   );
 
   const completeCount = rows.filter(isCompleteLeaderboardRow).length;

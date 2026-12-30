@@ -7,6 +7,7 @@ export interface ParetoScatterDatum {
   name: string;
   provider: string;
   cost: number | null;
+  costPerIntelligence?: number | null;
   score: number | null;
   contextWindow?: number | null;
   tps?: number | null;
@@ -94,7 +95,7 @@ export function ParetoScatterChart({
             2D 파레토 프론티어 ({presetLabel})
           </h2>
           <p className="text-2xs text-ink-variant">
-            좌상단일수록 저비용·고성능 · 점선: 컷라인({Math.round(cutlineRatio * 100)}%, {cutlineScore.toFixed(1)}점)
+            공급 단가(1억 입력·캐시 98%·1:100, 로그) vs AA 지능 · 점선: 컷라인({Math.round(cutlineRatio * 100)}%, {cutlineScore.toFixed(1)}점)
           </p>
         </div>
         <div className="inline-flex items-center rounded-btn bg-stone-low p-0.5 gap-0.5 text-2xs">
@@ -121,7 +122,7 @@ export function ParetoScatterChart({
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label="작업당 비용(로그 스케일) 대비 성능 점수 파레토 차트"
+          aria-label="공급 단가(1억 입력·캐시 98%·1:100, 로그 스케일) 대비 AA 지능 인덱스 파레토 차트"
           className="w-full h-auto block"
         >
           {/* Grid */}
@@ -170,7 +171,9 @@ export function ParetoScatterChart({
                   fill="var(--color-ink-variant)"
                   fontSize="10"
                 >
-                  {formatMoney(cost, currency, { decimals: cost < 0.01 ? 4 : 3 })}
+                  {formatMoney(cost, currency, {
+                    decimals: cost >= 10 ? 0 : cost >= 1 ? 1 : cost >= 0.01 ? 2 : 4,
+                  })}
                 </text>
               </g>
             );
@@ -237,9 +240,21 @@ export function ParetoScatterChart({
               <span className="vr-badge vr-badge--signal">PARETO</span>
             )}
           </div>
-          <div className="flex items-center gap-3 tnum text-carbon">
-            <span>점수 <strong>{activePoint.score.toFixed(1)}</strong></span>
-            <span>비용 <strong>{formatMoney(activePoint.cost, currency, { decimals: 4 })}</strong></span>
+          <div className="flex flex-wrap items-center gap-3 tnum text-carbon">
+            {activePoint.costPerIntelligence != null && (
+              <span>
+                지능당 <strong>{formatMoney(activePoint.costPerIntelligence, currency, { decimals: activePoint.costPerIntelligence < 1 ? 4 : 3 })}/pt</strong>
+              </span>
+            )}
+            <span>AA 지능 <strong>{activePoint.score.toFixed(1)}</strong></span>
+            <span>
+              공급 단가{' '}
+              <strong>
+                {formatMoney(activePoint.cost, currency, {
+                  decimals: activePoint.cost >= 1 ? 2 : 3,
+                })}
+              </strong>
+            </span>
           </div>
         </div>
       )}

@@ -4,7 +4,7 @@ import {
   type InitialCatalogModel,
   type CatalogTaskPreset,
 } from '../lib/island-props';
-import { valueRateBreakdownForPreset } from '../../../../shared/pricing';
+import { supplyCostUsdForModel, valueRateBreakdownForPreset } from '../../../../shared/pricing';
 import { formatUsdRate } from '../lib/format';
 
 export type ModalityTab = 'all' | 'text' | 'audio' | 'image' | 'video';
@@ -60,8 +60,14 @@ export function filterCatalogModels(
         return a.name.localeCompare(b.name);
       }
       if (filter.sortBy === 'cost-asc') {
-        const ca = breakdownOf(a).costPerTask;
-        const cb = breakdownOf(b).costPerTask;
+        const ca =
+          preset.modality === 'text'
+            ? supplyCostUsdForModel(a).supplyCostUsd
+            : breakdownOf(a).costPerTask;
+        const cb =
+          preset.modality === 'text'
+            ? supplyCostUsdForModel(b).supplyCostUsd
+            : breakdownOf(b).costPerTask;
         if (ca === null && cb === null) return 0;
         if (ca === null) return 1;
         if (cb === null) return -1;

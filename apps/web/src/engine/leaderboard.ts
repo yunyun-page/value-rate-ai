@@ -1,8 +1,15 @@
 import {
   allowedModalitiesForPreset,
+  calcSupplyCostPerIntelligence,
+  intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
   type PricingWindow,
 } from '../../../../shared/pricing';
+import {
+  selectBestSupplyEndpoint,
+  type PriceBasis,
+} from '../../../../packages/pricing-core/src/index';
+import { formatMoney, type CurrencyCode } from '../lib/currency';
 import { formatUsdRate } from '../lib/format';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
 
@@ -12,9 +19,9 @@ export type SortMode = 'value' | 'intelligence' | 'cost';
 export const DEFAULT_VISIBLE_ROWS = 8;
 
 export const SORT_LABELS: Record<SortMode, string> = {
-  value: '가성비 종합',
-  intelligence: '성능순',
-  cost: '비용순',
+  value: '지능당 단가순',
+  intelligence: '지능 인덱스순',
+  cost: '공급 단가순',
 };
 
 export const TIER_LABELS: Record<TierFilter, string> = {
@@ -51,37 +58,145 @@ export function fixedCost(value: number | null): string {
   return `$${value.toFixed(4)}`;
 }
 
+/** 1억 입력 공급 단가(또는 비텍스트 작업당 비용) 포맷 */
+export function formatSupplyCost(
+  value: number | null,
+  currency: CurrencyCode = 'USD',
+  isNativePreset = false
+): string {
+  if (value === null) return '미공개';
+  if (isNativePreset) {
+    return currency === 'KRW' ? formatMoney(value, currency) : fixedCost(value);
+  }
+  if (value === 0) return currency === 'KRW' ? '₩0' : '$0.00';
+  if (currency === 'KRW') return formatMoney(value, currency);
+  const decimals = value < 0.1 ? 3 : 2;
+  return `$${value.toFixed(decimals)}`;
+}
+
+/** 지능 인덱스 당 공급 단가 ($/pt 또는 ₩/pt) 포맷 */
+export function formatCostPerIntelligence(
+  value: number | null,
+  currency: CurrencyCode = 'USD'
+): string {
+  if (value === null) return '—';
+  if (value === 0) return currency === 'KRW' ? '₩0/pt' : '$0.0000/pt';
+  if (currency === 'KRW') return `${formatMoney(value, currency)}/pt`;
+  const decimals = value < 1 ? 4 : 3;
+  return `$${value.toFixed(decimals)}/pt`;
+}
+
 export interface LeaderboardRow {
   model: LeaderboardModel;
   cost: number | null;
+  costPerIntelligence: number | null;
   costScore: number | null;
   intelligence: number | null;
   metric: string | null;
   usedGeneralFallback: boolean;
   value: number | null;
   appliedOffPeak: boolean;
+  effectiveInputPer1M: number | null;
+  effectiveCachedPer1M: number | null;
+  effectiveOutputPer1M: number | null;
+  usedFallbackCachedRate: boolean;
+  providerLabel: string;
 }
 
 export function buildLeaderboardRows(
   models: LeaderboardModel[],
   preset: ProjectedTaskPreset,
   tierFilter: TierFilter,
-  pricingWindow: PricingWindow
+  pricingWindow: PricingWindow,
+  priceBasis: PriceBasis = 'router-min',
+  includeFee = false
 ): LeaderboardRow[] {
+  const isTextPreset = preset.modality === 'text';
+
   return models
     .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
     .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
     .map((m) => {
-      const breakdown = valueRateBreakdownForPreset(m, preset, undefined, { pricingWindow });
+      if (!isTextPreset) {
+        const breakdown = valueRateBreakdownForPreset(m, preset, undefined, { pricingWindow });
+        return {
+          model: m,
+          cost: breakdown.costPerTask,
+          costPerIntelligence: null,
+          costScore: breakdown.costScore,
+          intelligence: breakdown.performanceScore,
+          metric: breakdown.metric,
+          usedGeneralFallback: breakdown.usedGeneralFallback,
+          value: breakdown.valueScore,
+          appliedOffPeak: breakdown.appliedOffPeak,
+          effectiveInputPer1M: m.officialPricing.inputPer1M,
+          effectiveCachedPer1M: m.officialPricing.cachedInputPer1M,
+          effectiveOutputPer1M: m.officialPricing.outputPer1M,
+          usedFallbackCachedRate: m.officialPricing.cachedInputPer1M == null,
+          providerLabel: m.provider,
+        };
+      }
+
+      const sel = selectBestSupplyEndpoint(
+        {
+          id: m.id,
+          provider: m.provider,
+          officialPricing: {
+            inputPer1M: m.officialPricing.inputPer1M,
+            outputPer1M: m.officialPricing.outputPer1M,
+            cachedInputPer1M: m.officialPricing.cachedInputPer1M,
+            cacheWriteInputPer1M: null,
+            longContextThreshold: null,
+            longContextInputPer1M: null,
+            longContextCachedInputPer1M: null,
+            longContextCacheWriteInputPer1M: null,
+            longContextOutputPer1M: null,
+            batchDiscountPercent: null,
+            unitNote: null,
+            offPeakPricing: m.officialPricing.offPeakPricing ?? undefined,
+          },
+          hosts: m.hosts,
+        },
+        {
+          priceBasis,
+          includePlatformFee: includeFee,
+          useOffPeakDiscount: pricingWindow === 'off-peak',
+        }
+      );
+
+      const detail = intelligenceDetailForPreset(m, preset.id);
+      const intelligence = detail?.score ?? null;
+      const supplyCost = sel.costUsd;
+      const costPerIntelligence = calcSupplyCostPerIntelligence(supplyCost, intelligence);
+      const appliedOffPeak =
+        pricingWindow === 'off-peak' &&
+        (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
+        supplyCost !== null;
+      const effectiveInputPer1M = sel.endpoint
+        ? sel.endpoint.inputPer1M
+        : m.officialPricing.inputPer1M;
+      const effectiveCachedPer1M = sel.endpoint
+        ? sel.endpoint.cachedInputPer1M
+        : m.officialPricing.cachedInputPer1M;
+      const effectiveOutputPer1M = sel.endpoint
+        ? sel.endpoint.outputPer1M
+        : m.officialPricing.outputPer1M;
+
       return {
         model: m,
-        cost: breakdown.costPerTask,
-        costScore: breakdown.costScore,
-        intelligence: breakdown.performanceScore,
-        metric: breakdown.metric,
-        usedGeneralFallback: breakdown.usedGeneralFallback,
-        value: breakdown.valueScore,
-        appliedOffPeak: breakdown.appliedOffPeak,
+        cost: supplyCost,
+        costPerIntelligence,
+        costScore: null,
+        intelligence,
+        metric: detail?.metric ?? null,
+        usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+        value: costPerIntelligence,
+        appliedOffPeak,
+        effectiveInputPer1M,
+        effectiveCachedPer1M,
+        effectiveOutputPer1M,
+        usedFallbackCachedRate: sel.usedFallbackCachedRate,
+        providerLabel: sel.providerLabel,
       };
     });
 }
@@ -98,7 +213,7 @@ export function sortLeaderboardRows(
     const ma = metricForSort(a, activeSort);
     const mb = metricForSort(b, activeSort);
     if (ma !== null && mb !== null && ma !== mb) {
-      return activeSort === 'cost' ? ma - mb : mb - ma;
+      return activeSort === 'intelligence' ? mb - ma : ma - mb;
     }
     if ((ma === null) !== (mb === null)) return ma === null ? 1 : -1;
     if (a.cost !== null && b.cost !== null && a.cost !== b.cost) return a.cost - b.cost;
@@ -140,13 +255,13 @@ export function buildRateHeaderLabel(modality: string): string {
       ? '(장당 기준)'
       : modality === 'video'
         ? '(초당 기준)'
-        : '(입력 / 출력)';
+        : '(입 / 캐시 / 출)';
 }
 
 export function buildBenchmarkNotice(hasBenchmark: boolean, pricedCount: number): string {
   return !hasBenchmark
     ? pricedCount > 0
-      ? '이 프리셋의 표준화된 성능 벤치마크가 아직 집계되지 않아 확인된 작업당 비용 기준으로 정렬해 표시합니다.'
+      ? '이 프리셋의 표준화된 성능 벤치마크가 아직 집계되지 않아 확인된 비용 기준으로 정렬해 표시합니다.'
       : '이 프리셋의 확인된 비용·성능 데이터가 아직 부족합니다. 수집된 항목부터 투명하게 표시합니다.'
     : '';
 }
@@ -164,14 +279,14 @@ export function buildLeaderboardSummary(
     ? `${preset.label} · ${TIER_LABELS[tierFilter]} 조건과 일치하는 검증 모델이 없습니다.`
     : `${preset.label} · ${TIER_LABELS[tierFilter]}${
         effectiveOnlyComplete ? ' · 점수 확정 모델만' : ''
-      } · ${SORT_LABELS[activeSort]} 정렬: 전체 ${totalRows}개 중 ${visibleCount}개 표시 (종합 산정 ${completeCount}개).`;
+      } · ${SORT_LABELS[activeSort]} 정렬: 전체 ${totalRows}개 중 ${visibleCount}개 표시 (산정 완료 ${completeCount}개).`;
 }
 
 export function buildTableLabels(isNativePreset: boolean): Record<string, string> {
   return {
-    '--label-1': '"종합 점수"',
-    '--label-2': '"성능"',
-    '--label-3': '"작업당 비용"',
+    '--label-1': isNativePreset ? '"단위 단가"' : '"지능당 단가"',
+    '--label-2': '"AA 지능"',
+    '--label-3': isNativePreset ? '"작업당 비용"' : '"공급 단가 (1억)"',
     '--label-4': isNativePreset ? '"단위 단가"' : '"1M 단가"',
     '--label-5': '"비교"',
   };

@@ -8,8 +8,10 @@ import type {
 } from '../lib/island-props';
 import { loadCompareModels, loadComparePlans, loadCompareTaskPresets } from '../lib/compare-loader';
 import {
-  valueRateBreakdownForPreset,
+  calcSupplyCostPerIntelligence,
   isModalityCompatible,
+  supplyCostUsdForModel,
+  valueRateBreakdownForPreset,
   type PricingWindow,
   type ValueRateBreakdown,
 } from '../../../../shared/pricing';
@@ -372,6 +374,43 @@ export function useCompareView({
       .filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
   }, [selectedModels, breakdownsByModelId, showPresetValueRow]);
+
+  const supplyCostByModelId = useMemo(() => {
+    const map = new Map<string, number | null>();
+    for (const m of selectedModels) {
+      map.set(
+        m.id,
+        m.modality === 'text' ? supplyCostUsdForModel(m, { pricingWindow }).supplyCostUsd : null
+      );
+    }
+    return map;
+  }, [selectedModels, pricingWindow]);
+
+  const costPerIntelligenceByModelId = useMemo(() => {
+    const map = new Map<string, number | null>();
+    for (const m of selectedModels) {
+      const supply = supplyCostByModelId.get(m.id) ?? null;
+      const score = breakdownsByModelId.get(m.id)?.performanceScore ?? m.benchmarks.general ?? null;
+      map.set(m.id, calcSupplyCostPerIntelligence(supply, score));
+    }
+    return map;
+  }, [selectedModels, supplyCostByModelId, breakdownsByModelId]);
+
+  const cheapestSupplyCost = useMemo(() => {
+    if (!allSelectedModelsText) return null;
+    const vals = selectedModels
+      .map((m) => supplyCostByModelId.get(m.id) ?? null)
+      .filter((v): v is number => v !== null);
+    return vals.length ? Math.min(...vals) : null;
+  }, [selectedModels, supplyCostByModelId, allSelectedModelsText]);
+
+  const bestCostPerIntelligence = useMemo(() => {
+    if (!allSelectedModelsText) return null;
+    const vals = selectedModels
+      .map((m) => costPerIntelligenceByModelId.get(m.id) ?? null)
+      .filter((v): v is number => v !== null);
+    return vals.length ? Math.min(...vals) : null;
+  }, [selectedModels, costPerIntelligenceByModelId, allSelectedModelsText]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -462,6 +501,10 @@ export function useCompareView({
     showPresetValueRow,
     cheapestPresetCost,
     bestPresetValue,
+    supplyCostByModelId,
+    costPerIntelligenceByModelId,
+    cheapestSupplyCost,
+    bestCostPerIntelligence,
     bestGeneral,
     bestCoding,
     bestReasoning,

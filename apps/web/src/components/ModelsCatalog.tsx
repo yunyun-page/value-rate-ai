@@ -23,10 +23,13 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import {
+  calcSupplyCostPerIntelligence,
   isModalityCompatible,
+  supplyCostUsdForModel,
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../../../shared/pricing';
+import { formatCostPerIntelligence, formatSupplyCost } from '../engine/leaderboard';
 import { ModelLogo } from './ModelLogo';
 import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
@@ -492,9 +495,9 @@ function ModelsCatalogInner({
               }}
               className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
-              <option value="value-desc">종합 가성비 높은순 (0–100)</option>
-              <option value="intelligence-desc">성능 점수 높은순 (Epoch AI)</option>
-              <option value="cost-asc">작업당 비용 최저순 (프리셋 기준)</option>
+              <option value="value-desc">지능당 공급 단가 낮은순 (1억 · 캐시 98%)</option>
+              <option value="intelligence-desc">지능 인덱스 높은순 (Artificial Analysis)</option>
+              <option value="cost-asc">공급 단가 최저순 (1억 입력 · 캐시 98%)</option>
               <option value="input-asc">입력 1M 단가 최저순</option>
               <option value="context-desc">컨텍스트 길이 최대순</option>
               <option value="name-asc">모델명 알파벳순</option>
@@ -641,24 +644,27 @@ function ModelsCatalogInner({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="tnum text-xs text-ink-variant block">종합 가성비</span>
+                      <span className="tnum text-xs text-ink-variant block">지능당 단가</span>
                       {!compatible || isNonText ? (
                         <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
-                      ) : b.valueScore !== null ? (
-                        <span className="tnum text-base font-semibold text-accent">
-                          {b.valueScore.toFixed(1)}
-                          <span className="text-xs font-normal text-ink-variant">/100</span>
-                        </span>
-                      ) : (
-                        <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
-                      )}
+                      ) : (() => {
+                          const s = supplyCostUsdForModel(model).supplyCostUsd;
+                          const cpi = calcSupplyCostPerIntelligence(s, b.performanceScore);
+                          return cpi !== null ? (
+                            <span className="tnum text-base font-semibold text-accent">
+                              {formatCostPerIntelligence(cpi, 'USD')}
+                            </span>
+                          ) : (
+                            <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
+                          );
+                        })()}
                     </div>
                   </div>
 
                   {/* Mini Score & Cost Strip */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tnum">
                     <span className="text-ink-variant">
-                      성능:{' '}
+                      AA 지능:{' '}
                       <strong className={!compatible || isNonText ? 'text-ink-variant font-normal' : 'text-carbon'}>
                         {!compatible || isNonText
                           ? '해당 없음'
@@ -669,22 +675,24 @@ function ModelsCatalogInner({
                       {b.usedGeneralFallback && <span className="text-xs text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
-                      작업당:{' '}
+                      {isNonText ? '작업당:' : '공급 단가(1억):'}{' '}
                       {!compatible ? (
                         <strong className="text-ink-variant font-normal">
                           해당 없음 ({MODEL_MODALITY_LABELS[model.modality]} 전용)
                         </strong>
-                      ) : (
+                      ) : isNonText ? (
                         <strong className={cost === null ? 'text-caution-ink' : 'text-carbon'}>
                           {cost === null ? '미공개' : formatUsdRate(cost)}
                         </strong>
-                      )}
+                      ) : (() => {
+                          const s = supplyCostUsdForModel(model).supplyCostUsd;
+                          return (
+                            <strong className={s === null ? 'text-caution-ink' : 'text-carbon'}>
+                              {formatSupplyCost(s, 'USD')}
+                            </strong>
+                          );
+                        })()}
                     </span>
-                    {compatible && b.costScore !== null && (
-                      <span className="text-ink-variant">
-                        비용효율: <strong className="text-carbon">{b.costScore.toFixed(1)}</strong>
-                      </span>
-                    )}
                   </div>
 
                   {model.status === 'caution' && (
@@ -849,27 +857,27 @@ function ModelsCatalogInner({
             className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
             style={
               {
-                '--label-1': '"종합 점수"',
-                '--label-2': '"성능"',
+                '--label-1': '"지능당 단가"',
+                '--label-2': '"AA 지능"',
                 '--label-3': '"컨텍스트"',
                 '--label-4': '"공식 단가"',
-                '--label-5': '"작업당 비용"',
+                '--label-5': '"공급 단가 (1억)"',
                 '--label-6': '"플랜"',
                 '--label-7': '"검증 일시"',
               } as React.CSSProperties
             }
           >
             <caption id="models-ledger-caption" className="sr-only">
-              가성비 AI 모델 제조사 공식 단가 및 작업당 비용 비교표
+              가성비 AI 모델 제조사 공식 단가 및 1억 입력 공급 단가 비교표
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">
                 <th scope="col" className="px-4 py-3 ledger-label">모델 / 제조사</th>
-                <th scope="col" className="px-4 py-3 ledger-label text-right">종합 점수</th>
-                <th scope="col" className="px-4 py-3 ledger-label text-right">성능</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">지능당 단가</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">AA 지능</th>
                 <th scope="col" className="px-4 py-3 ledger-label">컨텍스트</th>
                 <th scope="col" className="px-4 py-3 ledger-label">API 단가 (입/캐시/출) · 출처</th>
-                <th scope="col" className="px-4 py-3 ledger-label text-right">작업당 비용</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">공급 단가 (1억)</th>
                 <th scope="col" className="px-4 py-3 ledger-label">제공 플랜</th>
                 <th scope="col" className="px-4 py-3 ledger-label">검증 일시</th>
               </tr>
@@ -906,11 +914,15 @@ function ModelsCatalogInner({
                     <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-accent whitespace-nowrap">
                       {!compatible || isNonText ? (
                         <span className="text-ink-variant font-normal">해당 없음</span>
-                      ) : b.valueScore !== null ? (
-                        `${b.valueScore.toFixed(1)}`
-                      ) : (
-                        <span className="text-ink-variant font-normal">미집계</span>
-                      )}
+                      ) : (() => {
+                          const s = supplyCostUsdForModel(model).supplyCostUsd;
+                          const cpi = calcSupplyCostPerIntelligence(s, b.performanceScore);
+                          return cpi !== null ? (
+                            formatCostPerIntelligence(cpi, 'USD')
+                          ) : (
+                            <span className="text-ink-variant font-normal">미집계</span>
+                          );
+                        })()}
                     </td>
                     <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                       {!compatible || isNonText ? (
@@ -1010,10 +1022,10 @@ function ModelsCatalogInner({
                     <td data-col="5" className="px-4 py-3.5 text-right tnum text-xs font-semibold text-carbon">
                       {!compatible ? (
                         <span className="font-normal text-ink-variant">해당 없음</span>
-                      ) : cost === null ? (
-                        '—'
+                      ) : isNonText ? (
+                        cost === null ? '—' : formatUsdRate(cost)
                       ) : (
-                        formatUsdRate(cost)
+                        formatSupplyCost(supplyCostUsdForModel(model).supplyCostUsd, 'USD')
                       )}
                     </td>
                     <td data-col="6" data-span="full" className="px-4 py-3.5 text-xs">

@@ -84,7 +84,10 @@ const {
   showPresetCostRow,
   showPresetValueRow,
   cheapestPresetCost,
-  bestPresetValue,
+  supplyCostByModelId,
+  costPerIntelligenceByModelId,
+  cheapestSupplyCost,
+  bestCostPerIntelligence,
   bestGeneral,
   bestCoding,
   bestReasoning,
@@ -374,13 +377,32 @@ function BoolCell({ value }: { value: boolean | null }) {
     ...(showPresetValueRow && activePreset
       ? [
           {
-            label: `${activePreset.label} 가성비 점수 (0–100)`,
+            label: '공급 단가 (1억 · 캐시 98% · 1:100)',
             render: (m: CompareModel) => {
+              const supply = supplyCostByModelId.get(m.id) ?? null;
+              if (supply === null) return <span className="text-caution-ink">미공개</span>;
+              const isCheapest =
+                cheapestSupplyCost !== null &&
+                supply === cheapestSupplyCost &&
+                selectedModels.length > 1;
+              return (
+                <span className={isCheapest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'}>
+                  {`$${supply.toFixed(supply < 0.1 ? 3 : 2)}`}
+                  {isCheapest ? ' · 최저' : ''}
+                </span>
+              );
+            },
+          },
+          {
+            label: '지능당 공급 단가 ($/pt)',
+            render: (m: CompareModel) => {
+              const cpi = costPerIntelligenceByModelId.get(m.id) ?? null;
               const breakdown = breakdownsByModelId.get(m.id);
-              const score = breakdown?.valueScore ?? null;
-              if (score === null) return <span className="text-ink-variant">미집계</span>;
+              if (cpi === null) return <span className="text-ink-variant">미집계</span>;
               const isBest =
-                bestPresetValue !== null && score === bestPresetValue && selectedModels.length > 1;
+                bestCostPerIntelligence !== null &&
+                cpi === bestCostPerIntelligence &&
+                selectedModels.length > 1;
               return (
                 <span className="inline-flex flex-wrap items-center justify-end sm:justify-start gap-1">
                   <span
@@ -388,7 +410,7 @@ function BoolCell({ value }: { value: boolean | null }) {
                       isBest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'
                     }
                   >
-                    {score.toFixed(1)} / 100{isBest ? ' · 최고' : ''}
+                    {`$${cpi.toFixed(cpi < 1 ? 4 : 3)}/pt`}{isBest ? ' · 최저' : ''}
                   </span>
                   {breakdown?.usedGeneralFallback && (
                     <span className="text-xs text-ink-variant">(종합 대체)</span>
@@ -400,7 +422,7 @@ function BoolCell({ value }: { value: boolean | null }) {
         ]
       : []),
     {
-      label: '종합 성능 (Epoch ECI)',
+      label: 'AA 지능 인덱스 (Artificial Analysis)',
       render: (m) => {
         const v = m.benchmarks.general;
         if (v === null) return <span className="text-ink-variant">미집계</span>;

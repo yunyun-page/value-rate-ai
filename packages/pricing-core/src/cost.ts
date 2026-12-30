@@ -26,12 +26,22 @@ export interface CoreCostRate {
   longContextOutputPer1M?: number | null;
 }
 
+export const STANDARD_SUPPLY_WORKLOAD = {
+  totalInputTokens: 100_000_000,
+  cacheHitRate: 0.98,
+  inputTokens: 2_000_000,
+  cachedInputTokens: 98_000_000,
+  outputTokens: 1_000_000,
+  outputToInputRatio: 0.01,
+} as const;
+
 export interface CoreCostOptions {
   useBatchDiscount?: boolean;
   useOffPeakDiscount?: boolean;
   includePlatformFee?: boolean;
   overridePlatformFeePct?: number;
   isReasoning?: boolean;
+  ignoreLongContext?: boolean;
 }
 
 export interface CoreTaskCostResult {
@@ -206,7 +216,7 @@ export function calcAgentLoopCost(
     const turnPrompt = turnIn + cachedIn + cacheWrite;
     if (turnPrompt > peakTurnPromptTokens) peakTurnPromptTokens = turnPrompt;
 
-    const exceeds = threshold !== null && turnPrompt > threshold;
+    const exceeds = !options.ignoreLongContext && threshold !== null && turnPrompt > threshold;
     if (exceeds && cliffTurnIndex === null) {
       cliffTurnIndex = t + 1;
     }
@@ -272,4 +282,35 @@ export function calcAgentLoopCost(
     appliedLongContext,
     cliffTurnIndex,
   };
+}
+
+/**
+ * 표준 공급 워크로드(1억 입력 · 캐시 98% · 입출력 1:100)의 공급 단가(USD)를 계산한다.
+ */
+export function calcStandardSupplyCost(
+  rate: CoreCostRate,
+  options: CoreCostOptions = {}
+): CoreTaskCostResult {
+  return calcTaskCost(rate, STANDARD_SUPPLY_WORKLOAD, options);
+}
+
+/**
+ * 지능 인덱스 당 공급 단가(USD/pt)를 계산한다.
+ * 낮을수록 가격 대비 지능 효율이 우수하다.
+ */
+export function calcSupplyCostPerIntelligence(
+  supplyCostUsd: number | null,
+  intelligenceIndex: number | null
+): number | null {
+  if (
+    supplyCostUsd === null ||
+    intelligenceIndex === null ||
+    !Number.isFinite(supplyCostUsd) ||
+    !Number.isFinite(intelligenceIndex) ||
+    supplyCostUsd < 0 ||
+    intelligenceIndex <= 0
+  ) {
+    return null;
+  }
+  return supplyCostUsd / intelligenceIndex;
 }

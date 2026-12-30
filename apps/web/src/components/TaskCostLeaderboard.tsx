@@ -3,7 +3,7 @@ import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props'
 import { useTaskCostLeaderboard } from '../hooks/useTaskCostLeaderboard';
 import { LeaderboardSection } from '../views/LeaderboardView';
 import { ParetoScatterChart } from './ParetoScatterChart';
-import { selectBestEndpoint, type PriceBasis } from '../../../../packages/pricing-core/src/index';
+import type { PriceBasis } from '../../../../packages/pricing-core/src/index';
 import { useEffect, useMemo, useState } from 'react';
 import { getActiveCurrency, type CurrencyCode } from '../lib/currency';
 
@@ -16,7 +16,7 @@ interface TaskCostLeaderboardProps {
 
 export function TaskCostLeaderboard(props: TaskCostLeaderboardProps) {
   return (
-    <ErrorBoundary label="작업별 가성비 리더보드">
+    <ErrorBoundary label="지능당 공급 단가 리더보드">
       <TaskCostLeaderboardInner {...props} />
     </ErrorBoundary>
   );
@@ -28,10 +28,14 @@ function TaskCostLeaderboardInner({
   activeModelCount,
   activePlanCount,
 }: TaskCostLeaderboardProps) {
-  const ctrl = useTaskCostLeaderboard(models, presets, activeModelCount);
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
   const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
+
+  const ctrl = useTaskCostLeaderboard(models, presets, activeModelCount, {
+    priceBasis,
+    includeFee,
+  });
 
   useEffect(() => {
     setCurrency(getActiveCurrency());
@@ -50,49 +54,20 @@ function TaskCostLeaderboardInner({
     return () => window.removeEventListener('valuerate:currency-change', onCurrency);
   }, []);
 
-  const scatterData = useMemo(() => {
-    const preset = ctrl.preset;
-    return ctrl.rows.map((r) => {
-      const sel =
-        priceBasis === 'official'
-          ? { costUsd: r.cost }
-          : selectBestEndpoint(
-              {
-                id: r.model.id,
-                provider: r.model.provider,
-                officialPricing: {
-                  inputPer1M: r.model.officialPricing.inputPer1M,
-                  outputPer1M: r.model.officialPricing.outputPer1M,
-                  cachedInputPer1M: r.model.officialPricing.cachedInputPer1M,
-                  cacheWriteInputPer1M: null,
-                  longContextThreshold: null,
-                  longContextInputPer1M: null,
-                  longContextCachedInputPer1M: null,
-                  longContextCacheWriteInputPer1M: null,
-                  longContextOutputPer1M: null,
-                  batchDiscountPercent: null,
-                  unitNote: null,
-                },
-                hosts: r.model.hosts,
-              },
-              {
-                inputTokens: preset.inputTokens,
-                cachedInputTokens: preset.cachedInputTokens,
-                outputTokens: preset.outputTokens,
-              },
-              { priceBasis, includePlatformFee: includeFee }
-            );
-      return {
+  const scatterData = useMemo(
+    () =>
+      ctrl.rows.map((r) => ({
         id: r.model.id,
         name: r.model.name,
         provider: r.model.provider,
-        cost: sel.costUsd ?? r.cost,
+        cost: r.cost,
+        costPerIntelligence: r.costPerIntelligence,
         score: r.intelligence,
         tps: r.model.empiricalProfile?.outputSpeedTps ?? null,
         tier: r.model.performanceTier,
-      };
-    });
-  }, [ctrl.rows, ctrl.preset, priceBasis, includeFee]);
+      })),
+    [ctrl.rows]
+  );
 
   return (
     <div className="space-y-4">
@@ -127,7 +102,7 @@ function TaskCostLeaderboardInner({
             </label>
           )}
           <span className="tnum text-ink-variant hidden sm:inline">
-            점수: Artificial Analysis · 가격: OpenRouter · {currency}
+            1억 입력 · 캐시 98% · 1:100 · AA 지능 × OpenRouter · {currency}
           </span>
         </div>
       </div>
@@ -143,6 +118,7 @@ function TaskCostLeaderboardInner({
         models={models}
         presets={presets}
         activePlanCount={activePlanCount}
+        currency={currency}
       />
     </div>
   );

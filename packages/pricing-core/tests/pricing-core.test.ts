@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   calcAgentLoopCost,
   calcPlanMetrics,
+  calcStandardSupplyCost,
+  calcSupplyCostPerIntelligence,
   calcTaskCost,
   calcTripleBreakEven,
   computeParetoFrontier,
@@ -10,7 +12,9 @@ import {
   parseGlobalUrlState,
   pruneDominatedModels,
   selectBestEndpoint,
+  selectBestSupplyEndpoint,
   serializeGlobalUrlState,
+  STANDARD_SUPPLY_WORKLOAD,
   type Model,
   type PlanMetricInput,
   type PlanMetricModel,
@@ -467,5 +471,74 @@ describe('@value-rate/pricing-core — URL state, Pareto, Stack Builder, Triple 
     assert.equal(be.points.length, 11);
     assert.ok(be.breakevenOfficialTasks !== null && be.breakevenStreetTasks !== null);
     assert.ok(be.breakevenStreetTasks > be.breakevenOfficialTasks);
+  });
+});
+
+describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M / 98% cache / 1:100)', () => {
+  it('defines STANDARD_SUPPLY_WORKLOAD as 100M input (2M uncached + 98M cached) and 1M output', () => {
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.totalInputTokens, 100_000_000);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.cacheHitRate, 0.98);
+    assert.equal(
+      STANDARD_SUPPLY_WORKLOAD.inputTokens + STANDARD_SUPPLY_WORKLOAD.cachedInputTokens,
+      100_000_000
+    );
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.inputTokens, 2_000_000);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.cachedInputTokens, 98_000_000);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.outputTokens, 1_000_000);
+  });
+
+  it('computes 2*in + 98*cache + 1*out and applies optional 5.5% fee', () => {
+    const rate = { inputPer1M: 1, cachedInputPer1M: 0.05, outputPer1M: 5, platformFeePct: 5.5 };
+    const base = calcStandardSupplyCost(rate, { includePlatformFee: false });
+    const withFee = calcStandardSupplyCost(rate, { includePlatformFee: true });
+    // 2*1 + 98*0.05 + 1*5 = 2 + 4.9 + 5 = 11.9
+    assert.equal(Math.round((base.costUsd ?? 0) * 1000) / 1000, 11.9);
+    assert.equal(Math.round((withFee.costUsd ?? 0) * 1000) / 1000, Math.round(11.9 * 1.055 * 1000) / 1000);
+  });
+
+  it('does not trigger longContextThreshold on 100M cumulative supply volume', () => {
+    const model = makeModel({ id: 'lc-supply' });
+    const res = selectBestSupplyEndpoint(model, { priceBasis: 'official' });
+    // officialPricing: in=3, cached=0.3, out=15 => 2*3 + 98*0.3 + 1*15 = 6 + 29.4 + 15 = 50.4
+    assert.equal(res.appliedLongContext, false);
+    assert.equal(Math.round((res.costUsd ?? 0) * 1000) / 1000, 50.4);
+  });
+
+  it('falls back to inputPer1M for all 98M cached tokens when cachedInputPer1M is null', () => {
+    const model = makeModel({
+      id: 'no-cache-supply',
+      officialPricing: {
+        inputPer1M: 2,
+        outputPer1M: 10,
+        cachedInputPer1M: null,
+        cacheWriteInputPer1M: null,
+        longContextThreshold: null,
+        longContextInputPer1M: null,
+        longContextCachedInputPer1M: null,
+        longContextCacheWriteInputPer1M: null,
+        longContextOutputPer1M: null,
+        batchDiscountPercent: null,
+        unitNote: null,
+      },
+    });
+    const res = selectBestSupplyEndpoint(model, { priceBasis: 'official' });
+    // 2*2 + 98*2 + 1*10 = 200 + 10 = 210
+    assert.equal(res.usedFallbackCachedRate, true);
+    assert.equal(Math.round((res.costUsd ?? 0) * 1000) / 1000, 210);
+  });
+
+  it('computes cost per intelligence point and guards invalid inputs', () => {
+    assert.equal(calcSupplyCostPerIntelligence(11.9, 47.1), 11.9 / 47.1);
+    assert.equal(calcSupplyCostPerIntelligence(null, 40), null);
+    assert.equal(calcSupplyCostPerIntelligence(10, null), null);
+    assert.equal(calcSupplyCostPerIntelligence(10, 0), null);
+    assert.equal(calcSupplyCostPerIntelligence(10, -5), null);
+    assert.equal(calcSupplyCostPerIntelligence(-1, 40), null);
+
+    const ranked = [
+      { id: 'b', cpi: calcSupplyCostPerIntelligence(10, 50)! },
+      { id: 'a', cpi: calcSupplyCostPerIntelligence(1.68, 34.2)! },
+    ].sort((x, y) => x.cpi - y.cpi);
+    assert.equal(ranked[0].id, 'a');
   });
 });

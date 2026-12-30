@@ -3,6 +3,7 @@ import {
   calcAgentLoopCost,
   rateFromHostEndpoint,
   rateFromOfficialPricing,
+  STANDARD_SUPPLY_WORKLOAD,
   type CoreCostOptions,
   type CoreWorkloadInput,
 } from './cost.js';
@@ -197,4 +198,18 @@ export function selectBestEndpoint(
     cliffTurnIndex: officialRes.cliffTurnIndex,
     appliedLongContext: officialRes.appliedLongContext,
   };
+}
+
+/**
+ * 표준 공급 워크로드(1억 입력 · 캐시 98% · 입출력 1:100)에 대해
+ * 롱컨텍스트 할증을 적용하지 않고 최적 공급 엔드포인트를 선택한다.
+ */
+export function selectBestSupplyEndpoint(
+  model: RouterSelectableModel,
+  options: SelectEndpointOptions = {}
+): SelectedEndpointResult {
+  return selectBestEndpoint(model, STANDARD_SUPPLY_WORKLOAD, {
+    ...options,
+    ignoreLongContext: true,
+  });
 }

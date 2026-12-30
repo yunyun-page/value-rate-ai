@@ -1,6 +1,9 @@
 import type { Model, Plan, TaskPreset } from '../../../../shared/schema';
 import {
   allowedModalitiesForPreset,
+  calcSupplyCostPerIntelligence,
+  intelligenceDetailForPreset,
+  supplyCostUsdForModel,
   valueRateBreakdownForPreset,
 } from '../../../../shared/pricing';
 
@@ -79,11 +82,30 @@ export function getDefaultCompareModelIds(
   const pool = candidates.length >= count ? candidates : activeModels;
 
   const ranked = [...pool]
-    .map((model) => ({
-      model,
-      breakdown: valueRateBreakdownForPreset(model, preset),
-    }))
+    .map((model) => {
+      const breakdown = valueRateBreakdownForPreset(model, preset);
+      const supply =
+        preset.modality === 'text' ? supplyCostUsdForModel(model).supplyCostUsd : null;
+      const intel =
+        preset.modality === 'text'
+          ? (intelligenceDetailForPreset(model, preset.id)?.score ?? null)
+          : null;
+      return {
+        model,
+        breakdown,
+        supply,
+        cpi: calcSupplyCostPerIntelligence(supply, intel),
+      };
+    })
     .sort((a, b) => {
+      if (preset.modality === 'text') {
+        if (a.cpi !== null && b.cpi !== null && a.cpi !== b.cpi) return a.cpi - b.cpi;
+        if ((a.cpi === null) !== (b.cpi === null)) return a.cpi === null ? 1 : -1;
+        if (a.supply !== null && b.supply !== null && a.supply !== b.supply) return a.supply - b.supply;
+        if ((a.supply === null) !== (b.supply === null)) return a.supply === null ? 1 : -1;
+        return a.model.name.localeCompare(b.model.name);
+      }
+
       const va = a.breakdown.valueScore;
       const vb = b.breakdown.valueScore;
       if (va !== null && vb !== null && va !== vb) return vb - va;
