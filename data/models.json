@@ -9,7 +9,7 @@
     "performanceTier": "economy",
     "isReasoning": false,
     "benchmarks": {
-      "general": 71.8,
+      "general": 71.3,
       "coding": null,
       "reasoning": 80.2,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -17,7 +17,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -60,7 +60,7 @@
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-22T11:05:04Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "firstSeenAt": "2026-12-09T00:05:12Z"
   },
   {
@@ -73,7 +73,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 62.1,
+      "general": 62,
       "coding": 50.1,
       "reasoning": 60.6,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -81,7 +81,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -116,7 +116,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -128,7 +128,7 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -230,7 +230,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.alibabacloud.com/help/en/model-studio/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -243,7 +243,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -269,25 +269,25 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 69.6,
-      "coding": 83.4,
-      "reasoning": 72.1,
+      "general": 71.9,
+      "coding": 87.3,
+      "reasoning": 76.6,
       "sourceUrl": "https://epoch.ai/data/eci",
       "provenance": {
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         }
       }
     },
@@ -324,7 +324,7 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -376,7 +376,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.minimax.io/docs/pricing/overview",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -388,7 +388,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -414,7 +414,7 @@
     "performanceTier": "economy",
     "isReasoning": false,
     "benchmarks": {
-      "general": 50.8,
+      "general": 51,
       "coding": 48.4,
       "reasoning": 33.1,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -422,7 +422,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -458,7 +458,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "1M Context 초저가",
@@ -471,7 +471,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -764,7 +764,7 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 0.1,
       "outputPer1M": 0.5,
@@ -783,8 +783,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -797,7 +797,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -823,7 +823,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 75.6,
+      "general": 75.8,
       "coding": 66.1,
       "reasoning": 85.3,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -831,7 +831,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -867,7 +867,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "GPT-5.6 플래그십 모델",
@@ -880,7 +880,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -906,7 +906,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 92.4,
+      "general": 92.1,
       "coding": 93.4,
       "reasoning": 93.1,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -914,7 +914,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -929,7 +929,7 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 8,
       "outputPer1M": 40,
@@ -948,8 +948,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 모델",
@@ -962,7 +962,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -988,7 +988,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 84.8,
+      "general": 85.2,
       "coding": 74.7,
       "reasoning": 86.9,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -996,7 +996,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1011,7 +1011,7 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 2,
       "outputPer1M": 10,
@@ -1030,8 +1030,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 모델",
@@ -1044,7 +1044,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1093,7 +1093,7 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 1,
       "outputPer1M": 5,
@@ -1112,8 +1112,8 @@
       "sources": [
         "first-party-doc"
       ],
-      "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "시각적 추론 및 컴퓨터 제어",
@@ -1126,7 +1126,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1178,7 +1178,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 모델",
@@ -1191,7 +1191,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1243,7 +1243,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 모델",
@@ -1256,7 +1256,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1282,7 +1282,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 87.2,
+      "general": 87.8,
       "coding": 76.6,
       "reasoning": 91.5,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1290,7 +1290,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1338,7 +1338,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1390,7 +1390,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론형 모델",
@@ -1403,7 +1403,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1472,7 +1472,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/sonnet",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 기능 지원",
@@ -1485,7 +1485,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1554,7 +1554,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/haiku",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "적응형 추론",
@@ -1567,7 +1567,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1593,7 +1593,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 83.3,
+      "general": 83.7,
       "coding": 89.2,
       "reasoning": 91.1,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1601,7 +1601,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1636,7 +1636,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "에이전트 코딩",
@@ -1649,7 +1649,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1675,7 +1675,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 88.7,
+      "general": 89.4,
       "coding": 94,
       "reasoning": 94.5,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1683,7 +1683,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1718,7 +1718,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "상시 적응형 사고",
@@ -1731,7 +1731,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1783,7 +1783,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/claude/mythos",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "100만 컨텍스트 윈도우",
@@ -1796,7 +1796,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1822,7 +1822,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 66,
+      "general": 66.2,
       "coding": 64.9,
       "reasoning": 63.6,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1830,7 +1830,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1865,7 +1865,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.x.ai/docs/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "50만 컨텍스트 윈도우",
@@ -1877,7 +1877,7 @@
     "sourceUrls": [
       "https://docs.x.ai/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1903,7 +1903,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 87,
+      "general": 87.4,
       "coding": 79,
       "reasoning": 92.3,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1911,7 +1911,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -1947,7 +1947,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "빠른 멀티모달 추론",
@@ -1960,7 +1960,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -1986,7 +1986,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 85.1,
+      "general": 85.5,
       "coding": 89.1,
       "reasoning": 92.4,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -1994,7 +1994,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2030,7 +2030,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "소프트웨어 공학 및 보안",
@@ -2043,7 +2043,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2069,7 +2069,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 79.5,
+      "general": 79.7,
       "coding": 72.2,
       "reasoning": 90.4,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2077,7 +2077,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2113,7 +2113,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "멀티모달 지원",
@@ -2126,7 +2126,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2152,7 +2152,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 80.6,
+      "general": 80.9,
       "coding": 76.4,
       "reasoning": 87.3,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2160,7 +2160,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2196,7 +2196,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "검색 및 지도 그라운딩",
@@ -2209,7 +2209,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2273,7 +2273,7 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "혼합 전문가(MoE) 구조",
@@ -2286,7 +2286,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2355,7 +2355,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "추론 모델",
@@ -2368,7 +2368,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2394,7 +2394,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 67.9,
+      "general": 67.8,
       "coding": 77.2,
       "reasoning": 72.6,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2402,7 +2402,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2437,7 +2437,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://docs.z.ai/guides/overview/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "Loop Transformer",
@@ -2450,7 +2450,7 @@
       "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2476,7 +2476,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 65.2,
+      "general": 65.1,
       "coding": 35,
       "reasoning": 67.7,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2484,7 +2484,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2533,7 +2533,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-23T05:07:05Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2559,7 +2559,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 65.3,
+      "general": 65.5,
       "coding": 49,
       "reasoning": 64.8,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2567,7 +2567,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2643,7 +2643,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2669,7 +2669,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 82.9,
+      "general": 83.3,
       "coding": 74.3,
       "reasoning": 91.6,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2677,7 +2677,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2713,7 +2713,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "복잡한 코딩",
@@ -2727,7 +2727,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2753,7 +2753,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 76.9,
+      "general": 77.1,
       "coding": 68.3,
       "reasoning": 86.9,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2761,7 +2761,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2776,7 +2776,7 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 2,
       "outputPer1M": 10,
@@ -2788,16 +2788,15 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+      "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "에이전트 워크플로우",
@@ -2811,7 +2810,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2837,7 +2836,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 84.9,
+      "general": 85.3,
       "coding": 80.7,
       "reasoning": 92.3,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2845,7 +2844,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2860,10 +2859,10 @@
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
-      "inputPer1M": 10,
-      "outputPer1M": 50,
+      "inputPer1M": 8,
+      "outputPer1M": 40,
       "cachedInputPer1M": 1,
       "cacheWriteInputPer1M": 12.5,
       "longContextThreshold": null,
@@ -2872,16 +2871,15 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": 50,
-      "unitNote": "복수 카탈로그 교차 검증 단가 (models.dev · OpenRouter)"
+      "unitNote": "1차 공식 문서 LLM 추출 단가 (인용 검증)"
     },
     "pricingProvenance": {
-      "tier": "multi-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev",
-        "openrouter"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "pricingSourceUrl": "https://platform.openai.com/docs/models",
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "최고 성능 추론",
@@ -2895,7 +2893,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2921,7 +2919,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 80.3,
+      "general": 80.8,
       "coding": 86.1,
       "reasoning": 88,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2929,7 +2927,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -2964,7 +2962,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "장기 에이전트 코딩",
@@ -2977,7 +2975,7 @@
       "https://www.anthropic.com/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-30T05:26:01Z"
   },
   {
     "id": "google-gemini-helium",
@@ -2989,7 +2987,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 81,
+      "general": 81.4,
       "coding": null,
       "reasoning": 89,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -2997,7 +2995,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -3028,7 +3026,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "멀티모달",
@@ -3040,7 +3038,7 @@
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3066,7 +3064,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 68.8,
+      "general": 69.1,
       "coding": 53.1,
       "reasoning": 73.7,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3074,7 +3072,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3109,7 +3107,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -3122,7 +3120,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3144,11 +3142,11 @@
     "name": "DeepSeek V4 Flash 0731",
     "provider": "DeepSeek",
     "modality": "text",
-    "status": "active",
+    "status": "retired",
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 63,
+      "general": 63.1,
       "coding": 32.7,
       "reasoning": 62.1,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3156,7 +3154,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3227,12 +3225,12 @@
       "오프피크 할인"
     ],
     "summary": "DeepSeek V4 Flash 0731은 대규모 컨텍스트 창을 지원하는 추론 모델입니다. 오프피크 시간대 할인 혜택을 제공합니다.",
-    "cautionReason": null,
+    "cautionReason": "공식 문서 단종 확인 (Tier 1)",
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3258,7 +3256,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 70.8,
+      "general": 70.9,
       "coding": 63.7,
       "reasoning": 77.7,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3266,7 +3264,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3302,7 +3300,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "고성능 추론",
@@ -3315,7 +3313,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3341,7 +3339,7 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 58.4,
+      "general": 58.1,
       "coding": null,
       "reasoning": 55.1,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3349,7 +3347,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -3379,7 +3377,7 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "비용 효율성",
@@ -3392,7 +3390,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3462,7 +3460,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "메타 AI",
@@ -3475,7 +3473,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3501,7 +3499,7 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 68.7,
+      "general": 68.2,
       "coding": 59,
       "reasoning": 69,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3509,7 +3507,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3545,7 +3543,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "메타 AI",
@@ -3558,7 +3556,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-30T05:26:01Z"
   },
   {
     "id": "mistralai-mistral-large-4",
@@ -3570,7 +3568,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 60.7,
+      "general": 60.5,
       "coding": 58.2,
       "reasoning": 61.8,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3578,7 +3576,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3613,7 +3611,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://mistral.ai/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "미스트랄 AI",
@@ -3626,7 +3624,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-30T05:26:01Z"
   },
   {
     "id": "mistralai-mistral-5-nano",
@@ -3638,7 +3636,7 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 67.7,
+      "general": 67.1,
       "coding": null,
       "reasoning": 74.7,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3646,7 +3644,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -3676,7 +3674,7 @@
         "models.dev"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "미스트랄 AI",
@@ -3688,7 +3686,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3714,7 +3712,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 73,
+      "general": 73.2,
       "coding": 60.7,
       "reasoning": 81,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3722,7 +3720,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3757,7 +3755,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.moonshot.ai/docs/pricing/chat",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "고성능 추론",
@@ -3770,7 +3768,7 @@
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3796,7 +3794,7 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 66.9,
+      "general": 66.3,
       "coding": null,
       "reasoning": 74,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3804,7 +3802,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -3834,7 +3832,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "메타 AI",
@@ -3846,7 +3844,7 @@
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3872,7 +3870,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 64.6,
+      "general": 64.8,
       "coding": 51.2,
       "reasoning": 65.3,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3880,7 +3878,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "coding": {
           "source": "epoch-ai",
@@ -3915,7 +3913,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
       "메타 AI",
@@ -3928,7 +3926,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3954,7 +3952,7 @@
     "performanceTier": "balanced",
     "isReasoning": true,
     "benchmarks": {
-      "general": 84.3,
+      "general": 85.2,
       "coding": null,
       "reasoning": 90.7,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -3962,7 +3960,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -3992,19 +3990,19 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
-      "신규 모델 등재",
-      "추론 지원",
-      "1000K Context"
+      "추론 모델",
+      "100만 컨텍스트 윈도우",
+      "Anthropic"
     ],
-    "summary": "Claude Sonnet 5.6. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Anthropic에서 개발한 텍스트 기반 추론 모델로, 1,000,000 토큰의 컨텍스트 윈도우를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
@@ -4017,7 +4015,7 @@
     "performanceTier": "frontier",
     "isReasoning": true,
     "benchmarks": {
-      "general": 94,
+      "general": 94.9,
       "coding": null,
       "reasoning": 94,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -4025,7 +4023,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -4055,19 +4053,19 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
-      "신규 모델 등재",
-      "추론 지원",
-      "1000K Context"
+      "고성능 추론",
+      "100만 컨텍스트 윈도우",
+      "Anthropic"
     ],
-    "summary": "Claude Opus 5.6. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Anthropic의 텍스트 기반 추론 모델이며 높은 종합 성능과 1,000,000 토큰의 컨텍스트 윈도우를 제공합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "firstSeenAt": "2026-12-22T11:05:04Z"
   },
   {
@@ -4106,19 +4104,19 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.openai.com/docs/pricing",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
-      "신규 모델 등재",
-      "추론 지원",
-      "1050K Context"
+      "OpenAI",
+      "추론 모델",
+      "대용량 컨텍스트"
     ],
-    "summary": "GPT-6.2 Cyber. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "OpenAI에서 제공하는 텍스트 기반 추론 모델로, 1,050,000 토큰의 컨텍스트 윈도우를 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z",
+    "lastVerifiedAt": "2026-12-30T05:26:01Z",
     "firstSeenAt": "2026-12-22T11:05:04Z",
     "hosts": [
       {
@@ -4145,7 +4143,7 @@
     "performanceTier": "economy",
     "isReasoning": true,
     "benchmarks": {
-      "general": 71.8,
+      "general": 71.3,
       "coding": null,
       "reasoning": 80.2,
       "sourceUrl": "https://epoch.ai/data/eci",
@@ -4153,7 +4151,7 @@
         "general": {
           "source": "epoch-ai",
           "sourceUrl": "https://epoch.ai/data/eci",
-          "verifiedAt": "2026-12-29T10:13:39Z"
+          "verifiedAt": "2026-12-30T05:26:01Z"
         },
         "reasoning": {
           "source": "epoch-ai",
@@ -4185,20 +4183,20 @@
         "vercel-ai-gateway"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
-      "Epoch ECI 160.3",
-      "종합 성능 검증",
-      "1049K Context"
+      "Meta AI",
+      "추론 모델",
+      "합리적 가격"
     ],
-    "summary": "Muse Ember 1.1. Epoch AI Benchmarking Hub 성능 데이터와 공개 API 카탈로그 단가가 함께 확보되어 자동 편입된 모델입니다.",
+    "summary": "Meta AI의 텍스트 기반 추론 모델로, 1,048,576 토큰의 컨텍스트 윈도우와 524,288 토큰의 최대 출력 토큰을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-30T05:26:01Z"
   },
   {
     "id": "moonshotai-kimi-k3.2-flash",
@@ -4236,18 +4234,18 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://platform.moonshot.ai/docs/pricing/chat",
-      "verifiedAt": "2026-12-29T10:13:39Z"
+      "verifiedAt": "2026-12-30T05:26:01Z"
     },
     "highlights": [
-      "신규 모델 등재",
-      "추론 지원",
-      "1049K Context"
+      "Moonshot AI",
+      "대용량 출력",
+      "추론 모델"
     ],
-    "summary": "Kimi K3.2 Flash. 공개 API 카탈로그에 신규 등재되어 단가·스펙이 자동 편입된 모델입니다 (벤치마크 집계 대기).",
+    "summary": "Moonshot AI의 텍스트 기반 추론 모델이며 1,048,576 토큰의 컨텍스트 및 최대 출력 토큰을 지원합니다.",
     "cautionReason": null,
     "sourceUrls": [
       "https://platform.moonshot.ai/docs/pricing/chat"
     ],
-    "lastVerifiedAt": "2026-12-29T10:13:39Z"
+    "lastVerifiedAt": "2026-12-30T05:26:01Z"
   }
 ]
