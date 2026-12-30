@@ -87,6 +87,7 @@ describe('WCAG 2.2 SC 1.4.3 /calculator non-text preset contrast regression', ()
         assert.equal(state.readoutOpacity, '1', `Expected readout opacity to remain 1 for "${presetLabel}"`);
         assert.equal(state.readoutText, '비용 100%', `Expected readout text to be "비용 100%" for "${presetLabel}"`);
 
+        await page.waitForTimeout(250);
         const results = await new AxeBuilder({ page })
           .withRules(['color-contrast'])
           .analyze();
