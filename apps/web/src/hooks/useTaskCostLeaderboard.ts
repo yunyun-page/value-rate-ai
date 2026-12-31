@@ -14,6 +14,7 @@ import {
   type RankedLeaderboardRow,
   type SortMode,
   type TierFilter,
+  type ValueFormulaMode,
 } from '../engine/leaderboard';
 
 export interface UseTaskCostLeaderboardOptions {
@@ -21,6 +22,7 @@ export interface UseTaskCostLeaderboardOptions {
   includeFee?: boolean;
   costMode?: CostBasisMode;
   effortMode?: EffortViewMode;
+  valueFormula?: ValueFormulaMode;
 }
 
 export interface LeaderboardState {
@@ -56,6 +58,7 @@ export interface UseTaskCostLeaderboardReturn {
   activeSort: SortMode;
   costMode: CostBasisMode;
   effortMode: EffortViewMode;
+  valueFormula: ValueFormulaMode;
   paretoMap: Map<string, boolean>;
   completeCount: number;
   effectiveOnlyComplete: boolean;
@@ -78,6 +81,7 @@ export function useTaskCostLeaderboard(
   const includeFee: boolean = options.includeFee ?? false;
   const costMode: CostBasisMode = options.costMode ?? 'aa-task';
   const effortMode: EffortViewMode = options.effortMode ?? 'best-effort';
+  const valueFormula: ValueFormulaMode = options.valueFormula ?? 'score3-cost-time';
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -103,9 +107,10 @@ export function useTaskCostLeaderboard(
         includeFee,
         costMode,
         effortMode,
-        sortMode
+        sortMode,
+        valueFormula
       ),
-    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode, effortMode, sortMode]
+    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode, effortMode, sortMode, valueFormula]
   );
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
@@ -173,6 +178,7 @@ export function useTaskCostLeaderboard(
     activeSort,
     costMode,
     effortMode,
+    valueFormula,
     paretoMap,
     completeCount,
     effectiveOnlyComplete,
