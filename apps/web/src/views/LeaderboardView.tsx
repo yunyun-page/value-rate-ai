@@ -350,9 +350,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             tabIndex={0}
             role="region"
             aria-labelledby="task-cost-caption"
-            className={`ledger-table-region ledger-table-region--embedded ${
-              isExpanded ? 'ledger-table-region--compact' : 'ledger-table-region--unbounded'
-            }`}
+            className="ledger-table-region ledger-table-region--embedded ledger-table-region--unbounded"
           >
             <table
               className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
@@ -586,7 +584,6 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             </tbody>
           </table>
           </div>
-          {isExpanded && <div aria-hidden="true" className="ledger-table-scroll-fade" />}
         </div>
 
         <div className="bg-stone-low/60 border-t border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-variant">
