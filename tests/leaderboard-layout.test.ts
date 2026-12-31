@@ -106,6 +106,25 @@ describe('leaderboard layout and sticky table headers', () => {
           })
           .map((btn) => btn.textContent?.trim() ?? '');
 
+        const unifiedToolbars = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            'section[aria-labelledby="leaderboard-title"] [data-testid="leaderboard-unified-toolbar"]'
+          )
+        );
+        const toolbar = unifiedToolbars[0] ?? null;
+        const h1 = document.querySelector<HTMLElement>('#leaderboard-title');
+        const requiredGroups = [
+          '비용 기준 선택',
+          '가성비 산식 선택',
+          '추론 수준 표시 모드',
+          '가격 기준 선택',
+          '성능 티어 필터',
+          '정렬 방식',
+        ];
+        const missingGroups = requiredGroups.filter(
+          (label) => !toolbar?.querySelector(`[role="group"][aria-label="${label}"]`)
+        );
+
         return {
           rowCount: rows.length,
           clippedRowCount: clippedRows.length,
@@ -114,6 +133,11 @@ describe('leaderboard layout and sticky table headers', () => {
           clippedPresets,
           presetOverflowX: presetGroup ? presetGroup.scrollWidth > presetGroup.clientWidth + 1 : true,
           expandButtonVisible: Boolean(document.querySelector('[data-testid="leaderboard-expand-toggle"]')),
+          unifiedToolbarCount: unifiedToolbars.length,
+          missingGroups,
+          toolbarOverflowX: toolbar ? toolbar.scrollWidth > toolbar.clientWidth + 1 : true,
+          heroAboveToolbar:
+            h1 && toolbar ? h1.getBoundingClientRect().top < toolbar.getBoundingClientRect().top : false,
         };
       });
 
@@ -129,6 +153,14 @@ describe('leaderboard layout and sticky table headers', () => {
       assert.equal(defaultState.presetOverflowX, false, 'Expected hero presets to wrap without horizontal overflow on desktop');
       assert.deepEqual(defaultState.clippedPresets, [], 'Expected zero clipped hero preset buttons on desktop');
       assert.equal(defaultState.expandButtonVisible, true, 'Expected expand toggle button in footer');
+      assert.equal(defaultState.unifiedToolbarCount, 1, 'Expected exactly one unified leaderboard toolbar');
+      assert.deepEqual(
+        defaultState.missingGroups,
+        [],
+        `Expected unified toolbar to include all control groups, missing: ${defaultState.missingGroups.join(', ')}`
+      );
+      assert.equal(defaultState.toolbarOverflowX, false, 'Expected unified toolbar to fit without horizontal overflow on desktop');
+      assert.equal(defaultState.heroAboveToolbar, true, 'Expected hero h1 above unified toolbar');
     } finally {
       await page.close();
     }

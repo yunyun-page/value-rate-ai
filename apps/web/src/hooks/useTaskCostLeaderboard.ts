@@ -56,9 +56,16 @@ export interface UseTaskCostLeaderboardReturn {
   hasBenchmark: boolean;
   availableSortModes: SortMode[];
   activeSort: SortMode;
+  priceBasis: PriceBasis;
+  setPriceBasis: (v: PriceBasis) => void;
+  includeFee: boolean;
+  setIncludeFee: (v: boolean | ((prev: boolean) => boolean)) => void;
   costMode: CostBasisMode;
+  setCostMode: (v: CostBasisMode) => void;
   effortMode: EffortViewMode;
+  setEffortMode: (v: EffortViewMode) => void;
   valueFormula: ValueFormulaMode;
+  setValueFormula: (v: ValueFormulaMode) => void;
   paretoMap: Map<string, boolean>;
   completeCount: number;
   effectiveOnlyComplete: boolean;
@@ -77,11 +84,11 @@ export function useTaskCostLeaderboard(
   activeModelCount: number | undefined,
   options: UseTaskCostLeaderboardOptions = {}
 ) {
-  const priceBasis: PriceBasis = options.priceBasis ?? 'router-min';
-  const includeFee: boolean = options.includeFee ?? false;
-  const costMode: CostBasisMode = options.costMode ?? 'aa-task';
-  const effortMode: EffortViewMode = options.effortMode ?? 'best-effort';
-  const valueFormula: ValueFormulaMode = options.valueFormula ?? 'score3-cost-time';
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>(options.priceBasis ?? 'router-min');
+  const [includeFee, setIncludeFee] = useState<boolean>(options.includeFee ?? false);
+  const [costMode, setCostMode] = useState<CostBasisMode>(options.costMode ?? 'aa-task');
+  const [effortMode, setEffortMode] = useState<EffortViewMode>(options.effortMode ?? 'best-effort');
+  const [valueFormula, setValueFormula] = useState<ValueFormulaMode>(options.valueFormula ?? 'score3-cost-time');
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -91,7 +98,7 @@ export function useTaskCostLeaderboard(
 
   useEffect(() => {
     setExpanded(false);
-  }, [presetId, tierFilter, onlyComplete, effortMode]);
+  }, [presetId, tierFilter, onlyComplete, effortMode, costMode]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const totalActiveModels = activeModelCount ?? models.length;
@@ -176,9 +183,16 @@ export function useTaskCostLeaderboard(
     hasBenchmark,
     availableSortModes,
     activeSort,
+    priceBasis,
+    setPriceBasis,
+    includeFee,
+    setIncludeFee,
     costMode,
+    setCostMode,
     effortMode,
+    setEffortMode,
     valueFormula,
+    setValueFormula,
     paretoMap,
     completeCount,
     effectiveOnlyComplete,
