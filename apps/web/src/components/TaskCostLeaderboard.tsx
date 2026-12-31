@@ -6,6 +6,7 @@ import {
   EFFORT_LABELS,
   type CostBasisMode,
   type EffortViewMode,
+  type ValueFormulaMode,
 } from '../engine/leaderboard';
 import { LeaderboardSection } from '../views/LeaderboardView';
 import { ParetoScatterChart } from './ParetoScatterChart';
@@ -38,6 +39,7 @@ function TaskCostLeaderboardInner({
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
   const [costMode, setCostMode] = useState<CostBasisMode>('aa-task');
   const [effortMode, setEffortMode] = useState<EffortViewMode>('best-effort');
+  const [valueFormula, setValueFormula] = useState<ValueFormulaMode>('score3-cost-time');
   const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
 
@@ -46,6 +48,7 @@ function TaskCostLeaderboardInner({
     includeFee,
     costMode,
     effortMode,
+    valueFormula,
   });
 
   useEffect(() => {
@@ -55,6 +58,9 @@ function TaskCostLeaderboardInner({
     if (pb === 'official' || pb === 'router-min' || pb === 'router-verified') {
       setPriceBasis(pb);
     }
+    const formulaParam = params.get('formula');
+    if (formulaParam === 'score2') setValueFormula('score2-cost');
+    if (formulaParam === 'score3') setValueFormula('score3-cost-time');
     if (params.get('fee') === '1') setIncludeFee(true);
     if (params.get('fee') === '0') setIncludeFee(false);
     const onCurrency = (e: Event) => {
@@ -121,6 +127,22 @@ function TaskCostLeaderboardInner({
               ))}
             </div>
           )}
+          <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="가성비 산식 선택">
+            {([
+              ['score3-cost-time', 'Score³/(√Cost·Time⁰·²⁵)'],
+              ['score2-cost', 'Score²/√Cost'],
+            ] as const).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={valueFormula === val}
+                onClick={() => setValueFormula(val)}
+                className={`vr-sort-seg ${valueFormula === val ? 'vr-sort-seg--active' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
           {([
             ['router-min', 'OpenRouter 기준'],

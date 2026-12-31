@@ -553,6 +553,25 @@ describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M 
     const withoutTime = calcValueIndex(41.9, 0.0932)!;
     assert.ok(Math.abs(withoutTime - (41.9 ** 3) / Math.sqrt(0.0932)) < 1e-6);
 
+    const emberScore2 = calcValueIndex(37.4, 0.0932, 6.73, 'score2-cost')!;
+    const opusLowScore2 = calcValueIndex(58.7, 1.4432, 4.36, 'score2-cost')!;
+    assert.ok(Math.abs(emberScore2 - (37.4 ** 2) / Math.sqrt(0.0932)) < 1e-6);
+    assert.equal(
+      calcValueIndex(37.4, 0.0932, 999, 'score2-cost'),
+      emberScore2,
+      'score2-cost must ignore timeMinutes'
+    );
+    assert.equal(
+      calcValueIndex(37.4, 0.0932, 0, 'score2-cost'),
+      emberScore2,
+      'score2-cost must ignore non-positive timeMinutes'
+    );
+    assert.ok(emberScore2 > opusLowScore2, 'score2-cost should rank Muse Ember 1.1 above Claude Opus 5.6 Low');
+
+    const emberScore3 = calcValueIndex(37.4, 0.0932, 6.73, 'score3-cost-time')!;
+    const opusLowScore3 = calcValueIndex(58.7, 1.4432, 4.36, 'score3-cost-time')!;
+    assert.ok(opusLowScore3 > emberScore3, 'score3-cost-time should rank Claude Opus 5.6 Low above Muse Ember 1.1');
+
     assert.equal(calcValueIndex(null, 0.1, 2), null);
     assert.equal(calcValueIndex(40, null, 2), null);
     assert.equal(calcValueIndex(0, 0.1, 2), null);

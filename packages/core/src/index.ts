@@ -13,4 +13,5 @@ export {
   calcSupplyCostPerIntelligence,
   calcValueIndex,
   repriceEmpiricalTaskCost,
+  type ValueFormulaMode,
 } from '../../pricing-core/src/cost.js';

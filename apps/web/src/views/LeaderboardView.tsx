@@ -72,10 +72,12 @@ const {
   displayedRows,
   activeSort,
   costMode,
+  valueFormula,
   availableSortModes,
 } = ctrl;
 const isNativePreset = preset.modality !== 'text';
 const isAaTaskMode = !isNativePreset && costMode === 'aa-task';
+const isScore2Formula = valueFormula === 'score2-cost';
 const totalActivePlans = activePlanCount;
 const rateHeaderLabel = buildRateHeaderLabel(preset.modality);
 const tableLabels = buildTableLabels(isNativePreset, costMode) as React.CSSProperties;
@@ -88,8 +90,8 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           <div className="lg:col-span-7 flex flex-col gap-3.5 min-w-0">
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
               {isAaTaskMode
-                ? `AA 작업당 비용·소요시간 × 최신 OpenRouter · Score³/(√Cost·Time⁰·²⁵) · ${preset.label}`
-                : `1억 입력 · 캐시 98% · 1:100 · Score³/√Cost · ${preset.label}`}
+                ? `AA 작업당 비용${isScore2Formula ? '' : '·소요시간'} × 최신 OpenRouter · ${isScore2Formula ? 'Score²/√Cost' : 'Score³/(√Cost·Time⁰·²⁵)'} · ${preset.label}`
+                : `1억 입력 · 캐시 98% · 1:100 · ${isScore2Formula ? 'Score²/√Cost' : 'Score³/√Cost'} · ${preset.label}`}
             </span>
             <h1 id="leaderboard-title" className="display-h1 text-2xl sm:text-hero text-carbon">
               {isAaTaskMode
@@ -438,17 +440,27 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                   row.valueIndex !== null &&
                   row.intelligence !== null &&
                   row.cost !== null
-                    ? isAaTaskMode
-                      ? `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ (√${formatSupplyCost(row.cost, 'USD')}${
-                          row.timePerTaskMin !== null
-                            ? ` × ${formatTaskTimeMin(row.timePerTaskMin)}⁰·²⁵`
-                            : ''
-                        }) = ${formatValueIndex(row.valueIndex)}${
-                          row.aaRepriced && row.rawAaTaskCostUsd !== null && row.aaPriceRatio !== null
-                            ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
-                            : ''
-                        } · ${row.providerLabel}`
-                      : `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ √${formatSupplyCost(row.cost, 'USD')} = ${formatValueIndex(row.valueIndex)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
+                    ? isScore2Formula
+                      ? `AA 지능 ${row.intelligence.toFixed(1)}² ÷ √${formatSupplyCost(row.cost, 'USD')} = ${formatValueIndex(row.valueIndex)}${
+                          isAaTaskMode
+                            ? `${
+                                row.aaRepriced && row.rawAaTaskCostUsd !== null && row.aaPriceRatio !== null
+                                  ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
+                                  : ''
+                              } · ${row.providerLabel}`
+                            : ` (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
+                        }`
+                      : isAaTaskMode
+                        ? `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ (√${formatSupplyCost(row.cost, 'USD')}${
+                            row.timePerTaskMin !== null
+                              ? ` × ${formatTaskTimeMin(row.timePerTaskMin)}⁰·²⁵`
+                              : ''
+                          }) = ${formatValueIndex(row.valueIndex)}${
+                            row.aaRepriced && row.rawAaTaskCostUsd !== null && row.aaPriceRatio !== null
+                              ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
+                              : ''
+                          } · ${row.providerLabel}`
+                        : `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ √${formatSupplyCost(row.cost, 'USD')} = ${formatValueIndex(row.valueIndex)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
                     : pendingReason ?? undefined;
 
                 return (
@@ -678,9 +690,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         extra={[
           {
             label: '가성비 지수',
-            value: isAaTaskMode
-              ? 'Score³ ÷ (√Cost × Time⁰·²⁵) (AA 지능 세제곱 ÷ (비용 제곱근 × 소요시간(분)⁰·²⁵), 높을수록 우수)'
-              : 'Score³ ÷ √Cost (AA 지능 세제곱 ÷ 공급 단가 제곱근, 높을수록 우수)',
+            value: isScore2Formula
+              ? 'Score² ÷ √Cost (AA 지능 제곱 ÷ 비용 제곱근, 소요시간 미반영, 높을수록 우수)'
+              : isAaTaskMode
+                ? 'Score³ ÷ (√Cost × Time⁰·²⁵) (AA 지능 세제곱 ÷ (비용 제곱근 × 소요시간(분)⁰·²⁵), 높을수록 우수)'
+                : 'Score³ ÷ √Cost (AA 지능 세제곱 ÷ 공급 단가 제곱근, 높을수록 우수)',
           },
           {
             label: '파레토',

@@ -978,16 +978,21 @@ export function calcSupplyCostPerIntelligence(
   return supplyCostUsd / intelligenceIndex;
 }
 
+export type ValueFormulaMode = 'score3-cost-time' | 'score2-cost';
+
 /**
  * 가성비 지수:
- * - timeMinutes가 주어지면: Value = Score^3 / (sqrt(Cost) * Time^0.25)
- * - timeMinutes 미지정 시(1억 공급 단가 등 시간 축이 없는 비교): Value = Score^3 / sqrt(Cost)
- * 높을수록 지능·비용·속도 종합 효율이 우수하다.
+ * - formula === 'score2-cost': Value = Score^2 / sqrt(Cost) (속도 미반영)
+ * - formula === 'score3-cost-time' (기본):
+ *   - timeMinutes가 주어지면: Value = Score^3 / (sqrt(Cost) * Time^0.25)
+ *   - timeMinutes 미지정 시(1억 공급 단가 등 시간 축이 없는 비교): Value = Score^3 / sqrt(Cost)
+ * 높을수록 지능·비용(·속도) 종합 효율이 우수하다.
  */
 export function calcValueIndex(
   intelligenceIndex: number | null,
   costUsd: number | null,
-  timeMinutes?: number | null
+  timeMinutes?: number | null,
+  formula: ValueFormulaMode = 'score3-cost-time'
 ): number | null {
   if (
     intelligenceIndex === null ||
@@ -998,6 +1003,9 @@ export function calcValueIndex(
     costUsd <= 0
   ) {
     return null;
+  }
+  if (formula === 'score2-cost') {
+    return (intelligenceIndex ** 2) / Math.sqrt(costUsd);
   }
   const base = (intelligenceIndex ** 3) / Math.sqrt(costUsd);
   if (timeMinutes === undefined || timeMinutes === null) {

@@ -4,6 +4,7 @@ import {
   calcValueIndex,
   valueRateBreakdownForPreset,
   type PricingWindow,
+  type ValueFormulaMode,
 } from '../../../../shared/pricing';
 import {
   repriceEmpiricalTaskCost,
@@ -23,6 +24,7 @@ export type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
 export type SortMode = 'value' | 'intelligence' | 'cost';
 export type CostBasisMode = 'aa-task' | 'supply-100m';
 export type EffortViewMode = 'best-effort' | 'all-efforts';
+export type { ValueFormulaMode };
 
 export const EFFORT_LABELS: Record<EffortLevel, string> = {
   none: 'Non-reasoning',
@@ -175,7 +177,8 @@ export function buildLeaderboardRows(
   includeFee = false,
   costMode: CostBasisMode = 'aa-task',
   effortMode: EffortViewMode = 'best-effort',
-  activeSort: SortMode = 'value'
+  activeSort: SortMode = 'value',
+  valueFormula: ValueFormulaMode = 'score3-cost-time'
 ): LeaderboardRow[] {
   const isTextPreset = preset.modality === 'text';
 
@@ -281,7 +284,7 @@ export function buildLeaderboardRows(
             const effCost = repricedEff?.taskCostUsd ?? null;
             const effTimeMin = eff.avgTimePerTaskMin ?? m.empiricalProfile?.avgTimePerTaskMin ?? null;
             const effCpi = calcSupplyCostPerIntelligence(effCost, effScore);
-            const effValue = calcValueIndex(effScore, effCost, effTimeMin);
+            const effValue = calcValueIndex(effScore, effCost, effTimeMin, valueFormula);
             return {
               rowKey: `${m.id}::${eff.effort}`,
               effort: eff.effort,
@@ -332,7 +335,7 @@ export function buildLeaderboardRows(
       const rowTimeMin =
         costMode === 'aa-task' ? (m.empiricalProfile?.avgTimePerTaskMin ?? null) : null;
       const costPerIntelligence = calcSupplyCostPerIntelligence(activeCost, intelligence);
-      const valueIndex = calcValueIndex(intelligence, activeCost, rowTimeMin);
+      const valueIndex = calcValueIndex(intelligence, activeCost, rowTimeMin, valueFormula);
 
       return [
         {
