@@ -2,7 +2,6 @@ import type { Model, Plan, TaskPreset } from '../../../../shared/schema';
 import {
   allowedModalitiesForPreset,
   calcValueIndex,
-  intelligenceDetailForPreset,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
 } from '../../../../shared/pricing';
@@ -86,10 +85,7 @@ export function getDefaultCompareModelIds(
       const breakdown = valueRateBreakdownForPreset(model, preset);
       const supply =
         preset.modality === 'text' ? supplyCostUsdForModel(model).supplyCostUsd : null;
-      const intel =
-        preset.modality === 'text'
-          ? (intelligenceDetailForPreset(model, preset.id)?.score ?? null)
-          : null;
+      const intel = preset.modality === 'text' ? (model.benchmarks.general ?? null) : null;
       return {
         model,
         breakdown,

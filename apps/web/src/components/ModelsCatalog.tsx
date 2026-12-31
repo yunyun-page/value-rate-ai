@@ -649,7 +649,7 @@ function ModelsCatalogInner({
                         <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
                       ) : (() => {
                           const s = supplyCostUsdForModel(model).supplyCostUsd;
-                          const val = calcValueIndex(b.performanceScore, s);
+                          const val = calcValueIndex(model.benchmarks.general, s);
                           return val !== null ? (
                             <span className="tnum text-base font-semibold text-accent">
                               {formatValueIndex(val)}
@@ -668,11 +668,10 @@ function ModelsCatalogInner({
                       <strong className={!compatible || isNonText ? 'text-ink-variant font-normal' : 'text-carbon'}>
                         {!compatible || isNonText
                           ? '해당 없음'
-                          : b.performanceScore !== null
-                            ? b.performanceScore.toFixed(1)
+                          : model.benchmarks.general !== null
+                            ? model.benchmarks.general.toFixed(1)
                             : '미집계'}
                       </strong>
-                      {b.usedGeneralFallback && <span className="text-xs text-ink-variant ml-1">(종합 대체)</span>}
                     </span>
                     <span className="text-ink-variant">
                       {isNonText ? '작업당:' : '공급 단가(1억):'}{' '}
@@ -916,7 +915,7 @@ function ModelsCatalogInner({
                         <span className="text-ink-variant font-normal">해당 없음</span>
                       ) : (() => {
                           const s = supplyCostUsdForModel(model).supplyCostUsd;
-                          const val = calcValueIndex(b.performanceScore, s);
+                          const val = calcValueIndex(model.benchmarks.general, s);
                           return val !== null ? (
                             formatValueIndex(val)
                           ) : (
@@ -927,8 +926,8 @@ function ModelsCatalogInner({
                     <td data-col="2" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">
                       {!compatible || isNonText ? (
                         <span className="text-ink-variant">해당 없음</span>
-                      ) : b.performanceScore !== null ? (
-                        `${b.performanceScore.toFixed(1)}`
+                      ) : model.benchmarks.general !== null ? (
+                        `${model.benchmarks.general.toFixed(1)}`
                       ) : (
                         <span className="text-ink-variant">미집계</span>
                       )}

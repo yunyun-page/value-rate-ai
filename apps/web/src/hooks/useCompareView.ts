@@ -391,21 +391,21 @@ export function useCompareView({
     const map = new Map<string, number | null>();
     for (const m of selectedModels) {
       const supply = supplyCostByModelId.get(m.id) ?? null;
-      const score = breakdownsByModelId.get(m.id)?.performanceScore ?? m.benchmarks.general ?? null;
+      const score = m.benchmarks.general ?? null;
       map.set(m.id, calcSupplyCostPerIntelligence(supply, score));
     }
     return map;
-  }, [selectedModels, supplyCostByModelId, breakdownsByModelId]);
+  }, [selectedModels, supplyCostByModelId]);
 
   const valueIndexByModelId = useMemo(() => {
     const map = new Map<string, number | null>();
     for (const m of selectedModels) {
       const supply = supplyCostByModelId.get(m.id) ?? null;
-      const score = breakdownsByModelId.get(m.id)?.performanceScore ?? m.benchmarks.general ?? null;
+      const score = m.benchmarks.general ?? null;
       map.set(m.id, calcValueIndex(score, supply));
     }
     return map;
-  }, [selectedModels, supplyCostByModelId, breakdownsByModelId]);
+  }, [selectedModels, supplyCostByModelId]);
 
   const cheapestSupplyCost = useMemo(() => {
     if (!allSelectedModelsText) return null;

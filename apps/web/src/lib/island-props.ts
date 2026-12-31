@@ -10,7 +10,6 @@ import type {
 import type { OptimizerModelInput, OptimizerPlanInput } from '../../../../shared/optimizer';
 import {
   calcValueIndex,
-  intelligenceDetailForPreset,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
   type ValueRateModel,
@@ -428,8 +427,6 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
               .map((e) => ({
                 effort: e.effort,
                 ...(e.overallScore !== undefined ? { overallScore: e.overallScore } : {}),
-                ...(e.codingScore !== undefined ? { codingScore: e.codingScore } : {}),
-                ...(e.reasoningScore !== undefined ? { reasoningScore: e.reasoningScore } : {}),
                 taskCostUsd: Math.round((e.taskCostUsd as number) * 10000) / 10000,
                 ...(e.avgTimePerTaskMin != null ? { avgTimePerTaskMin: e.avgTimePerTaskMin } : {}),
               })),
@@ -711,8 +708,8 @@ export function compareCatalogModelsByValueDesc(
   if (preset.modality === 'text') {
     const aSupply = supplyCostUsdForModel(a).supplyCostUsd;
     const bSupply = supplyCostUsdForModel(b).supplyCostUsd;
-    const aIntel = intelligenceDetailForPreset(a, preset.id)?.score ?? null;
-    const bIntel = intelligenceDetailForPreset(b, preset.id)?.score ?? null;
+    const aIntel = a.benchmarks.general ?? null;
+    const bIntel = b.benchmarks.general ?? null;
     const aVal = calcValueIndex(aIntel, aSupply);
     const bVal = calcValueIndex(bIntel, bSupply);
     if (aVal !== null && bVal !== null && aVal !== bVal) return bVal - aVal;

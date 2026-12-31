@@ -66,12 +66,7 @@ const presetRows = presets.map((preset) => {
       costPerIntelligence: null as number | null,
     };
   }
-  const intelligence =
-    preset.primaryMetric === 'coding'
-      ? (model.benchmarks.coding ?? model.benchmarks.general ?? null)
-      : preset.primaryMetric === 'reasoning'
-        ? (model.benchmarks.reasoning ?? model.benchmarks.general ?? null)
-        : (model.benchmarks.general ?? null);
+  const intelligence = model.benchmarks.general ?? null;
   return {
     preset,
     isText: true,

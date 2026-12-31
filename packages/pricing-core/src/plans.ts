@@ -140,15 +140,9 @@ export function resolveLimitRisk(plan: PlanMetricInput, usage: UsagePattern): Li
   return 'low';
 }
 
-function modelScoreForPreset(model: PlanMetricModel, presetId: string): number | null {
+function modelScoreForPreset(model: PlanMetricModel, _presetId: string): number | null {
   if (model.modality !== 'text') return null;
-  if (presetId === 'coding' || presetId === 'coding-agent') {
-    return model.benchmarks.coding ?? model.benchmarks.general ?? null;
-  }
-  if (presetId === 'reasoning' || presetId === 'deep-reasoning') {
-    return model.benchmarks.reasoning ?? model.benchmarks.general ?? null;
-  }
-  return model.benchmarks.general ?? model.benchmarks.coding ?? model.benchmarks.reasoning ?? null;
+  return model.benchmarks.general ?? null;
 }
 
 function computeOfficialQuotaTasks(

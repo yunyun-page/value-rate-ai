@@ -2,7 +2,6 @@ import {
   allowedModalitiesForPreset,
   calcSupplyCostPerIntelligence,
   calcValueIndex,
-  intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
   type PricingWindow,
 } from '../../../../shared/pricing';
@@ -145,13 +144,7 @@ export interface LeaderboardRow {
   providerLabel: string;
 }
 
-function scoreFromEffort(eff: LeaderboardEffortBenchmark, presetId: string): number | null {
-  if (presetId === 'coding' || presetId === 'coding-agent') {
-    return eff.codingScore ?? eff.overallScore ?? null;
-  }
-  if (presetId === 'reasoning' || presetId === 'deep-reasoning') {
-    return eff.reasoningScore ?? eff.overallScore ?? null;
-  }
+function scoreFromEffort(eff: LeaderboardEffortBenchmark, _presetId: string): number | null {
   return eff.overallScore ?? null;
 }
 
@@ -248,8 +241,7 @@ export function buildLeaderboardRows(
         }
       );
 
-      const detail = intelligenceDetailForPreset(m, preset.id);
-      const intelligence = detail?.score ?? null;
+      const intelligence = m.benchmarks.general;
       const supplyCostUsd = sel.costUsd;
       const effectiveInputPer1M = sel.endpoint
         ? sel.endpoint.inputPer1M
@@ -305,8 +297,8 @@ export function buildLeaderboardRows(
               timePerTaskMin: effTimeMin,
               costScore: null,
               intelligence: effScore,
-              metric: detail?.metric ?? null,
-              usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+              metric: effScore !== null ? 'general' : null,
+              usedGeneralFallback: false,
               value: effValue,
               appliedOffPeak,
               effectiveInputPer1M,
@@ -358,8 +350,8 @@ export function buildLeaderboardRows(
           timePerTaskMin: rowTimeMin,
           costScore: null,
           intelligence,
-          metric: detail?.metric ?? null,
-          usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+          metric: intelligence !== null ? 'general' : null,
+          usedGeneralFallback: false,
           value: valueIndex,
           appliedOffPeak,
           effectiveInputPer1M,

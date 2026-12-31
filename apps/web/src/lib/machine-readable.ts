@@ -743,11 +743,11 @@ export function computePresetRankings(
       preset.modality === 'text' ? supplyCostUsdForModel(model).supplyCostUsd : null;
     const costPerIntelligenceUsd =
       preset.modality === 'text'
-        ? calcSupplyCostPerIntelligence(supplyCost100mUsd, breakdown.performanceScore)
+        ? calcSupplyCostPerIntelligence(supplyCost100mUsd, model.benchmarks.general)
         : null;
     const valueIndex =
       preset.modality === 'text'
-        ? calcValueIndex(breakdown.performanceScore, supplyCost100mUsd)
+        ? calcValueIndex(model.benchmarks.general, supplyCost100mUsd)
         : null;
     return {
       rank: null,

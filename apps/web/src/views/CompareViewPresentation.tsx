@@ -399,24 +399,18 @@ function BoolCell({ value }: { value: boolean | null }) {
             label: '가성비 지수 (Score³/√Cost)',
             render: (m: CompareModel) => {
               const val = valueIndexByModelId.get(m.id) ?? null;
-              const breakdown = breakdownsByModelId.get(m.id);
               if (val === null) return <span className="text-ink-variant">미집계</span>;
               const isBest =
                 bestValueIndex !== null &&
                 val === bestValueIndex &&
                 selectedModels.length > 1;
               return (
-                <span className="inline-flex flex-wrap items-center justify-end sm:justify-start gap-1">
-                  <span
-                    className={
-                      isBest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'
-                    }
-                  >
-                    {formatValueIndex(val)}{isBest ? ' · 최고' : ''}
-                  </span>
-                  {breakdown?.usedGeneralFallback && (
-                    <span className="text-xs text-ink-variant">(종합 대체)</span>
-                  )}
+                <span
+                  className={
+                    isBest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'
+                  }
+                >
+                  {formatValueIndex(val)}{isBest ? ' · 최고' : ''}
                 </span>
               );
             },
