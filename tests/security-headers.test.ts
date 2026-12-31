@@ -68,6 +68,20 @@ function assertSecurityHeadersConfig(content: string, label: string) {
   for (const route of ['/api/v1/*', '/rss.xml', '/llms.txt', '/_astro/*']) {
     assert.ok(blocks.has(route), `${label} must preserve ${route} block`);
   }
+
+  const versionBlock = blocks.get('/version.json');
+  assert.ok(versionBlock, `${label} must define /version.json block`);
+  assert.ok(
+    versionBlock.includes('Cache-Control: no-store, no-cache, must-revalidate'),
+    `${label} /version.json must disable caching`
+  );
+
+  const rootBlock = blocks.get('/');
+  assert.ok(rootBlock, `${label} must define / HTML cache revalidation block`);
+  assert.ok(
+    rootBlock.includes('Cache-Control: public, max-age=0, must-revalidate'),
+    `${label} / must revalidate on reload`
+  );
 }
 
 describe('Cloudflare Pages security headers (public/_headers)', () => {
@@ -90,6 +104,32 @@ describe('built security headers and Astro hash-based CSP in dist/ (when present
     assert.ok(existsSync(distHeadersPath), 'dist/_headers must exist');
     const content = readFileSync(distHeadersPath, 'utf-8');
     assertSecurityHeadersConfig(content, 'dist/_headers');
+  });
+
+  it('emits matching dist/version.json buildId and vr-build-id meta tags across HTML routes', (t) => {
+    if (!existsSync(distDir)) {
+      t.skip('dist/ has not been built yet (runs after npm run build)');
+      return;
+    }
+
+    const versionPath = resolve(distDir, 'version.json');
+    assert.ok(existsSync(versionPath), 'dist/version.json must exist');
+    const parsed = JSON.parse(readFileSync(versionPath, 'utf-8')) as { buildId?: string };
+    assert.ok(typeof parsed.buildId === 'string' && parsed.buildId.length > 0, 'buildId must be non-empty string');
+    assert.notEqual(parsed.buildId, 'dev', 'production dist/version.json must not use dev buildId');
+
+    for (const relPath of EXPECTED_HTML_ROUTES) {
+      const htmlPath = resolve(distDir, relPath);
+      assert.ok(existsSync(htmlPath), `missing built HTML route dist/${relPath}`);
+      const html = readFileSync(htmlPath, 'utf-8');
+      const metaMatch = html.match(/<meta\s+name="vr-build-id"\s+content="([^"]+)"/i);
+      assert.ok(metaMatch, `dist/${relPath} missing <meta name="vr-build-id">`);
+      assert.equal(
+        metaMatch[1],
+        parsed.buildId,
+        `dist/${relPath} vr-build-id (${metaMatch[1]}) must match dist/version.json (${parsed.buildId})`
+      );
+    }
   });
 
   it('emits Astro hash-based CSP meta tags without script unsafe-inline across all 6 HTML routes', (t) => {
