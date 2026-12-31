@@ -367,7 +367,7 @@ body {
     transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
   }
 
-  .vr-preset-tab:hover:not(:disabled) {
+  .vr-preset-tab:hover:not(:disabled):not([aria-disabled="true"]) {
     color: var(--color-carbon);
     border-color: var(--color-outline-strong);
   }
@@ -378,7 +378,7 @@ body {
     color: var(--color-paper);
   }
 
-  .vr-preset-tab--active:hover:not(:disabled) {
+  .vr-preset-tab--active:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--color-primary-hover);
     border-color: var(--color-primary-hover);
     color: var(--color-paper);

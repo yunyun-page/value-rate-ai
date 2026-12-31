@@ -45,11 +45,9 @@ export function CompareDock({
       className="vr-focus-on-dark compare-dock sticky z-20 mx-auto max-w-2xl rounded-card sm:rounded-full bg-carbon text-paper px-4 sm:px-5 py-2.5 sm:py-3 border border-outline-strong shadow-overlay flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
     >
       <div className="flex items-center gap-2.5 text-xs min-w-0 flex-1">
-        <span
-          className="inline-flex h-6 min-w-6 px-1.5 shrink-0 items-center justify-center rounded-full bg-signal tnum font-bold text-carbon"
-          title={`최대 ${maxItems}개 선택 가능`}
-        >
+        <span className="inline-flex h-6 min-w-6 px-1.5 shrink-0 items-center justify-center rounded-full bg-signal tnum font-bold text-carbon">
           {ids.length}
+          <span className="sr-only"> 최대 {maxItems}개 선택 가능</span>
         </span>
         <span className="truncate font-semibold">
           비교함 ({ids.length}/{maxItems}): {summaryText}

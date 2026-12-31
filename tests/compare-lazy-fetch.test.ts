@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Browser } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import {
   ModelsDatasetSchema,
   PlansDatasetSchema,
@@ -27,6 +27,14 @@ import {
   startAstroTestServer,
   type AstroTestServer,
 } from './helpers/astro-test-server.ts';
+
+async function ensurePickerOpen(page: Page): Promise<void> {
+  const toggle = page.locator('button[aria-controls="compare-picker-panel"]');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
+  await page.locator('#compare-picker-panel').waitFor({ state: 'visible' });
+}
 
 const plans = PlansDatasetSchema.parse(
   JSON.parse(readFileSync(resolve(process.cwd(), 'data/plans.json'), 'utf-8'))
@@ -292,6 +300,7 @@ describe('compare lazy catalog fetch E2E behavior', () => {
       const firstNonDefaultPlanLabel = nonDefaultPlans[0].name.split(' (')[0];
       const secondNonDefaultPlanLabel = nonDefaultPlans[1].name.split(' (')[0];
 
+      await ensurePickerOpen(page);
       await page.locator('#compare-picker-panel button', { hasText: firstNonDefaultPlanLabel }).first().click();
       await page.locator('.ledger-table thead th', { hasText: nonDefaultPlans[0].name }).waitFor({ state: 'visible' });
 
@@ -312,6 +321,7 @@ describe('compare lazy catalog fetch E2E behavior', () => {
       const firstNonDefaultModelLabel = nonDefaultModels[0].name.split(' (')[0];
       const secondNonDefaultModelLabel = nonDefaultModels[1].name.split(' (')[0];
 
+      await ensurePickerOpen(page);
       await page.locator('#compare-picker-panel button', { hasText: firstNonDefaultModelLabel }).first().click();
       await page.locator('.ledger-table thead th', { hasText: nonDefaultModels[0].name }).waitFor({ state: 'visible' });
 
@@ -390,6 +400,7 @@ describe('compare lazy catalog fetch E2E behavior', () => {
       await page.locator('.ledger-table thead th').nth(3).waitFor({ state: 'visible' });
 
       const targetPlanLabel = targetPlan.name.split(' (')[0];
+      await ensurePickerOpen(page);
       await page.locator('#compare-picker-panel button', { hasText: targetPlanLabel }).first().click();
 
       const alert = page.locator('[role="alert"]');

@@ -1531,9 +1531,13 @@ export function WorkloadOptimizer({
                 </InfoTooltip>
               )}
               {result.recommended.appliedOffPeak && (
-                <span
-                  className="vr-badge vr-badge--accent text-xs py-0 px-1.5"
-                  title={result.recommended.model.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                <InfoTooltip
+                  content={
+                    result.recommended.model.officialPricing.offPeakPricing?.windowUtc ??
+                    'Off-Peak UTC 할인 적용'
+                  }
+                  ariaLabel={`${result.recommended.model.name} Off-Peak UTC 할인 시간대 안내`}
+                  className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive text-xs px-1.5"
                 >
                   Off-Peak
                   {result.recommended.model.officialPricing.offPeakPricing?.windowUtc
@@ -1542,7 +1546,7 @@ export function WorkloadOptimizer({
                   {result.recommended.offPeakDiscountAppliedPercent > 0
                     ? ` -${result.recommended.offPeakDiscountAppliedPercent}%`
                     : ''}
-                </span>
+                </InfoTooltip>
               )}
               {result.recommended.appliedLongContext && (
                 <InfoTooltip
@@ -1563,12 +1567,13 @@ export function WorkloadOptimizer({
                 </InfoTooltip>
               )}
               {result.recommended.cacheWriteRatesUndisclosed && (
-                <span
-                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
-                  title="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                <InfoTooltip
+                  content="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                  ariaLabel={`${result.recommended.model.name} 캐시 쓰기 단가 미공개 안내`}
+                  className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive text-xs px-1.5"
                 >
                   캐시 쓰기 단가 미공개
-                </span>
+                </InfoTooltip>
               )}
             </div>
 
@@ -1640,11 +1645,15 @@ export function WorkloadOptimizer({
                 1회 {fixedTaskCost(result.recommended.costPerTaskUsd)}
               </span>
               {query.useOffPeakPricing && !isCostOnlyMode && (
-                <span
-                  className={`text-micro leading-snug ${
+                <InfoTooltip
+                  content={
+                    result.recommended.model.officialPricing.offPeakPricing?.windowUtc ??
+                    'Off-Peak UTC 할인 적용 여부 안내'
+                  }
+                  ariaLabel={`${result.recommended.model.name} Off-Peak 적용 안내`}
+                  className={`text-micro leading-snug text-left ${
                     result.recommended.appliedOffPeak ? 'text-accent-ink font-medium' : 'text-ink-variant'
                   }`}
-                  title={result.recommended.model.officialPricing.offPeakPricing?.windowUtc}
                 >
                   {result.recommended.appliedOffPeak
                     ? `Off-Peak 적용${
@@ -1653,7 +1662,7 @@ export function WorkloadOptimizer({
                           : ''
                       }`
                     : 'Off-Peak 미지원 · 표준 단가'}
-                </span>
+                </InfoTooltip>
               )}
             </div>
             <div className="flex flex-col gap-0.5 border-l border-hairline pl-3 min-w-0">
@@ -1877,15 +1886,19 @@ export function WorkloadOptimizer({
                                 </span>
                               )}
                               {row.appliedOffPeak && (
-                                <span
-                                  className="vr-badge vr-badge--accent text-xs py-0 px-1.5"
-                                  title={m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                                <InfoTooltip
+                                  content={
+                                    m.officialPricing.offPeakPricing?.windowUtc ??
+                                    'Off-Peak UTC 할인 적용'
+                                  }
+                                  ariaLabel={`${m.name} Off-Peak UTC 할인 시간대 안내`}
+                                  className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive text-xs px-1.5"
                                 >
                                   OFF-PEAK
                                   {row.offPeakDiscountAppliedPercent > 0
                                     ? ` -${row.offPeakDiscountAppliedPercent}%`
                                     : ''}
-                                </span>
+                                </InfoTooltip>
                               )}
                               {row.appliedLongContext && (
                                 <InfoTooltip
@@ -1906,12 +1919,13 @@ export function WorkloadOptimizer({
                                 </InfoTooltip>
                               )}
                               {row.cacheWriteRatesUndisclosed && (
-                                <span
-                                  className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
-                                  title="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                                <InfoTooltip
+                                  content="공식 캐시 쓰기(Cache Write) 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                                  ariaLabel={`${m.name} 캐시 쓰기 단가 미공개 안내`}
+                                  className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive text-xs px-1.5"
                                 >
                                   캐시 쓰기 미공개
-                                </span>
+                                </InfoTooltip>
                               )}
                             </div>
                             <div className="tnum text-xs font-normal text-ink-variant truncate">
@@ -2282,12 +2296,13 @@ export function WorkloadOptimizer({
                     )}
                     {(routingResult.primaryCacheWriteRatesUndisclosed ||
                       routingResult.fallbackCacheWriteRatesUndisclosed) && (
-                      <span
-                        className="vr-badge vr-badge--caution text-xs py-0 px-1.5"
-                        title="라우팅 대상 모델 중 공식 캐시 쓰기 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                      <InfoTooltip
+                        content="라우팅 대상 모델 중 공식 캐시 쓰기 단가가 미공개여서 기본 입력 단가로 하한 추정했습니다"
+                        ariaLabel="2-티어 라우팅 캐시 쓰기 단가 미공개 안내"
+                        className="vr-badge vr-badge--caution vr-badge-btn vr-badge--interactive text-xs px-1.5"
                       >
                         캐시 쓰기 미공개
-                      </span>
+                      </InfoTooltip>
                     )}
                   </div>
                   <div className="tnum text-2xl font-semibold text-carbon">

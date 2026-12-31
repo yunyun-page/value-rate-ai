@@ -13,6 +13,8 @@ import { LiveStatus } from '../components/LiveStatus';
 import { PaginationControls } from '../components/PaginationControls';
 import { SrOnlyContext, ToggleGroup } from '../components/a11y';
 import { AssumptionsDisclosure } from '../components/AssumptionsDisclosure';
+import { InfoTooltip } from '../components/InfoTooltip';
+import { TooltipButton } from '../components/TooltipButton';
 import type { UseSubscriptionBreakevenReturn } from '../hooks/useSubscriptionBreakeven';
 import {
   clampMonthlyRuns,
@@ -248,14 +250,17 @@ const {
               >
                 배치 API 할인
               </button>
-              <button
-                type="button"
+              <TooltipButton
+                tooltipDescription={
+                  preset.modality !== 'text'
+                    ? '비텍스트 프리셋에는 Off-Peak 토큰 단가가 적용되지 않습니다'
+                    : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다'
+                }
                 disabled={preset.modality !== 'text'}
                 onClick={() =>
                   setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
                 }
-                aria-pressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
-                title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                ariaPressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
                 className={`vr-preset-tab ${
                   preset.modality === 'text' && pricingWindow === 'off-peak'
                     ? 'vr-preset-tab--active'
@@ -263,7 +268,7 @@ const {
                 } ${preset.modality !== 'text' ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Off-Peak 할인
-              </button>
+              </TooltipButton>
             </div>
           </div>
 
@@ -784,18 +789,19 @@ const {
                               </span>
                             )}
                             {row.appliedOffPeak && (
-                              <span
-                                className="vr-badge vr-badge--accent"
-                                title={
+                              <InfoTooltip
+                                content={
                                   modelById.get(row.modelId)?.officialPricing.offPeakPricing
                                     ?.windowUtc ?? 'Off-Peak UTC 할인 적용'
                                 }
+                                ariaLabel={`${row.modelName} Off-Peak UTC 할인 시간대 안내`}
+                                className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive"
                               >
                                 Off-Peak
                                 {row.appliedOffPeakDiscountPercent !== null
                                   ? ` -${row.appliedOffPeakDiscountPercent}%`
                                   : ''}
-                              </span>
+                              </InfoTooltip>
                             )}
                             {row.appliedLongContext && (
                               <span className="vr-badge vr-badge--signal">장문 할증</span>

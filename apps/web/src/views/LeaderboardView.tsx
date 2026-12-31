@@ -248,11 +248,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           <div className="lg:col-span-5">
             {topPick ? (
               <div className="rounded-card border-2 border-primary bg-paper p-4 sm:p-5 text-carbon flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span className="rounded-tag bg-primary px-2.5 py-0.5 tnum text-xs font-bold text-paper whitespace-nowrap">
                     RANK #01 · BEST VALUE{topPickIsPareto ? ' · PARETO' : ''}
                   </span>
-                  <span className="tnum text-xs font-medium text-ink-variant truncate">
+                  <span className="tnum text-xs font-medium text-ink-variant whitespace-nowrap">
                     {topPick.model.provider}
                   </span>
                 </div>
@@ -745,12 +745,15 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                               </span>
                             )}
                             {row.appliedOffPeak && (
-                              <span
-                                className="vr-badge vr-badge--accent shrink-0 text-xs py-0 px-1.5"
-                                title={m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                              <InfoTooltip
+                                content={
+                                  m.officialPricing.offPeakPricing?.windowUtc ?? 'Off-Peak UTC 할인 적용'
+                                }
+                                ariaLabel={`${m.name} Off-Peak UTC 할인 시간대 안내`}
+                                className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive shrink-0 text-xs px-1.5"
                               >
                                 Off-Peak
-                              </span>
+                              </InfoTooltip>
                             )}
                             {isPareto && (
                               <InfoTooltip
@@ -858,7 +861,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     <td data-col={5} className="px-4 py-3 text-right whitespace-nowrap">
                       <a
                         href={`/compare?type=models&ids=${encodeURIComponent(m.id)}`}
-                        className="vr-control-outline inline-flex items-center gap-1 rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper"
+                        className="vr-control-outline inline-flex min-h-11 sm:min-h-0 min-w-11 sm:min-w-0 items-center justify-center gap-1 rounded-btn bg-stone-low px-2.5 py-1 text-xs font-semibold text-carbon hover:bg-primary hover:border-primary hover:text-paper"
                       >
                         <span>비교</span>
                         <span className="sr-only">{` ${m.name} 모델`}</span>

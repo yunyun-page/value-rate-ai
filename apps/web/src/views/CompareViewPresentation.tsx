@@ -51,6 +51,7 @@ import { LiveStatus } from '../components/LiveStatus';
 import { ScrollablePillStrip } from '../components/ScrollablePillStrip';
 import { SrOnlyContext } from '../components/a11y';
 import { InfoTooltip } from '../components/InfoTooltip';
+import { TooltipButton } from '../components/TooltipButton';
 import { AssumptionsDisclosure } from '../components/AssumptionsDisclosure';
 import { TableSkeleton } from '../components/TableSkeleton';
 import { formatValueIndex } from '../engine/leaderboard';
@@ -250,12 +251,13 @@ function BoolCell({ value }: { value: boolean | null }) {
             </span>
             {useOffPeak && offPeak && (
               <div>
-                <span
-                  className="vr-badge vr-badge--accent text-2xs py-0 px-1.5"
-                  title={offPeak.windowUtc}
+                <InfoTooltip
+                  content={offPeak.windowUtc ?? 'Off-Peak UTC 할인 적용'}
+                  ariaLabel={`${m.name} Off-Peak UTC 할인 시간대 안내`}
+                  className="vr-badge vr-badge--accent vr-badge-btn vr-badge--interactive text-2xs px-1.5"
                 >
                   Off-Peak{offPeak.discountPercent !== null ? ` -${offPeak.discountPercent}%` : ''}
-                </span>
+                </InfoTooltip>
               </div>
             )}
           </div>
@@ -493,19 +495,18 @@ function BoolCell({ value }: { value: boolean | null }) {
           </ScrollablePillStrip>
           <div className="flex flex-wrap items-center gap-2">
             {type === 'models' && (
-              <button
-                type="button"
-                aria-pressed={pricingWindow === 'off-peak'}
+              <TooltipButton
+                tooltipDescription="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                ariaPressed={pricingWindow === 'off-peak'}
                 onClick={() =>
                   setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
                 }
-                title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
                 className={`vr-pill vr-pill--sm ${
                   pricingWindow === 'off-peak' ? 'vr-pill--selected' : 'vr-pill--outline'
                 }`}
               >
                 Off-Peak {pricingWindow === 'off-peak' ? '적용' : '미적용'}
-              </button>
+              </TooltipButton>
             )}
             <span className="tnum text-xs text-ink-variant">
               선택됨 <strong className="text-carbon">{activeIds.length}</strong> / 4
@@ -535,7 +536,7 @@ function BoolCell({ value }: { value: boolean | null }) {
           </div>
         )}
 
-        <div className="pt-1.5 border-t border-hairline sm:hidden">
+        <div className="pt-1.5 border-t border-hairline">
           <button
             type="button"
             aria-expanded={pickerExpanded}
@@ -567,7 +568,7 @@ function BoolCell({ value }: { value: boolean | null }) {
 
         <div
           id="compare-picker-panel"
-          className={pickerExpanded ? 'block space-y-3' : 'hidden sm:block sm:space-y-3'}
+          className={pickerExpanded ? 'block space-y-3' : 'hidden'}
         >
           {allItems.length > 20 && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
