@@ -319,6 +319,7 @@ export interface EmpiricalProfile {
   outputTokensPerTask: number | null;
   outputSpeedTps: number | null;
   timeToFirstAnswerTokenSec: number | null;
+  avgTimePerTaskMin?: number | null;
   aaInputPer1M?: number | null;
   aaCachedInputPer1M?: number | null;
   aaOutputPer1M?: number | null;

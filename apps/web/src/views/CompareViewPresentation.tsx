@@ -396,7 +396,7 @@ function BoolCell({ value }: { value: boolean | null }) {
             },
           },
           {
-            label: '가성비 지수 (Score²/√Cost)',
+            label: '가성비 지수 (Score³/√Cost)',
             render: (m: CompareModel) => {
               const val = valueIndexByModelId.get(m.id) ?? null;
               const breakdown = breakdownsByModelId.get(m.id);

@@ -316,12 +316,15 @@ export function calcSupplyCostPerIntelligence(
 }
 
 /**
- * 가성비 지수: Value = Score^2 / sqrt(Cost)
- * 높을수록 가격 대비 지능 가치가 우수하다. (Score <= 0 또는 Cost <= 0이면 null)
+ * 가성비 지수:
+ * - timeMinutes가 주어지면: Value = Score^3 / (sqrt(Cost) * Time^0.25)
+ * - timeMinutes 미지정 시(1억 공급 단가 등 시간 축이 없는 비교): Value = Score^3 / sqrt(Cost)
+ * 높을수록 지능·비용·속도 종합 효율이 우수하다.
  */
 export function calcValueIndex(
   intelligenceIndex: number | null,
-  costUsd: number | null
+  costUsd: number | null,
+  timeMinutes?: number | null
 ): number | null {
   if (
     intelligenceIndex === null ||
@@ -333,7 +336,14 @@ export function calcValueIndex(
   ) {
     return null;
   }
-  return (intelligenceIndex * intelligenceIndex) / Math.sqrt(costUsd);
+  const base = (intelligenceIndex ** 3) / Math.sqrt(costUsd);
+  if (timeMinutes === undefined || timeMinutes === null) {
+    return base;
+  }
+  if (!Number.isFinite(timeMinutes) || timeMinutes <= 0) {
+    return null;
+  }
+  return base / (timeMinutes ** 0.25);
 }
 
 export interface EmpiricalTaskPriceInput {
