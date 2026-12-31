@@ -12,7 +12,7 @@ export interface TooltipButtonProps {
   className?: string;
   /** Current pressed state for segmented controls and toggles */
   ariaPressed?: boolean;
-  /** Disables the button */
+  /** Disables the button action while keeping its tooltip reachable */
   disabled?: boolean;
   /** Click handler for the underlying control action */
   onClick?: () => void;
@@ -54,7 +54,10 @@ export function TooltipButton({
   const isHoveredRef = useRef(false);
   const isFocusedRef = useRef(false);
   const isPopoverHoveredRef = useRef(false);
+  const isPinnedRef = useRef(false);
   const isPointerDownRef = useRef(false);
+  const pointerTypeRef = useRef<string | null>(null);
+  const wasOpenBeforePointerDownRef = useRef(false);
 
   const clearCloseTimer = useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -68,6 +71,7 @@ export function TooltipButton({
     isHoveredRef.current = false;
     isFocusedRef.current = false;
     isPopoverHoveredRef.current = false;
+    isPinnedRef.current = false;
     if (activeTooltipOwner === tooltipId) {
       activeTooltipOwner = null;
       closeActiveTooltip = null;
@@ -92,7 +96,8 @@ export function TooltipButton({
       if (
         !isHoveredRef.current &&
         !isFocusedRef.current &&
-        !isPopoverHoveredRef.current
+        !isPopoverHoveredRef.current &&
+        !isPinnedRef.current
       ) {
         setIsOpen(false);
       }
@@ -198,16 +203,34 @@ export function TooltipButton({
     };
   }, [clearCloseTimer, tooltipId]);
 
-  const handlePointerDown = () => {
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     isPointerDownRef.current = true;
+    pointerTypeRef.current = event.pointerType;
+    wasOpenBeforePointerDownRef.current = isOpen;
   };
 
   const handlePointerEnd = () => {
     isPointerDownRef.current = false;
   };
 
-  const handleClick = () => {
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     isPointerDownRef.current = false;
+
+    // Touch devices have no hover: a tap toggles the tooltip while still
+    // preserving the button's control action (except when aria-disabled).
+    if (pointerTypeRef.current === 'touch' && event.detail > 0) {
+      if (wasOpenBeforePointerDownRef.current) {
+        isPinnedRef.current = false;
+        closeImmediately();
+      } else {
+        isPinnedRef.current = true;
+        openImmediately();
+      }
+    }
+
+    pointerTypeRef.current = null;
+    if (disabled) return;
     onClick?.();
   };
 
@@ -255,8 +278,8 @@ export function TooltipButton({
         ref={triggerRef}
         type="button"
         aria-pressed={ariaPressed}
+        aria-disabled={disabled ? true : undefined}
         aria-describedby={isOpen ? tooltipId : undefined}
-        disabled={disabled}
         data-testid={dataTestId}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerEnd}

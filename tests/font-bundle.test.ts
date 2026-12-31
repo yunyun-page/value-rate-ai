@@ -157,8 +157,26 @@ describe('font bundle and critical CSS regression checks', () => {
     assert.equal(jetbrainsRules.length, 3, 'Expected 3 JetBrains Mono Latin weights (400/500/600)');
     assert.equal(pretendardRules.length, 2, 'Expected 2 curated Pretendard Variable rules (ext + core)');
 
+    assert.ok(
+      !cssText.includes('node_modules'),
+      'Built CSS must not contain unresolved node_modules font URLs'
+    );
+
     for (const block of [...plusJakartaRules, ...jetbrainsRules]) {
       assert.doesNotMatch(block, FORBIDDEN_FONTSOURCE_SUBSETS, `Unexpected non-Latin subset in ${block}`);
+      const srcMatch = block.match(/src:url\(([^)]+)\)/);
+      assert.ok(srcMatch, `Missing src URL in @font-face block: ${block}`);
+      const srcUrl = srcMatch[1].replace(/['"]/g, '');
+      assert.match(
+        srcUrl,
+        /^\/_astro\/[a-z0-9.-]+\.woff2$/i,
+        `Latin @font-face must reference a hashed /_astro/ WOFF2 asset, got ${srcUrl}`
+      );
+      assert.equal(
+        existsSync(join(outDir, srcUrl.replace(/^\//, ''))),
+        true,
+        `Referenced font asset does not exist in build output: ${srcUrl}`
+      );
     }
 
     // ext must be declared before core so CSS Fonts reverse-order matching resolves core first
@@ -235,9 +253,16 @@ describe('font bundle and critical CSS regression checks', () => {
         ...html.matchAll(/<link\s+rel="preload"\s+href="([^"]+\.woff2)"\s+as="font"\s+type="font\/woff2"\s+crossorigin>/g),
       ];
       assert.equal(fontPreloadMatches.length, 5, `${route}: expected 5 .woff2 preload links (4 Latin + 1 Korean core)`);
+      const baseCssFile = astroFiles.find((file) => /^BaseLayout\..*\.css$/.test(file));
+      assert.ok(baseCssFile, 'Expected BaseLayout.*.css in build output');
+      const baseCssText = readFileSync(join(outDir, '_astro', baseCssFile), 'utf8');
       for (const [, href] of fontPreloadMatches) {
         const diskPath = join(outDir, href.replace(/^\//, ''));
         assert.equal(existsSync(diskPath), true, `${route}: missing preloaded font ${href}`);
+        assert.ok(
+          baseCssText.includes(href),
+          `${route}: preloaded font ${href} is not referenced by any @font-face rule`
+        );
       }
     }
   });
