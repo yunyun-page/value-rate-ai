@@ -24,10 +24,10 @@
     "lastCheckedAt": "2026-12-20T10:44:40Z"
   },
   "https://api-docs.deepseek.com/quick_start/pricing": {
-    "etag": "\"71dffb31d022496dc4c54cd27eb79b29\"",
-    "lastModified": "Thu, 17 Dec 2026 09:41:43 GMT",
-    "contentHash": "101743740eac85cf32fb08bc968f0feb9f9e54ea85a957e75fe636f6ffc0240a",
-    "lastCheckedAt": "2026-12-20T10:34:06Z"
+    "etag": "\"c5c8bed692a4d08ecf28e0d4525863a4\"",
+    "lastModified": "Tue, 29 Dec 2026 06:06:24 GMT",
+    "contentHash": "0d4ccd7ce5825db506277136d76b768c135f7ff13f41e6a857def098bb73a03b",
+    "lastCheckedAt": "2026-12-31T08:45:56Z"
   },
   "https://platform.minimax.io/docs/pricing/overview": {
     "etag": null,
