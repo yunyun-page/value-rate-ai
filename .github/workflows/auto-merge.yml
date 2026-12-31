@@ -3,7 +3,10 @@ name: Auto Merge PR (after PR Check)
 on:
   workflow_run:
     workflows:
-      - 'PR Check (validate + typecheck + build + data regression guards)'
+      # workflow_run.workflows 필터는 글로브 패턴으로 매칭된다.
+      # 워크플로우 이름의 '+'는 수량자 특수문자이므로 리터럴 매칭을 위해 '\'로 이스케이프한다.
+      # (이스케이프하지 않으면 필터가 실제 이름의 리터럴 '+'와 매치되지 않아 워크플로우가 발화하지 않음)
+      - 'PR Check (validate \+ typecheck \+ build \+ data regression guards)'
     types:
       - completed
 
@@ -50,7 +53,7 @@ jobs:
           IS_DRAFT="$(jq -r '.isDraft' <<< "$PR_JSON")"
           IS_CROSS_REPO="$(jq -r '.isCrossRepository' <<< "$PR_JSON")"
           CURRENT_SHA="$(jq -r '.headRefOid' <<< "$PR_JSON")"
-          HAS_BLOCK_LABEL="$(jq -r '[.labels[].name] | any(. == "sync-anomaly" or . == "do-not-merge")' <<< "$PR_JSON")"
+          HAS_BLOCK_LABEL="$(jq -r '[.labels[].name] | any(. == "sync-anomaly" or . == "do-not-merge" or . == "needs-manual-review")' <<< "$PR_JSON")"
 
           if [ "$IS_DRAFT" = "true" ]; then
             echo "PR #$PR_NUMBER is Draft — skip"
