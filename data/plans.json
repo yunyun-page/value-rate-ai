@@ -35,7 +35,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "chatgpt-go",
@@ -73,7 +73,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "chatgpt-plus",
@@ -126,7 +126,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "chatgpt-pro-100",
@@ -167,7 +167,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -284,7 +284,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "claude-pro",
@@ -336,7 +336,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "claude-max",
@@ -378,7 +378,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "claude-ultra",
@@ -421,7 +421,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "copilot-free",
@@ -660,7 +660,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "grok-plus",
@@ -697,7 +697,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "grok-premium",
@@ -735,7 +735,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "grok-super",
@@ -772,7 +772,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "grok-ultra",
@@ -809,7 +809,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "google-ai-free",
@@ -1169,7 +1169,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "replit-pro",
@@ -1204,7 +1204,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "lovable-free",
@@ -1344,7 +1344,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "v0-plus",
@@ -1379,7 +1379,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "v0-business",
@@ -1414,7 +1414,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "bolt-free",
@@ -1702,7 +1702,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kiro-pro",
@@ -1736,7 +1736,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kiro-pro-plus",
@@ -1770,7 +1770,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kiro-pro-max",
@@ -1804,7 +1804,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kiro-power",
@@ -1838,7 +1838,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "trae-free",
@@ -2570,7 +2570,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kilo-teams",
@@ -2605,7 +2605,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "qodo-pro-team",
@@ -2673,7 +2673,7 @@
     "sourceUrls": [
       "https://www.perplexity.ai/pro"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "perplexity-max",
@@ -2706,7 +2706,7 @@
     "sourceUrls": [
       "https://www.perplexity.ai/pro"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "manus-free",
@@ -3039,7 +3039,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kimi-code-pro",
@@ -3073,7 +3073,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kimi-code-max",
@@ -3107,7 +3107,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "kimi-code-ultra",
@@ -3141,7 +3141,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "poe-standard",
@@ -3173,7 +3173,7 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   },
   {
     "id": "poe-pro",
@@ -3206,6 +3206,6 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T16:53:16Z"
+    "lastVerifiedAt": "2026-12-31T22:25:35Z"
   }
 ]
