@@ -30,6 +30,9 @@ const CLOSE_DELAY_MS = 150;
 const VIEWPORT_MARGIN = 12;
 const POPOVER_GAP = 8;
 
+let activeTooltipOwner: string | null = null;
+let closeActiveTooltip: (() => void) | null = null;
+
 export function TooltipButton({
   tooltipTitle,
   tooltipDescription,
@@ -60,18 +63,27 @@ export function TooltipButton({
     }
   }, []);
 
-  const openImmediately = useCallback(() => {
-    clearCloseTimer();
-    setIsOpen(true);
-  }, [clearCloseTimer]);
-
   const closeImmediately = useCallback(() => {
     clearCloseTimer();
     isHoveredRef.current = false;
     isFocusedRef.current = false;
     isPopoverHoveredRef.current = false;
+    if (activeTooltipOwner === tooltipId) {
+      activeTooltipOwner = null;
+      closeActiveTooltip = null;
+    }
     setIsOpen(false);
-  }, [clearCloseTimer]);
+  }, [clearCloseTimer, tooltipId]);
+
+  const openImmediately = useCallback(() => {
+    clearCloseTimer();
+    if (activeTooltipOwner !== tooltipId && closeActiveTooltip) {
+      closeActiveTooltip();
+    }
+    activeTooltipOwner = tooltipId;
+    closeActiveTooltip = closeImmediately;
+    setIsOpen(true);
+  }, [clearCloseTimer, closeImmediately, tooltipId]);
 
   const scheduleClose = useCallback(() => {
     clearCloseTimer();
@@ -179,8 +191,12 @@ export function TooltipButton({
   useEffect(() => {
     return () => {
       clearCloseTimer();
+      if (activeTooltipOwner === tooltipId) {
+        activeTooltipOwner = null;
+        closeActiveTooltip = null;
+      }
     };
-  }, [clearCloseTimer]);
+  }, [clearCloseTimer, tooltipId]);
 
   const handlePointerDown = () => {
     isPointerDownRef.current = true;
