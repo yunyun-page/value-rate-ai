@@ -315,6 +315,27 @@ export function calcSupplyCostPerIntelligence(
   return supplyCostUsd / intelligenceIndex;
 }
 
+/**
+ * 가성비 지수: Value = Score^2 / sqrt(Cost)
+ * 높을수록 가격 대비 지능 가치가 우수하다. (Score <= 0 또는 Cost <= 0이면 null)
+ */
+export function calcValueIndex(
+  intelligenceIndex: number | null,
+  costUsd: number | null
+): number | null {
+  if (
+    intelligenceIndex === null ||
+    costUsd === null ||
+    !Number.isFinite(intelligenceIndex) ||
+    !Number.isFinite(costUsd) ||
+    intelligenceIndex <= 0 ||
+    costUsd <= 0
+  ) {
+    return null;
+  }
+  return (intelligenceIndex * intelligenceIndex) / Math.sqrt(costUsd);
+}
+
 export interface EmpiricalTaskPriceInput {
   taskCostUsd: number | null;
   aaInputPer1M?: number | null;

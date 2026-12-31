@@ -11,5 +11,6 @@ export * from '../../pricing-core/src/index.js';
 export {
   STANDARD_SUPPLY_WORKLOAD,
   calcSupplyCostPerIntelligence,
+  calcValueIndex,
   repriceEmpiricalTaskCost,
 } from '../../pricing-core/src/cost.js';

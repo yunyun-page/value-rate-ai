@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { computeParetoFrontier } from '../../../../packages/pricing-core/src/index';
 import { formatMoney, type CurrencyCode } from '../lib/currency';
-import type { CostBasisMode } from '../engine/leaderboard';
+import { formatValueIndex, type CostBasisMode } from '../engine/leaderboard';
 
 export interface ParetoScatterDatum {
   id: string;
@@ -9,6 +9,7 @@ export interface ParetoScatterDatum {
   provider: string;
   cost: number | null;
   costPerIntelligence?: number | null;
+  valueIndex?: number | null;
   score: number | null;
   contextWindow?: number | null;
   tps?: number | null;
@@ -272,9 +273,9 @@ export function ParetoScatterChart({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3 tnum text-carbon">
-            {activePoint.costPerIntelligence != null && (
+            {activePoint.valueIndex != null && (
               <span>
-                지능당 <strong>{formatMoney(activePoint.costPerIntelligence, currency, { decimals: activePoint.costPerIntelligence < 1 ? 4 : 3 })}/pt</strong>
+                가성비 <strong>{formatValueIndex(activePoint.valueIndex)}</strong>
               </span>
             )}
             <span>AA 지능 <strong>{activePoint.score.toFixed(1)}</strong></span>

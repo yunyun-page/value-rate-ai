@@ -17,7 +17,7 @@ interface TaskCostLeaderboardProps {
 
 export function TaskCostLeaderboard(props: TaskCostLeaderboardProps) {
   return (
-    <ErrorBoundary label="지능당 공급 단가 리더보드">
+    <ErrorBoundary label="가성비 지수 리더보드">
       <TaskCostLeaderboardInner {...props} />
     </ErrorBoundary>
   );
@@ -65,6 +65,7 @@ function TaskCostLeaderboardInner({
         provider: r.model.provider,
         cost: r.cost,
         costPerIntelligence: r.costPerIntelligence,
+        valueIndex: r.valueIndex,
         score: r.intelligence,
         tps: r.model.empiricalProfile?.outputSpeedTps ?? null,
         tier: r.model.performanceTier,

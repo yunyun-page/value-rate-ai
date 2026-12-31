@@ -1,7 +1,7 @@
 import type { Model, Plan, TaskPreset } from '../../../../shared/schema';
 import {
   allowedModalitiesForPreset,
-  calcSupplyCostPerIntelligence,
+  calcValueIndex,
   intelligenceDetailForPreset,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
@@ -94,13 +94,15 @@ export function getDefaultCompareModelIds(
         model,
         breakdown,
         supply,
-        cpi: calcSupplyCostPerIntelligence(supply, intel),
+        valueIndex: calcValueIndex(intel, supply),
       };
     })
     .sort((a, b) => {
       if (preset.modality === 'text') {
-        if (a.cpi !== null && b.cpi !== null && a.cpi !== b.cpi) return a.cpi - b.cpi;
-        if ((a.cpi === null) !== (b.cpi === null)) return a.cpi === null ? 1 : -1;
+        if (a.valueIndex !== null && b.valueIndex !== null && a.valueIndex !== b.valueIndex) {
+          return b.valueIndex - a.valueIndex;
+        }
+        if ((a.valueIndex === null) !== (b.valueIndex === null)) return a.valueIndex === null ? 1 : -1;
         if (a.supply !== null && b.supply !== null && a.supply !== b.supply) return a.supply - b.supply;
         if ((a.supply === null) !== (b.supply === null)) return a.supply === null ? 1 : -1;
         return a.model.name.localeCompare(b.model.name);

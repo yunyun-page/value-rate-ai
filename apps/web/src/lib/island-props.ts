@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/schema';
 import type { OptimizerModelInput, OptimizerPlanInput } from '../../../../shared/optimizer';
 import {
-  calcSupplyCostPerIntelligence,
+  calcValueIndex,
   intelligenceDetailForPreset,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
@@ -679,10 +679,10 @@ export function compareCatalogModelsByValueDesc(
     const bSupply = supplyCostUsdForModel(b).supplyCostUsd;
     const aIntel = intelligenceDetailForPreset(a, preset.id)?.score ?? null;
     const bIntel = intelligenceDetailForPreset(b, preset.id)?.score ?? null;
-    const aCpi = calcSupplyCostPerIntelligence(aSupply, aIntel);
-    const bCpi = calcSupplyCostPerIntelligence(bSupply, bIntel);
-    if (aCpi !== null && bCpi !== null && aCpi !== bCpi) return aCpi - bCpi;
-    if ((aCpi === null) !== (bCpi === null)) return aCpi === null ? 1 : -1;
+    const aVal = calcValueIndex(aIntel, aSupply);
+    const bVal = calcValueIndex(bIntel, bSupply);
+    if (aVal !== null && bVal !== null && aVal !== bVal) return bVal - aVal;
+    if ((aVal === null) !== (bVal === null)) return aVal === null ? 1 : -1;
     if (aSupply !== null && bSupply !== null && aSupply !== bSupply) return aSupply - bSupply;
     if ((aSupply === null) !== (bSupply === null)) return aSupply === null ? 1 : -1;
     return a.name.localeCompare(b.name);
