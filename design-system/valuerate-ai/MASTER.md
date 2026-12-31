@@ -1,238 +1,124 @@
 # Design System Master File
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+> **Source of truth:** `apps/web/src/styles/global.css` (`@theme`, `:root`, `[data-theme="dark"]`).
+> This file is a human-readable summary — if values ever drift, update the tokens in CSS first, then sync this document.
+> **Project:** ValueRate AI
+> **Category:** Financial Data Directory / Developer Tool
+> **Design Dials:** Variance 6/10 (Balanced / Modern) | Motion 4/10 (Standard) | Density 7/10 (Standard)
+> **Last reviewed:** 2026-12-31
 
 ---
 
-**Project:** ValueRate AI
-**Generated:** 2026-12-30 17:27:39
-**Category:** Financial Dashboard
-**Design Dials:** Variance 6/10 (Balanced / Modern) | Motion 4/10 (Standard) | Density 7/10 (Standard)
+## Visual Direction
+
+**Precision Slate & Emerald Terminal** — OLED dark-first with a crisp Swiss light mode. Both themes are first-class; dark is the default when no `valuerate-theme` preference is stored. Green/emerald marks positive value and primary actions; sky/blue marks secondary accent, selection, and interactive links.
+
+- Default theme: dark (`data-theme="dark"` set by the inline pre-hydration script)
+- Toggle stored in `localStorage.valuerate-theme` (`dark` | `light`)
+- No external font or icon CDNs. All fonts are self-hosted WOFF2; CSP is hash-based per build.
 
 ---
 
-## Global Rules
+## Color Tokens
 
-### Color Palette
+Light theme values live in `@theme`; dark theme overrides live in `--dark-*` and are applied by `[data-theme="dark"]` (plus `prefers-color-scheme: dark` when no explicit light theme is set).
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#0F172A` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#1E293B` | `--color-secondary` |
-| On Secondary | `#FFFFFF` | `--color-on-secondary` |
-| Accent/CTA | `#22C55E` | `--color-accent` |
-| On Accent/CTA | `#0F172A` | `--color-on-accent` |
-| Background | `#020617` | `--color-background` |
-| Foreground | `#F8FAFC` | `--color-foreground` |
-| Card | `#0E1223` | `--color-card` |
-| Card Foreground | `#F8FAFC` | `--color-card-foreground` |
-| Muted | `#1A1E2F` | `--color-muted` |
-| Muted Foreground | `#94A3B8` | `--color-muted-foreground` |
-| Border | `#334155` | `--color-border` |
-| Destructive | `#EF4444` | `--color-destructive` |
-| On Destructive | `#000000` | `--color-on-destructive` |
-| Ring | `#FFFFFF` | `--color-ring` |
+| Role | CSS Variable | Light | Dark |
+|---|---|---|---|
+| Page canvas | `--color-stone` | `#F8FAFC` | `#020617` |
+| Surface / card | `--color-paper` | `#FFFFFF` | `#0B1120` |
+| Subtle surface | `--color-stone-low` | `#F1F5F9` | `#111827` |
+| Active surface | `--color-stone-hover` | `#E2E8F0` | `#1E293B` |
+| High surface | `--color-stone-high` | `#CBD5E1` | `#273449` |
+| Primary text | `--color-carbon` | `#0F172A` | `#F8FAFC` |
+| Primary hover | `--color-carbon-hover` | `#1E293B` | `#FFFFFF` |
+| Secondary text | `--color-ink-variant` | `#475569` | `#94A3B8` |
+| Hairline border | `--color-hairline` | `#E2E8F0` | `#1E293B` |
+| Control border | `--color-control-border` | `#64748B` | `#64748B` |
+| Emerald primary | `--color-primary` | `#047857` | `#34D399` |
+| Emerald hover | `--color-primary-hover` | `#065F46` | `#6EE7B7` |
+| Signal / success | `--color-signal` | `#10B981` | `#047D5B` |
+| Signal tint | `--color-signal-tint` | `#D1FAE5` | `#064E3B` |
+| Selection accent | `--color-accent` | `#1D4ED8` | `#38BDF8` |
+| Accent tint | `--color-accent-tint` | `#E0F2FE` | `#082F49` |
+| Accent ink | `--color-accent-ink` | `#0C4A6E` | `#BAE6FD` |
+| Caution bg / ink / border | `--color-caution-*` | `#FEF3C7` / `#78350F` / `#92400E` | `#2E2107` / `#FDE047` / `#EAB308` |
+| Highlight row | `--color-highlight-row` | `#ECFDF5` | `#06281E` |
 
-**Color Notes:** Dark bg + green positive indicators
-
-### Typography
-
-- **Heading Font:** Fira Code
-- **Body Font:** Fira Sans
-- **Mood:** dashboard, data, analytics, code, technical, precise
-- **Google Fonts:** [Fira Code + Fira Sans](https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap)
-
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
-```
-
-### Spacing Variables
-
-*Density: 7/10 — Standard*
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
-
-### Shadow Depths
-
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+**Rules**
+- Normal text must meet WCAG 2.2 AA 4.5:1 in both themes. Do not add alpha-modifier utilities (`text-ink-variant/80`, `text-accent-ink/75`, etc.) that drop below 4.5:1 on their surface; `tests/a11y-contrast-ci.test.ts` enforces the light-theme alpha check.
+- Use semantic tokens (`text-carbon`, `text-ink-variant`, `bg-paper`, `bg-stone-low`, `border-hairline`), never raw hex values in components.
 
 ---
 
-## Component Specs
+## Typography
 
-### Buttons
+| Role | Family | Weights | Source |
+|---|---|---|---|
+| Latin display/body | `Plus Jakarta Sans` | 400, 500, 600, 700 | self-hosted WOFF2 via `@fontsource` + `latin-fonts.css` |
+| Korean body | `Pretendard Variable` | 400–700 | curated WOFF2 subsets (`pretendard-kr-core` / `pretendard-kr-ext`) built by `scripts/pretendard-subset.ts` |
+| Numerals, labels, code | `JetBrains Mono` | 400, 500, 600 | self-hosted WOFF2 via `@fontsource` + `latin-fonts.css` |
 
-```css
-/* Primary Button */
-.btn-primary {
-  background: #22C55E;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #0F172A;
-  border: 2px solid #0F172A;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
-
-### Cards
-
-```css
-.card {
-  background: #020617;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
-
-### Inputs
-
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
-
-.input:focus {
-  border-color: #0F172A;
-  outline: none;
-  box-shadow: 0 0 0 3px #0F172A20;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
+- `--font-sans`: Plus Jakarta Sans → Pretendard Variable → system fallback
+- `--font-mono`: JetBrains Mono → IBM Plex Mono → Pretendard → ui-monospace
+- Numeric data uses `.tnum` / `.kpi-value` (`font-variant-numeric: tabular-nums`); section eyebrows use `.ledger-label` (mono, uppercase, 12px, 0.05em tracking).
+- Display headings use `.display-h1` (600 weight, -0.03em tracking, balanced wrap).
+- Font CSS must not contain unresolved `node_modules` URLs; `tests/font-bundle.test.ts` verifies every `@font-face src` resolves to an emitted `/_astro/*.woff2` asset and preloads reference real rules.
 
 ---
 
-## Style Guidelines
+## Layout, Radius, Spacing & Text Tokens
 
-**Style:** Dark Mode (OLED)
-
-**Keywords:** Dark theme, low light, high contrast, deep black, midnight blue, eye-friendly, OLED, night mode, power efficient
-
-**Best For:** Night-mode apps, coding platforms, entertainment, eye-strain prevention, OLED devices, low-light
-
-**Key Effects:** Minimal glow (text-shadow: 0 0 10px), dark-to-light transitions, low white emission, high readability, visible focus
-
-### Page Pattern
-
-**Pattern Name:** Enterprise Gateway
-
-- **Conversion Strategy:** Path selection (I am a...). Mega menu navigation. Trust signals prominent. Provide pause/stop for video and rotating logos; stop on focus and reduced motion. Logo carousel controls must be keyboard operable; pause moving media offscreen/hidden and render a static final state under reduced motion.
-- **CTA Placement:** Contact Sales (Primary) + Login (Secondary)
-- **Section Order:** Hero (Video/Mission) > Solutions by Industry > Solutions by Role > Client Logos > Contact Sales
+- **Container:** `max-w-[1240px]`, horizontal padding `px-4` (mobile) / `px-6` (sm+)
+- **Radius:** `--radius-tag: 4px`, `--radius-btn: 6px`, `--radius-card: 10px`, `--radius-pill: 9999px`
+- **Text sizes:** `--text-2xs: 0.625rem` / `0.875rem` line-height, `--text-micro: 0.6875rem` / `1rem`, `--text-nav: 0.8125rem` / `1.25rem`, `--text-subpage: 2rem` / `1.15`, `--text-hero: 2.5rem` / `1.15`
+- **Spacing scale used:** 4px (`--space-xs`) / 8px / 16px / 24px / 32px / 48px / 64px
+- **Sticky header:** 64px tall (`h-16`), `scroll-padding-top: calc(5rem + env(safe-area-inset-top))`
+- **Mobile touch targets:** primary controls ≥44px; `InfoTooltip` triggers expand to 44px on mobile and return to 24px at `sm+`; dense desktop tables may use 24–32px with spacing safeguards.
+- **Breakpoints:** mobile-first; key checks at 320, 390, 768, 1024, 1280, 1440.
 
 ---
 
-## Motion
+## Core Component Classes (`@layer components`)
 
-**Stagger List** (Standard) — Trigger: load or scroll | Duration: 300-450ms | Easing: `back.out(1.4)`
-
-```js
-gsap.from('.grid-item', { opacity: 0, scale: 0.92, y: 16, duration: 0.4, stagger: { each: 0.06, from: 'start', grid: 'auto' }, ease: 'back.out(1.4)' });
-```
-
-**Framework notes:** grid: 'auto' lets GSAP infer rows/columns from a CSS grid layout for a natural wave stagger; Use matchMedia('(prefers-reduced-motion: reduce)') to skip non-essential motion and render the final state immediately
-
-- ✅ Combine with from: 'center' for a bento-grid layout to draw the eye inward first
-- ❌ Don't use back.out on dense data tables; the overshoot reads as sloppy on informational UI
-- ⚡ Group DOM writes; avoid interleaving layout reads (getBoundingClientRect) between staggered tweens
+- **Surfaces:** `.surface-frame` (paper + hairline + card radius), `.ledger-card`, `.terminal-hero` (subtle grid + hero glow)
+- **Buttons:** `.vr-btn-primary`, `.vr-btn-secondary`, `.vr-btn-sm` (44px mobile / 32px desktop), `.vr-icon-btn`
+- **Segmented controls / toggles:** `.vr-preset-tab`, `.vr-tier-chip`, `.vr-sort-seg`, `.vr-seg-btn`, `.vr-toggle-chip`
+- **Pills & badges:** `.vr-pill` (`--active`, `--outline`, `--selected`, `--caution`), `.vr-badge` (`--signal`, `--accent`, `--caution`, `--soft`), `.vr-badge--interactive` / `.vr-badge-btn` for clickable tooltips
+- **Inputs:** `.vr-input`, `.vr-select`, `input[type="range"].ramp-slider`
+- **Links:** `.vr-touch-link` (44px mobile / 32px desktop), `.vr-control-outline`
+- **Tables:** `.ledger-table`, `.ledger-table-region`, `.ledger-table-stacked` (card layout on mobile), `.vr-num`
+- **Feedback states:** `EmptyState` (icon + title + description + reset CTA), `TableSkeleton`, `SimulatorSkeleton` (pulse skeleton, disabled under reduced motion)
+- **Disabled controls:** prefer `disabled` for native controls; `TooltipButton` uses `aria-disabled="true"` so hover/focus/touch can still reveal its explanation while click actions are blocked (CSS guards `:not([aria-disabled="true"])`).
 
 ---
 
-## Anti-Patterns (Do NOT Use)
+## Interaction & Tooltip Rules
 
-- ❌ Light mode default
-- ❌ Slow rendering
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
+- **No native `title` tooltips** on UI controls or badges. Use `TooltipButton` (for buttons that also perform an action) or `InfoTooltip` (for badge/info triggers). Both portal to `document.body`, enforce one open tooltip at a time, close on `Escape` / outside pointerdown, and open on hover, keyboard focus, and touch tap.
+- **Touch:** tap toggles the tooltip; tapping another tooltip trigger switches to it; tapping outside closes it.
+- **Focus:** global `:focus-visible` outline (`solid 2px`, accent/sky on light, emerald on dark); skip link is first Tab stop and targets `#main-content`.
+- **Modals/palettes:** command palette traps Tab, closes on Escape/backdrop, restores focus to opener. Mobile header menu includes currency toggle and command palette entry.
+- **Reduced motion:** `@media (prefers-reduced-motion: reduce)` collapses transitions/animations globally; component-level motion must also respect `motion-reduce:`.
+- **No horizontal overflow:** verified across routes at 320px and 390px; horizontally scrollable pill strips use `.focus-safe-scroller` with 44px effective cue hit areas.
 
 ---
 
-## Pre-Delivery Checklist
+## Theme & Technology Notes
 
-Before delivering any UI code, verify:
+- **Stack:** Astro 7 static output + React islands (`client:load` for core interactive views), Tailwind CSS 4 `@theme`, Zod-validated JSON datasets.
+- **Fonts:** `BaseLayout.astro` imports `latin-fonts.css` and preloads 4 Latin weights + the Korean core subset; Pretendard placeholders are rewritten at build completion.
+- **CSP:** hash-based `script-src` generated by Astro (`security.csp` in `astro.config.mjs`); inline theme bootstrap is covered by its build hash; Google Fonts/CDN fonts are not used. Cloudflare edge-injected inline scripts (e.g. `window.__CF$cv$params`) cannot be hashed at build time and are a platform-level exception.
+- **Performance:** calculator renders its form shell at build time and hydrates heavy break-even/routing panels behind skeletons; lazy chart/decision-pack modules use `Suspense` fallbacks.
 
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+---
 
-## ValueRate AI Implementation Addendum
-- **Self-hosted Fonts**: Keeps `JetBrains Mono` + `Plus Jakarta Sans` + `Pretendard Variable` WOFF2 subsets to satisfy `tests/font-bundle.test.ts` (CSS <= 14 KiB gzip, zero external CDN requests, strict CSP).
-- **Dual Theme**: OLED Dark default (`#020617` canvas / `#0B1120` surface / `#34D399` emerald accent) with Crisp Swiss Light mode toggle (`#F8FAFC` canvas / `#FFFFFF` surface / `#047857` emerald accent).
-- **Core Metric**: Supply Cost per Artificial Analysis Intelligence Index point (`100M input · 98% cache · 1:100 output:input`, OpenRouter `/endpoints` + ZDR).
+## Anti-Patterns
+
+- No light-mode-only colors; every token must be legible in both themes.
+- No low-contrast alpha text below 4.5:1.
+- No emojis as UI icons; use Lucide SVG icons.
+- No layout-shifting hover transforms on dense tables.
+- No hover-only essential information; no native `title` as the only explanation.
+- No inline onload/onclick handlers (CSP hash model); interactivity lives in Astro/React modules.
+- No external font CDNs or icon fonts.
