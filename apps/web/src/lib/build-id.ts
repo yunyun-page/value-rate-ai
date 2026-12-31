@@ -1,7 +1,8 @@
 const BUILD_ID_GLOBAL = '__VR_BUILD_ID__';
 
 function resolveBuildId(): string {
-  if (import.meta.env.DEV) {
+  const viteEnv = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env;
+  if (viteEnv?.DEV) {
     return 'dev';
   }
 
