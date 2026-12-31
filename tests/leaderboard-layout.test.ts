@@ -166,6 +166,69 @@ describe('leaderboard layout and sticky table headers', () => {
     }
   });
 
+  it('keeps the unified toolbar primary row on one line and explains value formulas on hover', async () => {
+    assert.ok(browser, 'browser must be initialized');
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.ledger-table-region table.ledger-table tbody tr');
+
+      const rowMetrics = await page.evaluate(() => {
+        const row = document.querySelector<HTMLElement>(
+          '[data-testid="leaderboard-toolbar-row-primary"]'
+        );
+        if (!row) return null;
+        const rowRect = row.getBoundingClientRect();
+        const buttons = Array.from(row.querySelectorAll<HTMLElement>('button'));
+        const tops = buttons.map((button) => button.getBoundingClientRect().top);
+        return {
+          buttonCount: buttons.length,
+          minTop: Math.min(...tops),
+          maxTop: Math.max(...tops),
+          overflowX: row.scrollWidth > row.clientWidth + 1,
+          rightOverflow: buttons.some(
+            (button) => button.getBoundingClientRect().right > rowRect.right + 1
+          ),
+        };
+      });
+
+      assert.ok(rowMetrics, 'primary toolbar row should exist');
+      assert.ok(
+        rowMetrics.buttonCount >= 8,
+        `Expected full primary toolbar controls, got ${rowMetrics.buttonCount} buttons`
+      );
+      assert.ok(
+        rowMetrics.maxTop - rowMetrics.minTop <= 8,
+        `Expected all primary toolbar buttons on one row at 1280px, got vertical spread ${(
+          rowMetrics.maxTop - rowMetrics.minTop
+        ).toFixed(1)}px`
+      );
+      assert.equal(rowMetrics.overflowX, false, 'Primary toolbar row should not overflow horizontally');
+      assert.equal(rowMetrics.rightOverflow, false, 'Primary toolbar buttons should stay within the row');
+
+      const formulaGroup = page.locator('[role="group"][aria-label="가성비 산식 선택"]');
+      const score3Button = formulaGroup.getByRole('button', { name: '종합 가성비', exact: true });
+      const score2Button = formulaGroup.getByRole('button', { name: '순수 가성비', exact: true });
+      await score3Button.waitFor({ state: 'visible' });
+      await score2Button.waitFor({ state: 'visible' });
+      assert.equal(await score3Button.getAttribute('title'), null, 'Formula button should not use native title');
+
+      await score3Button.hover();
+      const tooltip = page.locator('[role="tooltip"]').first();
+      await tooltip.waitFor({ state: 'visible' });
+      const tooltipText = (await tooltip.textContent()) ?? '';
+      assert.match(tooltipText, /Score³/, 'Tooltip should include the Score³ formula');
+      assert.match(tooltipText, /종합 가성비/, 'Tooltip should name the 종합 가성비 formula');
+      assert.equal(
+        await score3Button.getAttribute('aria-describedby'),
+        await tooltip.getAttribute('id'),
+        'Hovered formula button should describe the open tooltip'
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
   it('expands leaderboard height without shrinking or clipping when toggled and resets on filter change', async () => {
     assert.ok(browser, 'browser must be initialized');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
