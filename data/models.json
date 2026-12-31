@@ -17,17 +17,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -77,7 +77,7 @@
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.002,
       "aaOutputPer1M": 0.35,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "openWeights": false,
@@ -132,17 +132,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -167,7 +167,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "SWE 에이전트 특화",
@@ -179,7 +179,7 @@
     "sourceUrls": [
       "https://docs.z.ai/guides/overview/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.25523963888213,
@@ -190,7 +190,7 @@
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.03,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -211,7 +211,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot-flex",
@@ -231,7 +231,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-ornn-ornn-fp8",
@@ -251,7 +251,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-near-ai-near-ai-fp8",
@@ -271,27 +271,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
-      },
-      {
-        "hostId": "openrouter-pearl-research-pearl-research-fp4",
-        "hostName": "Pearl Research (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Pearl Research",
-        "inputPer1M": 0.07,
-        "cachedInputPer1M": 0.015,
-        "outputPer1M": 0.24,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "fp4",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-flex",
@@ -311,7 +291,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-kt-kt-fp8",
@@ -331,7 +311,27 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
+      },
+      {
+        "hostId": "openrouter-pearl-research-pearl-research-fp4",
+        "hostName": "Pearl Research (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "Pearl Research",
+        "inputPer1M": 0.08,
+        "cachedInputPer1M": 0.015,
+        "outputPer1M": 0.24,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "fp4",
+        "isFreeTier": false,
+        "uptimePct": 100,
+        "contextWindow": 1048576,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-pareto-inference-pareto-inference-nvfp4",
@@ -351,7 +351,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openinference-open-inference-fp4",
@@ -371,7 +371,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-streamlake-streamlake-fp8",
@@ -391,7 +391,7 @@
         "contextWindow": 1024000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-cohere-cohere-nvfp4",
@@ -411,7 +411,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-digitalocean-digitalocean",
@@ -431,7 +431,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-coreweave-coreweave-nvfp4",
@@ -451,7 +451,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -553,12 +553,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -583,7 +583,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -596,7 +596,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -606,7 +606,7 @@
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.016,
       "aaOutputPer1M": 0.47,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -628,7 +628,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -649,7 +649,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba",
@@ -670,7 +670,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -710,26 +710,26 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
     "contextWindow": 1048576,
     "maxOutputTokens": 943718,
     "officialPricing": {
-      "inputPer1M": 0.3,
-      "outputPer1M": 1.2,
-      "cachedInputPer1M": 0.006,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.6,
+      "cachedInputPer1M": 0.003,
       "cacheWriteInputPer1M": null,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -745,7 +745,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "알고리즘·디버깅 강점",
@@ -757,7 +757,7 @@
     "sourceUrls": [
       "https://api-docs.deepseek.com/quick_start/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.1724037547535622,
@@ -768,7 +768,7 @@
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.006,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -779,9 +779,9 @@
         "available": true,
         "router": "openrouter",
         "provider": "OpenRouter",
-        "inputPer1M": 0.3,
-        "cachedInputPer1M": 0.006,
-        "outputPer1M": 1.2,
+        "inputPer1M": 0.15,
+        "cachedInputPer1M": 0.003,
+        "outputPer1M": 0.6,
         "platformFeePct": 5.5,
         "zdr": false,
         "quantization": "unknown",
@@ -789,7 +789,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-baidu-baidu",
@@ -809,7 +809,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot-flex",
@@ -825,11 +825,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-modelrun-modelrun-fp4",
@@ -849,7 +848,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-pareto-inference-pareto-inference-fp8",
@@ -869,7 +868,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4-us",
@@ -889,7 +888,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4",
@@ -909,7 +908,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-hyperbolic-hyperbolic-fp4",
@@ -929,7 +928,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-together-together-spot",
@@ -949,7 +948,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot",
@@ -969,7 +968,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-parasail-parasail-fp8",
@@ -989,7 +988,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-siliconflow-siliconflow-fp8",
@@ -1009,15 +1008,15 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
-        "hostId": "openrouter-stepfun-stepfun-fp8",
-        "hostName": "StepFun (OpenRouter)",
+        "hostId": "openrouter-streamlake-streamlake-fp8",
+        "hostName": "StreamLake (OpenRouter)",
         "hostType": "gateway",
         "available": true,
         "router": "openrouter",
-        "provider": "StepFun",
+        "provider": "StreamLake",
         "inputPer1M": 0.075,
         "cachedInputPer1M": 0.0015,
         "outputPer1M": 0.3,
@@ -1026,10 +1025,10 @@
         "quantization": "fp8",
         "isFreeTier": false,
         "uptimePct": 100,
-        "contextWindow": 1000000,
+        "contextWindow": 1024000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -1094,17 +1093,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -1129,7 +1128,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1M 초장문 컨텍스트",
@@ -1141,7 +1140,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/pricing/overview"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.7981760513305751,
@@ -1152,7 +1151,7 @@
       "aaInputPer1M": 0.8,
       "aaCachedInputPer1M": 0.05,
       "aaOutputPer1M": 3.1,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -1173,7 +1172,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-modal-modal-nvfp4",
@@ -1193,7 +1192,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks",
@@ -1213,7 +1212,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-minimax-minimax",
@@ -1233,7 +1232,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -1278,12 +1277,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -1308,7 +1307,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1M Context 초저가",
@@ -1321,7 +1320,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://aistudio.google.com"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -1331,7 +1330,7 @@
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.03,
       "aaOutputPer1M": 2.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -1353,7 +1352,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-flex",
@@ -1374,7 +1373,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -1395,7 +1394,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -1416,7 +1415,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -1437,7 +1436,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -1458,7 +1457,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -1479,7 +1478,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false
@@ -1731,7 +1730,7 @@
         "contextWindow": 131072,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ]
   },
@@ -1753,22 +1752,22 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 0.1,
       "outputPer1M": 0.5,
@@ -1788,7 +1787,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -1801,7 +1800,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.27399220513206035,
@@ -1812,7 +1811,7 @@
       "aaInputPer1M": 0.1,
       "aaCachedInputPer1M": 0.01,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -1834,7 +1833,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -1855,7 +1854,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -1876,7 +1875,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -1897,7 +1896,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -1918,7 +1917,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -1939,7 +1938,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -1960,7 +1959,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -2063,7 +2062,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "GPT-5.6 플래그십 모델",
@@ -2076,7 +2075,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -2096,7 +2095,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -2117,7 +2116,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -2134,10 +2133,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -2158,7 +2158,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -2178,7 +2178,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -2198,7 +2198,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-5.6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -2246,22 +2246,22 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 8,
       "outputPer1M": 40,
@@ -2281,7 +2281,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -2294,7 +2294,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 9.327262286781416,
@@ -2305,7 +2305,7 @@
       "aaInputPer1M": 8,
       "aaCachedInputPer1M": 0.4,
       "aaOutputPer1M": 40,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -2327,7 +2327,28 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
+      },
+      {
+        "hostId": "openrouter-azure-azure",
+        "hostName": "Azure (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "Azure",
+        "inputPer1M": 8,
+        "cachedInputPer1M": 0.4,
+        "cacheWriteInputPer1M": 10,
+        "outputPer1M": 40,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "unknown",
+        "isFreeTier": false,
+        "uptimePct": 100,
+        "contextWindow": 1050000,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -2348,7 +2369,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -2369,7 +2390,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -2386,11 +2407,10 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -2407,10 +2427,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -2485,22 +2506,22 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 2,
       "outputPer1M": 10,
@@ -2520,7 +2541,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -2533,7 +2554,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.142096342383229,
@@ -2544,7 +2565,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.1,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -2566,7 +2587,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -2587,7 +2608,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -2608,7 +2629,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -2625,11 +2646,11 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 96.7,
+        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -2650,7 +2671,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -2671,7 +2692,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -2692,7 +2713,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -2767,22 +2788,22 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
     "contextWindow": 1050000,
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "officialPricing": {
       "inputPer1M": 1,
       "outputPer1M": 5,
@@ -2802,7 +2823,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "시각적 추론 및 컴퓨터 제어",
@@ -2815,7 +2836,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.0770336416677129,
@@ -2826,7 +2847,7 @@
       "aaInputPer1M": 1,
       "aaCachedInputPer1M": 0.05,
       "aaOutputPer1M": 5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -2848,7 +2869,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -2869,7 +2890,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -2890,7 +2911,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -2911,7 +2932,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -2932,7 +2953,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -2953,7 +2974,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -3056,7 +3077,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -3069,7 +3090,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3089,7 +3110,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -3106,11 +3127,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -3130,7 +3150,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -3150,7 +3170,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -3170,7 +3190,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -3227,7 +3247,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -3240,7 +3260,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3260,7 +3280,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -3281,7 +3301,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -3301,7 +3321,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -3321,7 +3341,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -3341,7 +3361,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -3398,7 +3418,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "105만 토큰 컨텍스트",
@@ -3411,7 +3431,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3431,7 +3451,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -3452,7 +3472,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -3469,10 +3489,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -3492,7 +3513,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -3512,7 +3533,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -3533,7 +3554,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -3553,7 +3574,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -3619,7 +3640,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론형 모델",
@@ -3632,7 +3653,7 @@
       "https://platform.openai.com/docs/pricing",
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3652,7 +3673,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -3669,10 +3690,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -3692,7 +3714,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -3712,7 +3734,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -3732,7 +3754,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -3752,7 +3774,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -3809,7 +3831,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 기능 지원",
@@ -3822,7 +3844,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/sonnet"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -3842,7 +3864,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -3863,7 +3885,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock",
@@ -3884,7 +3906,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure-global",
@@ -3905,7 +3927,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-claude-platform-on-aws-claude-on-aws",
@@ -3926,7 +3948,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic",
@@ -3947,7 +3969,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -3995,17 +4017,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -4030,7 +4052,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "적응형 추론",
@@ -4043,7 +4065,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/haiku"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 2.2750983224542622,
@@ -4054,7 +4076,7 @@
       "aaInputPer1M": 0.1,
       "aaCachedInputPer1M": 0.01,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -4076,7 +4098,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -4097,7 +4119,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock",
@@ -4118,7 +4140,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-claude-platform-on-aws-claude-on-aws",
@@ -4139,7 +4161,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure-global",
@@ -4160,7 +4182,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic",
@@ -4181,7 +4203,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -4274,7 +4296,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "에이전트 코딩",
@@ -4287,7 +4309,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/opus"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -4307,7 +4329,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock",
@@ -4328,7 +4350,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -4349,7 +4371,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure-global",
@@ -4370,7 +4392,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-claude-platform-on-aws-claude-on-aws",
@@ -4391,7 +4413,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic",
@@ -4412,7 +4434,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic-fast",
@@ -4433,7 +4455,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -4481,17 +4503,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -4516,7 +4538,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "상시 적응형 사고",
@@ -4529,7 +4551,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 32.67072707296444,
@@ -4540,7 +4562,7 @@
       "aaInputPer1M": 8,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 40,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -4562,7 +4584,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -4583,7 +4605,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -4604,7 +4626,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic",
@@ -4625,7 +4647,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-anthropic-anthropic-fast",
@@ -4646,7 +4668,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -4739,7 +4761,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "100만 컨텍스트 윈도우",
@@ -4752,7 +4774,7 @@
       "https://www.anthropic.com/pricing",
       "https://www.anthropic.com/claude/mythos"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -4772,7 +4794,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -4811,17 +4833,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -4846,7 +4868,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "50만 컨텍스트 윈도우",
@@ -4858,7 +4880,7 @@
     "sourceUrls": [
       "https://docs.x.ai/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 14.481636274606574,
@@ -4869,7 +4891,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.5,
       "aaOutputPer1M": 6,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -4890,7 +4912,7 @@
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -4907,11 +4929,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -4932,7 +4953,7 @@
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-xai-xai-zdr",
@@ -4948,11 +4969,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
+        "uptimePct": 93.3,
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-xai-xai",
@@ -4972,7 +4993,7 @@
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-xai-xai-zdr-priority",
@@ -4991,7 +5012,7 @@
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-xai-xai-priority",
@@ -5010,7 +5031,7 @@
         "contextWindow": 500000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/x-ai/grok-4.7/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -5065,17 +5086,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -5100,7 +5121,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "빠른 멀티모달 추론",
@@ -5113,7 +5134,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 10.790864736849727,
@@ -5124,7 +5145,7 @@
       "aaInputPer1M": 3,
       "aaCachedInputPer1M": 0.15,
       "aaOutputPer1M": 15,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -5145,7 +5166,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -5165,7 +5186,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -5185,7 +5206,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -5205,7 +5226,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -5225,7 +5246,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -5244,7 +5265,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -5309,17 +5330,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -5344,7 +5365,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "소프트웨어 공학 및 보안",
@@ -5357,7 +5378,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 8.735862116556708,
@@ -5368,7 +5389,7 @@
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -5389,7 +5410,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -5409,7 +5430,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -5429,7 +5450,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -5449,7 +5470,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -5465,11 +5486,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -5488,7 +5508,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -5543,17 +5563,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -5578,7 +5598,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "멀티모달 지원",
@@ -5591,7 +5611,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 3.719704961823954,
@@ -5602,7 +5622,7 @@
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 7.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -5623,7 +5643,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -5643,7 +5663,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -5663,7 +5683,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -5683,7 +5703,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -5702,7 +5722,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -5721,7 +5741,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -5786,12 +5806,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -5816,7 +5836,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "검색 및 지도 그라운딩",
@@ -5829,7 +5849,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -5839,7 +5859,7 @@
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -5860,7 +5880,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -5880,7 +5900,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-argon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -5899,7 +5919,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-4-argon/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -5948,17 +5968,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -5983,7 +6003,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "혼합 전문가(MoE) 구조",
@@ -5996,7 +6016,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.9659074401496406,
@@ -6007,7 +6027,7 @@
       "aaInputPer1M": 0.21,
       "aaCachedInputPer1M": 0.025,
       "aaOutputPer1M": 0.6,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -6028,7 +6048,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-contributor",
@@ -6048,7 +6068,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-zdr",
@@ -6068,7 +6088,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -6103,17 +6123,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -6138,7 +6158,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -6151,7 +6171,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 8.31856955625944,
@@ -6162,7 +6182,7 @@
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -6183,7 +6203,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -6203,7 +6223,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -6223,7 +6243,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-meta-meta",
@@ -6243,7 +6263,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-wonder/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -6288,17 +6308,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -6323,7 +6343,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "Loop Transformer",
@@ -6336,7 +6356,7 @@
       "https://docs.z.ai/guides/overview/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 9.249239360563449,
@@ -6347,7 +6367,7 @@
       "aaInputPer1M": 1.4,
       "aaCachedInputPer1M": 0.26,
       "aaOutputPer1M": 4.4,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -6368,7 +6388,27 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
+      },
+      {
+        "hostId": "openrouter-primalabs-primalabs-nvfp4",
+        "hostName": "PrimaLabs (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "PrimaLabs",
+        "inputPer1M": 0.89,
+        "cachedInputPer1M": 0.165,
+        "outputPer1M": 2,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "fp4",
+        "isFreeTier": false,
+        "uptimePct": 100,
+        "contextWindow": 1048576,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-morph-morph-nvfp4",
@@ -6388,7 +6428,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-fp4-us",
@@ -6408,7 +6448,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-fp4",
@@ -6428,7 +6468,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-pearl-research-pearl-research-fp8",
@@ -6448,7 +6488,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-nvfp4",
@@ -6468,7 +6508,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-baseten-baseten-fp8",
@@ -6488,18 +6528,18 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
-        "hostId": "openrouter-primalabs-primalabs-nvfp4",
-        "hostName": "PrimaLabs (OpenRouter)",
+        "hostId": "openrouter-doubleword-doubleword-nvfp4",
+        "hostName": "Doubleword (OpenRouter)",
         "hostType": "gateway",
         "available": true,
         "router": "openrouter",
-        "provider": "PrimaLabs",
-        "inputPer1M": 1,
-        "cachedInputPer1M": 0.22,
-        "outputPer1M": 2,
+        "provider": "Doubleword",
+        "inputPer1M": 1.12,
+        "cachedInputPer1M": 0.2016,
+        "outputPer1M": 3.52,
         "platformFeePct": 5.5,
         "zdr": true,
         "quantization": "fp4",
@@ -6508,7 +6548,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-thinking-machines-thinkingmachines-fp4",
@@ -6528,7 +6568,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-river-river",
@@ -6548,7 +6588,7 @@
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp4",
@@ -6568,7 +6608,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-friendli-friendli",
@@ -6588,27 +6628,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
-      },
-      {
-        "hostId": "openrouter-reka-reka",
-        "hostName": "Reka (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Reka",
-        "inputPer1M": 1.2,
-        "cachedInputPer1M": 0.22,
-        "outputPer1M": 4,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "unknown",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -6671,7 +6691,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -6684,7 +6704,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -6704,7 +6724,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -6725,7 +6745,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-max-0902/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba",
@@ -6746,7 +6766,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-max-0902/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -6794,12 +6814,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -6852,7 +6872,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "추론 모델",
@@ -6865,7 +6885,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -6875,7 +6895,7 @@
       "aaInputPer1M": 1.32,
       "aaCachedInputPer1M": 0.044,
       "aaOutputPer1M": 3.96,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -6896,7 +6916,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-siliconflow-siliconflow-fp8",
@@ -6912,11 +6932,11 @@
         "zdr": false,
         "quantization": "fp8",
         "isFreeTier": false,
-        "uptimePct": 100,
+        "uptimePct": 96.7,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-flex",
@@ -6936,7 +6956,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inworld-inworld-us",
@@ -6956,7 +6976,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8",
@@ -6976,7 +6996,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-fp8",
@@ -6996,7 +7016,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -7016,7 +7036,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-baidu-baidu-fp8",
@@ -7036,7 +7056,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-priority",
@@ -7056,7 +7076,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure-us",
@@ -7076,7 +7096,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -7143,7 +7163,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "복잡한 코딩",
@@ -7157,7 +7177,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -7177,7 +7197,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -7198,7 +7218,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -7219,7 +7239,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -7240,7 +7260,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -7261,7 +7281,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -7282,7 +7302,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -7303,7 +7323,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -7369,7 +7389,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "에이전트 워크플로우",
@@ -7383,7 +7403,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -7393,7 +7413,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -7415,7 +7435,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -7436,7 +7456,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -7457,7 +7477,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -7474,11 +7494,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -7498,7 +7517,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -7518,7 +7537,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-sol/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -7585,7 +7604,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "최고 성능 추론",
@@ -7599,7 +7618,7 @@
       "https://platform.openai.com/docs/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -7619,7 +7638,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-flex",
@@ -7639,7 +7658,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -7660,7 +7679,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai",
@@ -7681,7 +7700,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-amazon-bedrock-amazon-bedrock-global",
@@ -7701,7 +7720,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-fast",
@@ -7721,7 +7740,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-openai-openai-ultrafast",
@@ -7741,7 +7760,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/openai/gpt-6-astra/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -7807,7 +7826,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-31T08:45:56Z"
+      "verifiedAt": "2026-12-31T16:53:16Z"
     },
     "highlights": [
       "장기 에이전트 코딩",
@@ -7820,7 +7839,7 @@
       "https://www.anthropic.com/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z",
+    "lastVerifiedAt": "2026-12-31T16:53:16Z",
     "effortBenchmarks": [
       {
         "effort": "low",
@@ -7866,17 +7885,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -7901,7 +7920,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "멀티모달",
@@ -7913,7 +7932,7 @@
     "sourceUrls": [
       "https://ai.google.dev/gemini-api/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 3.776938912132903,
@@ -7924,7 +7943,7 @@
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 7.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -7945,7 +7964,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -7965,7 +7984,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -7985,7 +8004,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -8005,7 +8024,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -8021,11 +8040,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -8041,11 +8059,10 @@
         "zdr": false,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -8138,7 +8155,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "고효율 토큰 처리",
@@ -8151,7 +8168,7 @@
       "https://ai.google.dev/gemini-api/docs/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -8171,28 +8188,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
-      },
-      {
-        "hostId": "openrouter-google-google-vertex-global-flex",
-        "hostName": "Google (OpenRouter)",
-        "hostType": "gateway",
-        "available": true,
-        "router": "openrouter",
-        "provider": "Google",
-        "inputPer1M": 0.375,
-        "cachedInputPer1M": 0.0375,
-        "cacheWriteInputPer1M": 0.020833,
-        "outputPer1M": 1.875,
-        "platformFeePct": 5.5,
-        "zdr": true,
-        "quantization": "unknown",
-        "isFreeTier": false,
-        "uptimePct": 100,
-        "contextWindow": 1048576,
-        "provenanceTier": "host-catalog",
-        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-flex",
@@ -8213,7 +8209,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -8234,7 +8230,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio",
@@ -8255,7 +8251,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global-priority",
@@ -8276,7 +8272,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-ai-studio-google-ai-studio-priority",
@@ -8297,7 +8293,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -8391,7 +8387,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "대용량 컨텍스트",
@@ -8404,7 +8400,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -8423,7 +8419,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-cohere-cohere-fp8",
@@ -8443,7 +8439,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-flex",
@@ -8463,7 +8459,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-streamlake-streamlake-fp8",
@@ -8483,7 +8479,7 @@
         "contextWindow": 1024000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8",
@@ -8503,7 +8499,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8-priority",
@@ -8523,7 +8519,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-siliconflow-siliconflow-fp8",
@@ -8543,7 +8539,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-baidu-baidu-fp8",
@@ -8562,7 +8558,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure-us",
@@ -8582,7 +8578,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-parasail-parasail-fp8",
@@ -8602,7 +8598,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -8650,17 +8646,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -8685,7 +8681,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "고성능 추론",
@@ -8698,7 +8694,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 2.38276618713273,
@@ -8709,7 +8705,7 @@
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 4.5,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -8731,7 +8727,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba-us-east-1",
@@ -8752,7 +8748,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-max/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-alibaba-alibaba",
@@ -8773,7 +8769,7 @@
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-max/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -8822,17 +8818,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -8857,7 +8853,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "비용 효율성",
@@ -8870,7 +8866,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.24059131378639553,
@@ -8881,7 +8877,7 @@
       "aaInputPer1M": 0.06,
       "aaCachedInputPer1M": 0.003,
       "aaOutputPer1M": 0.36,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -8902,7 +8898,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-darkbloom-darkbloom-int4",
@@ -8922,7 +8918,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-io-net-io-net-fp8",
@@ -8942,7 +8938,7 @@
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-dekallm-dekallm",
@@ -8962,7 +8958,7 @@
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-primeintellect-primeintellect-flex",
@@ -8982,7 +8978,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-wafer-wafer-fp8",
@@ -9002,7 +8998,7 @@
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-featherless-featherless-bf16",
@@ -9022,7 +9018,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-pearl-research-pearl-research-fp8",
@@ -9042,7 +9038,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-nextbit-nextbit-fp4",
@@ -9062,7 +9058,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-coreweave-coreweave-bf16",
@@ -9082,7 +9078,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-modal-modal-fp8",
@@ -9102,7 +9098,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-primeintellect-primeintellect-fp8",
@@ -9122,7 +9118,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-akashml-akashml-fp8",
@@ -9142,7 +9138,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/qwen/qwen4-35b-a3b/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -9205,7 +9201,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "메타 AI",
@@ -9218,7 +9214,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -9237,7 +9233,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-azure-azure",
@@ -9257,7 +9253,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-1.3/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -9277,7 +9273,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-1.3/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-meta-meta",
@@ -9297,7 +9293,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-1.3/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -9364,7 +9360,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-31T08:45:56Z"
+      "verifiedAt": "2026-12-31T16:53:16Z"
     },
     "highlights": [
       "메타 AI",
@@ -9377,7 +9373,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z",
+    "lastVerifiedAt": "2026-12-31T16:53:16Z",
     "effortBenchmarks": [
       {
         "effort": "low",
@@ -9423,17 +9419,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -9458,7 +9454,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://mistral.ai/pricing",
-      "verifiedAt": "2026-12-31T08:45:56Z"
+      "verifiedAt": "2026-12-31T16:53:16Z"
     },
     "highlights": [
       "미스트랄 AI",
@@ -9471,7 +9467,7 @@
       "https://mistral.ai/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z",
+    "lastVerifiedAt": "2026-12-31T16:53:16Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.7885600364519694,
@@ -9482,7 +9478,7 @@
       "aaInputPer1M": 0.7,
       "aaCachedInputPer1M": 0.07,
       "aaOutputPer1M": 2.1,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "openWeights": true,
@@ -9517,17 +9513,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -9552,7 +9548,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "미스트랄 AI",
@@ -9564,7 +9560,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.5667236506824219,
@@ -9575,7 +9571,7 @@
       "aaInputPer1M": 0.105,
       "aaCachedInputPer1M": 0.0125,
       "aaOutputPer1M": 0.3,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -9596,7 +9592,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-contributor",
@@ -9616,7 +9612,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-nano/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-mistral-mistral-zdr",
@@ -9636,7 +9632,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/mistralai/mistral-5-nano/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -9671,17 +9667,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -9706,7 +9702,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "고성능 추론",
@@ -9719,7 +9715,7 @@
       "https://platform.moonshot.ai/docs/pricing/chat",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 4.552916161504331,
@@ -9730,7 +9726,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -9751,7 +9747,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4",
@@ -9771,7 +9767,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot",
@@ -9791,7 +9787,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-thinking-machines-thinkingmachines-fp4",
@@ -9811,7 +9807,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-sail-research-sail-research-fp4-us",
@@ -9831,7 +9827,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-wafer-wafer-us",
@@ -9851,27 +9847,27 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
-        "hostId": "openrouter-morph-morph-fp8",
-        "hostName": "Morph (OpenRouter)",
+        "hostId": "openrouter-primalabs-primalabs-mxfp4",
+        "hostName": "PrimaLabs (OpenRouter)",
         "hostType": "gateway",
         "available": true,
         "router": "openrouter",
-        "provider": "Morph",
-        "inputPer1M": 0.998,
-        "cachedInputPer1M": 0.123,
-        "outputPer1M": 6.458,
+        "provider": "PrimaLabs",
+        "inputPer1M": 0.99,
+        "cachedInputPer1M": 0.1,
+        "outputPer1M": 8,
         "platformFeePct": 5.5,
         "zdr": true,
-        "quantization": "fp8",
+        "quantization": "fp4",
         "isFreeTier": false,
         "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-us-spot",
@@ -9891,7 +9887,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-relace-relace-fp4",
@@ -9911,27 +9907,27 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
-        "hostId": "openrouter-primalabs-primalabs-mxfp4",
-        "hostName": "PrimaLabs (OpenRouter)",
+        "hostId": "openrouter-morph-morph-fp8",
+        "hostName": "Morph (OpenRouter)",
         "hostType": "gateway",
         "available": true,
         "router": "openrouter",
-        "provider": "PrimaLabs",
-        "inputPer1M": 1.4,
-        "cachedInputPer1M": 0.12,
-        "outputPer1M": 8,
+        "provider": "Morph",
+        "inputPer1M": 1.121,
+        "cachedInputPer1M": 0.138,
+        "outputPer1M": 7.256,
         "platformFeePct": 5.5,
         "zdr": true,
-        "quantization": "fp4",
+        "quantization": "fp8",
         "isFreeTier": false,
         "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-kt-kt-mxfp4",
@@ -9951,7 +9947,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-mxfp4",
@@ -9960,9 +9956,9 @@
         "available": true,
         "router": "openrouter",
         "provider": "InferenceNet",
-        "inputPer1M": 1.48,
-        "cachedInputPer1M": 0.148,
-        "outputPer1M": 7.441,
+        "inputPer1M": 1.41,
+        "cachedInputPer1M": 0.141,
+        "outputPer1M": 7.087,
         "platformFeePct": 5.5,
         "zdr": true,
         "quantization": "fp4",
@@ -9971,7 +9967,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inferencenet-inference-net-mxfp4-us",
@@ -9980,9 +9976,9 @@
         "available": true,
         "router": "openrouter",
         "provider": "InferenceNet",
-        "inputPer1M": 1.48,
-        "cachedInputPer1M": 0.148,
-        "outputPer1M": 7.441,
+        "inputPer1M": 1.41,
+        "cachedInputPer1M": 0.141,
+        "outputPer1M": 7.087,
         "platformFeePct": 5.5,
         "zdr": true,
         "quantization": "fp4",
@@ -9991,7 +9987,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -10026,17 +10022,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -10061,7 +10057,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "메타 AI",
@@ -10073,7 +10069,7 @@
     "sourceUrls": [
       "https://www.llama.com/models/"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 2.7711890591280612,
@@ -10084,7 +10080,7 @@
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.04,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -10105,7 +10101,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-io-net-io-net-fp4",
@@ -10125,7 +10121,7 @@
         "contextWindow": 524288,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-nextbit-nextbit-fp4",
@@ -10145,7 +10141,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-chutes-chutes-fp4",
@@ -10161,10 +10157,11 @@
         "zdr": false,
         "quantization": "fp4",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-primeintellect-primeintellect-fp4",
@@ -10184,7 +10181,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp4",
@@ -10204,7 +10201,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-inworld-inworld-us",
@@ -10224,7 +10221,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-glimmer-1.5/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -10259,12 +10256,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -10289,7 +10286,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "메타 AI",
@@ -10302,7 +10299,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -10312,7 +10309,7 @@
       "aaInputPer1M": 1.25,
       "aaCachedInputPer1M": 0.15,
       "aaOutputPer1M": 4.25,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -10333,7 +10330,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-modal-modal",
@@ -10349,11 +10346,10 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
         "contextWindow": 1000000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-together-together",
@@ -10373,7 +10369,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks",
@@ -10393,7 +10389,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-baseten-baseten-fp4",
@@ -10413,7 +10409,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-together-together-us",
@@ -10429,11 +10425,11 @@
         "zdr": true,
         "quantization": "unknown",
         "isFreeTier": false,
-        "uptimePct": 100,
+        "uptimePct": 75,
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-spark-open/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true,
@@ -10482,17 +10478,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -10517,7 +10513,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-31T08:45:56Z"
+      "verifiedAt": "2026-12-31T16:53:16Z"
     },
     "highlights": [
       "1M 컨텍스트",
@@ -10529,7 +10525,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z",
+    "lastVerifiedAt": "2026-12-31T16:53:16Z",
     "firstSeenAt": "2026-12-22T11:05:04Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
@@ -10541,7 +10537,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.1,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "openWeights": false,
@@ -10616,17 +10612,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -10651,7 +10647,7 @@
         "first-party-doc"
       ],
       "pricingSourceUrl": "https://www.anthropic.com/pricing",
-      "verifiedAt": "2026-12-31T08:45:56Z"
+      "verifiedAt": "2026-12-31T16:53:16Z"
     },
     "highlights": [
       "1M 컨텍스트",
@@ -10663,7 +10659,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-31T08:45:56Z",
+    "lastVerifiedAt": "2026-12-31T16:53:16Z",
     "firstSeenAt": "2026-12-22T11:05:04Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
@@ -10675,7 +10671,7 @@
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "openWeights": false,
@@ -10768,7 +10764,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1.05M 컨텍스트",
@@ -10780,7 +10776,7 @@
     "sourceUrls": [
       "https://platform.openai.com/docs/models"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "firstSeenAt": "2026-12-22T11:05:04Z",
     "hosts": [
       {
@@ -10801,7 +10797,7 @@
         "contextWindow": 1050000,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "effortBenchmarks": [
@@ -10840,17 +10836,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -10875,7 +10871,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "대용량 출력",
@@ -10888,7 +10884,7 @@
       "https://www.llama.com/models/",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.09319105074058048,
@@ -10899,7 +10895,7 @@
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.002,
       "aaOutputPer1M": 0.35,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -10920,7 +10916,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-google-google-vertex-global",
@@ -10940,7 +10936,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-meta-meta",
@@ -10960,7 +10956,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -11015,17 +11011,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -11050,7 +11046,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1M 이상 출력",
@@ -11062,7 +11058,7 @@
     "sourceUrls": [
       "https://platform.moonshot.ai/docs/pricing/chat"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 1.132996881839423,
@@ -11073,7 +11069,7 @@
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.006,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -11094,7 +11090,27 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
+      },
+      {
+        "hostId": "openrouter-digitalocean-digitalocean",
+        "hostName": "DigitalOcean (OpenRouter)",
+        "hostType": "gateway",
+        "available": true,
+        "router": "openrouter",
+        "provider": "DigitalOcean",
+        "inputPer1M": 0.3,
+        "cachedInputPer1M": 0.006,
+        "outputPer1M": 1.2,
+        "platformFeePct": 5.5,
+        "zdr": true,
+        "quantization": "unknown",
+        "isFreeTier": false,
+        "uptimePct": 100,
+        "contextWindow": 1048576,
+        "provenanceTier": "host-catalog",
+        "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints",
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-modal-modal-mxfp4",
@@ -11114,7 +11130,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-moonshot-ai-moonshotai",
@@ -11134,7 +11150,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.2-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": false,
@@ -11227,7 +11243,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1M 컨텍스트",
@@ -11239,7 +11255,7 @@
     "sourceUrls": [
       "https://cloud.tencent.com/document/product/1729/97731"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "hosts": [
       {
         "hostId": "openrouter",
@@ -11258,7 +11274,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-tencent-tencent-fp8",
@@ -11278,7 +11294,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-featherless-featherless-fp4",
@@ -11298,7 +11314,7 @@
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp4",
@@ -11318,7 +11334,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-siliconflow-siliconflow-fp8",
@@ -11338,7 +11354,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-chutes-chutes-int4",
@@ -11357,7 +11373,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4.1-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ]
   },
@@ -11379,17 +11395,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T09:03:30.466Z"
+          "verifiedAt": "2026-12-31T17:08:29.237Z"
         }
       }
     },
@@ -11414,7 +11430,7 @@
         "openrouter"
       ],
       "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-      "verifiedAt": "2026-12-31T09:03:29.684Z"
+      "verifiedAt": "2026-12-31T17:08:28.498Z"
     },
     "highlights": [
       "1M 컨텍스트",
@@ -11426,7 +11442,7 @@
     "sourceUrls": [
       "https://cloud.tencent.com/document/product/1729/97731"
     ],
-    "lastVerifiedAt": "2026-12-31T09:03:29.684Z",
+    "lastVerifiedAt": "2026-12-31T17:08:28.498Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": 0.06746067351712043,
@@ -11437,7 +11453,7 @@
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.003,
       "aaOutputPer1M": 0.281,
-      "measuredAt": "2026-12-31T09:03:30.466Z",
+      "measuredAt": "2026-12-31T17:08:29.237Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     },
     "hosts": [
@@ -11458,7 +11474,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks-spot",
@@ -11478,7 +11494,7 @@
         "contextWindow": 524288,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-featherless-featherless-fp8",
@@ -11494,10 +11510,11 @@
         "zdr": true,
         "quantization": "fp8",
         "isFreeTier": false,
+        "uptimePct": 100,
         "contextWindow": 262144,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-pearl-research-pearl-research-fp8",
@@ -11517,7 +11534,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-fireworks-fireworks",
@@ -11537,7 +11554,7 @@
         "contextWindow": 524288,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       },
       {
         "hostId": "openrouter-deepinfra-deepinfra-fp8",
@@ -11557,7 +11574,7 @@
         "contextWindow": 1048576,
         "provenanceTier": "host-catalog",
         "pricingSourceUrl": "https://openrouter.ai/api/v1/models/tencent/hy4-flash/endpoints",
-        "verifiedAt": "2026-12-31T09:03:29.684Z"
+        "verifiedAt": "2026-12-31T17:08:28.498Z"
       }
     ],
     "openWeights": true
