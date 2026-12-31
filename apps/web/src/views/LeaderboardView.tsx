@@ -44,10 +44,11 @@ export interface LeaderboardViewProps {
   presets: ProjectedTaskPreset[];
   activePlanCount: number;
   currency?: CurrencyCode;
+  chartSlot?: React.ReactNode;
 }
 
 
-export function LeaderboardSection({ ctrl, models, presets, activePlanCount, currency = 'USD' }: LeaderboardViewProps) {
+export function LeaderboardSection({ ctrl, models, presets, activePlanCount, currency = 'USD', chartSlot }: LeaderboardViewProps) {
 const {
   presetId, setPresetId,
   tierFilter, setTierFilter,
@@ -71,8 +72,11 @@ const {
   isExpanded,
   displayedRows,
   activeSort,
-  costMode,
-  valueFormula,
+  priceBasis, setPriceBasis,
+  includeFee, setIncludeFee,
+  costMode, setCostMode,
+  effortMode, setEffortMode,
+  valueFormula, setValueFormula,
   availableSortModes,
 } = ctrl;
 const isNativePreset = preset.modality !== 'text';
@@ -284,84 +288,172 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         </div>
       </div>
 
-      {/* Single-Row Minimal Toolbar + Streamlined 6-Column Ledger */}
+      {/* Unified Toolbar + Streamlined 6-Column Ledger */}
       <div className="surface-frame overflow-hidden">
-        <div className="bg-stone-low border-b border-hairline px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="성능 티어 필터">
-            <span className="ledger-label mr-1">티어</span>
-            {(['all', 'frontier', 'balanced', 'economy'] as TierFilter[]).map((t) => {
-              const active = tierFilter === t;
-              return (
+        <div
+          data-testid="leaderboard-unified-toolbar"
+          className="bg-stone-low border-b border-hairline px-4 py-2.5 flex flex-col gap-2"
+        >
+          {!isNativePreset && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/70 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="ledger-label">기준</span>
+                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="비용 기준 선택">
+                  {([
+                    ['aa-task', 'AA 작업당'],
+                    ['supply-100m', '1억 공급가'],
+                  ] as const).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={costMode === val}
+                      onClick={() => setCostMode(val)}
+                      className={`vr-sort-seg ${costMode === val ? 'vr-sort-seg--active' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가성비 산식 선택">
+                  {([
+                    ['score3-cost-time', 'Score³/(√Cost·Time⁰·²⁵)'],
+                    ['score2-cost', 'Score²/√Cost'],
+                  ] as const).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={valueFormula === val}
+                      onClick={() => setValueFormula(val)}
+                      className={`vr-sort-seg ${valueFormula === val ? 'vr-sort-seg--active' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {costMode === 'aa-task' && (
+                  <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="추론 수준 표시 모드">
+                    {([
+                      ['best-effort', '최적 추론'],
+                      ['all-efforts', '전체 추론'],
+                    ] as const).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={effortMode === val}
+                        onClick={() => setEffortMode(val)}
+                        className={`vr-sort-seg ${effortMode === val ? 'vr-sort-seg--active' : ''}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
+                  {([
+                    ['router-min', 'OpenRouter'],
+                    ['router-verified', 'OpenRouter ZDR'],
+                    ['official', '제조사 참고가'],
+                  ] as const).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={priceBasis === val}
+                      onClick={() => setPriceBasis(val)}
+                      className={`vr-sort-seg ${priceBasis === val ? 'vr-sort-seg--active' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {priceBasis !== 'official' && (
+                  <button
+                    type="button"
+                    aria-pressed={includeFee}
+                    onClick={() => setIncludeFee((v) => !v)}
+                    className={`vr-pill vr-pill--sm ${includeFee ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+                  >
+                    수수료 5.5%
+                  </button>
+                )}
                 <button
-                  key={t}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setTierFilter(t)}
-                  title={TIER_LABEL_KO[t]}
-                  className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
+                  title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
+                  aria-pressed={pricingWindow === 'off-peak'}
+                  onClick={() =>
+                    setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
+                  }
+                  className={`vr-pill vr-pill--sm ${
+                    pricingWindow === 'off-peak'
+                      ? 'vr-pill--selected'
+                      : 'vr-pill--outline'
+                  }`}
                 >
-                  {TIER_LABELS[t]}
+                  Off-Peak {pricingWindow === 'off-peak' ? 'ON' : 'OFF'}
                 </button>
-              );
-            })}
-          </div>
+              </div>
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isNativePreset && (
-              <span className="hidden xl:inline tnum text-xs text-ink-variant">
-                기준: {formatPresetScenario(preset)}
-              </span>
-            )}
-            <button
-              type="button"
-              disabled={preset.modality !== 'text'}
-              title={
-                preset.modality !== 'text'
-                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
-                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다'
-              }
-              aria-pressed={preset.modality === 'text' && pricingWindow === 'off-peak'}
-              onClick={() =>
-                setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
-              }
-              className={`vr-pill vr-pill--sm ${
-                preset.modality === 'text' && pricingWindow === 'off-peak'
-                  ? 'vr-pill--selected'
-                  : 'vr-pill--outline'
-              } ${preset.modality !== 'text' ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              Off-Peak {preset.modality === 'text' && pricingWindow === 'off-peak' ? 'ON' : 'OFF'}
-            </button>
-            <button
-              type="button"
-              disabled={completeCount === 0}
-              title={
-                completeCount === 0
-                  ? '이 프리셋에는 아직 비용·성능이 모두 확보된 모델이 없습니다'
-                  : '비용과 성능 점수가 모두 있는 모델만 보기'
-              }
-              aria-pressed={effectiveOnlyComplete}
-              onClick={() => setOnlyComplete((v) => !v)}
-              className={`vr-pill vr-pill--sm ${effectiveOnlyComplete ? 'vr-pill--selected' : 'vr-pill--outline'}`}
-            >
-              점수 확정 ({completeCount})
-            </button>
-
-            <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="정렬 방식">
-              {availableSortModes.map((mode) => {
-                const active = activeSort === mode;
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="성능 티어 필터">
+              <span className="ledger-label mr-1">티어</span>
+              {(['all', 'frontier', 'balanced', 'economy'] as TierFilter[]).map((t) => {
+                const active = tierFilter === t;
                 return (
                   <button
-                    key={mode}
+                    key={t}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSortMode(mode)}
-                    className={`vr-sort-seg ${active ? 'vr-sort-seg--active' : ''}`}
+                    onClick={() => setTierFilter(t)}
+                    title={TIER_LABEL_KO[t]}
+                    className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
                   >
-                    {SORT_LABELS[mode]}
+                    {TIER_LABELS[t]}
                   </button>
                 );
               })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isNativePreset && (
+                <span className="hidden xl:inline tnum text-xs text-ink-variant">
+                  기준: {formatPresetScenario(preset)}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={completeCount === 0}
+                title={
+                  completeCount === 0
+                    ? '이 프리셋에는 아직 비용·성능이 모두 확보된 모델이 없습니다'
+                    : '비용과 성능 점수가 모두 있는 모델만 보기'
+                }
+                aria-pressed={effectiveOnlyComplete}
+                onClick={() => setOnlyComplete((v) => !v)}
+                className={`vr-pill vr-pill--sm ${effectiveOnlyComplete ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+              >
+                점수 확정 ({completeCount})
+              </button>
+
+              <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="정렬 방식">
+                {availableSortModes.map((mode) => {
+                  const active = activeSort === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSortMode(mode)}
+                      className={`vr-sort-seg ${active ? 'vr-sort-seg--active' : ''}`}
+                    >
+                      {SORT_LABELS[mode]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -664,6 +756,8 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           </a>
         </div>
       </div>
+
+      {chartSlot}
 
       <AssumptionsDisclosure
         scope={
