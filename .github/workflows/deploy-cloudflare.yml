@@ -11,6 +11,9 @@ on:
 
 permissions:
   contents: read
+  # wrangler-action이 GitHub Deployment/Status를 생성할 때 필요
+  # (이 권한이 없으면 실제 Pages 배포는 성공해도 "Creating Github Deployment failed" 경고가 난다)
+  deployments: write
 
 concurrency:
   group: deploy-cloudflare-pages
