@@ -97,7 +97,7 @@ describe('mobile header controls, top-pick truncation, and touch targets', () =>
     try {
       await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
       await page.locator('[data-testid="leaderboard-unified-toolbar"]').waitFor({ state: 'visible' });
-      const metrics = await page.evaluate(`(() => {
+      const metrics = (await page.evaluate(`(() => {
         const rectsFor = (selector) =>
           Array.from(document.querySelectorAll(selector))
             .map((el) => el.getBoundingClientRect())
@@ -109,7 +109,12 @@ describe('mobile header controls, top-pick truncation, and touch targets', () =>
           infoTriggers: rectsFor('[data-info-tooltip-trigger]').slice(0, 12),
           compareLinks: rectsFor('a[href^="/compare?type=models"]').slice(0, 6),
         };
-      })()`);
+      })()`)) as {
+        hubLogo: Array<{ w: number; h: number }>;
+        homeLogo: Array<{ w: number; h: number }>;
+        infoTriggers: Array<{ w: number; h: number }>;
+        compareLinks: Array<{ w: number; h: number }>;
+      };
 
       for (const rect of metrics.hubLogo) {
         assert.ok(rect.w >= 44 && rect.h >= 44, `hub logo link should be >=44x44: ${rect.w}x${rect.h}`);
