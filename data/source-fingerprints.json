@@ -24,10 +24,10 @@
     "lastCheckedAt": "2026-12-20T10:44:40Z"
   },
   "https://api-docs.deepseek.com/quick_start/pricing": {
-    "etag": "\"71dffb31d022496dc4c54cd27eb79b29\"",
-    "lastModified": "Thu, 17 Dec 2026 09:41:43 GMT",
-    "contentHash": "101743740eac85cf32fb08bc968f0feb9f9e54ea85a957e75fe636f6ffc0240a",
-    "lastCheckedAt": "2026-12-20T10:34:06Z"
+    "etag": "\"c5c8bed692a4d08ecf28e0d4525863a4\"",
+    "lastModified": "Tue, 29 Dec 2026 06:06:24 GMT",
+    "contentHash": "0d4ccd7ce5825db506277136d76b768c135f7ff13f41e6a857def098bb73a03b",
+    "lastCheckedAt": "2026-12-31T16:53:16Z"
   },
   "https://platform.minimax.io/docs/pricing/overview": {
     "etag": null,
@@ -105,7 +105,7 @@
     "etag": null,
     "lastModified": null,
     "contentHash": "63e46a0085c70ad67a0ede8947099fb4e27ded26c31c934707e76d4dfab89c6d",
-    "lastCheckedAt": "2026-12-31T08:45:56Z"
+    "lastCheckedAt": "2026-12-31T16:53:16Z"
   },
   "https://www.anthropic.com/pricing": {
     "etag": null,
@@ -174,16 +174,16 @@
     "lastCheckedAt": "2026-12-31T08:45:56Z"
   },
   "https://docs.mistral.ai": {
-    "etag": "W/\"y6wnyvd8ewe6da\"",
+    "etag": "W/\"djle0d3h81e7v3\"",
     "lastModified": null,
-    "contentHash": "407f2b061cf072431178c07ddd3b21cdd4c79e72b798c1a27a6e101b6b6b38bd",
-    "lastCheckedAt": "2026-12-23T05:07:05Z"
+    "contentHash": "24abebe83a05ab341dd00564ea70d78da00a33824ec1c2e1e03411b1afe655d7",
+    "lastCheckedAt": "2026-12-31T16:53:16Z"
   },
   "https://platform.moonshot.ai/docs/pricing/chat": {
     "etag": null,
     "lastModified": "Thu, 31 Dec 2026 07:09:02 GMT",
     "contentHash": "347bd1d132bbfd48d498620d6d73657fd5741e729a6649ef257e762405a48603",
-    "lastCheckedAt": "2026-12-31T08:45:56Z"
+    "lastCheckedAt": "2026-12-31T16:53:16Z"
   },
   "https://gemini.google/subscriptions/": {
     "contentHash": "2ed1106b93d0629c5bc77be8e1d5096f373138e67d669ce73a30bccdb5efb57e",
