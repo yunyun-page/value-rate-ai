@@ -13,11 +13,26 @@ import {
 } from '../../../../packages/pricing-core/src/index';
 import { formatMoney, type CurrencyCode } from '../lib/currency';
 import { formatUsdRate } from '../lib/format';
-import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
+import type { EffortLevel } from '../../../../shared/schema';
+import type {
+  LeaderboardEffortBenchmark,
+  LeaderboardModel,
+  ProjectedTaskPreset,
+} from '../lib/island-props';
 
 export type TierFilter = 'all' | 'frontier' | 'balanced' | 'economy';
 export type SortMode = 'value' | 'intelligence' | 'cost';
 export type CostBasisMode = 'aa-task' | 'supply-100m';
+export type EffortViewMode = 'best-effort' | 'all-efforts';
+
+export const EFFORT_LABELS: Record<EffortLevel, string> = {
+  none: 'Non-reasoning',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Xhigh',
+  max: 'Max',
+};
 
 export const DEFAULT_VISIBLE_ROWS = 8;
 
@@ -98,6 +113,8 @@ export function formatCostPerIntelligence(
 }
 
 export interface LeaderboardRow {
+  rowKey: string;
+  effort: EffortLevel | null;
   model: LeaderboardModel;
   cost: number | null;
   supplyCostUsd: number | null;
@@ -120,6 +137,34 @@ export interface LeaderboardRow {
   providerLabel: string;
 }
 
+function scoreFromEffort(eff: LeaderboardEffortBenchmark, presetId: string): number | null {
+  if (presetId === 'coding' || presetId === 'coding-agent') {
+    return eff.codingScore ?? eff.overallScore ?? null;
+  }
+  if (presetId === 'reasoning' || presetId === 'deep-reasoning') {
+    return eff.reasoningScore ?? eff.overallScore ?? null;
+  }
+  return eff.overallScore ?? null;
+}
+
+function pickBestEffortRow(candidates: LeaderboardRow[], activeSort: SortMode): LeaderboardRow {
+  return [...candidates].sort((a, b) => {
+    const ma = metricForSort(a, activeSort);
+    const mb = metricForSort(b, activeSort);
+    if (ma !== null && mb !== null && ma !== mb) {
+      return activeSort === 'cost' ? ma - mb : mb - ma;
+    }
+    if ((ma === null) !== (mb === null)) return ma === null ? 1 : -1;
+    if (a.valueIndex !== null && b.valueIndex !== null && a.valueIndex !== b.valueIndex) {
+      return b.valueIndex - a.valueIndex;
+    }
+    if (a.intelligence !== null && b.intelligence !== null && a.intelligence !== b.intelligence) {
+      return b.intelligence - a.intelligence;
+    }
+    return 0;
+  })[0];
+}
+
 export function buildLeaderboardRows(
   models: LeaderboardModel[],
   preset: ProjectedTaskPreset,
@@ -127,38 +172,44 @@ export function buildLeaderboardRows(
   pricingWindow: PricingWindow,
   priceBasis: PriceBasis = 'router-min',
   includeFee = false,
-  costMode: CostBasisMode = 'aa-task'
+  costMode: CostBasisMode = 'aa-task',
+  effortMode: EffortViewMode = 'best-effort',
+  activeSort: SortMode = 'value'
 ): LeaderboardRow[] {
   const isTextPreset = preset.modality === 'text';
 
   return models
     .filter((m) => tierFilter === 'all' || m.performanceTier === tierFilter)
     .filter((m) => allowedModalitiesForPreset(preset).includes(m.modality))
-    .map((m) => {
+    .flatMap((m): LeaderboardRow[] => {
       if (!isTextPreset) {
         const breakdown = valueRateBreakdownForPreset(m, preset, undefined, { pricingWindow });
-        return {
-          model: m,
-          cost: breakdown.costPerTask,
-          supplyCostUsd: null,
-          aaRepricedTaskCostUsd: null,
-          rawAaTaskCostUsd: m.empiricalProfile?.taskCostUsd ?? null,
-          aaPriceRatio: null,
-          aaRepriced: false,
-          costPerIntelligence: null,
-          valueIndex: null,
-          costScore: breakdown.costScore,
-          intelligence: breakdown.performanceScore,
-          metric: breakdown.metric,
-          usedGeneralFallback: breakdown.usedGeneralFallback,
-          value: breakdown.valueScore,
-          appliedOffPeak: breakdown.appliedOffPeak,
-          effectiveInputPer1M: m.officialPricing.inputPer1M,
-          effectiveCachedPer1M: m.officialPricing.cachedInputPer1M,
-          effectiveOutputPer1M: m.officialPricing.outputPer1M,
-          usedFallbackCachedRate: m.officialPricing.cachedInputPer1M == null,
-          providerLabel: m.provider,
-        };
+        return [
+          {
+            rowKey: m.id,
+            effort: null,
+            model: m,
+            cost: breakdown.costPerTask,
+            supplyCostUsd: null,
+            aaRepricedTaskCostUsd: null,
+            rawAaTaskCostUsd: m.empiricalProfile?.taskCostUsd ?? null,
+            aaPriceRatio: null,
+            aaRepriced: false,
+            costPerIntelligence: null,
+            valueIndex: null,
+            costScore: breakdown.costScore,
+            intelligence: breakdown.performanceScore,
+            metric: breakdown.metric,
+            usedGeneralFallback: breakdown.usedGeneralFallback,
+            value: breakdown.valueScore,
+            appliedOffPeak: breakdown.appliedOffPeak,
+            effectiveInputPer1M: m.officialPricing.inputPer1M,
+            effectiveCachedPer1M: m.officialPricing.cachedInputPer1M,
+            effectiveOutputPer1M: m.officialPricing.outputPer1M,
+            usedFallbackCachedRate: m.officialPricing.cachedInputPer1M == null,
+            providerLabel: m.provider,
+          },
+        ];
       }
 
       const sel = selectBestSupplyEndpoint(
@@ -200,6 +251,66 @@ export function buildLeaderboardRows(
       const effectiveOutputPer1M = sel.endpoint
         ? sel.endpoint.outputPer1M
         : m.officialPricing.outputPer1M;
+      const appliedOffPeak =
+        pricingWindow === 'off-peak' &&
+        (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
+        supplyCostUsd !== null;
+
+      if (costMode === 'aa-task' && supplyCostUsd !== null) {
+        const effortCandidates = (m.effortBenchmarks ?? []).filter(
+          (e) => e.taskCostUsd != null && e.taskCostUsd > 0
+        );
+        if (effortCandidates.length > 0) {
+          const effortRows: LeaderboardRow[] = effortCandidates.map((eff) => {
+            const repricedEff = repriceEmpiricalTaskCost(
+              {
+                taskCostUsd: eff.taskCostUsd ?? null,
+                aaInputPer1M: m.empiricalProfile?.aaInputPer1M,
+                aaCachedInputPer1M: m.empiricalProfile?.aaCachedInputPer1M,
+                aaOutputPer1M: m.empiricalProfile?.aaOutputPer1M,
+              },
+              {
+                inputPer1M: effectiveInputPer1M,
+                cachedInputPer1M: effectiveCachedPer1M,
+                outputPer1M: effectiveOutputPer1M,
+              },
+              { includePlatformFee: includeFee }
+            );
+            const effScore = scoreFromEffort(eff, preset.id);
+            const effCost = repricedEff?.taskCostUsd ?? null;
+            const effCpi = calcSupplyCostPerIntelligence(effCost, effScore);
+            const effValue = calcValueIndex(effScore, effCost);
+            return {
+              rowKey: `${m.id}::${eff.effort}`,
+              effort: eff.effort,
+              model: m,
+              cost: effCost,
+              supplyCostUsd,
+              aaRepricedTaskCostUsd: effCost,
+              rawAaTaskCostUsd: repricedEff?.rawAaTaskCostUsd ?? null,
+              aaPriceRatio: repricedEff?.priceRatio ?? null,
+              aaRepriced: repricedEff?.repriced ?? false,
+              costPerIntelligence: effCpi,
+              valueIndex: effValue,
+              costScore: null,
+              intelligence: effScore,
+              metric: detail?.metric ?? null,
+              usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+              value: effValue,
+              appliedOffPeak,
+              effectiveInputPer1M,
+              effectiveCachedPer1M,
+              effectiveOutputPer1M,
+              usedFallbackCachedRate: sel.usedFallbackCachedRate,
+              providerLabel: sel.providerLabel,
+            };
+          });
+          if (effortMode === 'all-efforts') {
+            return effortRows;
+          }
+          return [pickBestEffortRow(effortRows, activeSort)];
+        }
+      }
 
       const repricedAa =
         supplyCostUsd !== null
@@ -217,33 +328,33 @@ export function buildLeaderboardRows(
       const activeCost = costMode === 'aa-task' ? aaRepricedTaskCostUsd : supplyCostUsd;
       const costPerIntelligence = calcSupplyCostPerIntelligence(activeCost, intelligence);
       const valueIndex = calcValueIndex(intelligence, activeCost);
-      const appliedOffPeak =
-        pricingWindow === 'off-peak' &&
-        (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
-        supplyCostUsd !== null;
 
-      return {
-        model: m,
-        cost: activeCost,
-        supplyCostUsd,
-        aaRepricedTaskCostUsd,
-        rawAaTaskCostUsd: repricedAa?.rawAaTaskCostUsd ?? null,
-        aaPriceRatio: repricedAa?.priceRatio ?? null,
-        aaRepriced: repricedAa?.repriced ?? false,
-        costPerIntelligence,
-        valueIndex,
-        costScore: null,
-        intelligence,
-        metric: detail?.metric ?? null,
-        usedGeneralFallback: detail?.usedGeneralFallback ?? false,
-        value: valueIndex,
-        appliedOffPeak,
-        effectiveInputPer1M,
-        effectiveCachedPer1M,
-        effectiveOutputPer1M,
-        usedFallbackCachedRate: sel.usedFallbackCachedRate,
-        providerLabel: sel.providerLabel,
-      };
+      return [
+        {
+          rowKey: m.id,
+          effort: null,
+          model: m,
+          cost: activeCost,
+          supplyCostUsd,
+          aaRepricedTaskCostUsd,
+          rawAaTaskCostUsd: repricedAa?.rawAaTaskCostUsd ?? null,
+          aaPriceRatio: repricedAa?.priceRatio ?? null,
+          aaRepriced: repricedAa?.repriced ?? false,
+          costPerIntelligence,
+          valueIndex,
+          costScore: null,
+          intelligence,
+          metric: detail?.metric ?? null,
+          usedGeneralFallback: detail?.usedGeneralFallback ?? false,
+          value: valueIndex,
+          appliedOffPeak,
+          effectiveInputPer1M,
+          effectiveCachedPer1M,
+          effectiveOutputPer1M,
+          usedFallbackCachedRate: sel.usedFallbackCachedRate,
+          providerLabel: sel.providerLabel,
+        },
+      ];
     });
 }
 
@@ -253,7 +364,8 @@ export function isCompleteLeaderboardRow(row: LeaderboardRow): boolean {
 
 export function sortLeaderboardRows(
   filtered: LeaderboardRow[],
-  activeSort: SortMode
+  activeSort: SortMode,
+  maxRows = 30
 ): LeaderboardRow[] {
   const sorted = [...filtered].sort((a, b) => {
     const ma = metricForSort(a, activeSort);
@@ -273,7 +385,7 @@ export function sortLeaderboardRows(
     }
     return a.model.name.localeCompare(b.model.name);
   });
-  return sorted.slice(0, 30);
+  return sorted.slice(0, maxRows);
 }
 
 export interface RankedLeaderboardRow {

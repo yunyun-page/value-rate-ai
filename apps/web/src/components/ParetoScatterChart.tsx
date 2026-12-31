@@ -5,6 +5,7 @@ import { formatValueIndex, type CostBasisMode } from '../engine/leaderboard';
 
 export interface ParetoScatterDatum {
   id: string;
+  modelId?: string;
   name: string;
   provider: string;
   cost: number | null;
@@ -262,7 +263,7 @@ export function ParetoScatterChart({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-hairline bg-stone-low px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <a
-              href={`/models/${activePoint.id}`}
+              href={`/models/${activePoint.modelId ?? activePoint.id}`}
               className="inline-flex min-h-6 items-center font-bold text-carbon hover:text-primary underline-offset-2 hover:underline truncate"
             >
               {activePoint.name}

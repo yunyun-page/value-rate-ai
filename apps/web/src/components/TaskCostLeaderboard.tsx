@@ -1,7 +1,12 @@
 import { ErrorBoundary } from './ErrorBoundary';
 import type { LeaderboardModel, ProjectedTaskPreset } from '../lib/island-props';
+import { readLeaderboardModels } from '../lib/leaderboard-models';
 import { useTaskCostLeaderboard } from '../hooks/useTaskCostLeaderboard';
-import type { CostBasisMode } from '../engine/leaderboard';
+import {
+  EFFORT_LABELS,
+  type CostBasisMode,
+  type EffortViewMode,
+} from '../engine/leaderboard';
 import { LeaderboardSection } from '../views/LeaderboardView';
 import { ParetoScatterChart } from './ParetoScatterChart';
 import type { PriceBasis } from '../../../../packages/pricing-core/src/index';
@@ -9,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getActiveCurrency, type CurrencyCode } from '../lib/currency';
 
 interface TaskCostLeaderboardProps {
-  models: LeaderboardModel[];
+  models?: LeaderboardModel[];
   presets: ProjectedTaskPreset[];
   activeModelCount?: number;
   activePlanCount: number;
@@ -29,15 +34,18 @@ function TaskCostLeaderboardInner({
   activeModelCount,
   activePlanCount,
 }: TaskCostLeaderboardProps) {
+  const [resolvedModels] = useState<LeaderboardModel[]>(() => models ?? readLeaderboardModels());
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('router-min');
   const [costMode, setCostMode] = useState<CostBasisMode>('aa-task');
+  const [effortMode, setEffortMode] = useState<EffortViewMode>('best-effort');
   const [includeFee, setIncludeFee] = useState<boolean>(false);
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
 
-  const ctrl = useTaskCostLeaderboard(models, presets, activeModelCount, {
+  const ctrl = useTaskCostLeaderboard(resolvedModels, presets, activeModelCount, {
     priceBasis,
     includeFee,
     costMode,
+    effortMode,
   });
 
   useEffect(() => {
@@ -60,8 +68,9 @@ function TaskCostLeaderboardInner({
   const scatterData = useMemo(
     () =>
       ctrl.rows.map((r) => ({
-        id: r.model.id,
-        name: r.model.name,
+        id: r.rowKey,
+        modelId: r.model.id,
+        name: r.effort ? `${r.model.name} (${EFFORT_LABELS[r.effort]})` : r.model.name,
         provider: r.model.provider,
         cost: r.cost,
         costPerIntelligence: r.costPerIntelligence,
@@ -93,6 +102,24 @@ function TaskCostLeaderboardInner({
               </button>
             ))}
           </div>
+          {costMode === 'aa-task' && (
+            <div className="flex flex-wrap items-center rounded-btn bg-stone-low p-0.5 gap-0.5 max-w-full" role="group" aria-label="추론 수준 표시 모드">
+              {([
+                ['best-effort', '모델당 최적 추론'],
+                ['all-efforts', '전체 추론 변형'],
+              ] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={effortMode === val}
+                  onClick={() => setEffortMode(val)}
+                  className={`vr-sort-seg ${effortMode === val ? 'vr-sort-seg--active' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
           {([
             ['router-min', 'OpenRouter 기준'],
@@ -139,7 +166,7 @@ function TaskCostLeaderboardInner({
 
       <LeaderboardSection
         ctrl={ctrl}
-        models={models}
+        models={resolvedModels}
         presets={presets}
         activePlanCount={activePlanCount}
         currency={currency}

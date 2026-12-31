@@ -22,7 +22,8 @@ export const DEFAULT_PERF_BUDGET: PerfBudget = {
   // woff2-only fonts: ~170 KB raw total ceiling.
   totalFontRawMaxBytes: 260 * 1024,
   routes: [
-    { path: 'index.html', maxGzipBytes: 22 * 1024 },
+    // Accommodates 90 inline per-effort AA benchmark records in #leaderboard-models for zero-fetch SSR hydration.
+    { path: 'index.html', maxGzipBytes: 24 * 1024 },
     { path: 'models/index.html', maxGzipBytes: 26 * 1024 },
     { path: 'calculator/index.html', maxGzipBytes: 32 * 1024 },
     { path: 'compare/index.html', maxGzipBytes: 18 * 1024 },

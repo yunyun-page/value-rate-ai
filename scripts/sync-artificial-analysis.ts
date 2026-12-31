@@ -180,7 +180,7 @@ function avgPct(scores: Record<string, number | null>, keys: string[]): number |
 function mapEffort(suffix: string): EffortLevel | null {
   const s = suffix.trim().toLowerCase();
   if (!s) return null;
-  if (s.includes('none') || s.includes('minimal')) return 'none';
+  if (s.includes('non-reasoning') || s.includes('none') || s.includes('minimal')) return 'none';
   if (s.includes('low')) return 'low';
   if (s.includes('med')) return 'medium';
   if (s.includes('xhigh')) return 'xhigh';
@@ -309,7 +309,8 @@ async function main() {
     };
 
     const effortMap = new Map<EffortLevel, ModelEffortBenchmark>();
-    for (const item of group) {
+    const orderedGroup = [...group].sort((a, b) => Number(b.deprecated) - Number(a.deprecated));
+    for (const item of orderedGroup) {
       const effort = mapEffort(item.suffix);
       if (!effort || item.intelligenceIndex === null) continue;
       const effCoding = avgPct(item.scores, ['frontiercode-2-0', 'terminalbench-4-1', 'terminalbench-4-0']);
@@ -321,6 +322,9 @@ async function main() {
         overallScore: round1(Math.max(0, Math.min(100, item.intelligenceIndex))),
         ...(effCoding !== null ? { codingScore: effCoding } : {}),
         ...(effReasoning !== null ? { reasoningScore: effReasoning } : {}),
+        ...(item.intelligenceIndexCostPerTask !== null && item.intelligenceIndexCostPerTask >= 0
+          ? { taskCostUsd: item.intelligenceIndexCostPerTask }
+          : {}),
         reasoningTokenMultiplier: multDefault,
         isScoreConfirmed: true,
       });

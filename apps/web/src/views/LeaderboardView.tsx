@@ -23,6 +23,7 @@ import {
   buildRateHeaderLabel,
   buildTableLabels,
   DEFAULT_VISIBLE_ROWS,
+  EFFORT_LABELS,
   formatSupplyCost,
   formatValueIndex,
   rateOrDash,
@@ -151,12 +152,19 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <ModelLogo model={topPick.model} size="md" boxed />
-                    <a
-                      href={`/models/${topPick.model.id}`}
-                      className="inline-block min-h-6 text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon underline-offset-2 hover:text-primary hover:underline truncate"
-                    >
-                      {topPick.model.name}
-                    </a>
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <a
+                        href={`/models/${topPick.model.id}`}
+                        className="inline-block min-h-6 text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon underline-offset-2 hover:text-primary hover:underline truncate"
+                      >
+                        {topPick.model.name}
+                      </a>
+                      {topPick.effort && (
+                        <span className="vr-badge vr-badge--soft shrink-0 text-xs py-0 px-1.5">
+                          {EFFORT_LABELS[topPick.effort]}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <span className="kpi-value text-primary shrink-0">
                     {isNativePreset
@@ -197,7 +205,9 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                 </div>
                 {rankedRows.length > 1 && (
                   <p className="text-xs text-ink-variant leading-relaxed" data-leaderboard-why-sentence>
-                    2위 {rankedRows[1].row.model.name} 대비{' '}
+                    2위 {rankedRows[1].row.model.name}
+                    {rankedRows[1].row.effort ? ` (${EFFORT_LABELS[rankedRows[1].row.effort]})` : ''}{' '}
+                    대비{' '}
                     {!isNativePreset &&
                     topPick.valueIndex !== null &&
                     rankedRows[1].row.valueIndex !== null &&
@@ -229,7 +239,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                       </>
                     ) : isAaTaskMode && topPick.aaRepricedTaskCostUsd !== null ? (
                       <>
-                        AA 원시 평가 비용 {formatTaskCostUsd(topPick.model.empiricalProfile.taskCostUsd)} → 최신 API 재산정{' '}
+                        AA 원시 평가 비용{' '}
+                        {formatTaskCostUsd(
+                          topPick.rawAaTaskCostUsd ?? topPick.model.empiricalProfile.taskCostUsd
+                        )}{' '}
+                        → 최신 API 재산정{' '}
                         <strong className="tnum text-primary">{formatTaskCostUsd(topPick.aaRepricedTaskCostUsd)}</strong>
                         {topPick.aaRepriced && topPick.aaPriceRatio !== null
                           ? ` (${topPick.aaPriceRatio.toFixed(2)}×)`
@@ -401,7 +415,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               {displayedRows.map(({ row, rank }) => {
                 const m = row.model;
                 const p = m.officialPricing;
-                const isPareto = hasBenchmark && (paretoMap.get(m.id) ?? false);
+                const isPareto = hasBenchmark && (paretoMap.get(row.rowKey) ?? false);
                 const hasOfficialRate = hasAnyOfficialRate(m);
                 const nativeRateLabel = isNativePreset ? formatNativePricing(p) : null;
                 const pendingReason =
@@ -428,7 +442,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
 
                 return (
                   <tr
-                    key={m.id}
+                    key={row.rowKey}
                     className={rank === 1 ? 'ledger-row-highlight vr-row' : 'vr-row'}
                   >
                     <th scope="row" className="px-3 py-2.5 text-left font-medium text-carbon vr-th-model max-w-[440px]">
@@ -462,6 +476,11 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                                 {m.name}
                               </span>
                             </a>
+                            {row.effort && (
+                              <span className="vr-badge vr-badge--soft shrink-0 text-xs py-0 px-1.5">
+                                {EFFORT_LABELS[row.effort]}
+                              </span>
+                            )}
                             {!hasOfficialRate && (
                               <span className="vr-badge vr-badge--caution shrink-0 text-xs py-0 px-1.5">
                                 단가 미공개
@@ -635,7 +654,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           isNativePreset
             ? formatPresetScenario(preset)
             : isAaTaskMode
-              ? 'AA 평가 원시 작업당 비용 × (최신 API 단가 ÷ AA 평가 시점 단가)'
+              ? 'AA 추론 수준(Effort)별 원시 작업당 비용 × (최신 API 단가 ÷ AA 평가 시점 단가)'
               : '미캐시 2M + 캐시 98M + 출력 1M (캐시 미지원 시 입력단가 적용)'
         }
         extra={[

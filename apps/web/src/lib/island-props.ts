@@ -1,4 +1,5 @@
 import type {
+  EffortLevel,
   Model,
   ModelBenchmarks,
   OfficialPricing,
@@ -38,6 +39,14 @@ export type ProjectedTaskPreset = Pick<
 
 export type ActivePlanRef = Pick<Plan, 'id' | 'name' | 'status' | 'includedModelIds'>;
 
+export type LeaderboardEffortBenchmark = {
+  effort: EffortLevel;
+  overallScore?: number;
+  codingScore?: number;
+  reasoningScore?: number;
+  taskCostUsd?: number | null;
+};
+
 export type LeaderboardModel = Pick<
   Model,
   'id' | 'apiModelId' | 'name' | 'provider' | 'modality' | 'performanceTier'
@@ -49,6 +58,7 @@ export type LeaderboardModel = Pick<
   >;
   pricingProvenance: Pick<PricingProvenance, 'tier' | 'sources' | 'verifiedAt'>;
   empiricalProfile?: Model['empiricalProfile'];
+  effortBenchmarks?: LeaderboardEffortBenchmark[];
   hosts?: Model['hosts'];
   priceHistory?: Model['priceHistory'];
   firstSeenAt?: string;
@@ -391,7 +401,10 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
             empiricalProfile: m.empiricalProfile
               ? {
                   source: m.empiricalProfile.source,
-                  taskCostUsd: m.empiricalProfile.taskCostUsd,
+                  taskCostUsd:
+                    m.empiricalProfile.taskCostUsd != null
+                      ? Math.round(m.empiricalProfile.taskCostUsd * 10000) / 10000
+                      : null,
                   outputTokensPerTask: null,
                   outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
                   timeToFirstAnswerTokenSec: null,
@@ -402,6 +415,19 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
                   sourceUrl: null,
                 }
               : null,
+          }
+        : {}),
+      ...(m.effortBenchmarks && m.effortBenchmarks.some((e) => e.taskCostUsd != null && e.taskCostUsd > 0)
+        ? {
+            effortBenchmarks: m.effortBenchmarks
+              .filter((e) => e.taskCostUsd != null && e.taskCostUsd > 0)
+              .map((e) => ({
+                effort: e.effort,
+                ...(e.overallScore !== undefined ? { overallScore: e.overallScore } : {}),
+                ...(e.codingScore !== undefined ? { codingScore: e.codingScore } : {}),
+                ...(e.reasoningScore !== undefined ? { reasoningScore: e.reasoningScore } : {}),
+                taskCostUsd: Math.round((e.taskCostUsd as number) * 10000) / 10000,
+              })),
           }
         : {}),
       ...(m.hosts !== undefined ? { hosts: compactHostsForSupplyPricing(m) } : {}),

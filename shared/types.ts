@@ -115,6 +115,7 @@ export interface ModelEffortBenchmark {
   codingScore?: number;
   reasoningScore?: number;
   agentScore?: number;
+  taskCostUsd?: number | null;
   reasoningTokenMultiplier: number;
   avgTimePerTaskMin?: number;
   isScoreConfirmed: boolean;

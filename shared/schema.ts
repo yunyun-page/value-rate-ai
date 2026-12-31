@@ -371,6 +371,7 @@ export const ModelEffortBenchmarkSchema = z.object({
   codingScore: z.number().min(0).max(100).optional(),
   reasoningScore: z.number().min(0).max(100).optional(),
   agentScore: z.number().min(0).max(100).optional(),
+  taskCostUsd: z.number().min(0).nullable().optional(),
   reasoningTokenMultiplier: z.number().min(1).default(1),
   avgTimePerTaskMin: z.number().min(0).optional(),
   isScoreConfirmed: z.boolean(),
