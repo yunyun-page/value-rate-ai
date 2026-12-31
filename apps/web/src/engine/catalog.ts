@@ -53,8 +53,8 @@ export function filterCatalogModels(
         return compareCatalogModelsByValueDesc(a, b, preset);
       }
       if (filter.sortBy === 'intelligence-desc') {
-        const ia = breakdownOf(a).performanceScore;
-        const ib = breakdownOf(b).performanceScore;
+        const ia = preset.modality === 'text' ? (a.benchmarks.general ?? null) : breakdownOf(a).performanceScore;
+        const ib = preset.modality === 'text' ? (b.benchmarks.general ?? null) : breakdownOf(b).performanceScore;
         if (ia !== null && ib !== null && ia !== ib) return ib - ia;
         if ((ia === null) !== (ib === null)) return ia === null ? 1 : -1;
         return a.name.localeCompare(b.name);
