@@ -148,13 +148,16 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                     {topPick.model.provider}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <a
-                    href={`/models/${topPick.model.id}`}
-                    className="inline-block min-h-6 text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon underline-offset-2 hover:text-primary hover:underline truncate"
-                  >
-                    {topPick.model.name}
-                  </a>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ModelLogo model={topPick.model} size="md" boxed />
+                    <a
+                      href={`/models/${topPick.model.id}`}
+                      className="inline-block min-h-6 text-lg sm:text-xl font-bold tracking-[-0.02em] text-carbon underline-offset-2 hover:text-primary hover:underline truncate"
+                    >
+                      {topPick.model.name}
+                    </a>
+                  </div>
                   <span className="kpi-value text-primary shrink-0">
                     {isNativePreset
                       ? formatNativePricing(topPick.model.officialPricing) ?? '미공개'
