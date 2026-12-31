@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getVerifiedModels, getVerifiedPlans, getVerifiedBriefings, getVerifiedCorrections, getTaskPresets, getMedianLeadTimeHours } from '../apps/web/src/lib/data';
 import { summarizePricingProvenance } from '../shared/provenance';
 
@@ -48,7 +49,13 @@ export function renderReadme(rootDir = process.cwd()): string {
   return next;
 }
 
-if (import.meta.url.endsWith('render-docs.ts') || process.argv[1]?.endsWith('render-docs.ts')) {
+// 다른 모듈이 import할 때가 아니라 CLI로 직접 실행한 경우에만 README를 쓴다.
+// (과거 endsWith('render-docs.ts') 가드는 import.meta.url도 파일명으로 끝나
+//  모듈 import만으로 README가 재생성되는 부작용이 있었다.)
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
+) {
   renderReadme();
   console.log('[OK] README.md generated dataset stats block updated.');
 }

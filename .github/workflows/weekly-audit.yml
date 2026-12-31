@@ -26,7 +26,9 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 전 모델·플랜 대상 라이브 문서 대조로 데이터가 늘면서 15분 초과 취소(2026-12-28)가
+    # 발생해 여유를 둔다.
+    timeout-minutes: 30
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODELS_MID: ${{ vars.GEMINI_MODELS_MID }}

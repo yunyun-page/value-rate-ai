@@ -75,6 +75,7 @@ jobs:
         run: npm run test:core
 
       - name: Create review PR when data changed
+        id: create_pr
         if: inputs.dry_run != true
         uses: peter-evans/create-pull-request@v8
         with:
@@ -86,3 +87,18 @@ jobs:
             OpenRouter / LiteLLM 공개 카탈로그 기반 일일 자동 수집 결과입니다.
             이상치(±50% 급변 또는 $0 급락) 여부를 확인한 뒤 병합하세요.
           commit-message: 'chore(pricing): daily router and catalog sync'
+
+      # GITHUB_TOKEN이 만든 PR은 pull_request 워크플로우를 트리거하지 않고
+      # (봇 PR pull_request 런은 action_required로 막힘) 이 워크플로우에는
+      # daily-sync와 달리 체크 디스패치가 없어 PR이 검증 없이 방치되던 문제를 보완한다.
+      - name: Dispatch PR check for pricing PR
+        if: inputs.dry_run != true && steps.create_pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep 8
+          HEAD_SHA="${{ steps.create_pr.outputs.pull-request-head-sha }}"
+          CHECK_COUNT="$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" --jq '.total_count // 0')"
+          if [ "$CHECK_COUNT" -eq 0 ]; then
+            gh workflow run pr-check.yml --ref bot/sync-pricing -f ref=bot/sync-pricing
+          fi

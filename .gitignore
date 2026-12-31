@@ -12,7 +12,9 @@ yarn-error.log*
 pnpm-debug.log*
 .sync-state/
 artifacts/
-reports/sync-report.json
+# 생성되는 리포트 JSON(sync/crawl/audit 등)은 무시한다.
+# 추적 중인 reports/value-rate-ai_step*.md 단계 보고서는 JSON이 아니라 계속 추적된다.
+reports/*.json
 .wrangler/
 
 # environment variables
