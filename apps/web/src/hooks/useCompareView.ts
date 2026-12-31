@@ -9,6 +9,7 @@ import type {
 import { loadCompareModels, loadComparePlans, loadCompareTaskPresets } from '../lib/compare-loader';
 import {
   calcSupplyCostPerIntelligence,
+  calcValueIndex,
   isModalityCompatible,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
@@ -396,6 +397,16 @@ export function useCompareView({
     return map;
   }, [selectedModels, supplyCostByModelId, breakdownsByModelId]);
 
+  const valueIndexByModelId = useMemo(() => {
+    const map = new Map<string, number | null>();
+    for (const m of selectedModels) {
+      const supply = supplyCostByModelId.get(m.id) ?? null;
+      const score = breakdownsByModelId.get(m.id)?.performanceScore ?? m.benchmarks.general ?? null;
+      map.set(m.id, calcValueIndex(score, supply));
+    }
+    return map;
+  }, [selectedModels, supplyCostByModelId, breakdownsByModelId]);
+
   const cheapestSupplyCost = useMemo(() => {
     if (!allSelectedModelsText) return null;
     const vals = selectedModels
@@ -411,6 +422,14 @@ export function useCompareView({
       .filter((v): v is number => v !== null);
     return vals.length ? Math.min(...vals) : null;
   }, [selectedModels, costPerIntelligenceByModelId, allSelectedModelsText]);
+
+  const bestValueIndex = useMemo(() => {
+    if (!allSelectedModelsText) return null;
+    const vals = selectedModels
+      .map((m) => valueIndexByModelId.get(m.id) ?? null)
+      .filter((v): v is number => v !== null);
+    return vals.length ? Math.max(...vals) : null;
+  }, [selectedModels, valueIndexByModelId, allSelectedModelsText]);
   const bestGeneral = useMemo(() => {
     const vals = selectedModels.map((m) => m.benchmarks.general).filter((v): v is number => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -503,8 +522,10 @@ export function useCompareView({
     bestPresetValue,
     supplyCostByModelId,
     costPerIntelligenceByModelId,
+    valueIndexByModelId,
     cheapestSupplyCost,
     bestCostPerIntelligence,
+    bestValueIndex,
     bestGeneral,
     bestCoding,
     bestReasoning,

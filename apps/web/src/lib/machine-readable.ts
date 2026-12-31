@@ -52,6 +52,7 @@ import {
   batchCostPerTaskFromPreset,
   batchCostPerTaskUsd,
   calcSupplyCostPerIntelligence,
+  calcValueIndex,
   costPerTaskFromPreset,
   intelligenceForPreset,
   markParetoOptimal,
@@ -174,6 +175,7 @@ export interface RankingEntry {
   batchCostPerTaskUsd: number | null;
   supplyCost100mUsd?: number | null;
   costPerIntelligenceUsd?: number | null;
+  valueIndex?: number | null;
   offPeakCostPerTaskUsd?: number | null;
   offPeakPricing?: OffPeakPricing | null;
   effectiveRatePer1M: number | null;
@@ -221,6 +223,7 @@ export interface RouterPolicyCandidate {
   batchCostPerTaskUsd: number | null;
   supplyCost100mUsd?: number | null;
   costPerIntelligenceUsd?: number | null;
+  valueIndex?: number | null;
   offPeakCostPerTaskUsd?: number | null;
   offPeakPricing?: OffPeakPricing | null;
   offPeakScheduleUtc?: OffPeakScheduleWindow[] | null;
@@ -302,6 +305,7 @@ export const RankingEntrySchema = z.object({
   batchCostPerTaskUsd: z.number().min(0).nullable(),
   supplyCost100mUsd: z.number().min(0).nullable().optional(),
   costPerIntelligenceUsd: z.number().min(0).nullable().optional(),
+  valueIndex: z.number().min(0).nullable().optional(),
   offPeakCostPerTaskUsd: z.number().min(0).nullable().optional(),
   offPeakPricing: OffPeakPricingSchema.nullable().optional(),
   effectiveRatePer1M: z.number().min(0).nullable(),
@@ -349,6 +353,7 @@ export const RouterPolicyCandidateSchema = z.object({
   batchCostPerTaskUsd: z.number().min(0).nullable(),
   supplyCost100mUsd: z.number().min(0).nullable().optional(),
   costPerIntelligenceUsd: z.number().min(0).nullable().optional(),
+  valueIndex: z.number().min(0).nullable().optional(),
   offPeakCostPerTaskUsd: z.number().min(0).nullable().optional(),
   offPeakPricing: OffPeakPricingSchema.nullable().optional(),
   offPeakScheduleUtc: z.array(OffPeakScheduleWindowSchema).nullable().optional(),
@@ -740,6 +745,10 @@ export function computePresetRankings(
       preset.modality === 'text'
         ? calcSupplyCostPerIntelligence(supplyCost100mUsd, breakdown.performanceScore)
         : null;
+    const valueIndex =
+      preset.modality === 'text'
+        ? calcValueIndex(breakdown.performanceScore, supplyCost100mUsd)
+        : null;
     return {
       rank: null,
       modelId: model.id,
@@ -755,7 +764,7 @@ export function computePresetRankings(
       costPerTask: breakdown.costPerTask,
       costPerTaskUsd: breakdown.costPerTask,
       batchCostPerTaskUsd: batchCost,
-      ...(preset.modality === 'text' ? { supplyCost100mUsd, costPerIntelligenceUsd } : {}),
+      ...(preset.modality === 'text' ? { supplyCost100mUsd, costPerIntelligenceUsd, valueIndex } : {}),
       ...(offPeakCost !== null ? { offPeakCostPerTaskUsd: offPeakCost } : {}),
       ...(model.officialPricing.offPeakPricing
         ? { offPeakPricing: model.officialPricing.offPeakPricing }
@@ -781,8 +790,8 @@ export function computePresetRankings(
 
   if (preset.modality === 'text') {
     const supplyOrder = rankings
-      .filter((r) => r.costPerIntelligenceUsd != null)
-      .sort((a, b) => (a.costPerIntelligenceUsd as number) - (b.costPerIntelligenceUsd as number));
+      .filter((r) => r.valueIndex != null)
+      .sort((a, b) => (b.valueIndex as number) - (a.valueIndex as number));
     const supplyRankMap = new Map<string, number>();
     supplyOrder.forEach((r, idx) => supplyRankMap.set(r.modelId, idx + 1));
     for (const r of rankings) {

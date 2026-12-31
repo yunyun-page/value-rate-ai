@@ -979,6 +979,27 @@ export function calcSupplyCostPerIntelligence(
 }
 
 /**
+ * 가성비 지수: Value = Score^2 / sqrt(Cost)
+ * 높을수록 가격 대비 지능 가치가 우수하다. (Score <= 0 또는 Cost <= 0이면 null)
+ */
+export function calcValueIndex(
+  intelligenceIndex: number | null,
+  costUsd: number | null
+): number | null {
+  if (
+    intelligenceIndex === null ||
+    costUsd === null ||
+    !Number.isFinite(intelligenceIndex) ||
+    !Number.isFinite(costUsd) ||
+    intelligenceIndex <= 0 ||
+    costUsd <= 0
+  ) {
+    return null;
+  }
+  return (intelligenceIndex * intelligenceIndex) / Math.sqrt(costUsd);
+}
+
+/**
  * 공식 단가 기준 1억 입력 · 캐시 98% · 입출력 1:100 공급 단가(USD)를 계산한다.
  * - 누적 공급량 기준이므로 단일 턴 longContextThreshold 할증을 적용하지 않는다.
  * - 캐시 단가 미지원(null/undefined) 시 inputPer1M으로 대체한다.

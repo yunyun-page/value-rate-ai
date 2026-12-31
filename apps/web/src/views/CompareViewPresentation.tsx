@@ -52,6 +52,7 @@ import { SrOnlyContext } from '../components/a11y';
 import { InfoTooltip } from '../components/InfoTooltip';
 import { AssumptionsDisclosure } from '../components/AssumptionsDisclosure';
 import { TableSkeleton } from '../components/TableSkeleton';
+import { formatValueIndex } from '../engine/leaderboard';
 import type { UseCompareViewReturn } from '../hooks/useCompareView';
 
 export function CompareSection({ bag }: { bag: UseCompareViewReturn }) {
@@ -85,9 +86,9 @@ const {
   showPresetValueRow,
   cheapestPresetCost,
   supplyCostByModelId,
-  costPerIntelligenceByModelId,
+  valueIndexByModelId,
   cheapestSupplyCost,
-  bestCostPerIntelligence,
+  bestValueIndex,
   bestGeneral,
   bestCoding,
   bestReasoning,
@@ -394,14 +395,14 @@ function BoolCell({ value }: { value: boolean | null }) {
             },
           },
           {
-            label: '지능당 공급 단가 ($/pt)',
+            label: '가성비 지수 (Score²/√Cost)',
             render: (m: CompareModel) => {
-              const cpi = costPerIntelligenceByModelId.get(m.id) ?? null;
+              const val = valueIndexByModelId.get(m.id) ?? null;
               const breakdown = breakdownsByModelId.get(m.id);
-              if (cpi === null) return <span className="text-ink-variant">미집계</span>;
+              if (val === null) return <span className="text-ink-variant">미집계</span>;
               const isBest =
-                bestCostPerIntelligence !== null &&
-                cpi === bestCostPerIntelligence &&
+                bestValueIndex !== null &&
+                val === bestValueIndex &&
                 selectedModels.length > 1;
               return (
                 <span className="inline-flex flex-wrap items-center justify-end sm:justify-start gap-1">
@@ -410,7 +411,7 @@ function BoolCell({ value }: { value: boolean | null }) {
                       isBest ? 'vr-badge vr-badge--accent tnum' : 'font-semibold text-carbon'
                     }
                   >
-                    {`$${cpi.toFixed(cpi < 1 ? 4 : 3)}/pt`}{isBest ? ' · 최저' : ''}
+                    {formatValueIndex(val)}{isBest ? ' · 최고' : ''}
                   </span>
                   {breakdown?.usedGeneralFallback && (
                     <span className="text-xs text-ink-variant">(종합 대체)</span>

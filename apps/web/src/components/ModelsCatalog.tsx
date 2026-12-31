@@ -23,13 +23,13 @@ import {
   PROVENANCE_TIER_SHORT_LABELS,
 } from '../lib/format';
 import {
-  calcSupplyCostPerIntelligence,
+  calcValueIndex,
   isModalityCompatible,
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
   type ValueRateBreakdown,
 } from '../../../../shared/pricing';
-import { formatCostPerIntelligence, formatSupplyCost } from '../engine/leaderboard';
+import { formatSupplyCost, formatValueIndex } from '../engine/leaderboard';
 import { ModelLogo } from './ModelLogo';
 import { SearchInput } from './SearchInput';
 import { EmptyState } from './EmptyState';
@@ -644,15 +644,15 @@ function ModelsCatalogInner({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="tnum text-xs text-ink-variant block">지능당 단가</span>
+                      <span className="tnum text-xs text-ink-variant block">가성비 지수</span>
                       {!compatible || isNonText ? (
                         <span className="tnum text-xs font-medium text-ink-variant">해당 없음</span>
                       ) : (() => {
                           const s = supplyCostUsdForModel(model).supplyCostUsd;
-                          const cpi = calcSupplyCostPerIntelligence(s, b.performanceScore);
-                          return cpi !== null ? (
+                          const val = calcValueIndex(b.performanceScore, s);
+                          return val !== null ? (
                             <span className="tnum text-base font-semibold text-accent">
-                              {formatCostPerIntelligence(cpi, 'USD')}
+                              {formatValueIndex(val)}
                             </span>
                           ) : (
                             <span className="tnum text-xs font-medium text-ink-variant">미집계</span>
@@ -857,7 +857,7 @@ function ModelsCatalogInner({
             className="ledger-table ledger-table-stacked ledger-table-stacked--span-pairs"
             style={
               {
-                '--label-1': '"지능당 단가"',
+                '--label-1': '"가성비 지수"',
                 '--label-2': '"AA 지능"',
                 '--label-3': '"컨텍스트"',
                 '--label-4': '"공식 단가"',
@@ -873,7 +873,7 @@ function ModelsCatalogInner({
             <thead>
               <tr className="border-b border-hairline text-left">
                 <th scope="col" className="px-4 py-3 ledger-label">모델 / 제조사</th>
-                <th scope="col" className="px-4 py-3 ledger-label text-right">지능당 단가</th>
+                <th scope="col" className="px-4 py-3 ledger-label text-right">가성비 지수</th>
                 <th scope="col" className="px-4 py-3 ledger-label text-right">AA 지능</th>
                 <th scope="col" className="px-4 py-3 ledger-label">컨텍스트</th>
                 <th scope="col" className="px-4 py-3 ledger-label">API 단가 (입/캐시/출) · 출처</th>
@@ -916,9 +916,9 @@ function ModelsCatalogInner({
                         <span className="text-ink-variant font-normal">해당 없음</span>
                       ) : (() => {
                           const s = supplyCostUsdForModel(model).supplyCostUsd;
-                          const cpi = calcSupplyCostPerIntelligence(s, b.performanceScore);
-                          return cpi !== null ? (
-                            formatCostPerIntelligence(cpi, 'USD')
+                          const val = calcValueIndex(b.performanceScore, s);
+                          return val !== null ? (
+                            formatValueIndex(val)
                           ) : (
                             <span className="text-ink-variant font-normal">미집계</span>
                           );

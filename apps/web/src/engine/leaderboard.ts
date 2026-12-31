@@ -1,6 +1,7 @@
 import {
   allowedModalitiesForPreset,
   calcSupplyCostPerIntelligence,
+  calcValueIndex,
   intelligenceDetailForPreset,
   valueRateBreakdownForPreset,
   type PricingWindow,
@@ -21,7 +22,7 @@ export type CostBasisMode = 'aa-task' | 'supply-100m';
 export const DEFAULT_VISIBLE_ROWS = 8;
 
 export const SORT_LABELS: Record<SortMode, string> = {
-  value: '지능당 단가순',
+  value: '가성비 지수순',
   intelligence: '지능 인덱스순',
   cost: '비용순',
 };
@@ -76,6 +77,14 @@ export function formatSupplyCost(
   return `$${value.toFixed(decimals)}`;
 }
 
+/** 가성비 지수 (Score² / √Cost) 포맷 */
+export function formatValueIndex(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—';
+  if (value >= 1000) return Math.round(value).toLocaleString('en-US');
+  if (value >= 100) return value.toFixed(1);
+  return value.toFixed(2);
+}
+
 /** 지능 인덱스 당 공급 단가 ($/pt 또는 ₩/pt) 포맷 */
 export function formatCostPerIntelligence(
   value: number | null,
@@ -97,6 +106,7 @@ export interface LeaderboardRow {
   aaPriceRatio: number | null;
   aaRepriced: boolean;
   costPerIntelligence: number | null;
+  valueIndex: number | null;
   costScore: number | null;
   intelligence: number | null;
   metric: string | null;
@@ -136,6 +146,7 @@ export function buildLeaderboardRows(
           aaPriceRatio: null,
           aaRepriced: false,
           costPerIntelligence: null,
+          valueIndex: null,
           costScore: breakdown.costScore,
           intelligence: breakdown.performanceScore,
           metric: breakdown.metric,
@@ -190,18 +201,22 @@ export function buildLeaderboardRows(
         ? sel.endpoint.outputPer1M
         : m.officialPricing.outputPer1M;
 
-      const repricedAa = repriceEmpiricalTaskCost(
-        m.empiricalProfile,
-        {
-          inputPer1M: effectiveInputPer1M,
-          cachedInputPer1M: effectiveCachedPer1M,
-          outputPer1M: effectiveOutputPer1M,
-        },
-        { includePlatformFee: includeFee }
-      );
+      const repricedAa =
+        supplyCostUsd !== null
+          ? repriceEmpiricalTaskCost(
+              m.empiricalProfile,
+              {
+                inputPer1M: effectiveInputPer1M,
+                cachedInputPer1M: effectiveCachedPer1M,
+                outputPer1M: effectiveOutputPer1M,
+              },
+              { includePlatformFee: includeFee }
+            )
+          : null;
       const aaRepricedTaskCostUsd = repricedAa?.taskCostUsd ?? null;
       const activeCost = costMode === 'aa-task' ? aaRepricedTaskCostUsd : supplyCostUsd;
       const costPerIntelligence = calcSupplyCostPerIntelligence(activeCost, intelligence);
+      const valueIndex = calcValueIndex(intelligence, activeCost);
       const appliedOffPeak =
         pricingWindow === 'off-peak' &&
         (m.officialPricing.offPeakPricing?.discountPercent ?? 0) > 0 &&
@@ -216,11 +231,12 @@ export function buildLeaderboardRows(
         aaPriceRatio: repricedAa?.priceRatio ?? null,
         aaRepriced: repricedAa?.repriced ?? false,
         costPerIntelligence,
+        valueIndex,
         costScore: null,
         intelligence,
         metric: detail?.metric ?? null,
         usedGeneralFallback: detail?.usedGeneralFallback ?? false,
-        value: costPerIntelligence,
+        value: valueIndex,
         appliedOffPeak,
         effectiveInputPer1M,
         effectiveCachedPer1M,
@@ -243,7 +259,7 @@ export function sortLeaderboardRows(
     const ma = metricForSort(a, activeSort);
     const mb = metricForSort(b, activeSort);
     if (ma !== null && mb !== null && ma !== mb) {
-      return activeSort === 'intelligence' ? mb - ma : ma - mb;
+      return activeSort === 'cost' ? ma - mb : mb - ma;
     }
     if ((ma === null) !== (mb === null)) return ma === null ? 1 : -1;
     if (a.cost !== null && b.cost !== null && a.cost !== b.cost) return a.cost - b.cost;
@@ -317,7 +333,7 @@ export function buildTableLabels(
   costMode: CostBasisMode = 'aa-task'
 ): Record<string, string> {
   return {
-    '--label-1': isNativePreset ? '"단위 단가"' : '"지능당 단가"',
+    '--label-1': isNativePreset ? '"단위 단가"' : '"가성비 지수"',
     '--label-2': '"AA 지능"',
     '--label-3':
       isNativePreset || costMode === 'aa-task' ? '"작업당 비용"' : '"공급 단가 (1억)"',
