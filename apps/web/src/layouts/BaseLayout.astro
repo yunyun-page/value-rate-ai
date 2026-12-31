@@ -130,7 +130,7 @@ function isActive(href: string) {
             href="https://yunyun.page"
             aria-label="윤윤 서비스 허브로 이동"
             draggable="false"
-            class="inline-flex shrink-0 select-none items-center justify-center focus-visible:outline-primary"
+            class="inline-flex min-h-11 min-w-11 -mx-2.5 sm:mx-0 sm:min-h-0 sm:min-w-0 shrink-0 select-none items-center justify-center focus-visible:outline-primary"
           >
             <img
               src="https://yunyun.page/logo-mark.svg?v=sky"
@@ -149,7 +149,7 @@ function isActive(href: string) {
           <a
             href="/"
             draggable="false"
-            class="flex shrink-0 select-none whitespace-nowrap items-center gap-2 group focus-visible:outline-primary"
+            class="flex min-h-11 sm:min-h-0 shrink-0 select-none whitespace-nowrap items-center gap-2 group focus-visible:outline-primary"
           >
             <span
               class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-btn bg-primary text-paper tnum text-xs font-bold tracking-tight"
@@ -243,11 +243,12 @@ function isActive(href: string) {
           <button
             id="currency-toggle-btn"
             type="button"
+            data-currency-toggle
             data-krw-rate={String(krwRate)}
-            title="통화 전환 (USD / KRW)"
             class="vr-control-outline hidden sm:inline-flex h-9 min-w-12 items-center justify-center rounded-btn bg-stone-low px-2 tnum text-xs font-semibold text-carbon"
           >
-            USD
+            <span data-currency-label>USD</span>
+            <span class="sr-only"> 통화 전환 (USD / KRW)</span>
           </button>
           <a
             href={lang === 'en' ? '/' : '/en/'}
@@ -260,7 +261,6 @@ function isActive(href: string) {
             id="theme-toggle-btn"
             type="button"
             aria-label="다크 모드 전환"
-            title="다크 모드 전환"
             class="vr-control-outline vr-icon-btn h-11 w-11 sm:h-9 sm:w-9 rounded-btn bg-stone-low text-carbon"
           >
             <svg id="theme-icon-sun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -275,7 +275,6 @@ function isActive(href: string) {
             id="command-palette-open"
             type="button"
             aria-label="명령 팔레트 열기 ⌘K"
-            title="명령 팔레트 열기 ⌘K"
             aria-controls="command-palette"
             aria-expanded="false"
             class="vr-control-outline hidden sm:inline-flex h-9 min-w-9 items-center justify-center rounded-btn bg-stone-low px-2 tnum text-xs font-semibold text-carbon"
@@ -296,7 +295,7 @@ function isActive(href: string) {
           </summary>
           <nav
             aria-label="모바일 디렉토리 메뉴"
-            class="absolute right-0 top-[calc(100%+8px)] z-40 w-52 rounded-card border border-hairline bg-paper p-1.5 grid gap-0.5 shadow-overlay"
+            class="absolute right-0 top-[calc(100%+8px)] z-40 w-56 rounded-card border border-hairline bg-paper p-1.5 grid gap-0.5 shadow-overlay"
           >
             {
               navItems.map((item) => {
@@ -317,6 +316,29 @@ function isActive(href: string) {
                 );
               })
             }
+            <div class="mt-1 grid gap-1 border-t border-hairline pt-1.5">
+              <button
+                id="currency-toggle-btn-mobile"
+                type="button"
+                data-currency-toggle
+                data-krw-rate={String(krwRate)}
+                class="vr-control-outline flex min-h-11 items-center justify-between rounded-btn bg-stone-low px-3 py-2 text-xs font-semibold text-carbon"
+              >
+                <span>통화</span>
+                <span data-currency-label class="tnum">USD</span>
+                <span class="sr-only"> 전환 (USD / KRW)</span>
+              </button>
+              <button
+                id="command-palette-open-mobile"
+                type="button"
+                aria-controls="command-palette"
+                aria-expanded="false"
+                class="vr-control-outline flex min-h-11 items-center justify-between rounded-btn bg-stone-low px-3 py-2 text-xs font-semibold text-carbon"
+              >
+                <span>검색 · 명령 팔레트</span>
+                <span aria-hidden="true" class="tnum text-ink-variant">⌘K</span>
+              </button>
+            </div>
           </nav>
         </details>
       </div>
@@ -336,18 +358,18 @@ function isActive(href: string) {
               <a
                 href="/models"
                 class="vr-badge vr-badge--caution"
-                title={`최근 ${freshness.staleThresholdDays}일 이상 미갱신: 모델 ${freshness.staleModelCount}종 · 플랜 ${freshness.stalePlanCount}종`}
               >
                 7일+ 경과 {freshness.staleCount}건
+                <span class="sr-only"> — 최근 {freshness.staleThresholdDays}일 이상 미갱신: 모델 {freshness.staleModelCount}종 · 플랜 {freshness.stalePlanCount}종</span>
               </a>
             )}
             {freshness.cautionCount > 0 && (
               <a
                 href="/models"
                 class="vr-badge vr-badge--caution"
-                title={`주의·미검증: 모델 ${freshness.cautionModelCount}종 · 플랜 ${freshness.cautionPlanCount}종`}
               >
                 주의·미검증 {freshness.cautionCount}건
+                <span class="sr-only"> — 모델 {freshness.cautionModelCount}종 · 플랜 {freshness.cautionPlanCount}종</span>
               </a>
             )}
           </div>
@@ -543,9 +565,11 @@ function isActive(href: string) {
       }
 
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
-      const currencyToggleBtn = document.getElementById('currency-toggle-btn');
-      if (currencyToggleBtn) {
-        const rate = Number(currencyToggleBtn.getAttribute('data-krw-rate') || '1450');
+      const currencyToggleBtns = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[data-currency-toggle]')
+      );
+      if (currencyToggleBtns.length > 0) {
+        const rate = Number(currencyToggleBtns[0].getAttribute('data-krw-rate') || '1450');
         (window as unknown as { __VALUERATE_KRW_RATE__?: number }).__VALUERATE_KRW_RATE__ = rate;
         const getCur = () => {
           try {
@@ -560,24 +584,29 @@ function isActive(href: string) {
         };
         const syncCur = () => {
           const cur = getCur();
-          currencyToggleBtn.textContent = cur;
-          currencyToggleBtn.setAttribute('aria-pressed', cur === 'KRW' ? 'true' : 'false');
+          for (const btn of currencyToggleBtns) {
+            const label = btn.querySelector<HTMLElement>('[data-currency-label]');
+            if (label) label.textContent = cur;
+            btn.setAttribute('aria-pressed', cur === 'KRW' ? 'true' : 'false');
+          }
         };
         syncCur();
-        currencyToggleBtn.addEventListener('click', () => {
-          const next = getCur() === 'KRW' ? 'USD' : 'KRW';
-          try {
-            window.localStorage.setItem('valuerate-currency', next);
-            const url = new URL(window.location.href);
-            if (next === 'USD') url.searchParams.delete('currency');
-            else url.searchParams.set('currency', next);
-            window.history.replaceState({}, '', url.toString());
-          } catch {
-            /* no-op */
-          }
-          syncCur();
-          window.dispatchEvent(new CustomEvent('valuerate:currency-change', { detail: next }));
-        });
+        for (const btn of currencyToggleBtns) {
+          btn.addEventListener('click', () => {
+            const next = getCur() === 'KRW' ? 'USD' : 'KRW';
+            try {
+              window.localStorage.setItem('valuerate-currency', next);
+              const url = new URL(window.location.href);
+              if (next === 'USD') url.searchParams.delete('currency');
+              else url.searchParams.set('currency', next);
+              window.history.replaceState({}, '', url.toString());
+            } catch {
+              /* no-op */
+            }
+            syncCur();
+            window.dispatchEvent(new CustomEvent('valuerate:currency-change', { detail: next }));
+          });
+        }
       }
       const themeSun = document.getElementById('theme-icon-sun');
       const themeMoon = document.getElementById('theme-icon-moon');
@@ -666,6 +695,12 @@ function isActive(href: string) {
         paletteInput?.focus();
       };
       paletteOpenBtn?.addEventListener('click', openPalette);
+      const paletteOpenMobileBtn = document.getElementById('command-palette-open-mobile');
+      paletteOpenMobileBtn?.addEventListener('click', () => {
+        const details = paletteOpenMobileBtn.closest('details');
+        if (details) details.open = false;
+        openPalette();
+      });
       paletteCloseBtn?.addEventListener('click', closePalette);
       paletteBackdrop?.addEventListener('click', closePalette);
       paletteInput?.addEventListener('input', () => {

@@ -3,6 +3,9 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { pretendardSubsetIntegration } from '../../scripts/pretendard-subset.ts';
 
+// Note: Cloudflare's edge may inject a per-request inline `window.__CF$cv$params` script
+// (challenge/JS-detection telemetry). Its payload changes per request, so it cannot be hashed
+// into this static CSP; it is a platform-level exception rather than an app inline script.
 const cspDirectives = [
   "default-src 'self'",
   "img-src 'self' https://yunyun.page data:",

@@ -40,6 +40,7 @@ import { ScrollablePillStrip } from './ScrollablePillStrip';
 import { CompareDock } from './CompareDock';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AssumptionsDisclosure } from './AssumptionsDisclosure';
+import { TooltipButton } from './TooltipButton';
 
 type CategoryFilter = 'all' | 'general' | 'coding' | 'multimodal' | 'team';
 
@@ -496,15 +497,14 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
             </button>
           </div>
 
-          <button
-            type="button"
-            aria-pressed={netCost}
+          <TooltipButton
+            tooltipDescription="포함 API 크레딧·스토리지 가치를 차감한 실질 체감 구독료로 재계산"
+            ariaPressed={netCost}
             onClick={() => setNetCost((v) => !v)}
             className={`vr-pill vr-pill--sm ${netCost ? 'vr-pill--active' : 'vr-pill--outline'}`}
-            title="포함 API 크레딧·스토리지 가치를 차감한 실질 체감 구독료로 재계산"
           >
             실질 구독료
-          </button>
+          </TooltipButton>
 
           <button
             type="button"

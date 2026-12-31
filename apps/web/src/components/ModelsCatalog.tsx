@@ -811,11 +811,13 @@ function ModelsCatalogInner({
                         href={model.pricingProvenance.pricingSourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`단가 출처 (${formatProvenanceSources(model.pricingProvenance)}) · ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
                         className="vr-btn-sm border border-control-border bg-paper tnum text-ink-variant hover:text-carbon hover:bg-stone-low hover:border-outline-strong"
                       >
                         {model.pricingProvenance.tier === 'first-party-doc' ? '1차 가격 문서' : '단가 출처'}
                         <SrOnlyContext>{model.name}</SrOnlyContext>
+                        <span className="sr-only">
+                          {` — 단가 출처 (${formatProvenanceSources(model.pricingProvenance)}) · ${formatUtcDate(model.pricingProvenance.verifiedAt)}`}
+                        </span>
                       </a>
                     )}
                     {model.sourceUrls?.[0] && model.sourceUrls[0] !== model.pricingProvenance.pricingSourceUrl && (
@@ -823,11 +825,13 @@ function ModelsCatalogInner({
                         href={model.sourceUrls[0]}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`제조사 공식 참고 페이지 · ${formatUtcDate(model.lastVerifiedAt)}`}
                         className="vr-btn-sm border border-control-border bg-paper tnum text-ink-variant hover:text-carbon hover:bg-stone-low hover:border-outline-strong"
                       >
                         제조사 참고
                         <SrOnlyContext>{model.name}</SrOnlyContext>
+                        <span className="sr-only">
+                          {` — 제조사 공식 참고 페이지 · ${formatUtcDate(model.lastVerifiedAt)}`}
+                        </span>
                       </a>
                     )}
                     <a

@@ -16,6 +16,43 @@ const TABS: { id: Exclude<CalcMode, 'all'>; label: string; desc: string }[] = [
   { id: 'routing', label: '2-티어 라우팅 · 팀 예산 팩', desc: '좌석 시뮬레이터·품의 복사' },
 ];
 
+function SkeletonLine({ className = '' }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse motion-reduce:animate-none rounded-btn bg-stone-hover/70 ${className}`}
+    />
+  );
+}
+
+function SimulatorSkeleton({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`surface-frame p-5 sm:p-6 space-y-4 ${compact ? 'min-h-[220px]' : 'min-h-[320px]'}`}
+    >
+      <div className="flex flex-wrap gap-2">
+        <SkeletonLine className="h-7 w-24" />
+        <SkeletonLine className="h-7 w-28" />
+        <SkeletonLine className="h-7 w-20" />
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <SkeletonLine className="h-3 w-20" />
+            <SkeletonLine className="h-10 w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <SkeletonLine key={i} className="h-24 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CalculatorHub() {
   return (
     <ErrorBoundary label="통합 시뮬레이터">
@@ -90,8 +127,9 @@ function CalculatorHubInner() {
 
       <Suspense
         fallback={
-          <div className="surface-frame p-6 text-xs text-ink-variant">
-            시뮬레이터 모듈을 불러오는 중입니다...
+          <div role="status" aria-live="polite">
+            <span className="sr-only">시뮬레이터 모듈을 불러오는 중입니다...</span>
+            <SimulatorSkeleton />
           </div>
         }
       >
@@ -103,13 +141,15 @@ function CalculatorHubInner() {
 
         {(mode === 'all' || mode === 'breakeven') && (
           <div id="breakeven" className="space-y-6 scroll-mt-20">
-            {hydrated && catalog && (
+            {hydrated && catalog ? (
               <TripleBreakevenChart
                 plans={catalog.plans}
                 models={catalog.models}
                 presets={catalog.presets}
                 currency={currency}
               />
+            ) : (
+              <SimulatorSkeleton />
             )}
             <SubscriptionBreakeven />
           </div>
@@ -117,7 +157,11 @@ function CalculatorHubInner() {
 
         {(mode === 'all' || mode === 'routing') && (
           <div id="routing" className="space-y-6 scroll-mt-20">
-            {hydrated && catalog && <BudgetDecisionPack plans={catalog.plans} />}
+            {hydrated && catalog ? (
+              <BudgetDecisionPack plans={catalog.plans} />
+            ) : (
+              <SimulatorSkeleton compact />
+            )}
             {mode === 'routing' && <WorkloadOptimizer />}
           </div>
         )}

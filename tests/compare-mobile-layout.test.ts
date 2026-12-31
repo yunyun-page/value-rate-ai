@@ -157,34 +157,50 @@ describe('compare mobile cards, collapsible picker, touch targets, and Korean la
     }
   });
 
-  it('keeps the desktop comparison table and expanded picker intact at 1280x800 with >= 28px remove buttons', async () => {
+  it('shows the desktop comparison table above the fold with a collapsed picker, then expands the picker on demand', async () => {
     assert.ok(browser, 'browser must be initialized');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await page.goto(`${baseUrl}/compare`, { waitUntil: 'domcontentloaded' });
       await page.locator('.ledger-table-region table.ledger-table tbody tr').first().waitFor({ state: 'visible' });
 
-      const metrics = await page.evaluate(() => {
-        const pickerPanel = document.querySelector<HTMLElement>('#compare-picker-panel');
+      const toggleBtn = page.locator('button[aria-controls="compare-picker-panel"]');
+      await toggleBtn.waitFor({ state: 'visible' });
+      assert.equal(await toggleBtn.getAttribute('aria-expanded'), 'false');
+      assert.equal(
+        await page.locator('#compare-picker-panel').isVisible(),
+        false,
+        'picker panel should be collapsed by default on desktop'
+      );
+
+      const collapsedMetrics = await page.evaluate(() => {
+        const table = document.querySelector<HTMLElement>('.ledger-table-region table.ledger-table');
         const mobileCards = document.querySelector<HTMLElement>('section[aria-label="구독 플랜 항목별 비교 카드"]');
-        const headerButtons = Array.from(
+        return {
+          tableTop: table ? table.getBoundingClientRect().top : null,
+          mobileCardsVisible: mobileCards ? getComputedStyle(mobileCards).display !== 'none' : false,
+        };
+      });
+      assert.ok(
+        collapsedMetrics.tableTop !== null && collapsedMetrics.tableTop < 800,
+        `Expected desktop comparison table above the fold (< 800px), got top=${collapsedMetrics.tableTop}`
+      );
+      assert.equal(collapsedMetrics.mobileCardsVisible, false, 'mobile cards should be hidden on desktop');
+
+      await toggleBtn.click();
+      assert.equal(await toggleBtn.getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.locator('#compare-picker-panel').isVisible(), true, 'picker should expand on desktop');
+
+      const headerButtons = await page.evaluate(() =>
+        Array.from(
           document.querySelectorAll<HTMLButtonElement>('.ledger-table thead button[aria-label$="비교에서 제거"]')
         ).map((btn) => {
           const rect = btn.getBoundingClientRect();
           return { width: rect.width, height: rect.height };
-        });
-
-        return {
-          pickerVisible: pickerPanel ? getComputedStyle(pickerPanel).display !== 'none' : false,
-          mobileCardsVisible: mobileCards ? getComputedStyle(mobileCards).display !== 'none' : false,
-          headerButtons,
-        };
-      });
-
-      assert.equal(metrics.pickerVisible, true, 'picker panel should be visible on desktop');
-      assert.equal(metrics.mobileCardsVisible, false, 'mobile cards should be hidden on desktop');
-      assert.ok(metrics.headerButtons.length > 0, 'Expected desktop table header remove buttons');
-      for (const btn of metrics.headerButtons) {
+        })
+      );
+      assert.ok(headerButtons.length > 0, 'Expected desktop table header remove buttons');
+      for (const btn of headerButtons) {
         assert.ok(
           btn.width >= 28 && btn.height >= 28,
           `Desktop header remove button must be >= 28x28px, got ${btn.width.toFixed(1)}x${btn.height.toFixed(1)}`
