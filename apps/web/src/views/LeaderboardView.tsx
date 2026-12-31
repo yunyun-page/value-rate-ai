@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search } from 'lucide-react';
 import { InfoTooltip } from '../components/InfoTooltip';
+import { TooltipButton } from '../components/TooltipButton';
 import { ModelLogo } from '../components/ModelLogo';
 import { EmptyState } from '../components/EmptyState';
 import { LiveStatus } from '../components/LiveStatus';
@@ -47,6 +48,105 @@ export interface LeaderboardViewProps {
   chartSlot?: React.ReactNode;
 }
 
+const VALUE_FORMULA_OPTIONS = [
+  {
+    value: 'score3-cost-time',
+    label: '종합 가성비',
+    tooltipTitle: '종합 가성비 · Score³ ÷ (√Cost × Time⁰·²⁵)',
+    tooltipDescription:
+      '지능(3제곱)과 작업 소요시간을 함께 반영합니다. 비용이 같아도 응답이 빠르고 지능이 높은 모델을 우대합니다.',
+    testId: 'leaderboard-formula-score3',
+  },
+  {
+    value: 'score2-cost',
+    label: '순수 가성비',
+    tooltipTitle: '순수 가성비 · Score² ÷ √Cost',
+    tooltipDescription:
+      '작업 소요시간을 제외하고 지능 대비 비용 효율만 비교합니다. 저비용·대량 처리 모델 탐색에 적합합니다.',
+    testId: 'leaderboard-formula-score2',
+  },
+] as const;
+
+const COST_MODE_OPTIONS = [
+  {
+    value: 'aa-task',
+    label: 'AA 작업당',
+    tooltipTitle: 'AA 실측 작업당 비용 (최신 API 재산정)',
+    tooltipDescription:
+      'Artificial Analysis 표준 지능 평가 작업 1회의 실측 토큰 사용량에 최신 API 단가를 대입해 계산합니다.',
+  },
+  {
+    value: 'supply-100m',
+    label: '1억 공급가',
+    tooltipTitle: '1억 토큰 공급 단가 (캐시 98% · 1:100)',
+    tooltipDescription:
+      '미캐시 입력 2M + 캐시 입력 98M + 출력 1M 고정 워크로드 기준 공급 단가입니다.',
+  },
+] as const;
+
+const EFFORT_MODE_OPTIONS = [
+  {
+    value: 'best-effort',
+    label: '최적 추론',
+    tooltipTitle: '모델당 최적 추론 수준만 표시',
+    tooltipDescription:
+      '같은 모델의 여러 추론 단계(Low·Medium·High·Max 등) 중 현재 정렬 기준 최고 1개만 표시합니다.',
+  },
+  {
+    value: 'all-efforts',
+    label: '전체 추론',
+    tooltipTitle: '모든 추론 변형 펼쳐 보기',
+    tooltipDescription: '각 모델의 추론 수준별 변형을 모두 개별 행으로 비교합니다.',
+  },
+] as const;
+
+const PRICE_BASIS_OPTIONS = [
+  {
+    value: 'router-min',
+    label: 'OpenRouter',
+    tooltipTitle: 'OpenRouter 최저 공급 단가',
+    tooltipDescription:
+      'OpenRouter에 등록된 호스트 중 현재 조건에서 가장 저렴한 공급 단가를 적용합니다.',
+  },
+  {
+    value: 'router-verified',
+    label: 'ZDR',
+    tooltipTitle: 'OpenRouter ZDR (무로깅 검증)',
+    tooltipDescription:
+      'Zero Data Retention(데이터 미보관) 정책이 확인된 호스트만 대상으로 단가를 산정합니다.',
+  },
+  {
+    value: 'official',
+    label: '제조사',
+    tooltipTitle: '제조사 공식 참고 단가',
+    tooltipDescription:
+      'OpenAI·Anthropic·Google 등 제조사 1차 공식 문서의 기본 API 단가를 적용합니다.',
+  },
+] as const;
+
+const TIER_TOOLTIP_DESCRIPTIONS: Record<TierFilter, string> = {
+  all: '성능 티어 구분 없이 모든 검증 모델을 표시합니다.',
+  frontier: '최상위 성능 구간의 프론티어 모델만 표시합니다.',
+  balanced: '성능과 비용의 균형을 갖춘 중간 구간 모델만 표시합니다.',
+  economy: '저비용·경량 작업에 적합한 모델만 표시합니다.',
+};
+
+const SORT_TOOLTIP_DESCRIPTIONS = {
+  value: '현재 가성비 산식으로 계산한 가성비 지수가 높은 모델부터 정렬합니다.',
+  intelligence: 'Artificial Analysis 지능 인덱스가 높은 모델부터 정렬합니다.',
+  cost: '현재 비용 기준의 작업당 비용 또는 공급 단가가 낮은 모델부터 정렬합니다.',
+} as const;
+
+function StateDot({ active }: { active: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`h-1.5 w-1.5 shrink-0 rounded-full border border-current ${
+        active ? 'bg-current' : ''
+      }`}
+    />
+  );
+}
 
 export function LeaderboardSection({ ctrl, models, presets, activePlanCount, currency = 'USD', chartSlot }: LeaderboardViewProps) {
 const {
@@ -94,8 +194,8 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           <div className="lg:col-span-7 flex flex-col gap-3.5 min-w-0">
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
               {isAaTaskMode
-                ? `AA 작업당 비용${isScore2Formula ? '' : '·소요시간'} × 최신 OpenRouter · ${isScore2Formula ? 'Score²/√Cost' : 'Score³/(√Cost·Time⁰·²⁵)'} · ${preset.label}`
-                : `1억 입력 · 캐시 98% · 1:100 · ${isScore2Formula ? 'Score²/√Cost' : 'Score³/√Cost'} · ${preset.label}`}
+                ? `AA 작업당 비용${isScore2Formula ? '' : '·소요시간'} × 최신 OpenRouter · ${isScore2Formula ? '순수 가성비' : '종합 가성비'} · ${preset.label}`
+                : `1억 입력 · 캐시 98% · 1:100 · ${isScore2Formula ? '순수 가성비' : '종합 가성비'} · ${preset.label}`}
             </span>
             <h1 id="leaderboard-title" className="display-h1 text-2xl sm:text-hero text-carbon">
               {isAaTaskMode
@@ -295,162 +395,205 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
           className="bg-stone-low border-b border-hairline px-4 py-2.5 flex flex-col gap-2"
         >
           {!isNativePreset && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/70 pb-2">
+            <div
+              data-testid="leaderboard-toolbar-row-primary"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-hairline/70 pb-2"
+            >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="ledger-label">기준</span>
-                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="비용 기준 선택">
-                  {([
-                    ['aa-task', 'AA 작업당'],
-                    ['supply-100m', '1억 공급가'],
-                  ] as const).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={costMode === val}
-                      onClick={() => setCostMode(val)}
-                      className={`vr-sort-seg ${costMode === val ? 'vr-sort-seg--active' : ''}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가성비 산식 선택">
-                  {([
-                    ['score3-cost-time', 'Score³/(√Cost·Time⁰·²⁵)'],
-                    ['score2-cost', 'Score²/√Cost'],
-                  ] as const).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={valueFormula === val}
-                      onClick={() => setValueFormula(val)}
-                      className={`vr-sort-seg ${valueFormula === val ? 'vr-sort-seg--active' : ''}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {costMode === 'aa-task' && (
-                  <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="추론 수준 표시 모드">
-                    {([
-                      ['best-effort', '최적 추론'],
-                      ['all-efforts', '전체 추론'],
-                    ] as const).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        aria-pressed={effortMode === val}
-                        onClick={() => setEffortMode(val)}
-                        className={`vr-sort-seg ${effortMode === val ? 'vr-sort-seg--active' : ''}`}
+                <div
+                  className="vr-seg-group"
+                  role="group"
+                  aria-label="가성비 산식 선택"
+                >
+                  {VALUE_FORMULA_OPTIONS.map((option) => {
+                    const active = valueFormula === option.value;
+                    return (
+                      <TooltipButton
+                        key={option.value}
+                        tooltipTitle={option.tooltipTitle}
+                        tooltipDescription={option.tooltipDescription}
+                        ariaPressed={active}
+                        onClick={() => setValueFormula(option.value)}
+                        dataTestId={option.testId}
+                        className={`vr-seg-btn ${active ? 'vr-seg-btn--primary' : ''}`}
                       >
-                        {label}
-                      </button>
-                    ))}
+                        {option.label}
+                      </TooltipButton>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="vr-seg-group"
+                  role="group"
+                  aria-label="비용 기준 선택"
+                >
+                  {COST_MODE_OPTIONS.map((option) => {
+                    const active = costMode === option.value;
+                    return (
+                      <TooltipButton
+                        key={option.value}
+                        tooltipTitle={option.tooltipTitle}
+                        tooltipDescription={option.tooltipDescription}
+                        ariaPressed={active}
+                        onClick={() => setCostMode(option.value)}
+                        className={`vr-seg-btn ${active ? 'vr-seg-btn--active' : ''}`}
+                      >
+                        {option.label}
+                      </TooltipButton>
+                    );
+                  })}
+                </div>
+
+                {costMode === 'aa-task' && (
+                  <div
+                    className="vr-seg-group"
+                    role="group"
+                    aria-label="추론 수준 표시 모드"
+                  >
+                    {EFFORT_MODE_OPTIONS.map((option) => {
+                      const active = effortMode === option.value;
+                      return (
+                        <TooltipButton
+                          key={option.value}
+                          tooltipTitle={option.tooltipTitle}
+                          tooltipDescription={option.tooltipDescription}
+                          ariaPressed={active}
+                          onClick={() => setEffortMode(option.value)}
+                          className={`vr-seg-btn ${active ? 'vr-seg-btn--active' : ''}`}
+                        >
+                          {option.label}
+                        </TooltipButton>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-wrap items-center rounded-btn bg-paper p-0.5 gap-0.5 max-w-full" role="group" aria-label="가격 기준 선택">
-                  {([
-                    ['router-min', 'OpenRouter'],
-                    ['router-verified', 'OpenRouter ZDR'],
-                    ['official', '제조사 참고가'],
-                  ] as const).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={priceBasis === val}
-                      onClick={() => setPriceBasis(val)}
-                      className={`vr-sort-seg ${priceBasis === val ? 'vr-sort-seg--active' : ''}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div
+                  className="vr-seg-group"
+                  role="group"
+                  aria-label="가격 기준 선택"
+                >
+                  {PRICE_BASIS_OPTIONS.map((option) => {
+                    const active = priceBasis === option.value;
+                    return (
+                      <TooltipButton
+                        key={option.value}
+                        tooltipTitle={option.tooltipTitle}
+                        tooltipDescription={option.tooltipDescription}
+                        ariaPressed={active}
+                        onClick={() => setPriceBasis(option.value)}
+                        className={`vr-seg-btn ${active ? 'vr-seg-btn--active' : ''}`}
+                      >
+                        {option.label}
+                      </TooltipButton>
+                    );
+                  })}
                 </div>
                 {priceBasis !== 'official' && (
-                  <button
-                    type="button"
-                    aria-pressed={includeFee}
+                  <TooltipButton
+                    tooltipTitle="OpenRouter 플랫폼 수수료 5.5%"
+                    tooltipDescription="OpenRouter 크레딧 결제 수수료(5.5%)를 단가에 가산해 실제 지불 비용을 비교합니다."
+                    ariaPressed={includeFee}
                     onClick={() => setIncludeFee((v) => !v)}
-                    className={`vr-pill vr-pill--sm ${includeFee ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+                    className={`vr-toggle-chip ${includeFee ? 'vr-toggle-chip--active' : ''}`}
                   >
-                    수수료 5.5%
-                  </button>
+                    <StateDot active={includeFee} />
+                    <span>수수료 5.5%</span>
+                  </TooltipButton>
                 )}
-                <button
-                  type="button"
-                  title="공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다"
-                  aria-pressed={pricingWindow === 'off-peak'}
+                <TooltipButton
+                  tooltipTitle="공식 Off-Peak UTC 할인"
+                  tooltipDescription="심야/비혼잡 시간대(UTC) 공식 할인 단가가 공개된 모델에 할인 요금을 적용합니다."
+                  ariaPressed={pricingWindow === 'off-peak'}
                   onClick={() =>
                     setPricingWindow((prev) => (prev === 'off-peak' ? 'standard' : 'off-peak'))
                   }
-                  className={`vr-pill vr-pill--sm ${
-                    pricingWindow === 'off-peak'
-                      ? 'vr-pill--selected'
-                      : 'vr-pill--outline'
+                  className={`vr-toggle-chip ${
+                    pricingWindow === 'off-peak' ? 'vr-toggle-chip--active' : ''
                   }`}
                 >
-                  Off-Peak {pricingWindow === 'off-peak' ? 'ON' : 'OFF'}
-                </button>
+                  <StateDot active={pricingWindow === 'off-peak'} />
+                  <span>Off-Peak{pricingWindow === 'off-peak' ? ' ON' : ''}</span>
+                </TooltipButton>
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="성능 티어 필터">
-              <span className="ledger-label mr-1">티어</span>
-              {(['all', 'frontier', 'balanced', 'economy'] as TierFilter[]).map((t) => {
-                const active = tierFilter === t;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setTierFilter(t)}
-                    title={TIER_LABEL_KO[t]}
-                    className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
-                  >
-                    {TIER_LABELS[t]}
-                  </button>
-                );
-              })}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ledger-label">티어</span>
+              <div
+                className="vr-seg-group"
+                role="group"
+                aria-label="성능 티어 필터"
+              >
+                {(['all', 'frontier', 'balanced', 'economy'] as TierFilter[]).map((t) => {
+                  const active = tierFilter === t;
+                  return (
+                    <TooltipButton
+                      key={t}
+                      tooltipTitle={TIER_LABEL_KO[t]}
+                      tooltipDescription={TIER_TOOLTIP_DESCRIPTIONS[t]}
+                      ariaPressed={active}
+                      onClick={() => setTierFilter(t)}
+                      className={`vr-seg-btn ${active ? 'vr-seg-btn--primary' : ''}`}
+                    >
+                      {TIER_LABELS[t]}
+                    </TooltipButton>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {isNativePreset && (
                 <span className="hidden xl:inline tnum text-xs text-ink-variant">
                   기준: {formatPresetScenario(preset)}
                 </span>
               )}
-              <button
-                type="button"
-                disabled={completeCount === 0}
-                title={
+              <TooltipButton
+                tooltipTitle={
                   completeCount === 0
-                    ? '이 프리셋에는 아직 비용·성능이 모두 확보된 모델이 없습니다'
-                    : '비용과 성능 점수가 모두 있는 모델만 보기'
+                    ? '점수 확정 가능한 모델 없음'
+                    : '점수 확정 모델만 보기'
                 }
-                aria-pressed={effectiveOnlyComplete}
+                tooltipDescription={
+                  completeCount === 0
+                    ? '이 프리셋에는 아직 비용·성능이 모두 확보된 모델이 없습니다.'
+                    : '비용과 성능 점수가 모두 있는 모델만 표시합니다.'
+                }
+                disabled={completeCount === 0}
+                ariaPressed={effectiveOnlyComplete}
                 onClick={() => setOnlyComplete((v) => !v)}
-                className={`vr-pill vr-pill--sm ${effectiveOnlyComplete ? 'vr-pill--selected' : 'vr-pill--outline'}`}
+                className={`vr-toggle-chip ${
+                  effectiveOnlyComplete ? 'vr-toggle-chip--active' : ''
+                }`}
               >
-                점수 확정 ({completeCount})
-              </button>
+                <StateDot active={effectiveOnlyComplete} />
+                <span>점수 확정 ({completeCount})</span>
+              </TooltipButton>
 
-              <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="정렬 방식">
+              <div
+                className="vr-seg-group"
+                role="group"
+                aria-label="정렬 방식"
+              >
                 {availableSortModes.map((mode) => {
                   const active = activeSort === mode;
                   return (
-                    <button
+                    <TooltipButton
                       key={mode}
-                      type="button"
-                      aria-pressed={active}
+                      tooltipTitle={SORT_LABELS[mode]}
+                      tooltipDescription={SORT_TOOLTIP_DESCRIPTIONS[mode]}
+                      ariaPressed={active}
                       onClick={() => setSortMode(mode)}
-                      className={`vr-sort-seg ${active ? 'vr-sort-seg--active' : ''}`}
+                      className={`vr-seg-btn ${active ? 'vr-seg-btn--active' : ''}`}
                     >
                       {SORT_LABELS[mode]}
-                    </button>
+                    </TooltipButton>
                   );
                 })}
               </div>
