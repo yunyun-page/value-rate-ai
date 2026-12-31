@@ -1318,10 +1318,6 @@ input[type="range"].ramp-slider::-moz-range-thumb {
   border-radius: 0;
 }
 
-.ledger-table-region--compact {
-  max-block-size: min(27rem, 54vh);
-}
-
 .ledger-table-region--unbounded {
   max-block-size: none;
   overflow-y: visible;

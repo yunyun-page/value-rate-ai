@@ -134,12 +134,23 @@ describe('leaderboard layout and sticky table headers', () => {
     }
   });
 
-  it('pins thead vertically during scroll inside bounded .ledger-table-region when expanded and resets on filter change', async () => {
+  it('expands leaderboard height without shrinking or clipping when toggled and resets on filter change', async () => {
     assert.ok(browser, 'browser must be initialized');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.ledger-table-region table.ledger-table tbody tr');
+
+      const collapsed = await page.evaluate(() => {
+        const region = document.querySelector<HTMLElement>('.ledger-table-region');
+        if (!region) return null;
+        return {
+          rowCount: region.querySelectorAll('tbody tr').length,
+          height: region.getBoundingClientRect().height,
+        };
+      });
+      assert.ok(collapsed, 'collapsed leaderboard region should exist');
+      assert.equal(collapsed.rowCount, 8, `Expected 8 rows when collapsed, got ${collapsed.rowCount}`);
 
       const expandBtn = page.locator('[data-testid="leaderboard-expand-toggle"]');
       await expandBtn.waitFor({ state: 'visible' });
@@ -147,48 +158,31 @@ describe('leaderboard layout and sticky table headers', () => {
 
       const result = await page.evaluate(() => {
         const region = document.querySelector<HTMLElement>('.ledger-table-region');
-        const thead = region?.querySelector<HTMLElement>('thead');
-        const firstHeadCell = region?.querySelector<HTMLElement>('thead th:first-child');
         const fade = document.querySelector<HTMLElement>('.ledger-table-scroll-fade');
-        const rowCount = region?.querySelectorAll('tbody tr').length ?? 0;
-        if (!region || !thead || !firstHeadCell) return null;
-
-        const canScrollY = region.scrollHeight > region.clientHeight;
-        region.scrollTop = 260;
-
+        if (!region) return null;
         const regionRect = region.getBoundingClientRect();
-        const theadRect = thead.getBoundingClientRect();
-        const firstHeadRect = firstHeadCell.getBoundingClientRect();
-        const firstHeadStyle = getComputedStyle(firstHeadCell);
+        const rows = Array.from(region.querySelectorAll<HTMLElement>('tbody tr'));
+        const clippedRowCount = rows.filter((tr) => {
+          const r = tr.getBoundingClientRect();
+          return r.bottom > regionRect.bottom + 1 || r.top < regionRect.top - 1;
+        }).length;
 
         return {
-          rowCount,
+          rowCount: rows.length,
+          height: regionRect.height,
+          clippedRowCount,
           hasFade: Boolean(fade),
-          canScrollY,
-          scrollTop: region.scrollTop,
-          regionTop: regionRect.top,
-          theadTop: theadRect.top,
-          firstHeadTop: firstHeadRect.top,
-          firstHeadPosition: firstHeadStyle.position,
-          firstHeadZIndex: firstHeadStyle.zIndex,
         };
       });
 
-      assert.ok(result, 'table header elements should exist');
+      assert.ok(result, 'expanded leaderboard region should exist');
       assert.ok(result.rowCount > 8, `Expected more than 8 rows when expanded, got ${result.rowCount}`);
-      assert.equal(result.hasFade, true, 'Expected subtle bottom scroll fade when expanded');
-      assert.equal(result.canScrollY, true, 'expanded leaderboard region should bound vertical height for tall tables');
-      assert.ok(result.scrollTop > 0, 'expanded leaderboard region should scroll vertically');
       assert.ok(
-        Math.abs(result.theadTop - result.regionTop) <= 1.5,
-        `Expected sticky thead top (${result.theadTop}) to align with region top (${result.regionTop})`
+        result.height > collapsed.height,
+        `Expected expanded height (${result.height}) to exceed collapsed height (${collapsed.height})`
       );
-      assert.ok(
-        Math.abs(result.firstHeadTop - result.regionTop) <= 1.5,
-        `Expected sticky thead th:first-child top (${result.firstHeadTop}) to align with region top (${result.regionTop})`
-      );
-      assert.equal(result.firstHeadPosition, 'sticky');
-      assert.equal(result.firstHeadZIndex, '3');
+      assert.equal(result.clippedRowCount, 0, 'Expected zero clipped rows when expanded');
+      assert.equal(result.hasFade, false, 'Expected no bottom scroll fade when expanded unbounded');
 
       // Switching tier filter resets to collapsed 8-row state
       const frontierBtn = page.locator('[role="group"][aria-label="성능 티어 필터"] button', { hasText: '프론티어' });
