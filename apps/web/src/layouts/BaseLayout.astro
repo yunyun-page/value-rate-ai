@@ -8,6 +8,7 @@ import '../styles/global.css';
 import { getVerifiedPlans, getVerifiedModels, getPlanKpis, getModelProvenanceSummary, getFreshnessSummary, getMedianLeadTimeHours } from '../lib/data';
 import { formatUtcTimestamp } from '../lib/format';
 import { buildDatasetJsonLd, SITE_URL } from '../lib/machine-readable';
+import { BUILD_ID } from '../lib/build-id';
 import fxJson from '../../../../data/fx.json';
 
 interface Props {
@@ -83,6 +84,7 @@ function isActive(href: string) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="vr-build-id" content={BUILD_ID} />
     <script>
       (function () {
         try {
@@ -733,6 +735,57 @@ function isActive(href: string) {
             behavior: prefersReducedMotion ? 'auto' : 'smooth',
           });
         });
+      }
+
+      const buildIdMeta = document.querySelector<HTMLMetaElement>('meta[name="vr-build-id"]');
+      const currentBuildId = buildIdMeta?.content?.trim() ?? '';
+      if (currentBuildId && currentBuildId !== 'dev') {
+        const RELOAD_KEY = 'valuerate-reloaded-build';
+        const CHECK_THROTTLE_MS = 60_000;
+        const CHECK_INTERVAL_MS = 180_000;
+        let lastCheckedAt = 0;
+        let checking = false;
+
+        const checkForUpdate = async (force = false) => {
+          const now = Date.now();
+          if (checking || (!force && now - lastCheckedAt < CHECK_THROTTLE_MS)) return;
+          checking = true;
+          lastCheckedAt = now;
+          try {
+            const res = await fetch(`/version.json?t=${now}`, {
+              cache: 'no-store',
+              headers: { 'cache-control': 'no-cache' },
+            });
+            if (!res.ok) return;
+            const data = (await res.json()) as { buildId?: unknown };
+            const remoteBuildId = typeof data?.buildId === 'string' ? data.buildId.trim() : '';
+            if (!remoteBuildId || remoteBuildId === currentBuildId) return;
+            if (window.sessionStorage.getItem(RELOAD_KEY) === remoteBuildId) return;
+            window.sessionStorage.setItem(RELOAD_KEY, remoteBuildId);
+            window.location.reload();
+          } catch {
+            /* ignore network or storage errors */
+          } finally {
+            checking = false;
+          }
+        };
+
+        void checkForUpdate(true);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            void checkForUpdate();
+          }
+        });
+        window.addEventListener('pageshow', (event) => {
+          if (event.persisted) {
+            void checkForUpdate(true);
+          }
+        });
+        window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            void checkForUpdate();
+          }
+        }, CHECK_INTERVAL_MS);
       }
     </script>
     {cfAnalyticsToken && (
