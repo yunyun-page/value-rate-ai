@@ -46,6 +46,7 @@ import {
 import { SearchInput } from '../components/SearchInput';
 import { EmptyState } from '../components/EmptyState';
 import { PlanChip } from '../components/PlanChip';
+import { ModelLogo } from '../components/ModelLogo';
 import { LiveStatus } from '../components/LiveStatus';
 import { ScrollablePillStrip } from '../components/ScrollablePillStrip';
 import { SrOnlyContext } from '../components/a11y';
@@ -824,9 +825,22 @@ function BoolCell({ value }: { value: boolean | null }) {
                   {activeItems.map((item) => (
                     <th scope="col" key={item.id} className="px-4 py-3 min-w-[180px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 break-words text-sm font-semibold normal-case tracking-normal text-carbon">
-                          {item.name}
-                        </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          {type === 'models' && (
+                            <ModelLogo
+                              model={{
+                                id: item.id,
+                                name: item.name,
+                                provider: (item as CompareModel).provider,
+                              }}
+                              size="sm"
+                              boxed
+                            />
+                          )}
+                          <span className="min-w-0 break-words text-sm font-semibold normal-case tracking-normal text-carbon">
+                            {item.name}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           aria-label={`${item.name} 비교에서 제거`}

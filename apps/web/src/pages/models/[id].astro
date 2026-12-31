@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { ModelLogo } from '../../components/ModelLogo';
 import { getVerifiedModels, getVerifiedPlans, getTaskPresets } from '../../lib/data';
 import {
   calcSupplyCostPerIntelligence,
@@ -104,7 +105,10 @@ const description = `${model.name}(${model.provider}) 공식·OpenRouter 호스�
         <span class="vr-badge vr-badge--soft">{modalityLabel}</span>
         {model.isReasoning && <span class="vr-badge vr-badge--accent">추론 모델</span>}
       </div>
-      <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">{model.name}</h1>
+      <div class="flex items-center gap-3">
+        <ModelLogo model={model} size="md" boxed />
+        <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">{model.name}</h1>
+      </div>
       <p class="text-sm text-ink-variant">
         {model.provider} · API ID <code class="vr-inline-code">{model.apiModelId}</code>
       </p>

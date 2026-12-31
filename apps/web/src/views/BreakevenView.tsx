@@ -8,6 +8,7 @@ import {
   QUOTA_WINDOW_LABELS,
 } from '../lib/format';
 import { PlanChip } from '../components/PlanChip';
+import { ModelLogo } from '../components/ModelLogo';
 import { LiveStatus } from '../components/LiveStatus';
 import { PaginationControls } from '../components/PaginationControls';
 import { SrOnlyContext, ToggleGroup } from '../components/a11y';
@@ -757,7 +758,17 @@ const {
                     return (
                       <tr key={row.modelId} className="vr-row">
                         <th scope="row" className="px-4 py-3.5 text-left font-medium text-carbon">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <ModelLogo
+                              model={{
+                                id: row.modelId,
+                                name: row.modelName,
+                                provider: row.provider,
+                              }}
+                              size="sm"
+                              boxed
+                            />
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <a
                               href={`/models/${row.modelId}`}
                               className="vr-model-inline-link"
@@ -798,6 +809,7 @@ const {
                             {row.exceedsMaxOutput && (
                               <span className="vr-badge vr-badge--caution">출력 한도 초과</span>
                             )}
+                            </div>
                           </div>
                         </th>
                         <td data-col="1" className="px-4 py-3.5 text-right tnum text-xs text-carbon whitespace-nowrap">

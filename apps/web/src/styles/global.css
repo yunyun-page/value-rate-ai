@@ -1620,3 +1620,8 @@ input[type="range"].ramp-slider::-moz-range-thumb {
     mask: none;
   }
 }
+
+/* Monochrome brand SVGs loaded via <img> default currentColor to black; invert cleanly in dark mode */
+[data-theme="dark"] .vr-logo-mono {
+  filter: brightness(0) invert(1);
+}
