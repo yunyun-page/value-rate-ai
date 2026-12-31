@@ -224,6 +224,23 @@ describe('leaderboard layout and sticky table headers', () => {
         await tooltip.getAttribute('id'),
         'Hovered formula button should describe the open tooltip'
       );
+
+      await score2Button.hover();
+      await page.waitForTimeout(30);
+      const openTooltips = await page.locator('[role="tooltip"]').evaluateAll((elements) =>
+        elements.map((element) => element.textContent ?? '')
+      );
+      assert.equal(
+        openTooltips.length,
+        1,
+        `Expected previous tooltip to close immediately when hovering another button, got ${openTooltips.length}`
+      );
+      assert.match(openTooltips[0], /Score²/, 'Active tooltip should belong to the newly hovered button');
+      assert.equal(
+        await score3Button.getAttribute('aria-describedby'),
+        null,
+        'Previous formula button should no longer reference the closed tooltip'
+      );
     } finally {
       await page.close();
     }
