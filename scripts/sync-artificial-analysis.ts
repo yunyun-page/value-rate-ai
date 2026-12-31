@@ -22,6 +22,7 @@ interface AaReleaseEntry {
   intelligenceIndex: number | null;
   scores: Record<string, number | null>;
   intelligenceIndexCostPerTask: number | null;
+  intelligenceIndexTimePerTask: number | null;
   price1mInputTokens: number | null;
   cacheHitPrice: number | null;
   price1mOutputTokens: number | null;
@@ -69,6 +70,12 @@ const EXPLICIT_AA_ALIASES: Record<string, string[]> = {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function toTimeMinutes(sec: number | null): number | null {
+  return sec !== null && Number.isFinite(sec) && sec > 0
+    ? Math.round((sec / 60) * 100) / 100
+    : null;
 }
 
 function normKey(raw: string): string {
@@ -155,6 +162,7 @@ function parseAaEntriesFromHtml(html: string): AaReleaseEntry[] {
         intelligenceIndex,
         scores,
         intelligenceIndexCostPerTask: toFiniteNumber(obj.intelligenceIndexCostPerTask),
+        intelligenceIndexTimePerTask: toFiniteNumber(obj.intelligenceIndexTimePerTask),
         price1mInputTokens: toFiniteNumber(obj.price1mInputTokens),
         cacheHitPrice: toFiniteNumber(obj.cacheHitPrice),
         price1mOutputTokens: toFiniteNumber(obj.price1mOutputTokens),
@@ -317,6 +325,7 @@ async function main() {
       const effReasoning = avgPct(item.scores, ['hle-diamond', 'critpt-v2-hard', 'frontierphysics']);
       const multDefault =
         effort === 'low' ? 1.5 : effort === 'medium' ? 4 : effort === 'high' ? 8 : effort === 'xhigh' ? 14 : effort === 'max' ? 20 : 1;
+      const effTimeMin = toTimeMinutes(item.intelligenceIndexTimePerTask);
       effortMap.set(effort, {
         effort,
         overallScore: round1(Math.max(0, Math.min(100, item.intelligenceIndex))),
@@ -325,6 +334,7 @@ async function main() {
         ...(item.intelligenceIndexCostPerTask !== null && item.intelligenceIndexCostPerTask >= 0
           ? { taskCostUsd: item.intelligenceIndexCostPerTask }
           : {}),
+        ...(effTimeMin !== null ? { avgTimePerTaskMin: effTimeMin } : {}),
         reasoningTokenMultiplier: multDefault,
         isScoreConfirmed: true,
       });
@@ -333,6 +343,7 @@ async function main() {
       model.effortBenchmarks = [...effortMap.values()];
     }
 
+    const repTimeMin = toTimeMinutes(rep.intelligenceIndexTimePerTask);
     model.openWeights = rep.isOpenWeights;
     model.empiricalProfile = {
       source: 'artificial-analysis',
@@ -340,6 +351,7 @@ async function main() {
       outputTokensPerTask: null,
       outputSpeedTps: rep.outputSpeed !== null ? round1(rep.outputSpeed) : null,
       timeToFirstAnswerTokenSec: rep.timeToFirstAnswerToken !== null ? Math.round(rep.timeToFirstAnswerToken * 10) / 10 : null,
+      ...(repTimeMin !== null ? { avgTimePerTaskMin: repTimeMin } : {}),
       ...(rep.price1mInputTokens !== null && rep.price1mInputTokens >= 0 ? { aaInputPer1M: rep.price1mInputTokens } : {}),
       ...(rep.cacheHitPrice !== null && rep.cacheHitPrice >= 0 ? { aaCachedInputPer1M: rep.cacheHitPrice } : {}),
       ...(rep.price1mOutputTokens !== null && rep.price1mOutputTokens >= 0 ? { aaOutputPer1M: rep.price1mOutputTokens } : {}),

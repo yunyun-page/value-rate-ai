@@ -544,18 +544,25 @@ describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M 
     assert.equal(ranked[0].id, 'a');
   });
 
-  it('computes value index (Score^2 / sqrt(Cost)) and guards invalid inputs', () => {
-    const ember = calcValueIndex(41.9, 0.0932)!;
-    const hy4 = calcValueIndex(18.1, 0.0337)!;
-    assert.ok(Math.abs(ember - (41.9 * 41.9) / Math.sqrt(0.0932)) < 1e-9);
-    assert.ok(ember > hy4, 'higher-IQ Muse Ember 1.1 should outrank low-IQ Hy4 flash');
+  it('computes value index (Score^3 / (sqrt(Cost) * Time^0.25)) and guards invalid inputs', () => {
+    const astraMed = calcValueIndex(52.7, 1.2046, 2.96)!;
+    const solMax = calcValueIndex(54.9, 1.1421, 9.42)!;
+    assert.ok(Math.abs(astraMed - (52.7 ** 3) / (Math.sqrt(1.2046) * (2.96 ** 0.25))) < 1e-6);
+    assert.ok(astraMed > solMax, 'faster GPT-6.3 Astra Medium (2.96m) should outrank slower GPT-6.2 Sol Max (9.42m)');
 
-    assert.equal(calcValueIndex(null, 0.1), null);
-    assert.equal(calcValueIndex(40, null), null);
-    assert.equal(calcValueIndex(0, 0.1), null);
-    assert.equal(calcValueIndex(-5, 0.1), null);
-    assert.equal(calcValueIndex(40, 0), null);
-    assert.equal(calcValueIndex(40, -1), null);
+    const withoutTime = calcValueIndex(41.9, 0.0932)!;
+    assert.ok(Math.abs(withoutTime - (41.9 ** 3) / Math.sqrt(0.0932)) < 1e-6);
+
+    assert.equal(calcValueIndex(null, 0.1, 2), null);
+    assert.equal(calcValueIndex(40, null, 2), null);
+    assert.equal(calcValueIndex(0, 0.1, 2), null);
+    assert.equal(calcValueIndex(-5, 0.1, 2), null);
+    assert.equal(calcValueIndex(40, 0, 2), null);
+    assert.equal(calcValueIndex(40, -1, 2), null);
+    assert.equal(calcValueIndex(40, 0.1, 0), null);
+    assert.equal(calcValueIndex(40, 0.1, -3), null);
+    assert.equal(calcValueIndex(40, 0.1, Number.NaN), null);
+    assert.equal(calcValueIndex(40, 0.1, Number.POSITIVE_INFINITY), null);
     assert.equal(calcValueIndex(Number.NaN, 0.1), null);
     assert.equal(calcValueIndex(40, Number.POSITIVE_INFINITY), null);
   });

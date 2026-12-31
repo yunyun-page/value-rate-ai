@@ -45,6 +45,7 @@ export type LeaderboardEffortBenchmark = {
   codingScore?: number;
   reasoningScore?: number;
   taskCostUsd?: number | null;
+  avgTimePerTaskMin?: number;
 };
 
 export type LeaderboardModel = Pick<
@@ -408,6 +409,9 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
                   outputTokensPerTask: null,
                   outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
                   timeToFirstAnswerTokenSec: null,
+                  ...(m.empiricalProfile.avgTimePerTaskMin != null
+                    ? { avgTimePerTaskMin: m.empiricalProfile.avgTimePerTaskMin }
+                    : {}),
                   ...(m.empiricalProfile.aaInputPer1M != null ? { aaInputPer1M: m.empiricalProfile.aaInputPer1M } : {}),
                   ...(m.empiricalProfile.aaCachedInputPer1M != null ? { aaCachedInputPer1M: m.empiricalProfile.aaCachedInputPer1M } : {}),
                   ...(m.empiricalProfile.aaOutputPer1M != null ? { aaOutputPer1M: m.empiricalProfile.aaOutputPer1M } : {}),
@@ -427,6 +431,7 @@ export function projectLeaderboardModels(models: Model[]): LeaderboardModel[] {
                 ...(e.codingScore !== undefined ? { codingScore: e.codingScore } : {}),
                 ...(e.reasoningScore !== undefined ? { reasoningScore: e.reasoningScore } : {}),
                 taskCostUsd: Math.round((e.taskCostUsd as number) * 10000) / 10000,
+                ...(e.avgTimePerTaskMin != null ? { avgTimePerTaskMin: e.avgTimePerTaskMin } : {}),
               })),
           }
         : {}),
@@ -682,6 +687,9 @@ export function projectCatalogModels(models: Model[]): CatalogModel[] {
                   outputTokensPerTask: null,
                   outputSpeedTps: m.empiricalProfile.outputSpeedTps ?? null,
                   timeToFirstAnswerTokenSec: null,
+                  ...(m.empiricalProfile.avgTimePerTaskMin != null
+                    ? { avgTimePerTaskMin: m.empiricalProfile.avgTimePerTaskMin }
+                    : {}),
                   ...(m.empiricalProfile.aaInputPer1M != null ? { aaInputPer1M: m.empiricalProfile.aaInputPer1M } : {}),
                   ...(m.empiricalProfile.aaCachedInputPer1M != null ? { aaCachedInputPer1M: m.empiricalProfile.aaCachedInputPer1M } : {}),
                   ...(m.empiricalProfile.aaOutputPer1M != null ? { aaOutputPer1M: m.empiricalProfile.aaOutputPer1M } : {}),

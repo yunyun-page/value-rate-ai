@@ -17,17 +17,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -74,6 +74,7 @@
         "codingScore": 33.9,
         "reasoningScore": 17,
         "taskCostUsd": 0.06599346195657242,
+        "avgTimePerTaskMin": 4.74,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -83,6 +84,7 @@
         "codingScore": 41.9,
         "reasoningScore": 27.5,
         "taskCostUsd": 0.09319105074058048,
+        "avgTimePerTaskMin": 6.73,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -92,6 +94,7 @@
         "codingScore": 36.2,
         "reasoningScore": 18.8,
         "taskCostUsd": 0.0799973250734626,
+        "avgTimePerTaskMin": 6,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -103,10 +106,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 284.2,
       "timeToFirstAnswerTokenSec": 17.7,
+      "avgTimePerTaskMin": 6.73,
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.002,
       "aaOutputPer1M": 0.35,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -128,17 +132,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -444,6 +448,7 @@
         "codingScore": 27.6,
         "reasoningScore": 14.7,
         "taskCostUsd": 1.25523963888213,
+        "avgTimePerTaskMin": 36.36,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -455,10 +460,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 61.2,
       "timeToFirstAnswerTokenSec": 111.2,
+      "avgTimePerTaskMin": 36.36,
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.03,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -547,12 +553,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -682,7 +688,7 @@
       "aaInputPer1M": 0.15,
       "aaCachedInputPer1M": 0.016,
       "aaOutputPer1M": 0.47,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -704,17 +710,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -1019,6 +1025,7 @@
         "codingScore": 22.1,
         "reasoningScore": 5.4,
         "taskCostUsd": 0.7215580454735404,
+        "avgTimePerTaskMin": 8.47,
         "reasoningTokenMultiplier": 1,
         "isScoreConfirmed": true
       },
@@ -1028,6 +1035,7 @@
         "codingScore": 35.6,
         "reasoningScore": 22.6,
         "taskCostUsd": 0.7710724697705109,
+        "avgTimePerTaskMin": 13.31,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -1037,6 +1045,7 @@
         "codingScore": 42,
         "reasoningScore": 26.1,
         "taskCostUsd": 1.1724037547535622,
+        "avgTimePerTaskMin": 21.69,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -1046,6 +1055,7 @@
         "codingScore": 40.7,
         "reasoningScore": 24.6,
         "taskCostUsd": 1.1384999229271155,
+        "avgTimePerTaskMin": 21.02,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -1057,10 +1067,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 224.7,
       "timeToFirstAnswerTokenSec": 33.2,
+      "avgTimePerTaskMin": 21.69,
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.006,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -1082,17 +1093,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -1218,6 +1229,7 @@
         "codingScore": 45.8,
         "reasoningScore": 32.4,
         "taskCostUsd": 1.7981760513305751,
+        "avgTimePerTaskMin": 38.21,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -1227,6 +1239,7 @@
         "codingScore": 37.4,
         "reasoningScore": 24.4,
         "taskCostUsd": 1.1946641904733912,
+        "avgTimePerTaskMin": 27.38,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       }
@@ -1238,10 +1251,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 79.3,
       "timeToFirstAnswerTokenSec": 135.8,
+      "avgTimePerTaskMin": 38.21,
       "aaInputPer1M": 0.8,
       "aaCachedInputPer1M": 0.05,
       "aaOutputPer1M": 3.1,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -1263,12 +1277,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -1465,7 +1479,7 @@
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.03,
       "aaOutputPer1M": 2.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -1738,17 +1752,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -1942,6 +1956,7 @@
         "codingScore": 11.5,
         "reasoningScore": 19.6,
         "taskCostUsd": 0.16002329633276635,
+        "avgTimePerTaskMin": 6.28,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -1951,6 +1966,7 @@
         "codingScore": 5.9,
         "reasoningScore": 14.8,
         "taskCostUsd": 0.052368066757022366,
+        "avgTimePerTaskMin": 3.13,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -1960,6 +1976,7 @@
         "codingScore": 1.5,
         "reasoningScore": 3.8,
         "taskCostUsd": 0.15768393902615832,
+        "avgTimePerTaskMin": 2.01,
         "reasoningTokenMultiplier": 1,
         "isScoreConfirmed": true
       },
@@ -1969,6 +1986,7 @@
         "codingScore": 16.8,
         "reasoningScore": 22.6,
         "taskCostUsd": 0.27399220513206035,
+        "avgTimePerTaskMin": 10.44,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -1978,6 +1996,7 @@
         "codingScore": 9.4,
         "reasoningScore": 16.4,
         "taskCostUsd": 0.10592468312255197,
+        "avgTimePerTaskMin": 5.02,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -1987,6 +2006,7 @@
         "codingScore": 0.7,
         "reasoningScore": 6.6,
         "taskCostUsd": 0.00483402428209745,
+        "avgTimePerTaskMin": 0.47,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       }
@@ -1998,10 +2018,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 143.1,
       "timeToFirstAnswerTokenSec": 64.4,
+      "avgTimePerTaskMin": 10.44,
       "aaInputPer1M": 0.1,
       "aaCachedInputPer1M": 0.01,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -2225,17 +2246,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -2407,6 +2428,7 @@
         "codingScore": 35.9,
         "reasoningScore": 37.7,
         "taskCostUsd": 0.4077149403594932,
+        "avgTimePerTaskMin": 1.26,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -2416,6 +2438,7 @@
         "codingScore": 57.3,
         "reasoningScore": 60.4,
         "taskCostUsd": 9.327262286781416,
+        "avgTimePerTaskMin": 17.73,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -2425,6 +2448,7 @@
         "codingScore": 55.7,
         "reasoningScore": 56.4,
         "taskCostUsd": 3.3878538802251743,
+        "avgTimePerTaskMin": 7.87,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -2434,6 +2458,7 @@
         "codingScore": 54.5,
         "reasoningScore": 54.7,
         "taskCostUsd": 2.4008647229577886,
+        "avgTimePerTaskMin": 5.33,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -2443,6 +2468,7 @@
         "codingScore": 52.7,
         "reasoningScore": 49.2,
         "taskCostUsd": 1.2046366794000396,
+        "avgTimePerTaskMin": 2.96,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       }
@@ -2454,10 +2480,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 49.4,
       "timeToFirstAnswerTokenSec": 197.6,
+      "avgTimePerTaskMin": 17.73,
       "aaInputPer1M": 8,
       "aaCachedInputPer1M": 0.4,
       "aaOutputPer1M": 40,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -2479,17 +2506,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -2683,6 +2710,7 @@
         "codingScore": 51.3,
         "reasoningScore": 47,
         "taskCostUsd": 0.7326194437725491,
+        "avgTimePerTaskMin": 5.96,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -2692,6 +2720,7 @@
         "codingScore": 50.3,
         "reasoningScore": 43.4,
         "taskCostUsd": 0.47363610343910506,
+        "avgTimePerTaskMin": 3.67,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -2701,6 +2730,7 @@
         "codingScore": 54.9,
         "reasoningScore": 49.4,
         "taskCostUsd": 1.142096342383229,
+        "avgTimePerTaskMin": 9.42,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -2710,6 +2740,7 @@
         "codingScore": 35.7,
         "reasoningScore": 34.5,
         "taskCostUsd": 0.22011754333939446,
+        "avgTimePerTaskMin": 1.82,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -2719,6 +2750,7 @@
         "codingScore": 52.3,
         "reasoningScore": 45.9,
         "taskCostUsd": 0.6483269773873895,
+        "avgTimePerTaskMin": 5.17,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -2730,10 +2762,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 80.3,
       "timeToFirstAnswerTokenSec": 83.4,
+      "avgTimePerTaskMin": 9.42,
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.1,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -2755,17 +2788,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -2938,6 +2971,7 @@
         "codingScore": 29,
         "reasoningScore": 17.2,
         "taskCostUsd": 0.2693965964200591,
+        "avgTimePerTaskMin": 2.92,
         "reasoningTokenMultiplier": 1,
         "isScoreConfirmed": true
       },
@@ -2947,6 +2981,7 @@
         "codingScore": 51.4,
         "reasoningScore": 43.5,
         "taskCostUsd": 1.0770336416677129,
+        "avgTimePerTaskMin": 15.24,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -2956,6 +2991,7 @@
         "codingScore": 32.9,
         "reasoningScore": 31.3,
         "taskCostUsd": 0.20366863960818793,
+        "avgTimePerTaskMin": 3.37,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -2965,6 +3001,7 @@
         "codingScore": 18.3,
         "reasoningScore": 26,
         "taskCostUsd": 0.07827097824045087,
+        "avgTimePerTaskMin": 1.44,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -2974,6 +3011,7 @@
         "codingScore": 43.3,
         "reasoningScore": 37.7,
         "taskCostUsd": 0.459187080196894,
+        "avgTimePerTaskMin": 7.4,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -2983,6 +3021,7 @@
         "codingScore": 40.8,
         "reasoningScore": 34.8,
         "taskCostUsd": 0.31206547309018495,
+        "avgTimePerTaskMin": 5.12,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -2994,10 +3033,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 72.5,
       "timeToFirstAnswerTokenSec": 180.6,
+      "avgTimePerTaskMin": 15.24,
       "aaInputPer1M": 1,
       "aaCachedInputPer1M": 0.05,
       "aaOutputPer1M": 5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -3977,17 +4017,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -4160,6 +4200,7 @@
         "codingScore": 22.5,
         "reasoningScore": 23.5,
         "taskCostUsd": 0.8364541133045714,
+        "avgTimePerTaskMin": 7.76,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -4169,6 +4210,7 @@
         "codingScore": 29.3,
         "reasoningScore": 26.4,
         "taskCostUsd": 1.3288692979632148,
+        "avgTimePerTaskMin": 11.35,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -4178,6 +4220,7 @@
         "codingScore": 11.1,
         "reasoningScore": 12.6,
         "taskCostUsd": 0.18442353256215013,
+        "avgTimePerTaskMin": 2.91,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -4187,6 +4230,7 @@
         "codingScore": 34,
         "reasoningScore": 26.3,
         "taskCostUsd": 2.2750983224542622,
+        "avgTimePerTaskMin": 18.53,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -4196,6 +4240,7 @@
         "codingScore": 15.5,
         "reasoningScore": 16.4,
         "taskCostUsd": 0.46256959898253514,
+        "avgTimePerTaskMin": 5.19,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       }
@@ -4207,10 +4252,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 253,
       "timeToFirstAnswerTokenSec": 190.7,
+      "avgTimePerTaskMin": 18.53,
       "aaInputPer1M": 0.1,
       "aaCachedInputPer1M": 0.01,
       "aaOutputPer1M": 0.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -4457,17 +4503,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -4619,6 +4665,7 @@
         "codingScore": 50.6,
         "reasoningScore": 52,
         "taskCostUsd": 4.574961487742199,
+        "avgTimePerTaskMin": 8.51,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -4628,6 +4675,7 @@
         "codingScore": 56.8,
         "reasoningScore": 63.2,
         "taskCostUsd": 32.67072707296444,
+        "avgTimePerTaskMin": 52.22,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -4637,6 +4685,7 @@
         "codingScore": 57.1,
         "reasoningScore": 60.4,
         "taskCostUsd": 18.222788377117062,
+        "avgTimePerTaskMin": 30.57,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -4646,6 +4695,7 @@
         "codingScore": 49.2,
         "reasoningScore": 47.9,
         "taskCostUsd": 3.740068716829696,
+        "avgTimePerTaskMin": 7.23,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -4655,6 +4705,7 @@
         "codingScore": 56.3,
         "reasoningScore": 57.7,
         "taskCostUsd": 11.003059116911079,
+        "avgTimePerTaskMin": 18.77,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -4666,10 +4717,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 106.5,
       "timeToFirstAnswerTokenSec": 268.5,
+      "avgTimePerTaskMin": 52.22,
       "aaInputPer1M": 8,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 40,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -4781,17 +4833,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -4976,6 +5028,7 @@
         "codingScore": 18,
         "reasoningScore": 21.7,
         "taskCostUsd": 4.2752758771454324,
+        "avgTimePerTaskMin": 12.86,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -4985,6 +5038,7 @@
         "codingScore": 26,
         "reasoningScore": 22.4,
         "taskCostUsd": 11.60413641768674,
+        "avgTimePerTaskMin": 25.64,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -4994,6 +5048,7 @@
         "codingScore": 26.6,
         "reasoningScore": 20.8,
         "taskCostUsd": 14.481636274606574,
+        "avgTimePerTaskMin": 31.45,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -5005,10 +5060,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 67,
       "timeToFirstAnswerTokenSec": 63.7,
+      "avgTimePerTaskMin": 31.45,
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.5,
       "aaOutputPer1M": 6,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -5030,17 +5086,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -5205,6 +5261,7 @@
         "codingScore": 30.9,
         "reasoningScore": 40.7,
         "taskCostUsd": 1.0164350756996792,
+        "avgTimePerTaskMin": 3.66,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -5214,6 +5271,7 @@
         "codingScore": 48.8,
         "reasoningScore": 45.7,
         "taskCostUsd": 3.5803889426412505,
+        "avgTimePerTaskMin": 7.56,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -5223,6 +5281,7 @@
         "codingScore": 57.7,
         "reasoningScore": 52.1,
         "taskCostUsd": 10.790864736849727,
+        "avgTimePerTaskMin": 26.14,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -5232,6 +5291,7 @@
         "codingScore": 56.2,
         "reasoningScore": 49.4,
         "taskCostUsd": 4.360524651221045,
+        "avgTimePerTaskMin": 14.56,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -5243,10 +5303,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 100.7,
       "timeToFirstAnswerTokenSec": 55.5,
+      "avgTimePerTaskMin": 26.14,
       "aaInputPer1M": 3,
       "aaCachedInputPer1M": 0.15,
       "aaOutputPer1M": 15,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -5268,17 +5329,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -5443,6 +5504,7 @@
         "codingScore": 53.9,
         "reasoningScore": 50.7,
         "taskCostUsd": 7.4421862581507305,
+        "avgTimePerTaskMin": 27.88,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -5452,6 +5514,7 @@
         "codingScore": 57.5,
         "reasoningScore": 50.3,
         "taskCostUsd": 8.735862116556708,
+        "avgTimePerTaskMin": 32.13,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -5461,6 +5524,7 @@
         "codingScore": 51.5,
         "reasoningScore": 46.3,
         "taskCostUsd": 8.046262445625027,
+        "avgTimePerTaskMin": 22.48,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       }
@@ -5472,10 +5536,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 69.3,
       "timeToFirstAnswerTokenSec": 68.9,
+      "avgTimePerTaskMin": 32.13,
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -5497,17 +5562,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -5672,6 +5737,7 @@
         "codingScore": 7.5,
         "reasoningScore": 27.2,
         "taskCostUsd": 0.41049526265382497,
+        "avgTimePerTaskMin": 1.48,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -5681,6 +5747,7 @@
         "codingScore": 49.5,
         "reasoningScore": 46.5,
         "taskCostUsd": 3.719704961823954,
+        "avgTimePerTaskMin": 15.36,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -5690,6 +5757,7 @@
         "codingScore": 48.8,
         "reasoningScore": 42.6,
         "taskCostUsd": 2.1853478474236065,
+        "avgTimePerTaskMin": 8.43,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -5699,6 +5767,7 @@
         "codingScore": 29.9,
         "reasoningScore": 38.5,
         "taskCostUsd": 0.9494169223396873,
+        "avgTimePerTaskMin": 4.35,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       }
@@ -5710,10 +5779,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 186.9,
       "timeToFirstAnswerTokenSec": 56.6,
+      "avgTimePerTaskMin": 15.36,
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 7.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -5735,12 +5805,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -5875,7 +5945,7 @@
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -5897,17 +5967,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -6014,6 +6084,7 @@
         "codingScore": 34.7,
         "reasoningScore": 29.4,
         "taskCostUsd": 0.9659074401496406,
+        "avgTimePerTaskMin": 13.03,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -6025,10 +6096,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 172.3,
       "timeToFirstAnswerTokenSec": 51.2,
+      "avgTimePerTaskMin": 13.03,
       "aaInputPer1M": 0.21,
       "aaCachedInputPer1M": 0.025,
       "aaOutputPer1M": 0.6,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -6050,17 +6122,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -6186,6 +6258,7 @@
         "codingScore": 34.8,
         "reasoningScore": 30.4,
         "taskCostUsd": 5.636612955189533,
+        "avgTimePerTaskMin": 6.03,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -6195,6 +6268,7 @@
         "codingScore": 44.5,
         "reasoningScore": 33.3,
         "taskCostUsd": 8.31856955625944,
+        "avgTimePerTaskMin": 7.73,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -6206,10 +6280,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 251.6,
       "timeToFirstAnswerTokenSec": 12.2,
+      "avgTimePerTaskMin": 7.73,
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -6231,17 +6306,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -6548,6 +6623,7 @@
         "codingScore": 25,
         "reasoningScore": 21.5,
         "taskCostUsd": 8.417224186098247,
+        "avgTimePerTaskMin": 8.6,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -6557,6 +6633,7 @@
         "codingScore": 37.4,
         "reasoningScore": 30.4,
         "taskCostUsd": 9.249239360563449,
+        "avgTimePerTaskMin": 13.19,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -6568,10 +6645,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 109.8,
       "timeToFirstAnswerTokenSec": 32.7,
+      "avgTimePerTaskMin": 13.19,
       "aaInputPer1M": 1.4,
       "aaCachedInputPer1M": 0.26,
       "aaOutputPer1M": 4.4,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -6734,12 +6812,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -7023,7 +7101,7 @@
       "aaInputPer1M": 1.32,
       "aaCachedInputPer1M": 0.044,
       "aaOutputPer1M": 3.96,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -7467,7 +7545,7 @@
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -7790,17 +7868,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -7964,6 +8042,7 @@
         "codingScore": 47.8,
         "reasoningScore": 44,
         "taskCostUsd": 2.2506845850882318,
+        "avgTimePerTaskMin": 7.7,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -7973,6 +8052,7 @@
         "codingScore": 9.6,
         "reasoningScore": 30.5,
         "taskCostUsd": 0.26505727248704053,
+        "avgTimePerTaskMin": 1.18,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -7982,6 +8062,7 @@
         "codingScore": 31.6,
         "reasoningScore": 38.1,
         "taskCostUsd": 0.9090321491124984,
+        "avgTimePerTaskMin": 3.48,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -7991,6 +8072,7 @@
         "codingScore": 6.6,
         "reasoningScore": 25.2,
         "taskCostUsd": 0.17675220605663802,
+        "avgTimePerTaskMin": 0.94,
         "reasoningTokenMultiplier": 1,
         "isScoreConfirmed": true
       },
@@ -8000,6 +8082,7 @@
         "codingScore": 51.1,
         "reasoningScore": 49.3,
         "taskCostUsd": 3.776938912132903,
+        "avgTimePerTaskMin": 12.8,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -8011,10 +8094,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 216.1,
       "timeToFirstAnswerTokenSec": 32.6,
+      "avgTimePerTaskMin": 12.8,
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 7.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -8546,17 +8630,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -8692,10 +8776,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 89.7,
       "timeToFirstAnswerTokenSec": 84,
+      "avgTimePerTaskMin": 22.19,
       "aaInputPer1M": 1.5,
       "aaCachedInputPer1M": 0.075,
       "aaOutputPer1M": 4.5,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -8717,17 +8802,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -9035,6 +9120,7 @@
         "codingScore": 4,
         "reasoningScore": 3.5,
         "taskCostUsd": 0.24968201524606176,
+        "avgTimePerTaskMin": 20.67,
         "reasoningTokenMultiplier": 1,
         "isScoreConfirmed": true
       },
@@ -9044,6 +9130,7 @@
         "codingScore": 18.9,
         "reasoningScore": 8.9,
         "taskCostUsd": 0.24059131378639553,
+        "avgTimePerTaskMin": 48.89,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -9055,10 +9142,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 94.9,
       "timeToFirstAnswerTokenSec": 56.2,
+      "avgTimePerTaskMin": 48.89,
       "aaInputPer1M": 0.06,
       "aaCachedInputPer1M": 0.003,
       "aaOutputPer1M": 0.36,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -9316,17 +9404,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -9372,6 +9460,7 @@
         "codingScore": 21.5,
         "reasoningScore": 15.4,
         "taskCostUsd": 1.7885600364519694,
+        "avgTimePerTaskMin": 15.82,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       }
@@ -9383,10 +9472,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 106,
       "timeToFirstAnswerTokenSec": 31.7,
+      "avgTimePerTaskMin": 15.82,
       "aaInputPer1M": 0.7,
       "aaCachedInputPer1M": 0.07,
       "aaOutputPer1M": 2.1,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -9408,17 +9498,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -9524,6 +9614,7 @@
         "codingScore": 31,
         "reasoningScore": 22.5,
         "taskCostUsd": 0.5667236506824219,
+        "avgTimePerTaskMin": 8.03,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -9535,10 +9626,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 282.5,
       "timeToFirstAnswerTokenSec": 29.3,
+      "avgTimePerTaskMin": 8.03,
       "aaInputPer1M": 0.105,
       "aaCachedInputPer1M": 0.0125,
       "aaOutputPer1M": 0.3,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -9560,17 +9652,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -9877,6 +9969,7 @@
         "codingScore": 53.9,
         "reasoningScore": 27.1,
         "taskCostUsd": 4.552916161504331,
+        "avgTimePerTaskMin": 36.86,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       }
@@ -9888,10 +9981,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 36.1,
       "timeToFirstAnswerTokenSec": 167.2,
+      "avgTimePerTaskMin": 36.86,
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -9913,17 +10007,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10108,6 +10202,7 @@
         "codingScore": 30.5,
         "reasoningScore": 21.6,
         "taskCostUsd": 2.7711890591280612,
+        "avgTimePerTaskMin": 5.93,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -10119,10 +10214,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 209.6,
       "timeToFirstAnswerTokenSec": 13.5,
+      "avgTimePerTaskMin": 5.93,
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.04,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -10144,12 +10240,12 @@
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10345,7 +10441,7 @@
       "aaInputPer1M": 1.25,
       "aaCachedInputPer1M": 0.15,
       "aaOutputPer1M": 4.25,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -10367,17 +10463,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10423,6 +10519,7 @@
         "codingScore": 45.3,
         "reasoningScore": 40.8,
         "taskCostUsd": 0.5561813470750244,
+        "avgTimePerTaskMin": 2.68,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -10432,6 +10529,7 @@
         "codingScore": 55.7,
         "reasoningScore": 52.9,
         "taskCostUsd": 7.961836977947741,
+        "avgTimePerTaskMin": 22.27,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -10441,6 +10539,7 @@
         "codingScore": 56.4,
         "reasoningScore": 50.7,
         "taskCostUsd": 2.8417085663521866,
+        "avgTimePerTaskMin": 10.53,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -10450,6 +10549,7 @@
         "codingScore": 54.7,
         "reasoningScore": 47.9,
         "taskCostUsd": 1.4245657091622699,
+        "avgTimePerTaskMin": 6.04,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -10459,6 +10559,7 @@
         "codingScore": 50.1,
         "reasoningScore": 43.7,
         "taskCostUsd": 0.7409643101756117,
+        "avgTimePerTaskMin": 3.43,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       }
@@ -10470,10 +10571,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 167,
       "timeToFirstAnswerTokenSec": 132.9,
+      "avgTimePerTaskMin": 22.27,
       "aaInputPer1M": 2,
       "aaCachedInputPer1M": 0.1,
       "aaOutputPer1M": 10,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -10495,17 +10597,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10551,6 +10653,7 @@
         "codingScore": 59.5,
         "reasoningScore": 56,
         "taskCostUsd": 1.6224370061720166,
+        "avgTimePerTaskMin": 4.78,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -10560,6 +10663,7 @@
         "codingScore": 61,
         "reasoningScore": 57.9,
         "taskCostUsd": 3.4765093825899216,
+        "avgTimePerTaskMin": 9.64,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       },
@@ -10569,6 +10673,7 @@
         "codingScore": 60.5,
         "reasoningScore": 56.1,
         "taskCostUsd": 2.198452817470491,
+        "avgTimePerTaskMin": 6.27,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -10578,6 +10683,7 @@
         "codingScore": 62.3,
         "reasoningScore": 60.3,
         "taskCostUsd": 11.535681983331163,
+        "avgTimePerTaskMin": 27.02,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -10587,6 +10693,7 @@
         "codingScore": 59.5,
         "reasoningScore": 54.8,
         "taskCostUsd": 1.4431539012653907,
+        "avgTimePerTaskMin": 4.36,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       }
@@ -10598,10 +10705,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 123.2,
       "timeToFirstAnswerTokenSec": 165.4,
+      "avgTimePerTaskMin": 27.02,
       "aaInputPer1M": 4,
       "aaCachedInputPer1M": 0.2,
       "aaOutputPer1M": 20,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -10713,17 +10821,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10769,6 +10877,7 @@
         "codingScore": 33.9,
         "reasoningScore": 17,
         "taskCostUsd": 0.06599346195657242,
+        "avgTimePerTaskMin": 4.74,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -10778,6 +10887,7 @@
         "codingScore": 41.9,
         "reasoningScore": 27.5,
         "taskCostUsd": 0.09319105074058048,
+        "avgTimePerTaskMin": 6.73,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -10787,6 +10897,7 @@
         "codingScore": 36.2,
         "reasoningScore": 18.8,
         "taskCostUsd": 0.0799973250734626,
+        "avgTimePerTaskMin": 6,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -10859,10 +10970,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 284.2,
       "timeToFirstAnswerTokenSec": 17.7,
+      "avgTimePerTaskMin": 6.73,
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.002,
       "aaOutputPer1M": 0.35,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -10884,17 +10996,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -10939,6 +11051,7 @@
         "codingScore": 22.7,
         "reasoningScore": 7.5,
         "taskCostUsd": 0.24064102986755798,
+        "avgTimePerTaskMin": 7.38,
         "reasoningTokenMultiplier": 1.5,
         "isScoreConfirmed": true
       },
@@ -10948,6 +11061,7 @@
         "codingScore": 32.9,
         "reasoningScore": 11.8,
         "taskCostUsd": 0.4029256957117717,
+        "avgTimePerTaskMin": 12.2,
         "reasoningTokenMultiplier": 4,
         "isScoreConfirmed": true
       },
@@ -10957,6 +11071,7 @@
         "codingScore": 39.8,
         "reasoningScore": 17.5,
         "taskCostUsd": 0.5511326473488002,
+        "avgTimePerTaskMin": 15.51,
         "reasoningTokenMultiplier": 8,
         "isScoreConfirmed": true
       },
@@ -10966,6 +11081,7 @@
         "codingScore": 44.5,
         "reasoningScore": 28.4,
         "taskCostUsd": 1.132996881839423,
+        "avgTimePerTaskMin": 33.19,
         "reasoningTokenMultiplier": 20,
         "isScoreConfirmed": true
       },
@@ -10975,6 +11091,7 @@
         "codingScore": 40.9,
         "reasoningScore": 23.9,
         "taskCostUsd": 0.6680663233758867,
+        "avgTimePerTaskMin": 18.99,
         "reasoningTokenMultiplier": 14,
         "isScoreConfirmed": true
       }
@@ -11047,10 +11164,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 149.1,
       "timeToFirstAnswerTokenSec": 41.7,
+      "avgTimePerTaskMin": 33.19,
       "aaInputPer1M": 0.3,
       "aaCachedInputPer1M": 0.006,
       "aaOutputPer1M": 1.2,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   },
@@ -11269,17 +11387,17 @@
         "general": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "coding": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         },
         "reasoning": {
           "source": "artificial-analysis",
           "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
-          "verifiedAt": "2026-12-31T02:04:09.395Z"
+          "verifiedAt": "2026-12-31T02:35:08.710Z"
         }
       }
     },
@@ -11428,10 +11546,11 @@
       "outputTokensPerTask": null,
       "outputSpeedTps": 125.7,
       "timeToFirstAnswerTokenSec": 47.8,
+      "avgTimePerTaskMin": 6.26,
       "aaInputPer1M": 0.07,
       "aaCachedInputPer1M": 0.003,
       "aaOutputPer1M": 0.281,
-      "measuredAt": "2026-12-31T02:04:09.395Z",
+      "measuredAt": "2026-12-31T02:35:08.710Z",
       "sourceUrl": "https://artificialanalysis.ai/leaderboards/models"
     }
   }

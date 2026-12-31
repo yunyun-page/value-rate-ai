@@ -92,7 +92,14 @@ export function formatSupplyCost(
   return `$${value.toFixed(decimals)}`;
 }
 
-/** 가성비 지수 (Score² / √Cost) 포맷 */
+/** 작업 소요시간(분) 포맷 */
+export function formatTaskTimeMin(min: number | null): string {
+  if (min === null || !Number.isFinite(min) || min <= 0) return '—';
+  if (min < 1) return `${Math.round(min * 60)}초`;
+  return `${min.toFixed(1)}분`;
+}
+
+/** 가성비 지수 포맷 */
 export function formatValueIndex(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
   if (value >= 1000) return Math.round(value).toLocaleString('en-US');
@@ -124,6 +131,7 @@ export interface LeaderboardRow {
   aaRepriced: boolean;
   costPerIntelligence: number | null;
   valueIndex: number | null;
+  timePerTaskMin: number | null;
   costScore: number | null;
   intelligence: number | null;
   metric: string | null;
@@ -197,6 +205,7 @@ export function buildLeaderboardRows(
             aaRepriced: false,
             costPerIntelligence: null,
             valueIndex: null,
+            timePerTaskMin: null,
             costScore: breakdown.costScore,
             intelligence: breakdown.performanceScore,
             metric: breakdown.metric,
@@ -278,8 +287,9 @@ export function buildLeaderboardRows(
             );
             const effScore = scoreFromEffort(eff, preset.id);
             const effCost = repricedEff?.taskCostUsd ?? null;
+            const effTimeMin = eff.avgTimePerTaskMin ?? m.empiricalProfile?.avgTimePerTaskMin ?? null;
             const effCpi = calcSupplyCostPerIntelligence(effCost, effScore);
-            const effValue = calcValueIndex(effScore, effCost);
+            const effValue = calcValueIndex(effScore, effCost, effTimeMin);
             return {
               rowKey: `${m.id}::${eff.effort}`,
               effort: eff.effort,
@@ -292,6 +302,7 @@ export function buildLeaderboardRows(
               aaRepriced: repricedEff?.repriced ?? false,
               costPerIntelligence: effCpi,
               valueIndex: effValue,
+              timePerTaskMin: effTimeMin,
               costScore: null,
               intelligence: effScore,
               metric: detail?.metric ?? null,
@@ -326,8 +337,10 @@ export function buildLeaderboardRows(
           : null;
       const aaRepricedTaskCostUsd = repricedAa?.taskCostUsd ?? null;
       const activeCost = costMode === 'aa-task' ? aaRepricedTaskCostUsd : supplyCostUsd;
+      const rowTimeMin =
+        costMode === 'aa-task' ? (m.empiricalProfile?.avgTimePerTaskMin ?? null) : null;
       const costPerIntelligence = calcSupplyCostPerIntelligence(activeCost, intelligence);
-      const valueIndex = calcValueIndex(intelligence, activeCost);
+      const valueIndex = calcValueIndex(intelligence, activeCost, rowTimeMin);
 
       return [
         {
@@ -342,6 +355,7 @@ export function buildLeaderboardRows(
           aaRepriced: repricedAa?.repriced ?? false,
           costPerIntelligence,
           valueIndex,
+          timePerTaskMin: rowTimeMin,
           costScore: null,
           intelligence,
           metric: detail?.metric ?? null,

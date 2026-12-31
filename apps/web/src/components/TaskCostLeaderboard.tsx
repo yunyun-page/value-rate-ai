@@ -75,6 +75,7 @@ function TaskCostLeaderboardInner({
         cost: r.cost,
         costPerIntelligence: r.costPerIntelligence,
         valueIndex: r.valueIndex,
+        timePerTaskMin: r.timePerTaskMin,
         score: r.intelligence,
         tps: r.model.empiricalProfile?.outputSpeedTps ?? null,
         tier: r.model.performanceTier,

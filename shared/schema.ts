@@ -709,6 +709,7 @@ export const EmpiricalProfileSchema = z.object({
   outputTokensPerTask: z.number().min(0).nullable().default(null),
   outputSpeedTps: z.number().min(0).nullable().default(null),
   timeToFirstAnswerTokenSec: z.number().min(0).nullable().default(null),
+  avgTimePerTaskMin: z.number().min(0).nullable().optional(),
   aaInputPer1M: z.number().min(0).nullable().optional(),
   aaCachedInputPer1M: z.number().min(0).nullable().optional(),
   aaOutputPer1M: z.number().min(0).nullable().optional(),
