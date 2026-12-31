@@ -12,6 +12,16 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "rate_limited_unlimited",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    },
     "includedModelIds": [
       "openai-gpt-6-luna",
       "openai-gpt-5-6-sol"
@@ -25,17 +35,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "rate_limited_unlimited",
-    "limitRiskBase": {
-      "steady": "medium",
-      "bursty": "high"
-    },
-    "apiValueMultiplier": null,
-    "valueMeasurementType": "estimated",
-    "perks": {
-      "includesCodingAgent": false
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "chatgpt-go",
@@ -50,6 +50,16 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 6.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "openai-gpt-6-luna"
     ],
@@ -63,17 +73,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "weekly_cap",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 6.5,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "chatgpt-plus",
@@ -88,24 +88,6 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
-    "includedModelIds": [
-      "openai-gpt-6-3-astra",
-      "openai-gpt-6-2-sol",
-      "openai-gpt-6-luna",
-      "openai-gpt-6-1-terra"
-    ],
-    "bestForTasks": [
-      "coding",
-      "chat",
-      "summarize"
-    ],
-    "status": "active",
-    "cautionReason": null,
-    "sourceUrls": [
-      "https://chatgpt.com/pricing",
-      "https://learn.chatgpt.com/docs/pricing"
-    ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -126,7 +108,25 @@
         "localCurrency": "KRW",
         "localAmount": 29000
       }
-    }
+    },
+    "includedModelIds": [
+      "openai-gpt-6-3-astra",
+      "openai-gpt-6-2-sol",
+      "openai-gpt-6-luna",
+      "openai-gpt-6-1-terra"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://chatgpt.com/pricing",
+      "https://learn.chatgpt.com/docs/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "chatgpt-pro-100",
@@ -141,6 +141,16 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "openai-gpt-6-3-astra",
       "openai-gpt-6-2-astra-pro",
@@ -157,17 +167,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "weekly_cap",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 10,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "chatgpt-pro-200",
@@ -182,6 +182,16 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 9,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "openai-gpt-6-3-astra",
       "openai-gpt-6-2-astra",
@@ -196,17 +206,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "weekly_cap",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 9,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "chatgpt-pro-500",
@@ -221,6 +221,16 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "openai-gpt-6-3-astra",
       "openai-gpt-6-2-astra-pro",
@@ -236,17 +246,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "weekly_cap",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 8,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "claude-free",
@@ -261,6 +261,16 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    },
     "includedModelIds": [
       "anthropic-claude-sonnet-5-5",
       "anthropic-claude-haiku-5-5"
@@ -274,17 +284,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "5h_rolling",
-    "limitRiskBase": {
-      "steady": "medium",
-      "bursty": "high"
-    },
-    "apiValueMultiplier": null,
-    "valueMeasurementType": "estimated",
-    "perks": {
-      "includesCodingAgent": false
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "claude-pro",
@@ -299,23 +299,6 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
-    "includedModelIds": [
-      "anthropic-claude-opus-5-5",
-      "anthropic-claude-sonnet-5-5",
-      "anthropic-claude-haiku-5-5",
-      "anthropic-claude-fable-5-2"
-    ],
-    "bestForTasks": [
-      "coding",
-      "chat",
-      "summarize"
-    ],
-    "status": "active",
-    "cautionReason": null,
-    "sourceUrls": [
-      "https://www.anthropic.com/pricing"
-    ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -336,7 +319,24 @@
         "localCurrency": "KRW",
         "localAmount": 29000
       }
-    }
+    },
+    "includedModelIds": [
+      "anthropic-claude-opus-5-5",
+      "anthropic-claude-sonnet-5-5",
+      "anthropic-claude-haiku-5-5",
+      "anthropic-claude-fable-5-2"
+    ],
+    "bestForTasks": [
+      "coding",
+      "chat",
+      "summarize"
+    ],
+    "status": "active",
+    "cautionReason": null,
+    "sourceUrls": [
+      "https://www.anthropic.com/pricing"
+    ],
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "claude-max",
@@ -351,6 +351,17 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 100,
     "overageCreditMultiplier": 1,
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 12,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 100,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -367,18 +378,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "5h_rolling",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 12,
-    "valueMeasurementType": "official",
-    "perks": {
-      "apiCreditRebateUsd": 100,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "claude-ultra",
@@ -393,6 +393,17 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
+    "meteringType": "weekly_cap",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 11,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 200,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -410,18 +421,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "weekly_cap",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 11,
-    "valueMeasurementType": "official",
-    "perks": {
-      "apiCreditRebateUsd": 200,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "copilot-free",
@@ -446,6 +446,16 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "official",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-haiku-5-5",
       "openai-gpt-5-6-sol",
@@ -460,17 +470,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "medium",
-      "bursty": "high"
-    },
-    "apiValueMultiplier": null,
-    "valueMeasurementType": "official",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "copilot-pro",
@@ -495,6 +495,17 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 15,
     "overageCreditMultiplier": 1,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 1.5,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 15,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-sonnet-5-5",
       "anthropic-claude-haiku-5-5",
@@ -509,18 +520,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 1.5,
-    "valueMeasurementType": "official",
-    "perks": {
-      "apiCreditRebateUsd": 15,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "copilot-pro-plus",
@@ -545,6 +545,17 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 70,
     "overageCreditMultiplier": 1,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 1.8,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 70,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -560,18 +571,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 1.8,
-    "valueMeasurementType": "official",
-    "perks": {
-      "apiCreditRebateUsd": 70,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "copilot-max",
@@ -596,6 +596,17 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": 1,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 2,
+    "valueMeasurementType": "official",
+    "perks": {
+      "apiCreditRebateUsd": 200,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-5",
       "anthropic-claude-sonnet-5-5",
@@ -613,18 +624,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 2,
-    "valueMeasurementType": "official",
-    "perks": {
-      "apiCreditRebateUsd": 200,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "grok-free",
@@ -639,6 +639,16 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "limitRiskBase": {
+      "steady": "medium",
+      "bursty": "high"
+    },
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": false
+    },
     "includedModelIds": [
       "x-ai-grok-4-7"
     ],
@@ -650,17 +660,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "5h_rolling",
-    "limitRiskBase": {
-      "steady": "medium",
-      "bursty": "high"
-    },
-    "apiValueMultiplier": null,
-    "valueMeasurementType": "estimated",
-    "perks": {
-      "includesCodingAgent": false
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "grok-plus",
@@ -675,6 +675,16 @@
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "x-ai-grok-4-7"
     ],
@@ -687,17 +697,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 6,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "grok-premium",
@@ -712,6 +712,16 @@
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "medium"
+    },
+    "apiValueMultiplier": 7.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "x-ai-grok-4-7"
     ],
@@ -725,17 +735,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "medium"
-    },
-    "apiValueMultiplier": 7.5,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "grok-super",
@@ -750,6 +750,16 @@
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 8.5,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "x-ai-grok-4-7"
     ],
@@ -762,17 +772,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 8.5,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "grok-ultra",
@@ -787,6 +787,16 @@
     "overagePolicy": "unknown",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "monthly_credit_pool",
+    "limitRiskBase": {
+      "steady": "low",
+      "bursty": "low"
+    },
+    "apiValueMultiplier": 9,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "x-ai-grok-4-7"
     ],
@@ -799,17 +809,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "meteringType": "monthly_credit_pool",
-    "limitRiskBase": {
-      "steady": "low",
-      "bursty": "low"
-    },
-    "apiValueMultiplier": 9,
-    "valueMeasurementType": "community",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "google-ai-free",
@@ -824,6 +824,12 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "storageTb": 0.015,
+      "includesCodingAgent": false
+    },
     "includedModelIds": [
       "google-gemini-helium",
       "google-gemini-3.8-flash"
@@ -838,13 +844,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "storageTb": 0.015,
-      "includesCodingAgent": false
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "google-ai-plus",
@@ -859,6 +859,12 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "storageTb": 0.4,
+      "includesCodingAgent": false
+    },
     "includedModelIds": [
       "google-gemini-helium",
       "google-gemini-3.8-flash"
@@ -873,13 +879,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "storageTb": 0.4,
-      "includesCodingAgent": false
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "google-ai-pro",
@@ -894,6 +894,13 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 12,
+    "valueMeasurementType": "community",
+    "perks": {
+      "storageTb": 5,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "google-gemini-4-neon",
       "google-gemini-4-carbon",
@@ -911,14 +918,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 12,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "storageTb": 5,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "google-ai-ultra-5x",
@@ -933,6 +933,13 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "storageTb": 20,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "google-gemini-4-neon",
       "google-gemini-4-carbon",
@@ -950,14 +957,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "storageTb": 20,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "google-ai-ultra-20x",
@@ -972,6 +972,13 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 12,
+    "valueMeasurementType": "community",
+    "perks": {
+      "storageTb": 30,
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "google-gemini-4-neon",
       "google-gemini-4-carbon",
@@ -989,14 +996,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 12,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "storageTb": 30,
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "devin-free",
@@ -1011,6 +1011,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-haiku-5-5",
       "openai-gpt-6-luna"
@@ -1024,12 +1029,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "devin-pro",
@@ -1044,6 +1044,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1059,12 +1064,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "devin-max",
@@ -1079,6 +1079,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1094,12 +1099,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "devin-teams",
@@ -1114,6 +1114,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1129,12 +1134,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "replit-core",
@@ -1149,6 +1149,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 20,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1164,12 +1169,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "replit-pro",
@@ -1184,6 +1184,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 100,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1199,12 +1204,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "lovable-free",
@@ -1219,6 +1219,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1234,12 +1239,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "lovable-pro",
@@ -1254,6 +1254,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1269,12 +1274,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "lovable-business",
@@ -1289,6 +1289,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1304,12 +1309,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "v0-free",
@@ -1324,6 +1324,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1339,12 +1344,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "v0-plus",
@@ -1359,6 +1359,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 30,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1374,12 +1379,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "v0-business",
@@ -1394,6 +1394,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 30,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1409,12 +1414,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "bolt-free",
@@ -1426,9 +1426,22 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
     "quotaSummary": "월 100만 토큰 (일 30만 토큰 상한)",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 1000000,
+        "unit": "tokens",
+        "basis": "published"
+      }
+    ],
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1444,20 +1457,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 1000000,
-        "unit": "tokens",
-        "basis": "published"
-      }
-    ],
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "bolt-pro",
@@ -1469,9 +1469,22 @@
     "annualMonthlyPriceUsd": null,
     "quotaType": "rolling-window",
     "quotaSummary": "월 1,000만 토큰 (일 한도 없음 · 토큰 이월)",
+    "quotaWindows": [
+      {
+        "window": "monthly",
+        "limit": 10000000,
+        "unit": "tokens",
+        "basis": "published"
+      }
+    ],
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1487,20 +1500,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "quotaWindows": [
-      {
-        "window": "monthly",
-        "limit": 10000000,
-        "unit": "tokens",
-        "basis": "published"
-      }
-    ],
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "bolt-teams",
@@ -1515,6 +1515,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1530,12 +1535,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "mistral-vibe-free",
@@ -1550,6 +1550,8 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
     "includedModelIds": [
       "mistralai-mistral-5-flash",
       "mistralai-mistral-5-nano",
@@ -1564,9 +1566,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "mistral-vibe-pro",
@@ -1581,6 +1581,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "mistralai-mistral-5-flash",
       "mistralai-mistral-5-nano",
@@ -1595,12 +1600,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "mistral-vibe-max",
@@ -1615,6 +1615,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "mistralai-mistral-5-flash",
       "mistralai-mistral-5-nano",
@@ -1629,12 +1634,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "mistral-vibe-team",
@@ -1649,6 +1649,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "mistralai-mistral-5-flash",
       "mistralai-mistral-5-nano",
@@ -1663,12 +1668,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "kiro-free",
@@ -1683,6 +1683,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1697,12 +1702,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kiro-pro",
@@ -1717,6 +1717,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1731,12 +1736,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 6,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kiro-pro-plus",
@@ -1751,6 +1751,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1765,12 +1770,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 6,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kiro-pro-max",
@@ -1785,6 +1785,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1799,12 +1804,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 6,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kiro-power",
@@ -1819,6 +1819,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1833,12 +1838,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 6,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "trae-free",
@@ -1853,6 +1853,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -1868,12 +1873,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "trae-pro",
@@ -1888,6 +1888,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 20,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1903,12 +1908,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "trae-pro-plus",
@@ -1923,6 +1923,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 60,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1938,12 +1943,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "trae-ultra",
@@ -1958,6 +1958,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -1973,12 +1978,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "factory-free",
@@ -1993,6 +1993,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2008,12 +2013,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "factory-pro",
@@ -2028,6 +2028,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2043,12 +2048,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "factory-plus",
@@ -2063,6 +2063,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2078,12 +2083,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "factory-max",
@@ -2098,6 +2098,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2113,12 +2118,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "warp-free",
@@ -2133,6 +2133,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2148,12 +2153,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "warp-build",
@@ -2168,6 +2168,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 7,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2183,12 +2188,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 7,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "warp-max",
@@ -2203,6 +2203,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 7,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2218,12 +2223,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 7,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "warp-factories-scale",
@@ -2238,6 +2238,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": 150,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2253,12 +2258,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "amp-hobby",
@@ -2273,6 +2273,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2288,12 +2293,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "amp-megawatt",
@@ -2308,6 +2308,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 20,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2323,12 +2328,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "amp-gigawatt",
@@ -2343,6 +2343,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 200,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2358,12 +2363,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "augment-standard",
@@ -2378,6 +2378,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 20,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2393,12 +2398,7 @@
     "sourceUrls": [
       "https://www.augmentcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "augment-business",
@@ -2413,6 +2413,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 100,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2428,12 +2433,7 @@
     "sourceUrls": [
       "https://www.augmentcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "jetbrains-ai-free",
@@ -2448,6 +2448,8 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": 3,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2463,9 +2465,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "jetbrains-ai-pro",
@@ -2480,6 +2480,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 10,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2495,12 +2500,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "jetbrains-ai-ultimate",
@@ -2515,6 +2515,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 35,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2530,12 +2535,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "kilo-free",
@@ -2550,6 +2550,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -2565,12 +2570,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "kilo-teams",
@@ -2585,6 +2585,11 @@
     "overagePolicy": "payg-api",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -2600,12 +2605,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "qodo-pro-team",
@@ -2620,6 +2620,11 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": 30,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2635,12 +2640,7 @@
     "sourceUrls": [
       "https://www.qodo.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "perplexity-pro",
@@ -2655,6 +2655,8 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -2671,9 +2673,7 @@
     "sourceUrls": [
       "https://www.perplexity.ai/pro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "perplexity-max",
@@ -2688,6 +2688,8 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2704,9 +2706,7 @@
     "sourceUrls": [
       "https://www.perplexity.ai/pro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "manus-free",
@@ -2721,6 +2721,8 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": null,
+    "valueMeasurementType": "estimated",
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -2736,9 +2738,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "estimated",
-    "apiValueMultiplier": null
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "manus-pro",
@@ -2753,6 +2753,8 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 7,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -2769,9 +2771,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 7
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "manus-max",
@@ -2786,6 +2786,8 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 7,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-opus-5-6",
       "anthropic-claude-sonnet-5-6",
@@ -2802,9 +2804,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 7
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "zai-coding-lite",
@@ -2819,6 +2819,12 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 12,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "z-ai-glm-5.4",
       "glm-5.3-flash"
@@ -2833,13 +2839,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 12,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "zai-coding-pro",
@@ -2854,6 +2854,12 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "z-ai-glm-5.4",
       "glm-5.3-flash"
@@ -2868,13 +2874,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "zai-coding-max",
@@ -2889,6 +2889,12 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "meteringType": "5h_rolling",
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "z-ai-glm-5.4",
       "glm-5.3-flash"
@@ -2903,13 +2909,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "meteringType": "5h_rolling",
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-30T08:14:56.917Z"
   },
   {
     "id": "minimax-m-go",
@@ -2924,6 +2924,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "minimax-m4"
     ],
@@ -2936,12 +2941,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "minimax-m-explore",
@@ -2956,6 +2956,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "minimax-m4"
     ],
@@ -2968,12 +2973,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "minimax-m-build",
@@ -2988,6 +2988,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "minimax-m4"
     ],
@@ -3000,12 +3005,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kimi-code-plus",
@@ -3020,6 +3020,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 11,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "moonshotai-kimi-k3.2-flash",
       "moonshotai-kimi-k3.1-pro"
@@ -3034,12 +3039,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 11,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kimi-code-pro",
@@ -3054,6 +3054,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "moonshotai-kimi-k3.2-flash",
       "moonshotai-kimi-k3.1-pro"
@@ -3068,12 +3073,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kimi-code-max",
@@ -3088,6 +3088,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "moonshotai-kimi-k3.2-flash",
       "moonshotai-kimi-k3.1-pro"
@@ -3102,12 +3107,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "kimi-code-ultra",
@@ -3122,6 +3122,11 @@
     "overagePolicy": "hard-cap",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 10,
+    "valueMeasurementType": "community",
+    "perks": {
+      "includesCodingAgent": true
+    },
     "includedModelIds": [
       "moonshotai-kimi-k3.2-flash",
       "moonshotai-kimi-k3.1-pro"
@@ -3136,12 +3141,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 10,
-    "perks": {
-      "includesCodingAgent": true
-    }
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "poe-standard",
@@ -3156,6 +3156,8 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 6,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -3171,9 +3173,7 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 6
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   },
   {
     "id": "poe-pro",
@@ -3188,6 +3188,8 @@
     "overagePolicy": "topup-credits",
     "monthlyCreditAllowanceUsd": null,
     "overageCreditMultiplier": null,
+    "apiValueMultiplier": 8,
+    "valueMeasurementType": "community",
     "includedModelIds": [
       "anthropic-claude-sonnet-5-6",
       "openai-gpt-6-2-sol",
@@ -3204,8 +3206,6 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
-    "valueMeasurementType": "community",
-    "apiValueMultiplier": 8
+    "lastVerifiedAt": "2026-12-31T08:45:56Z"
   }
 ]
