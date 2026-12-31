@@ -63,6 +63,7 @@ import {
 import { ModelLogo } from './ModelLogo';
 import { SrOnlyContext } from './a11y';
 import { InfoTooltip } from './InfoTooltip';
+import { TooltipButton } from './TooltipButton';
 import { LiveStatus } from './LiveStatus';
 import { readCalculatorCatalog } from '../lib/calculator-catalog';
 import { OBJECTIVE_OPTIONS, PROVENANCE_FILTER_OPTIONS } from '../lib/optimizer-options';
@@ -944,10 +945,14 @@ export function WorkloadOptimizer({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+            <TooltipButton
+              tooltipDescription={
+                isCostOnlyMode
+                  ? '비텍스트 프리셋은 벤치마크 없이 네이티브 단가 기준 비용 최적화 모드로 동작합니다'
+                  : '전용 벤치마크가 없어 종합(general) 점수로 대체된 모델을 제외합니다'
+              }
               disabled={isCostOnlyMode}
-              aria-pressed={!isCostOnlyMode && query.directBenchmarkOnly}
+              ariaPressed={!isCostOnlyMode && query.directBenchmarkOnly}
               onClick={() =>
                 setQuery((prev) => ({ ...prev, directBenchmarkOnly: !prev.directBenchmarkOnly }))
               }
@@ -956,31 +961,29 @@ export function WorkloadOptimizer({
                   ? 'vr-pill--selected'
                   : 'vr-pill--outline'
               } ${isCostOnlyMode ? 'opacity-50 cursor-not-allowed' : ''}`}
-              title={
-                isCostOnlyMode
-                  ? '비텍스트 프리셋은 벤치마크 없이 네이티브 단가 기준 비용 최적화 모드로 동작합니다'
-                  : '전용 벤치마크가 없어 종합(general) 점수로 대체된 모델을 제외합니다'
-              }
             >
               전용 벤치마크만 {!isCostOnlyMode && query.directBenchmarkOnly ? 'ON' : 'OFF'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={query.useBatchDiscount}
+            </TooltipButton>
+            <TooltipButton
+              tooltipDescription="공식 Batch API 할인이 공개된 모델에 할인율을 적용합니다"
+              ariaPressed={query.useBatchDiscount}
               onClick={() =>
                 setQuery((prev) => ({ ...prev, useBatchDiscount: !prev.useBatchDiscount }))
               }
               className={`vr-pill vr-pill--sm ${
                 query.useBatchDiscount ? 'vr-pill--active' : 'vr-pill--outline'
               }`}
-              title="공식 Batch API 할인이 공개된 모델에 할인율을 적용합니다"
             >
               Batch API 할인 {query.useBatchDiscount ? '적용' : '미적용'}
-            </button>
-            <button
-              type="button"
+            </TooltipButton>
+            <TooltipButton
+              tooltipDescription={
+                isCostOnlyMode
+                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
+                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다 (Batch 할인과 중첩 불가)'
+              }
               disabled={isCostOnlyMode}
-              aria-pressed={!isCostOnlyMode && Boolean(query.useOffPeakPricing)}
+              ariaPressed={!isCostOnlyMode && Boolean(query.useOffPeakPricing)}
               onClick={() =>
                 setQuery((prev) => ({ ...prev, useOffPeakPricing: !prev.useOffPeakPricing }))
               }
@@ -989,14 +992,9 @@ export function WorkloadOptimizer({
                   ? 'vr-pill--selected'
                   : 'vr-pill--outline'
               } ${isCostOnlyMode ? 'opacity-50 cursor-not-allowed' : ''}`}
-              title={
-                isCostOnlyMode
-                  ? '비텍스트 프리셋에는 오프피크 토큰 단가가 적용되지 않습니다'
-                  : '공식 Off-Peak UTC 할인 단가가 공개된 모델에 오프피크 요금을 적용합니다 (Batch 할인과 중첩 불가)'
-              }
             >
               Off-Peak 할인 {!isCostOnlyMode && query.useOffPeakPricing ? '적용' : '미적용'}
-            </button>
+            </TooltipButton>
           </div>
         </div>
 
@@ -1292,16 +1290,15 @@ export function WorkloadOptimizer({
                 {OBJECTIVE_OPTIONS.map((opt) => {
                   const active = query.objective === opt.id;
                   return (
-                    <button
+                    <TooltipButton
                       key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      title={opt.hint}
+                      tooltipDescription={opt.hint}
+                      ariaPressed={active}
                       onClick={() => handleObjectiveChange(opt.id)}
                       className={`vr-tier-chip ${active ? 'vr-tier-chip--active' : ''}`}
                     >
                       {opt.label}
-                    </button>
+                    </TooltipButton>
                   );
                 })}
               </div>
@@ -1392,9 +1389,9 @@ export function WorkloadOptimizer({
               <span className="ledger-label">3. 운영 거버넌스 정책 (제공사 · 단가 신뢰도 · 추론 모드)</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={Boolean(query.excludeReasoningModels)}
+              <TooltipButton
+                tooltipDescription="isReasoning=true 추론 모델을 제외하여 저지연 대화형 후보만 남깁니다"
+                ariaPressed={Boolean(query.excludeReasoningModels)}
                 onClick={() =>
                   setQuery((prev) => ({
                     ...prev,
@@ -1404,10 +1401,9 @@ export function WorkloadOptimizer({
                 className={`vr-pill vr-pill--sm ${
                   query.excludeReasoningModels ? 'vr-pill--selected' : 'vr-pill--outline'
                 }`}
-                title="isReasoning=true 추론 모델을 제외하여 저지연 대화형 후보만 남깁니다"
               >
                 추론 모델 제외 (저지연 대화용) {query.excludeReasoningModels ? 'ON' : 'OFF'}
-              </button>
+              </TooltipButton>
               {hasActiveGovernanceFilters && (
                 <button
                   type="button"
@@ -1626,7 +1622,7 @@ export function WorkloadOptimizer({
               )}
             </p>
             {!isCostOnlyMode && (
-              <p className="text-xs text-accent-ink/75">
+              <p className="text-xs text-accent-ink">
                 {result.recommended.appliedLongContext
                   ? '컨텍스트·출력 한도 검증 완료 · 장문 컨텍스트 할증 단가 반영'
                   : '컨텍스트·출력 한도 및 장문 할증 검증 완료'}
@@ -2105,9 +2101,9 @@ export function WorkloadOptimizer({
           </div>
           {canUseTwoTier && (
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={Boolean(query.requireDistinctFallbackProvider)}
+              <TooltipButton
+                tooltipDescription="Primary와 Fallback 모델이 서로 다른 제공사를 사용하도록 강제합니다"
+                ariaPressed={Boolean(query.requireDistinctFallbackProvider)}
                 onClick={() =>
                   setQuery((prev) => ({
                     ...prev,
@@ -2119,10 +2115,9 @@ export function WorkloadOptimizer({
                     ? 'vr-pill--selected'
                     : 'vr-pill--outline'
                 }`}
-                title="Primary와 Fallback 모델이 서로 다른 제공사를 사용하도록 강제합니다"
               >
                 교차 제공사 폴백 강제 {query.requireDistinctFallbackProvider ? 'ON' : 'OFF'}
-              </button>
+              </TooltipButton>
               <button
                 type="button"
                 aria-pressed={routingEnabled}

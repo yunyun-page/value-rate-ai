@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const cssPath = resolve(process.cwd(), 'apps/web/src/styles/global.css');
 
@@ -67,6 +67,7 @@ describe('UI color contrast CI (WCAG 2.2 AA)', () => {
       ['paper', 'primary', 4.5],
       ['paper', 'accent-ink', 4.5],
       ['stone-low', 'carbon', 4.5],
+      ['stone-low', 'ink-variant', 4.5],
       ['caution-bg', 'caution-ink', 4.5],
       ['signal', 'carbon', 4.5],
       ['carbon', 'paper', 4.5],
@@ -78,6 +79,50 @@ describe('UI color contrast CI (WCAG 2.2 AA)', () => {
       assert.ok(
         ratio >= minRatio,
         `Light theme ${fg} on ${bg} contrast ${ratio.toFixed(2)}:1 below ${minRatio}:1`
+      );
+    }
+  });
+
+  it('keeps alpha-modified light-theme text utilities at or above 4.5:1 on their tinted surfaces', () => {
+    const css = readFileSync(cssPath, 'utf-8');
+    const colors = extractThemeColors(css);
+    const pairs: Array<{ token: string; surface: string; opacity: number }> = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        const stat = statSync(full);
+        if (stat.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(astro|tsx)$/.test(entry)) continue;
+        const source = readFileSync(full, 'utf-8');
+        for (const line of source.split(/\r?\n/)) {
+          if (line.includes('aria-hidden')) continue;
+          for (const match of line.matchAll(/text-(ink-variant|accent-ink)\/(\d+)/g)) {
+            const token = match[1];
+            const opacity = Number(match[2]) / 100;
+            const surface = token === 'ink-variant' ? 'stone-low' : 'accent-tint';
+            pairs.push({ token, surface, opacity });
+          }
+        }
+      }
+    };
+    walk(resolve(process.cwd(), 'apps/web/src'));
+
+    for (const { token, surface, opacity } of pairs) {
+      const bg = hexToRgb(colors[surface]);
+      const fg = hexToRgb(colors[token]);
+      assert.ok(bg && fg, `missing token ${surface}/${token}`);
+      const blended: [number, number, number] = [
+        Math.round(fg[0] * opacity + bg[0] * (1 - opacity)),
+        Math.round(fg[1] * opacity + bg[1] * (1 - opacity)),
+        Math.round(fg[2] * opacity + bg[2] * (1 - opacity)),
+      ];
+      const ratio = contrastRatio(blended, bg);
+      assert.ok(
+        ratio >= 4.5,
+        `text-${token}/${Math.round(opacity * 100)} on ${surface} contrast ${ratio.toFixed(2)}:1 below 4.5:1`
       );
     }
   });

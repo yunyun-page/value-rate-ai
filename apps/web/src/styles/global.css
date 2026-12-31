@@ -539,7 +539,7 @@ body {
     transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
   }
 
-  .vr-toggle-chip:hover:not(:disabled) {
+  .vr-toggle-chip:hover:not(:disabled):not([aria-disabled="true"]) {
     border-color: var(--color-outline-strong);
     color: var(--color-carbon);
   }
@@ -551,7 +551,8 @@ body {
     font-weight: 600;
   }
 
-  .vr-toggle-chip:disabled {
+  .vr-toggle-chip:disabled,
+  .vr-toggle-chip[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
   }
@@ -714,7 +715,8 @@ body {
     padding: 0.3125rem 0.75rem;
   }
 
-  .vr-pill:disabled {
+  .vr-pill:disabled,
+  .vr-pill[aria-disabled="true"] {
     cursor: default;
     opacity: 0.7;
   }
@@ -725,7 +727,7 @@ body {
     color: var(--color-paper);
   }
 
-  .vr-pill--active:hover:not(:disabled) {
+  .vr-pill--active:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--color-primary-hover);
   }
 
@@ -735,7 +737,7 @@ body {
     color: var(--color-ink-variant);
   }
 
-  .vr-pill--outline:hover:not(:disabled) {
+  .vr-pill--outline:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--color-stone-low);
     border-color: var(--color-outline-strong);
     color: var(--color-carbon);
@@ -747,7 +749,7 @@ body {
     color: var(--color-paper);
   }
 
-  .vr-pill--selected:hover:not(:disabled) {
+  .vr-pill--selected:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--color-accent-hover);
   }
 
