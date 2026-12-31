@@ -20,6 +20,9 @@ import { STALE_THRESHOLD_DAYS } from '../apps/web/src/lib/format';
 const FREE_PRICING_AFTER_RE = /\$\s*0(?:\.0+)?\s*\/\s*\$\s*0(?:\.0+)?|무료|\bfree\b/i;
 const PER_1M_PRICING_RE = /(?:per\s*1m|\/\s*1m\b|1m\s*(?:토큰|tokens?))/i;
 const MAX_PROVENANCE_DRIFT_DAYS = 7;
+// data/fx.json은 외부 API 자동 연동 없이 수동으로 관리하는 참고 스냅샷이므로
+// 이 기간이 지나면 검증 CLI가 비차단 경고만 출력한다.
+const FX_SNAPSHOT_STALE_WARN_DAYS = 30;
 
 function claimsFreePricing(afterText: string): boolean {
   return FREE_PRICING_AFTER_RE.test(afterText);
@@ -379,4 +382,28 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
     `[OK] Zod 스키마 & 참조 무결성 검증 통과: Plans=${plans.length}, Models=${models.length}, Briefings=${briefings.length}, Presets=${presets.length}, Corrections=${corrections.length}`
   );
   console.log(`[OK] ${provenanceSummary}`);
+
+  // FX 참고 스냅샷(data/fx.json)은 수동 관리이므로 형식·신선도를 비차단 경고로만 점검한다.
+  try {
+    const fxPath = resolve(process.cwd(), 'data/fx.json');
+    if (existsSync(fxPath)) {
+      const fx = JSON.parse(readFileSync(fxPath, 'utf8')) as {
+        updatedAt?: unknown;
+        rates?: unknown;
+      };
+      const krw = (fx.rates as Record<string, unknown> | undefined)?.KRW;
+      if (typeof krw !== 'number' || !Number.isFinite(krw) || krw <= 0) {
+        console.warn('[WARN] data/fx.json에 유효한 rates.KRW 숫자 환율이 없습니다.');
+      } else if (typeof fx.updatedAt === 'string') {
+        const ageDays = (Date.now() - Date.parse(fx.updatedAt)) / 86_400_000;
+        if (Number.isFinite(ageDays) && ageDays > FX_SNAPSHOT_STALE_WARN_DAYS) {
+          console.warn(
+            `[WARN] data/fx.json 환율 스냅샷이 ${Math.floor(ageDays)}일 경과했습니다. 수동 갱신을 검토하세요.`
+          );
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(`[WARN] data/fx.json 점검을 건너뜁니다: ${(error as Error).message}`);
+  }
 }
