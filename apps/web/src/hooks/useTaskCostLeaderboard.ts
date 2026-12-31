@@ -9,6 +9,7 @@ import {
   rankLeaderboardRows,
   sortLeaderboardRows,
   type CostBasisMode,
+  type EffortViewMode,
   type LeaderboardRow,
   type RankedLeaderboardRow,
   type SortMode,
@@ -19,6 +20,7 @@ export interface UseTaskCostLeaderboardOptions {
   priceBasis?: PriceBasis;
   includeFee?: boolean;
   costMode?: CostBasisMode;
+  effortMode?: EffortViewMode;
 }
 
 export interface LeaderboardState {
@@ -53,6 +55,7 @@ export interface UseTaskCostLeaderboardReturn {
   availableSortModes: SortMode[];
   activeSort: SortMode;
   costMode: CostBasisMode;
+  effortMode: EffortViewMode;
   paretoMap: Map<string, boolean>;
   completeCount: number;
   effectiveOnlyComplete: boolean;
@@ -74,6 +77,7 @@ export function useTaskCostLeaderboard(
   const priceBasis: PriceBasis = options.priceBasis ?? 'router-min';
   const includeFee: boolean = options.includeFee ?? false;
   const costMode: CostBasisMode = options.costMode ?? 'aa-task';
+  const effortMode: EffortViewMode = options.effortMode ?? 'best-effort';
   const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? 'coding');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -83,14 +87,25 @@ export function useTaskCostLeaderboard(
 
   useEffect(() => {
     setExpanded(false);
-  }, [presetId, tierFilter, onlyComplete]);
+  }, [presetId, tierFilter, onlyComplete, effortMode]);
 
   const preset = presets.find((p) => p.id === presetId) ?? presets[0];
   const totalActiveModels = activeModelCount ?? models.length;
 
   const rows = useMemo(
-    () => buildLeaderboardRows(models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode),
-    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode]
+    () =>
+      buildLeaderboardRows(
+        models,
+        preset,
+        tierFilter,
+        pricingWindow,
+        priceBasis,
+        includeFee,
+        costMode,
+        effortMode,
+        sortMode
+      ),
+    [models, preset, tierFilter, pricingWindow, priceBasis, includeFee, costMode, effortMode, sortMode]
   );
 
   const hasIntelligence = rows.some((r) => r.intelligence !== null);
@@ -103,7 +118,7 @@ export function useTaskCostLeaderboard(
   const paretoMap = useMemo(
     () =>
       markParetoOptimal(
-        rows.map((r) => ({ id: r.model.id, cost: r.cost, intelligence: r.intelligence })),
+        rows.map((r) => ({ id: r.rowKey, cost: r.cost, intelligence: r.intelligence })),
         preset,
         (r) => r.cost,
         (r) => r.intelligence
@@ -117,8 +132,8 @@ export function useTaskCostLeaderboard(
 
   const visibleRows = useMemo(() => {
     const filtered = effectiveOnlyComplete ? rows.filter(isCompleteLeaderboardRow) : rows;
-    return sortLeaderboardRows(filtered, activeSort);
-  }, [rows, activeSort, effectiveOnlyComplete]);
+    return sortLeaderboardRows(filtered, activeSort, effortMode === 'all-efforts' ? 100 : 30);
+  }, [rows, activeSort, effectiveOnlyComplete, effortMode]);
 
   const rankedRows = useMemo(
     () => rankLeaderboardRows(visibleRows, activeSort, hasBenchmark),
@@ -127,7 +142,7 @@ export function useTaskCostLeaderboard(
 
   const topPick = rankedRows[0]?.row ?? null;
   const topPickIsPareto =
-    topPick ? (hasBenchmark && (paretoMap.get(topPick.model.id) ?? false)) : false;
+    topPick ? (hasBenchmark && (paretoMap.get(topPick.rowKey) ?? false)) : false;
   const hasMoreRows = rankedRows.length > DEFAULT_VISIBLE_ROWS;
   const isExpanded = expanded && hasMoreRows;
   const displayedRows: RankedLeaderboardRow[] = isExpanded
@@ -157,6 +172,7 @@ export function useTaskCostLeaderboard(
     availableSortModes,
     activeSort,
     costMode,
+    effortMode,
     paretoMap,
     completeCount,
     effectiveOnlyComplete,

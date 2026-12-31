@@ -17,6 +17,11 @@ import {
   projectLeaderboardModels,
   projectTaskPresets,
 } from '../lib/island-props';
+import {
+  LEADERBOARD_MODELS_SCRIPT_ID,
+  serializeLeaderboardModels,
+  setServerLeaderboardModels,
+} from '../lib/leaderboard-models';
 
 const plans = getVerifiedPlans();
 const models = getVerifiedModels();
@@ -25,6 +30,8 @@ const presets = getTaskPresets();
 
 const projectedPresets = projectTaskPresets(presets);
 const leaderboardModels = projectLeaderboardModels(models);
+setServerLeaderboardModels(leaderboardModels);
+const leaderboardModelsJson = serializeLeaderboardModels(leaderboardModels);
 
 const activeModels = models.filter((m) => m.status === 'active');
 const activePlans = plans.filter((p) => p.status === 'active');
@@ -57,11 +64,11 @@ function formatShortDate(iso: string): string {
 ---
 
 <BaseLayout title="AI 모델 가성비 지수 · 작업당 비용·구독 플랜 비교" currentPath="/">
+  <script type="application/json" id={LEADERBOARD_MODELS_SCRIPT_ID} set:html={leaderboardModelsJson} />
   <div class="space-y-4 sm:space-y-5">
     <div id="leaderboard" class="scroll-mt-20">
       <TaskCostLeaderboard
         client:load
-        models={leaderboardModels}
         presets={projectedPresets}
         activeModelCount={activeModels.length}
         activePlanCount={activePlans.length}
