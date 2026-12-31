@@ -25,7 +25,7 @@
     "sourceUrls": [
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "rate_limited_unlimited",
     "limitRiskBase": {
       "steady": "medium",
@@ -63,7 +63,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -105,7 +105,7 @@
       "https://chatgpt.com/pricing",
       "https://learn.chatgpt.com/docs/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -157,7 +157,7 @@
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
       "https://chatgpt.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -196,7 +196,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -236,7 +236,7 @@
     "sourceUrls": [
       "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -274,7 +274,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -315,7 +315,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -367,7 +367,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "low",
@@ -410,7 +410,7 @@
     "sourceUrls": [
       "https://www.anthropic.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "weekly_cap",
     "limitRiskBase": {
       "steady": "low",
@@ -460,7 +460,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "medium",
@@ -509,7 +509,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -560,7 +560,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -613,7 +613,7 @@
     "sourceUrls": [
       "https://github.com/features/copilot/plans"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -650,7 +650,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "5h_rolling",
     "limitRiskBase": {
       "steady": "medium",
@@ -687,7 +687,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -725,7 +725,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -762,7 +762,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -799,7 +799,7 @@
     "sourceUrls": [
       "https://grok.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "meteringType": "monthly_credit_pool",
     "limitRiskBase": {
       "steady": "low",
@@ -838,7 +838,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -873,7 +873,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -911,7 +911,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 12,
     "meteringType": "5h_rolling",
@@ -950,7 +950,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "meteringType": "5h_rolling",
@@ -989,7 +989,7 @@
       "https://gemini.google/subscriptions/",
       "https://one.google.com/about/google-ai-plans/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 12,
     "meteringType": "5h_rolling",
@@ -1024,7 +1024,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1059,7 +1059,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8,
     "perks": {
@@ -1094,7 +1094,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8,
     "perks": {
@@ -1129,7 +1129,7 @@
     "sourceUrls": [
       "https://devin.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1164,7 +1164,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1199,7 +1199,7 @@
     "sourceUrls": [
       "https://replit.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1234,7 +1234,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1269,7 +1269,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1304,7 +1304,7 @@
     "sourceUrls": [
       "https://lovable.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1339,7 +1339,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1374,7 +1374,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1409,7 +1409,7 @@
     "sourceUrls": [
       "https://v0.app/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1444,7 +1444,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "quotaWindows": [
@@ -1487,7 +1487,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "quotaWindows": [
@@ -1530,7 +1530,7 @@
     "sourceUrls": [
       "https://bolt.new/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1564,7 +1564,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null
   },
@@ -1595,7 +1595,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -1629,7 +1629,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -1663,7 +1663,7 @@
     "sourceUrls": [
       "https://mistral.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1697,7 +1697,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1731,7 +1731,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 6,
     "perks": {
@@ -1765,7 +1765,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 6,
     "perks": {
@@ -1799,7 +1799,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 6,
     "perks": {
@@ -1833,7 +1833,7 @@
     "sourceUrls": [
       "https://kiro.dev/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 6,
     "perks": {
@@ -1868,7 +1868,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1903,7 +1903,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1938,7 +1938,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -1973,7 +1973,7 @@
     "sourceUrls": [
       "https://www.trae.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2008,7 +2008,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2043,7 +2043,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8,
     "perks": {
@@ -2078,7 +2078,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8,
     "perks": {
@@ -2113,7 +2113,7 @@
     "sourceUrls": [
       "https://factory.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8,
     "perks": {
@@ -2148,7 +2148,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2183,7 +2183,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 7,
     "perks": {
@@ -2218,7 +2218,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 7,
     "perks": {
@@ -2253,7 +2253,7 @@
     "sourceUrls": [
       "https://www.warp.dev/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2288,7 +2288,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2323,7 +2323,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2358,7 +2358,7 @@
     "sourceUrls": [
       "https://ampcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2393,7 +2393,7 @@
     "sourceUrls": [
       "https://www.augmentcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2428,7 +2428,7 @@
     "sourceUrls": [
       "https://www.augmentcode.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2463,7 +2463,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null
   },
@@ -2495,7 +2495,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2530,7 +2530,7 @@
     "sourceUrls": [
       "https://www.jetbrains.com/store/ai/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2565,7 +2565,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2600,7 +2600,7 @@
     "sourceUrls": [
       "https://kilo.ai/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2635,7 +2635,7 @@
     "sourceUrls": [
       "https://www.qodo.ai/pricing/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null,
     "perks": {
@@ -2736,7 +2736,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "estimated",
     "apiValueMultiplier": null
   },
@@ -2769,7 +2769,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 7
   },
@@ -2802,7 +2802,7 @@
     "sourceUrls": [
       "https://manus.im/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 7
   },
@@ -2833,7 +2833,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 12,
     "meteringType": "5h_rolling",
@@ -2868,7 +2868,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "meteringType": "5h_rolling",
@@ -2903,7 +2903,7 @@
       "https://z.ai/subscribe",
       "https://docs.z.ai/devpack/overview"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "meteringType": "5h_rolling",
@@ -2936,7 +2936,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -2968,7 +2968,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -3000,7 +3000,7 @@
     "sourceUrls": [
       "https://platform.minimax.io/docs/m-plan/intro"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -3034,7 +3034,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 11,
     "perks": {
@@ -3068,7 +3068,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -3102,7 +3102,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -3136,7 +3136,7 @@
       "https://www.kimi.com/membership/pricing",
       "https://www.kimi.com/code/docs/"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 10,
     "perks": {
@@ -3171,7 +3171,7 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 6
   },
@@ -3204,7 +3204,7 @@
     "sourceUrls": [
       "https://poe.com/pricing"
     ],
-    "lastVerifiedAt": "2026-12-30T08:14:56.917Z",
+    "lastVerifiedAt": "2026-12-31T05:43:47.053Z",
     "valueMeasurementType": "community",
     "apiValueMultiplier": 8
   }
