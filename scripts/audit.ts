@@ -53,7 +53,7 @@ import { expectedNativeUnitForModality } from '../shared/pricing';
 import { buildFirstPartyDocProvenance } from '../shared/provenance';
 import { firstPartyHostPolicy, safeFetch } from '../shared/safe-fetch';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from './concurrency';
-import { GeminiClient } from './gemini-client';
+import { GeminiClient, type GeminiUsageSummary } from './gemini-client';
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -127,6 +127,7 @@ export interface AuditReport {
   planResults: PlanAuditResult[];
   summary: AuditSummary;
   planSummary: AuditSummary;
+  geminiUsage?: GeminiUsageSummary;
 }
 
 export interface VerifiedDocPricing {
@@ -706,10 +707,14 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
 
   const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
   const docTextCache = new Map<string, Promise<string>>();
+  // 모델/플랜 감사가 동시에 실행되므로 하나의 클라이언트를 공유해 RPM/RPD 상태를 일관되게 추적한다.
+  const apiKey = ((process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY) ?? '').trim();
+  const sharedGeminiClient: GeminiClient | undefined =
+    options.geminiClient ?? (apiKey ? new GeminiClient({ apiKey }) : undefined);
 
   const [{ docCoverage, verifiedByModel }, { planDocCoverage, verifiedByPlan }] = await Promise.all([
-    runDocAudit(models, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
-    runPlanDocAudit(plans, fetchFn, timeoutMs, offline, options.geminiClient, concurrency, docTextCache),
+    runDocAudit(models, fetchFn, timeoutMs, offline, sharedGeminiClient, concurrency, docTextCache),
+    runPlanDocAudit(plans, fetchFn, timeoutMs, offline, sharedGeminiClient, concurrency, docTextCache),
   ]);
   for (const d of docCoverage) {
     sources.push({ url: d.url, ok: d.ok, error: d.error });
@@ -1102,6 +1107,10 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
   }
 
   const fixedAny = modelsModified || plansModified;
+  const geminiUsage =
+    sharedGeminiClient && typeof sharedGeminiClient.getUsageSummary === 'function'
+      ? sharedGeminiClient.getUsageSummary()
+      : undefined;
   const report: AuditReport = {
     ranAt: nowIso,
     fixApplied: fix && !offline && fixedAny,
@@ -1110,6 +1119,7 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     planDocCoverage,
     results,
     planResults,
+    ...(geminiUsage ? { geminiUsage } : {}),
     summary: {
       total: results.length,
       ok: results.filter((r) => r.verdict === 'ok').length,
