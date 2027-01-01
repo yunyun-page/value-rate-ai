@@ -1,118 +1,113 @@
 {
   "https://learn.chatgpt.com/docs/pricing": {
     "contentHash": "1c627a0169f2e2e6f1962b360a9d8e2ec58c013b708e27c4ed1bb987c6afbd21",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://cohere.com/pricing": {
-    "contentHash": "5722b286d776213ce5d2dc3596ebdcdaccd1a4e1577a192a4c75bb58eaf85634",
+    "contentHash": "a585f5ffc31c93cc19cb24728b1cda10801d434eeeee8f2a5c9f42764b14e424",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://huggingface.co/Qwen": {
-    "contentHash": "c104a5a4d9ed8e66779273087bdb90b0e04277d77febdf6f1f7d734bca2afd27",
+    "contentHash": "c388f387172b0834fce51c82df08f53546e56530fb9e83052c1a31d016147bc0",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.anthropic.com/claude/opus": {
     "contentHash": "f43b746a8a5a014124c34c99f159df9f632d912ce72db56d50f8c2ea13b8e43a",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.llama.com/models/": {
-    "contentHash": "a6566c71dd77e81bf884f37f31386b47b923f722cd317f49c88d76063cd764d0",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "contentHash": "8f9711a7cf343397552d3447642d5b1e3d87b574a175fb8ea69896feeed2d499",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://cloud.tencent.com/document/product/1729/97731": {
     "contentHash": "bab8da05656be1eb8831baed3d0bfc5300b9e3d21594f51bfabf07cc875b01bf",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://github.com/features/copilot/plans": {
     "contentHash": "9097d6610626f50890c9b783fb0c037f9f53e39cdbf4a56c81af3f95f169d71d",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://gemini.google/subscriptions/": {
-    "contentHash": "4e572d994f30ef9c3660af536f902ff78682eb39f2a9f0b2ba02f96617aac791",
+    "contentHash": "89ab8e1a49b6ec67aca79571a40d95cc2c582dce5a23128c3d8cb3720591049e",
     "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://one.google.com/about/google-ai-plans/": {
     "contentHash": "85bee4c95a8f0b0dadeead9a667a4a29559e890246dec6883918056cd42e621a",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://devin.ai/pricing": {
     "contentHash": "0ddd844d5da89f69e11db031b18efe6790199e41af88aa49d8be5288f3d7ddc4",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://lovable.dev/pricing": {
     "contentHash": "7a406a62f965f040e96b579e01e8a1f9203971cb3ae6939f4b21f00c189e1893",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://bolt.new/pricing": {
     "contentHash": "11e1a204588f0fccb99bd983c65bc3115d1b0ec7009ab90a3dfc7a83fa87903d",
-    "attempts": 1,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 2,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://mistral.ai/pricing/": {
     "contentHash": "63e46a0085c70ad67a0ede8947099fb4e27ded26c31c934707e76d4dfab89c6d",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.trae.ai/pricing": {
     "contentHash": "cdd60f66eac4e7d3963b5206ad4d258cf3b24743cefd91bb6c34f1c358632a9c",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://factory.com/pricing": {
     "contentHash": "2c9cc5733a39e61bc3ba33bd44f670f23623dd9335f09ae45a624a8a250f0bca",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.warp.dev/pricing": {
     "contentHash": "458e3fe4da27dc9ebcacce38e43f7cda84032463c32a47cbf2994d0f1144361f",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://ampcode.com/pricing": {
     "contentHash": "6abf18be8c552789a996dd5248ac962259c5dd65e67470fd406e657c2a8d5833",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.augmentcode.com/pricing": {
     "contentHash": "2a87f6d827df8d162a5ab62bb3dc9167081370b8aef0b4ba0197b5032ec02ed9",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.jetbrains.com/store/ai/": {
     "contentHash": "851e7df9de3b187d47fa5389e6fc3a60dbb808392dbb71f15f94b9453bc3996d",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
-  },
-  "https://kilo.ai/pricing": {
-    "contentHash": "80914eb6eb788a90318ad81f951207eb49ae2cca89c106727d2ca1048f34539a",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://www.qodo.ai/pricing/": {
     "contentHash": "bd19f7a4f06235043e9a2810edb74f5b0efd6fa1cdba9879b23faa5d7a7bf52b",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://manus.im/pricing": {
     "contentHash": "9199e1ba3afc73582cac12451644b40c7769c50cdcb833e81a9b3601f7134a08",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://z.ai/subscribe": {
     "contentHash": "d166c4e8f762c0eca462b29f19a984650662f21029d296773c036bbdcbebf2c1",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://docs.z.ai/devpack/overview": {
     "contentHash": "5372590f6cc97bb2c40c0de67fa4f7beb0e5df7ecc5de88287036119e619a035",
@@ -121,7 +116,22 @@
   },
   "https://www.kimi.com/membership/pricing": {
     "contentHash": "94053e5087b7673b84a33c647ec361b648d596903fa32dcfcced579de546cad2",
-    "attempts": 2,
-    "lastAttemptAt": "2026-12-31T16:53:16Z"
+    "attempts": 3,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
+  },
+  "https://docs.x.ai/docs/models": {
+    "contentHash": "dc8012595f530a3b8d303f47e4af31f05f5ddd749a7ed36f28e4c56286b9c4a4",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
+  },
+  "https://docs.mistral.ai": {
+    "contentHash": "24abebe83a05ab341dd00564ea70d78da00a33824ec1c2e1e03411b1afe655d7",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
+  },
+  "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers": {
+    "contentHash": "717bb8eb356ae7839203a639d542f250a084e99234dc55f51511a095b45c481c",
+    "attempts": 1,
+    "lastAttemptAt": "2026-12-31T22:25:35Z"
   }
 }

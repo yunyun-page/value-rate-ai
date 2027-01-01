@@ -694,7 +694,9 @@ describe('island prop projections — field stripping & status filtering regress
   });
 
   it('preserves offPeakPricing across leaderboard, breakeven, optimizer, and compare projections', () => {
-    const expectedIds = ['deepseek-deepseek-v4-pro', 'deepseek-deepseek-v4-flash'];
+    // deepseek-deepseek-v4-flash는 단종(retired)되어 leaderboard/breakeven/optimizer에서 제외되므로 compare에서만 검사
+    const expectedIds = ['deepseek-deepseek-v4-pro'];
+    const retiredCompareOnly = ['deepseek-deepseek-v4-flash'];
     const projections = [
       ['leaderboard', projectLeaderboardModels(models)],
       ['breakeven', projectBreakevenModels(models)],
@@ -713,6 +715,17 @@ describe('island prop projections — field stripping & status filtering regress
           `${label} stripped or mutated offPeakPricing for ${id}`
         );
       }
+    }
+    const compareProjected = projectCompareModels(models);
+    for (const id of retiredCompareOnly) {
+      const source = models.find((m) => m.id === id)!;
+      const item = compareProjected.find((m) => m.id === id)!;
+      assert.ok(item, `compare missing ${id}`);
+      assert.deepEqual(
+        item.officialPricing.offPeakPricing,
+        source.officialPricing.offPeakPricing,
+        `compare stripped or mutated offPeakPricing for ${id}`
+      );
     }
   });
 });

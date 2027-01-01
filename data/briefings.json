@@ -1,5 +1,678 @@
 [
   {
+    "id": "brief-2026-12-31-price-glm-5-3-flash",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "GLM 5.3 Flash API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 GLM 5.3 Flash의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "glm-5.3-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.075 / $0.25",
+      "after": "$0.15 / $0.5",
+      "priceChanges": [
+        {
+          "modelId": "glm-5.3-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.075,
+            "cachedInputPer1M": 0.015,
+            "outputPer1M": 0.25
+          },
+          "after": {
+            "inputPer1M": 0.15,
+            "cachedInputPer1M": 0.03,
+            "outputPer1M": 0.5
+          },
+          "deltaPercent": {
+            "input": 100,
+            "cachedInput": 100,
+            "output": 100
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 100,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://docs.z.ai/guides/overview/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-qwen3-8-flash",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-drop",
+    "severity": "signal",
+    "title": "Qwen3.8 Flash API 단가 인하 감지",
+    "summary": "카탈로그/문서 동기화에서 Qwen3.8 Flash의 입력/출력 1M 단가 인하이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "qwen3.8-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.15 / $0.47",
+      "after": "$0.113 / $0.382",
+      "priceChanges": [
+        {
+          "modelId": "qwen3.8-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.15,
+            "cachedInputPer1M": 0.016,
+            "outputPer1M": 0.47
+          },
+          "after": {
+            "inputPer1M": 0.113,
+            "cachedInputPer1M": 0.014,
+            "outputPer1M": 0.382
+          },
+          "deltaPercent": {
+            "input": -24.67,
+            "cachedInput": -12.5,
+            "output": -18.72
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": -22.24,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": -22.86,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": -20.67,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": -21.47,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://www.alibabacloud.com/help/en/model-studio/models",
+      "https://huggingface.co/Qwen"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-mistralai-mistral-5-flash",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "Mistral 5 Flash Preview API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Mistral 5 Flash Preview의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "mistralai-mistral-5-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.084 / $0.24",
+      "after": "$0.21 / $0.6",
+      "priceChanges": [
+        {
+          "modelId": "mistralai-mistral-5-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.084,
+            "cachedInputPer1M": 0.01,
+            "outputPer1M": 0.24
+          },
+          "after": {
+            "inputPer1M": 0.21,
+            "cachedInputPer1M": 0.025,
+            "outputPer1M": 0.6
+          },
+          "deltaPercent": {
+            "input": 150,
+            "cachedInput": 150,
+            "output": 150
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://mistral.ai/pricing",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-deepseek-deepseek-v4-pro",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-drop",
+    "severity": "signal",
+    "title": "DeepSeek V4 Pro 0813 API 단가 인하 감지",
+    "summary": "카탈로그/문서 동기화에서 DeepSeek V4 Pro 0813의 입력/출력 1M 단가 인하이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "deepseek-deepseek-v4-pro"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$1.3 / $2.6",
+      "after": "$0.66 / $1.98",
+      "priceChanges": [
+        {
+          "modelId": "deepseek-deepseek-v4-pro",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 1.3,
+            "cachedInputPer1M": 0.1,
+            "outputPer1M": 2.6
+          },
+          "after": {
+            "inputPer1M": 0.66,
+            "cachedInputPer1M": 0.022,
+            "outputPer1M": 1.98
+          },
+          "deltaPercent": {
+            "input": -49.23,
+            "cachedInput": -78,
+            "output": -23.85
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": -44.84,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": -47.45,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": -35.97,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": -39.67,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://api-docs.deepseek.com/quick_start/pricing",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-google-gemini-3-8-flash",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "Gemini 3.8 Flash API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Gemini 3.8 Flash의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "google-gemini-3.8-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.825 / $4.125",
+      "after": "$1.5 / $7.5",
+      "priceChanges": [
+        {
+          "modelId": "google-gemini-3.8-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.825,
+            "cachedInputPer1M": 0.0825,
+            "outputPer1M": 4.125
+          },
+          "after": {
+            "inputPer1M": 1.5,
+            "cachedInputPer1M": 0.15,
+            "outputPer1M": 7.5
+          },
+          "deltaPercent": {
+            "input": 81.82,
+            "cachedInput": 81.82,
+            "output": 81.82
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 81.82,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 81.82,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 81.82,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 81.82,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-deepseek-deepseek-v4-flash",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "DeepSeek V4 Flash 0731 API 단가 변동 감지",
+    "summary": "카탈로그/문서 동기화에서 DeepSeek V4 Flash 0731의 입력/출력 1M 단가 변동이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "deepseek-deepseek-v4-flash"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.09 / $0.18",
+      "after": "$0.15 / $0.6",
+      "priceChanges": [
+        {
+          "modelId": "deepseek-deepseek-v4-flash",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.09,
+            "cachedInputPer1M": 0.018,
+            "outputPer1M": 0.18
+          },
+          "after": {
+            "inputPer1M": 0.15,
+            "cachedInputPer1M": 0.003,
+            "outputPer1M": 0.6
+          },
+          "deltaPercent": {
+            "input": 66.67,
+            "cachedInput": -83.33,
+            "output": 233.33
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 85.63,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 68.59,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 149.12,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 125,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://api-docs.deepseek.com/quick_start/pricing",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-qwen-qwen4-35b-a3b",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "Qwen4-35B-A3B API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Qwen4-35B-A3B의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "qwen-qwen4-35b-a3b"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.02 / $0.15",
+      "after": "$0.06 / $0.36",
+      "priceChanges": [
+        {
+          "modelId": "qwen-qwen4-35b-a3b",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.02,
+            "cachedInputPer1M": 0.003,
+            "outputPer1M": 0.15
+          },
+          "after": {
+            "inputPer1M": 0.06,
+            "cachedInputPer1M": 0.003,
+            "outputPer1M": 0.36
+          },
+          "deltaPercent": {
+            "input": 200,
+            "cachedInput": 0,
+            "output": 140
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 159.78,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 166.42,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 149.28,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 154.93,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://www.alibabacloud.com/help/en/model-studio/models",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-mistralai-mistral-5-nano",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "Mistral 5 Nano API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Mistral 5 Nano의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "mistralai-mistral-5-nano"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.042 / $0.12",
+      "after": "$0.105 / $0.3",
+      "priceChanges": [
+        {
+          "modelId": "mistralai-mistral-5-nano",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.042,
+            "cachedInputPer1M": 0.005,
+            "outputPer1M": 0.12
+          },
+          "after": {
+            "inputPer1M": 0.105,
+            "cachedInputPer1M": 0.0125,
+            "outputPer1M": 0.3
+          },
+          "deltaPercent": {
+            "input": 150,
+            "cachedInput": 150,
+            "output": 150
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 150,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://mistral.ai/pricing"
+    ]
+  },
+  {
+    "id": "brief-2026-12-31-price-moonshotai-kimi-k3-1-pro",
+    "date": "2026-12-31",
+    "detectedAt": "2026-12-31T22:25:35Z",
+    "type": "price-increase",
+    "severity": "caution",
+    "title": "Kimi K3.1 Pro API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Kimi K3.1 Pro의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "moonshotai-kimi-k3.1-pro"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$0.3 / $8",
+      "after": "$2 / $10",
+      "priceChanges": [
+        {
+          "modelId": "moonshotai-kimi-k3.1-pro",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 0.3,
+            "cachedInputPer1M": 0.15,
+            "outputPer1M": 8
+          },
+          "after": {
+            "inputPer1M": 2,
+            "cachedInputPer1M": 0.2,
+            "outputPer1M": 10
+          },
+          "deltaPercent": {
+            "input": 566.67,
+            "cachedInput": 33.33,
+            "output": 25
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 126.36,
+          "previousParetoLeader": "moonshotai-kimi-k3.1-pro",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 186.42,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 56.59,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 79.01,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://platform.moonshot.ai/docs/pricing/chat",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
     "id": "brief-2026-12-31-price-openai-gpt-5-6-sol",
     "date": "2026-12-31",
     "detectedAt": "2026-12-31T08:45:56Z",
