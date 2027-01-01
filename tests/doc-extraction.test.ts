@@ -578,3 +578,41 @@ describe('evidence quote failure reason codes', () => {
     assert.equal(summarizeEvidenceSource('No prices here'), 'src_chars=14;src_dollars=0;first_dollar=-1');
   });
 });
+
+describe('quotaSummary grounding tolerance', () => {
+  const page =
+    'Pro plan includes 500 fast-requests per month, 15 GB storage, 5 active projects, and 1M tokens/month with rollover. Limits reset every 5 hours.';
+
+  it('accepts summaries that differ only in hyphenation, unit joining, or singular/plural form', () => {
+    const verifier = createEvidenceQuoteVerifier(page);
+    const accepted = [
+      '500 fast requests per month with rollover', // 하이픈 복합어 분리
+      '15GB storage and 5 active project', // 숫자+단위 결합, 단수/복수 어형
+      '1M tokens per month with rollover', // 슬래시 구분자 분리
+      '500 fast-request per month', // 요약 쪽 복합어·단수형
+    ];
+    for (const summary of accepted) {
+      assert.equal(
+        verifyQuotaSummaryQuote(verifier, page, summary),
+        true,
+        `should accept: ${summary}`
+      );
+    }
+  });
+
+  it('keeps negation and limit words informative so contradictory summaries still fail', () => {
+    const source = 'Pro plan includes 500 credits per month.';
+    const verifier = createEvidenceQuoteVerifier(source);
+    // without/under가 불용어가 되면 각각 1/1, 2/3로 통과해버리는 문장들
+    assert.equal(verifyQuotaSummaryQuote(verifier, source, '500 credits without rollover'), false);
+    assert.equal(verifyQuotaSummaryQuote(verifier, source, 'under 500 credits monthly'), false);
+    assert.equal(verifyQuotaSummaryQuote(verifier, source, 'unlimited credits with priority support'), false);
+  });
+
+  it('does not collapse plural words into different stems such as notes -> not', () => {
+    const source = 'Plan notes apply to 500 credits per month.';
+    const verifier = createEvidenceQuoteVerifier(source);
+    assert.equal(verifyQuotaSummaryQuote(verifier, source, 'not apply'), false);
+    assert.equal(verifyQuotaSummaryQuote(verifier, source, 'plan notes apply'), true);
+  });
+});
