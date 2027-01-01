@@ -2143,4 +2143,47 @@ describe('non-numeric evidence verification in runAudit --fix', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('writes audit-report.json with geminiUsage even when --fix has no findings', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'valuerate-audit-report-'));
+    try {
+      const mockGemini = new GeminiClient({
+        apiKey: 'test',
+        sleepFn: async () => {},
+        invokeFn: async () => JSON.stringify({ results: [] }),
+      });
+      await runAudit({
+        fix: true,
+        offline: true,
+        rootDir: tempDir,
+        models: [],
+        plans: [],
+        geminiClient: mockGemini,
+      });
+
+      const written = JSON.parse(
+        readFileSync(join(tempDir, 'reports/audit-report.json'), 'utf-8')
+      ) as {
+        summary: { total: number };
+        geminiUsage?: {
+          errorCounts: { quota: number; nonRetryable: number; transient: number };
+          errorsOmitted: number;
+          fatalError: string | null;
+          fatalSkippedCalls: number;
+        };
+      };
+      assert.equal(written.summary.total, 0);
+      assert.ok(written.geminiUsage);
+      assert.deepEqual(written.geminiUsage.errorCounts, {
+        quota: 0,
+        nonRetryable: 0,
+        transient: 0,
+      });
+      assert.equal(written.geminiUsage.errorsOmitted, 0);
+      assert.equal(written.geminiUsage.fatalError, null);
+      assert.equal(written.geminiUsage.fatalSkippedCalls, 0);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });

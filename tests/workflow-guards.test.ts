@@ -51,6 +51,19 @@ test('daily-sync pre-sync validation never blocks on wall-clock staleness', () =
   assert.doesNotMatch(preSyncBlock, /--enforce-freshness/);
 });
 
+test('weekly-audit uploads the audit report artifact even when --fix has no findings', () => {
+  const workflow = readWorkflow('weekly-audit.yml');
+  const uploadIdx = workflow.indexOf('name: Upload audit report artifact');
+  assert.ok(uploadIdx >= 0, 'audit report artifact upload step missing');
+  const validateIdx = workflow.indexOf('name: Validate corrected datasets', uploadIdx);
+  assert.ok(validateIdx > uploadIdx, 'upload step must follow bulk audit');
+  const step = workflow.slice(uploadIdx, validateIdx);
+  assert.match(step, /if: always\(\)/);
+  assert.match(step, /actions\/upload-artifact@v7/);
+  assert.match(step, /path: reports\/audit-report\.json/);
+  assert.match(step, /weekly-audit-report-\$\{\{ github\.run_number \}\}/);
+});
+
 test('workflow step-level if conditions do not reference secrets directly', () => {
   for (const name of ['daily-sync.yml', 'deploy-cloudflare.yml', 'pr-check.yml', 'weekly-audit.yml', 'publish-packages.yml']) {
     const workflow = readWorkflow(name);

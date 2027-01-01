@@ -107,6 +107,18 @@ export interface GeminiUsageSummary {
     candidateTokens: number;
     cachedTokens: number;
   };
+  /** 오류 종류별 전체 실패 시도 횟수(errors 배열 30건 상한과 무관하게 누적) */
+  errorCounts: {
+    quota: number;
+    nonRetryable: number;
+    transient: number;
+  };
+  /** errors 배열 상한(30건)을 초과해 목록에서 생략된 실패 건수 */
+  errorsOmitted: number;
+  /** 401/403 등으로 클라이언트가 치명 오류 상태가 된 경우 그 오류 메시지 */
+  fatalError: string | null;
+  /** 치명 오류 이후 API 호출 없이 즉시 실패 처리된 요청 수 */
+  fatalSkippedCalls: number;
 }
 
 export interface GeminiSdkResponse {
@@ -164,6 +176,7 @@ interface ModelSelection {
 const DEFAULT_RATE_LIMIT_BACKOFF_MS = 1_500;
 const MAX_RETRY_DELAY_MS = 60_000;
 const MAX_ERROR_MESSAGE_CHARS = 1_500;
+const MAX_LOGGED_ATTEMPT_ERRORS = 30;
 const MAX_PROMPT_TOKENS = 240_000;
 const CHARS_PER_ESTIMATED_TOKEN = 3;
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
@@ -495,6 +508,9 @@ export class GeminiClient {
   private readonly modelLocks = new Map<string, Promise<void>>();
   private readonly callsByModel: Record<string, number> = {};
   private readonly errors: GeminiAttemptError[] = [];
+  private readonly errorCounts = { quota: 0, nonRetryable: 0, transient: 0 };
+  private errorsOmitted = 0;
+  private fatalSkippedCalls = 0;
   private readonly requestTimeoutMs: number;
   private readonly tokenUsage = { requests: 0, promptTokens: 0, candidateTokens: 0, cachedTokens: 0 };
   private rateLimitHits = 0;
@@ -936,6 +952,7 @@ export class GeminiClient {
   ): Promise<GeminiTextResult> {
     const models = tier === 'mid' ? this.midModels : this.flModels;
     if (this.fatalError) {
+      this.fatalSkippedCalls++;
       return { ok: false, error: this.fatalError, exhausted: true };
     }
     const maxChars = MAX_PROMPT_TOKENS * CHARS_PER_ESTIMATED_TOKEN;
@@ -1073,7 +1090,10 @@ export class GeminiClient {
             : isNonRetryableClientError(err)
               ? 'non-retryable'
               : 'transient';
-          if (this.errors.length < 30) {
+          if (kind === 'quota') this.errorCounts.quota++;
+          else if (kind === 'non-retryable') this.errorCounts.nonRetryable++;
+          else this.errorCounts.transient++;
+          if (this.errors.length < MAX_LOGGED_ATTEMPT_ERRORS) {
             this.errors.push({
               model: spec.id,
               attempt: attempt + 1,
@@ -1092,6 +1112,8 @@ export class GeminiClient {
                   }
                 : {}),
             });
+          } else {
+            this.errorsOmitted++;
           }
           if (!this.customInvokeFn) {
             const structured = quotaDetails
@@ -1228,6 +1250,10 @@ export class GeminiClient {
       totalSleepMs: this.totalSleepMs,
       rpdUsedByModel,
       tokens: { ...this.tokenUsage },
+      errorCounts: { ...this.errorCounts },
+      errorsOmitted: this.errorsOmitted,
+      fatalError: this.fatalError,
+      fatalSkippedCalls: this.fatalSkippedCalls,
     };
   }
 }

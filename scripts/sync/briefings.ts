@@ -334,7 +334,10 @@ export async function runSummaryEnrichment(
   const res = await geminiClient.generateJson('fl', prompt, BatchSummaryEnrichmentRawSchema, {
     systemInstruction: SUMMARY_ENRICHMENT_SYSTEM_INSTRUCTION,
   });
-  if (!res.ok) return;
+  if (!res.ok) {
+    notes.push(`FL급 한국어 요약·특징 보강 실패 — 기존 요약 유지: ${res.error}`);
+    return;
+  }
 
   const entriesByModelId = extractSummaryEntriesByModelId(res.data, targets);
   let enriched = 0;

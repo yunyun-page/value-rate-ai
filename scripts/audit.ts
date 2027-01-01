@@ -1149,22 +1149,13 @@ export async function runAudit(options: RunAuditOptions = {}): Promise<{
     mkdirSync(resolve(rootDir, 'data'), { recursive: true });
     writeFileSync(resolve(rootDir, 'data/plans.json'), `${JSON.stringify(plans, null, 2)}\n`, 'utf-8');
   }
-  const hasFindings =
-    report.summary.mismatch +
-      report.summary.conflict +
-      report.summary.notFound +
-      report.planSummary.mismatch +
-      report.planSummary.conflict +
-      report.planSummary.notFound >
-    0;
-  if (!fix || hasFindings) {
-    mkdirSync(resolve(rootDir, 'reports'), { recursive: true });
-    writeFileSync(
-      resolve(rootDir, 'reports/audit-report.json'),
-      `${JSON.stringify(report, null, 2)}\n`,
-      'utf-8'
-    );
-  }
+  // --fix 로 수정할 항목이 없어도 감사 리포트(특히 geminiUsage/오류 기록)를 항상 저장해 CI 아티팩트로 보존한다.
+  mkdirSync(resolve(rootDir, 'reports'), { recursive: true });
+  writeFileSync(
+    resolve(rootDir, 'reports/audit-report.json'),
+    `${JSON.stringify(report, null, 2)}\n`,
+    'utf-8'
+  );
 
   return { report, models, plans };
 }
