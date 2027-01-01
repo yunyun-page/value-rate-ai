@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { type Briefing,
   type Model,
+  type ModelAliasEntry,
   type Plan,
 } from '../../shared/schema';
 import {
@@ -12,6 +14,10 @@ import { resolve } from 'node:path';
 import { formatProvenanceSummaryLine, summarizePricingProvenance } from '../../shared/provenance';
 import { DEFAULT_HTTP_CONCURRENCY } from '../concurrency';
 import { GeminiClient } from '../gemini-client';
+import {
+  applyOpenRouterPricing,
+  type OpenRouterCatalogPayload,
+} from '../openrouter-sync';
 import {
   AA_HOST_POLICY,
   AA_URL,
@@ -78,6 +84,8 @@ export interface RunSyncOptions {
   maxTier1UnchangedRetries?: number;
   maxUnverifiedQuoteRetries?: number;
   catalogCacheDir?: string | null;
+  alignOpenRouter?: boolean;
+  aliases?: ModelAliasEntry[];
 }
 
 const CATALOG_SOURCE_IDS = [
@@ -87,6 +95,10 @@ const CATALOG_SOURCE_IDS = [
   'tier1-vercel-gateway',
   'tier1-genai-prices',
 ] as const;
+
+function loadAliases(rootDir: string): ModelAliasEntry[] {
+  return JSON.parse(readFileSync(resolve(rootDir, 'data/aliases.json'), 'utf8')) as ModelAliasEntry[];
+}
 
 function toSourceFetchMetric(
   source: string,
@@ -116,6 +128,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
 }> {
   const dryRun = options.dryRun ?? false;
   const offline = options.offline ?? false;
+  const alignOpenRouter = options.alignOpenRouter ?? false;
   const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 15000;
   const concurrency = options.concurrency ?? DEFAULT_HTTP_CONCURRENCY;
@@ -766,7 +779,7 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     useQuarantineSplit && partitioned ? partitioned.cleanFingerprintChanged : fingerprintChanged;
 
   const outputAddedModelIds = useQuarantineSplit && partitioned ? partitioned.cleanAddedModelIds : addedModelIds;
-  const outputUpdatedModelIds =
+  let outputUpdatedModelIds =
     useQuarantineSplit && partitioned ? partitioned.cleanUpdatedModelIds : updatedModelIds;
   const outputEnrichedSummaryModelIds =
     useQuarantineSplit && partitioned ? partitioned.cleanEnrichedSummaryModelIds : enrichedSummaryModelIds;
@@ -796,6 +809,47 @@ export async function runSync(options: RunSyncOptions = {}): Promise<{
     tier2Notes.push(
       `개별 엔티티 격리 적용: models=[${quarantineOverlay.quarantinedModelIds.join(', ')}], plans=[${quarantineOverlay.quarantinedPlanIds.join(', ')}], cleanChanged=${cleanChangedTotal}`
     );
+  }
+
+  if (alignOpenRouter && !dryRun && !offline && !gate.globalBlocked) {
+    try {
+      const catalogs = settledCatalogsPromise ? await settledCatalogsPromise : null;
+      const openRouterRes = catalogs?.[1];
+      if (openRouterRes?.ok) {
+        const aliases = options.aliases ?? loadAliases(rootDir);
+        const summary = await trackStage(
+          'openrouter-pricing',
+          applyOpenRouterPricing({
+            models: outputModels,
+            aliases,
+            catalog: openRouterRes.data as unknown as OpenRouterCatalogPayload,
+            nowIso,
+            fetchFn,
+            endpointTimeoutMs: Math.min(timeoutMs, 10_000),
+            zdrTimeoutMs: Math.min(timeoutMs, 12_000),
+          })
+        );
+        tier2Notes.push(
+          `OpenRouter 표준 라우팅 정렬: matchedHosts=${summary.matchedHosts} updatedBasePrices=${summary.updatedBasePrices} updatedBaseFromEndpoints=${summary.updatedBaseFromEndpoints} subHosts=${summary.totalSubHosts}`
+        );
+        const alignedModelIds = summary.matchedModelIds.filter(
+          (id) => !outputUpdatedModelIds.includes(id)
+        );
+        if (alignedModelIds.length > 0) {
+          outputUpdatedModelIds = [...outputUpdatedModelIds, ...alignedModelIds];
+        }
+      } else {
+        const reason =
+          openRouterRes && !openRouterRes.ok
+            ? openRouterRes.failure.error
+            : 'OpenRouter 카탈로그 없음';
+        warnings.push(`OpenRouter 표준 라우팅 가격 정렬 생략: ${reason}`);
+      }
+    } catch (err) {
+      warnings.push(
+        `OpenRouter 표준 라우팅 가격 정렬 실패: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   }
 
   const provenanceCounts = summarizePricingProvenance(outputModels);

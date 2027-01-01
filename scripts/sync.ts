@@ -122,7 +122,11 @@ if (isMain) {
   } else {
     const dryRun = args.includes('--dry-run');
     const offline = args.includes('--offline');
-    const { report, quarantine } = await runSync({ dryRun, offline });
+    const { report, quarantine } = await runSync({
+      dryRun,
+      offline,
+      alignOpenRouter: !dryRun && !offline,
+    });
     const summary = {
       ...report,
       failures: report.failures.slice(0, 20),

@@ -83,8 +83,8 @@ jobs:
             npm run sync
           fi
 
-      # 매시간 동기화에서도 최종 가격=OpenRouter(/endpoints), 최종 점수=Artificial Analysis 기준으로 일원화
-      - name: Align prices to OpenRouter and scores to Artificial Analysis
+      # OpenRouter 최종 가격 정렬은 위 Run Tier1/Tier2 sync 내부에서 사전 수집 카탈로그로 한 번만 수행한다.
+      - name: Align scores to Artificial Analysis
         if: >-
           inputs.dry_run != true &&
           (
@@ -97,7 +97,6 @@ jobs:
           )
         continue-on-error: true
         run: |
-          npm run sync:openrouter
           npm run sync:aa
 
       - name: Upload sync report artifact
