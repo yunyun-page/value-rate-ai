@@ -60,9 +60,9 @@ function loadData(): Datasets {
 
 const PRESET_ID_DESCRIPTION =
   'Task preset id: coding, summarize, reasoning, chat, audio-transcription, image-generation, or video-generation. ' +
-  'Defaults to "coding" when omitted; an unknown id silently falls back to the first preset in task-presets.json (check response presetId for the resolved preset).';
+  'Defaults to "coding" when omitted; an unknown id returns an UNKNOWN_PRESET error (Wave 1 contract, no silent fallback).';
 const PRESET_MONTHLY_RUNS_DESCRIPTION =
-  'Monthly run count used for subscription vs API comparison. Defaults to 300 when omitted (rounded and clamped to at least 1).';
+  'Monthly run count used for subscription vs API comparison. Defaults to 300 when omitted; values below 1 (negative/zero) are rejected with INVALID_ARGUMENT (Wave 1 contract).';
 const BILLING_PERIOD_DESCRIPTION =
   'Billing period for subscription effective monthly price: "monthly" (default) or "annual" (annual commitment paid monthly).';
 
@@ -277,20 +277,126 @@ function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
-function asNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+// Wave 1 MCP 인자 오류 계약: 모든 도구 핸들러는 아래 계약으로 입력을 검증하고
+// { error: { code, message } } 구조로 실패를 반환한다(handleRequest가 isError result로 변환).
+function toolError(code: string, message: string): { error: { code: string; message: string } } {
+  return { error: { code, message } };
+}
+
+function requirePreset(args: ToolArgs, fallbackId: string | null): TaskPreset | { error: { code: string; message: string } } {
+  const data = loadData();
+  const raw = args.presetId;
+  if (raw === undefined || raw === null || raw === '') {
+    const preset = data.presets.find((p) => p.id === fallbackId) ?? data.presets[0];
+    return preset;
+  }
+  if (typeof raw !== 'string') {
+    return toolError('INVALID_ARGUMENT', `presetId must be a string, got ${typeof raw}`);
+  }
+  const preset = data.presets.find((p) => p.id === raw);
+  if (!preset) {
+    return toolError('UNKNOWN_PRESET', `Unknown presetId: ${raw}. Valid: ${data.presets.map((p) => p.id).join(', ')}`);
+  }
+  return preset;
+}
+
+function requireEnum(args: ToolArgs, key: string, values: readonly string[], fallback: string): string | { error: { code: string; message: string } } {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  if (typeof raw !== 'string') {
+    return toolError('INVALID_ARGUMENT', `${key} must be a string, got ${typeof raw}`);
+  }
+  if (!values.includes(raw)) {
+    return toolError('INVALID_ENUM', `Unknown ${key}: ${raw}. Valid: ${values.join(', ')}`);
+  }
+  return raw;
+}
+
+function requireMonthlyRuns(args: ToolArgs, fallback: number): number | { error: { code: string; message: string } };
+function requireMonthlyRuns(args: ToolArgs, fallback: null): number | null | { error: { code: string; message: string } };
+function requireMonthlyRuns(args: ToolArgs, fallback: number | null): number | null | { error: { code: string; message: string } } {
+  const raw = args.monthlyRuns;
+  if (raw === undefined || raw === null || raw === '') {
+    return fallback === null ? null : Math.max(1, Math.round(fallback));
+  }
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return toolError('INVALID_ARGUMENT', `monthlyRuns must be a finite number, got ${String(raw)}`);
+  }
+  if (raw < 1) {
+    return toolError('INVALID_ARGUMENT', `monthlyRuns must be >= 1 (minimum 1), got ${raw}`);
+  }
+  return Math.max(1, Math.round(raw));
+}
+
+function requireNonNegNumber(args: ToolArgs, key: string): number | null | { error: { code: string; message: string } } {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return toolError('INVALID_ARGUMENT', `${key} must be a finite number, got ${String(raw)}`);
+  }
+  if (raw < 0) {
+    return toolError('INVALID_ARGUMENT', `${key} must be >= 0, got ${raw}`);
+  }
+  return raw;
+}
+
+function requireBoundedNumber(args: ToolArgs, key: string, min: number, max: number | null): number | null | { error: { code: string; message: string } } {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return toolError('INVALID_ARGUMENT', `${key} must be a finite number, got ${String(raw)}`);
+  }
+  if (raw < min) {
+    return toolError('INVALID_ARGUMENT', `${key} must be >= ${min}, got ${raw}`);
+  }
+  if (max !== null && raw > max) {
+    return toolError('INVALID_ARGUMENT', `${key} must be <= ${max}, got ${raw}`);
+  }
+  return raw;
+}
+
+function requireClampedLimit(args: ToolArgs, fallback: number): number | { error: { code: string; message: string } } {
+  const raw = args.limit;
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return toolError('INVALID_ARGUMENT', `limit must be a finite number, got ${String(raw)}`);
+  }
+  if (!Number.isInteger(raw)) {
+    return toolError('INVALID_ARGUMENT', `limit must be an integer, got ${raw}`);
+  }
+  if (raw < 1) {
+    return toolError('INVALID_ARGUMENT', `limit must be >= 1 (minimum 1), got ${raw}`);
+  }
+  // 문서화된 예외: maximum 50 초과는 오류 없이 50으로 clamp(도구 설명 "clamped to 1–50" 유지)
+  return Math.min(50, raw);
+}
+
+function requireBoolean(args: ToolArgs, key: string): boolean | { error: { code: string; message: string } } {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === '') return false;
+  if (typeof raw !== 'boolean') {
+    return toolError('INVALID_ARGUMENT', `${key} must be a boolean, got ${typeof raw}`);
+  }
+  return raw;
 }
 
 function callTool(name: string, args: ToolArgs): unknown {
   const data = loadData();
-  const findPreset = (id: string): TaskPreset =>
-    data.presets.find((p) => p.id === id) ?? data.presets[0];
 
   if (name === 'search_models') {
+    for (const key of ['query', 'provider'] as const) {
+      if (args[key] !== undefined && args[key] !== null && typeof args[key] !== 'string') {
+        return toolError('INVALID_ARGUMENT', `${key} must be a string, got ${typeof args[key]}`);
+      }
+    }
+    const modalityRes = requireEnum(args, 'modality', ['text', 'audio', 'image', 'video'], '');
+    if (typeof modalityRes === 'object' && 'error' in modalityRes) return modalityRes;
     const query = asString(args.query).trim().toLowerCase();
     const provider = asString(args.provider).trim().toLowerCase();
-    const modality = asString(args.modality);
-    const limit = Math.min(50, Math.max(1, Math.round(asNumber(args.limit) ?? 10)));
+    const modality = modalityRes as string;
+    const limitRes = requireClampedLimit(args, 10);
+    if (typeof limitRes === 'object' && 'error' in limitRes) return limitRes;
+    const limit = limitRes as number;
     const items = data.models
       .filter((m) => (m.status as string) !== 'retired')
       .filter((m) => !provider || m.provider.toLowerCase() === provider)
@@ -317,13 +423,24 @@ function callTool(name: string, args: ToolArgs): unknown {
 
   if (name === 'get_task_cost') {
     const modelId = asString(args.modelId);
+    if (typeof args.modelId !== 'string' || args.modelId === '') {
+      return toolError('INVALID_ARGUMENT', 'modelId is required and must be a non-empty string');
+    }
     const model = data.models.find((m) => m.id === modelId);
-    if (!model) return { error: `Model not found: ${modelId}` };
-    const preset = findPreset(asString(args.presetId, 'coding'));
-    const monthlyRuns = asNumber(args.monthlyRuns);
+    if (!model) return toolError('NOT_FOUND', `Model not found: ${modelId}`);
+    const presetRes = requirePreset(args, 'coding');
+    if ('error' in presetRes) return presetRes;
+    const preset = presetRes as TaskPreset;
+    const monthlyRunsRes = requireMonthlyRuns(args, null);
+    if (monthlyRunsRes && typeof monthlyRunsRes === 'object' && 'error' in monthlyRunsRes) return monthlyRunsRes;
+    const monthlyRuns = monthlyRunsRes as number | null;
+    const executionModeRes = requireEnum(args, 'executionMode', ['standard', 'batch'], 'standard');
+    if (typeof executionModeRes === 'object' && 'error' in executionModeRes) return executionModeRes;
+    const pricingWindowRes = requireEnum(args, 'pricingWindow', ['standard', 'peak', 'off-peak'], 'standard');
+    if (typeof pricingWindowRes === 'object' && 'error' in pricingWindowRes) return pricingWindowRes;
     const options = {
-      executionMode: (asString(args.executionMode, 'standard') === 'batch' ? 'batch' : 'standard') as 'standard' | 'batch',
-      pricingWindow: (asString(args.pricingWindow, 'standard') as 'standard' | 'peak' | 'off-peak'),
+      executionMode: ((executionModeRes as string) === 'batch' ? 'batch' : 'standard') as 'standard' | 'batch',
+      pricingWindow: pricingWindowRes as 'standard' | 'peak' | 'off-peak',
     };
     const breakdown =
       preset.modality === 'text' && model.modality === 'text'
@@ -352,9 +469,15 @@ function callTool(name: string, args: ToolArgs): unknown {
   }
 
   if (name === 'compare_plans') {
-    const preset = findPreset(asString(args.presetId, 'coding'));
-    const monthlyRuns = Math.max(1, Math.round(asNumber(args.monthlyRuns) ?? 300));
-    const billingPeriod = asString(args.billingPeriod, 'monthly') === 'annual' ? 'annual' : 'monthly';
+    const presetRes = requirePreset(args, 'coding');
+    if ('error' in presetRes) return presetRes;
+    const preset = presetRes as TaskPreset;
+    const monthlyRunsRes = requireMonthlyRuns(args, 300);
+    if (typeof monthlyRunsRes === 'object' && 'error' in monthlyRunsRes) return monthlyRunsRes;
+    const monthlyRuns = monthlyRunsRes as number;
+    const billingRes = requireEnum(args, 'billingPeriod', ['monthly', 'annual'], 'monthly');
+    if (typeof billingRes === 'object' && 'error' in billingRes) return billingRes;
+    const billingPeriod = (billingRes as string) === 'annual' ? 'annual' : 'monthly';
     const input: BreakevenInput = { preset, monthlyRuns, billingPeriod };
     const activeModels = data.models.filter((m) => m.status === 'active');
     const rows = data.plans
@@ -380,11 +503,20 @@ function callTool(name: string, args: ToolArgs): unknown {
 
   if (name === 'breakeven') {
     const planId = asString(args.planId);
+    if (typeof args.planId !== 'string' || args.planId === '') {
+      return toolError('INVALID_ARGUMENT', 'planId is required and must be a non-empty string');
+    }
     const plan = data.plans.find((p) => p.id === planId);
-    if (!plan) return { error: `Plan not found: ${planId}` };
-    const preset = findPreset(asString(args.presetId, 'coding'));
-    const monthlyRuns = Math.max(1, Math.round(asNumber(args.monthlyRuns) ?? 300));
-    const billingPeriod = asString(args.billingPeriod, 'monthly') === 'annual' ? 'annual' : 'monthly';
+    if (!plan) return toolError('NOT_FOUND', `Plan not found: ${planId}`);
+    const presetRes = requirePreset(args, 'coding');
+    if ('error' in presetRes) return presetRes;
+    const preset = presetRes as TaskPreset;
+    const monthlyRunsRes = requireMonthlyRuns(args, 300);
+    if (typeof monthlyRunsRes === 'object' && 'error' in monthlyRunsRes) return monthlyRunsRes;
+    const monthlyRuns = monthlyRunsRes as number;
+    const billingRes = requireEnum(args, 'billingPeriod', ['monthly', 'annual'], 'monthly');
+    if (typeof billingRes === 'object' && 'error' in billingRes) return billingRes;
+    const billingPeriod = (billingRes as string) === 'annual' ? 'annual' : 'monthly';
     const input: BreakevenInput = { preset, monthlyRuns, billingPeriod };
     const models = data.models.filter((m) => plan.includedModelIds.includes(m.id));
     const results = models.map((m) => breakevenForPlan(m, plan, input));
@@ -407,9 +539,21 @@ function callTool(name: string, args: ToolArgs): unknown {
   }
 
   if (name === 'solve_workload') {
-    const preset = findPreset(asString(args.presetId, 'coding'));
-    const monthlyRuns = Math.max(1, Math.round(asNumber(args.monthlyRuns) ?? 300));
-    const objective = asString(args.objective, 'composite');
+    const presetRes = requirePreset(args, 'coding');
+    if ('error' in presetRes) return presetRes;
+    const preset = presetRes as TaskPreset;
+    const monthlyRunsRes = requireMonthlyRuns(args, 300);
+    if (typeof monthlyRunsRes === 'object' && 'error' in monthlyRunsRes) return monthlyRunsRes;
+    const monthlyRuns = (monthlyRunsRes ?? 300) as number;
+    const objectiveRes = requireEnum(args, 'objective', ['min-cost', 'max-quality', 'composite'], 'composite');
+    if (typeof objectiveRes === 'object' && 'error' in objectiveRes) return objectiveRes;
+    const objective = objectiveRes as string;
+    const minScoreRes = requireBoundedNumber(args, 'minScore', 0, 100);
+    if (minScoreRes !== null && typeof minScoreRes === 'object' && 'error' in minScoreRes) return minScoreRes;
+    const budgetRes = requireNonNegNumber(args, 'maxMonthlyBudgetUsd');
+    if (budgetRes !== null && typeof budgetRes === 'object' && 'error' in budgetRes) return budgetRes;
+    const directRes = requireBoolean(args, 'directBenchmarkOnly');
+    if (typeof directRes === 'object' && 'error' in directRes) return directRes;
     const query: OptimizerQuery = {
       presetId: preset.id,
       inputTokens: preset.inputTokens,
@@ -426,9 +570,9 @@ function callTool(name: string, args: ToolArgs): unknown {
       useBatchDiscount: false,
       useOffPeakPricing: false,
       objective: (objective === 'min-cost' || objective === 'max-quality' ? objective : 'composite') as 'min-cost' | 'max-quality' | 'composite',
-      minScore: asNumber(args.minScore),
-      maxMonthlyBudgetUsd: asNumber(args.maxMonthlyBudgetUsd),
-      directBenchmarkOnly: args.directBenchmarkOnly === true,
+      minScore: minScoreRes as number | null,
+      maxMonthlyBudgetUsd: budgetRes as number | null,
+      directBenchmarkOnly: directRes as boolean,
       performanceWeight: 0.65,
       costWeight: 0.35,
     };
@@ -459,7 +603,9 @@ function callTool(name: string, args: ToolArgs): unknown {
   }
 
   if (name === 'get_changes') {
-    const limit = Math.min(50, Math.max(1, Math.round(asNumber(args.limit) ?? 10)));
+    const limitRes = requireClampedLimit(args, 10);
+    if (typeof limitRes === 'object' && 'error' in limitRes) return limitRes;
+    const limit = limitRes as number;
     return {
       count: Math.min(limit, data.briefings.length),
       changes: [...data.briefings]
@@ -479,7 +625,7 @@ function callTool(name: string, args: ToolArgs): unknown {
     };
   }
 
-  return { error: `Unknown tool: ${name}` };
+  return toolError('UNKNOWN_TOOL', `Unknown tool: ${name}`);
 }
 
 interface JsonRpcRequest {
@@ -524,10 +670,17 @@ function handleRequest(req: JsonRpcRequest): void {
     const args = req.params?.arguments ?? {};
     try {
       const payload = callTool(name, args);
+      const isToolError =
+        typeof payload === 'object' &&
+        payload !== null &&
+        !Array.isArray(payload) &&
+        typeof (payload as { error?: unknown }).error === 'object' &&
+        (payload as { error?: { code?: unknown } }).error !== null;
       send({
         jsonrpc: '2.0',
         id,
         result: {
+          ...(isToolError ? { isError: true } : {}),
           content: [{ type: 'text', text: JSON.stringify(payload) }],
         },
       });
@@ -537,7 +690,17 @@ function handleRequest(req: JsonRpcRequest): void {
         id,
         result: {
           isError: true,
-          content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                error: {
+                  code: 'INTERNAL_ERROR',
+                  message: error instanceof Error ? error.message : String(error),
+                },
+              }),
+            },
+          ],
         },
       });
     }

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { TOOLS, callTool, handleRequest } from '../packages/mcp/src/index.ts';
 import modelsData from '../data/models.json' with { type: 'json' };
 import plansData from '../data/plans.json' with { type: 'json' };
-import presetsData from '../data/task-presets.json' with { type: 'json' };
 import briefingsData from '../data/briefings.json' with { type: 'json' };
 
 interface SchemaProp {
@@ -123,8 +122,11 @@ describe('MCP callTool behavior matches documented schema semantics', () => {
     const distinctApiId = modelsData.find((m) => m.apiModelId !== m.id);
     assert.ok(distinctApiId, 'expected at least one model whose apiModelId differs from catalog id');
 
-    const wrong = run<{ error?: string }>('get_task_cost', { modelId: distinctApiId.apiModelId });
-    assert.equal(wrong.error, `Model not found: ${distinctApiId.apiModelId}`);
+    const wrong = run<{ error?: { code: string; message: string } }>('get_task_cost', {
+      modelId: distinctApiId.apiModelId,
+    });
+    assert.equal(wrong.error?.code, 'NOT_FOUND');
+    assert.equal(wrong.error?.message, `Model not found: ${distinctApiId.apiModelId}`);
 
     const bare = run<{
       modelId: string;
@@ -171,13 +173,16 @@ describe('MCP callTool behavior matches documented schema semantics', () => {
     const expectedPlans = plansData.filter((p) => p.status === 'active' && p.monthlyPriceUsd > 0);
     assert.equal(res.rows.length, expectedPlans.length);
 
-    const unknownPreset = run<{ presetId: string }>('compare_plans', { presetId: 'does-not-exist' });
-    assert.equal(unknownPreset.presetId, presetsData[0].id, 'unknown preset falls back to first preset and echoes resolved id');
+    const unknownPreset = run<{ error?: { code: string; message: string } }>('compare_plans', {
+      presetId: 'does-not-exist',
+    });
+    assert.equal(unknownPreset.error?.code, 'UNKNOWN_PRESET', 'unknown preset returns UNKNOWN_PRESET (Wave 1 contract)');
   });
 
   it('breakeven and solve_workload apply schema defaults and document hard filters', () => {
-    const missingPlan = run<{ error?: string }>('breakeven', {});
-    assert.equal(typeof missingPlan.error, 'string');
+    const missingPlan = run<{ error?: { code: string; message: string } }>('breakeven', {});
+    assert.equal(typeof missingPlan.error, 'object');
+    assert.equal(missingPlan.error?.code, 'INVALID_ARGUMENT');
 
     const planId = plansData.find((p) => p.status === 'active' && p.monthlyPriceUsd > 0)?.id;
     assert.ok(planId);
@@ -275,5 +280,96 @@ describe('MCP JSON-RPC protocol surface', () => {
     const payload = JSON.parse(called.result.content[0].text) as { presetId: string; monthlyRuns: number };
     assert.equal(payload.presetId, 'coding');
     assert.equal(payload.monthlyRuns, 300);
+  });
+});
+
+describe('Wave 1 MCP 인자 오류 계약 경계값', () => {
+  type Err = { error?: { code: string; message: string } };
+
+  it('rejects negative, NaN, non-numeric, and out-of-range arguments with INVALID_ARGUMENT codes', () => {
+    const neg = run<Err>('get_task_cost', { modelId: 'gemini-3.5-flash-lite', monthlyRuns: -5 });
+    assert.equal(neg.error?.code, 'INVALID_ARGUMENT');
+
+    const nan = run<Err>('get_task_cost', { modelId: 'gemini-3.5-flash-lite', monthlyRuns: Number.NaN });
+    assert.equal(nan.error?.code, 'INVALID_ARGUMENT');
+
+    const str = run<Err>('get_task_cost', { modelId: 'gemini-3.5-flash-lite', monthlyRuns: 'lots' });
+    assert.equal(str.error?.code, 'INVALID_ARGUMENT');
+
+    const missing = run<Err>('get_task_cost', {});
+    assert.equal(missing.error?.code, 'INVALID_ARGUMENT');
+
+    const badEnum = run<Err>('get_task_cost', {
+      modelId: 'gemini-3.5-flash-lite',
+      pricingWindow: 'ultra',
+    });
+    assert.equal(badEnum.error?.code, 'INVALID_ENUM');
+
+    const unknownPreset = run<Err>('get_task_cost', { modelId: 'gemini-3.5-flash-lite', presetId: 'nope' });
+    assert.equal(unknownPreset.error?.code, 'UNKNOWN_PRESET');
+  });
+
+  it('rejects out-of-range optional filters and invalid enum/boolean arguments', () => {
+    const highScore = run<Err>('solve_workload', { minScore: 150 });
+    assert.equal(highScore.error?.code, 'INVALID_ARGUMENT');
+
+    const lowScore = run<Err>('solve_workload', { minScore: -1 });
+    assert.equal(lowScore.error?.code, 'INVALID_ARGUMENT');
+
+    const negBudget = run<Err>('solve_workload', { maxMonthlyBudgetUsd: -3 });
+    assert.equal(negBudget.error?.code, 'INVALID_ARGUMENT');
+
+    const badObjective = run<Err>('solve_workload', { objective: 'cheapest' });
+    assert.equal(badObjective.error?.code, 'INVALID_ENUM');
+
+    const badFlag = run<Err>('solve_workload', { directBenchmarkOnly: 'yes' });
+    assert.equal(badFlag.error?.code, 'INVALID_ARGUMENT');
+
+    const badLimit = run<Err>('get_changes', { limit: -2 });
+    assert.equal(badLimit.error?.code, 'INVALID_ARGUMENT');
+
+    const fracLimit = run<Err>('get_changes', { limit: 10.5 });
+    assert.equal(fracLimit.error?.code, 'INVALID_ARGUMENT');
+
+    const clamped = run<{ count: number }>('get_changes', { limit: 500 });
+    assert.ok(clamped.count <= 50, 'documented clamp above maximum 50 stays clamped');
+
+    const badModality = run<Err>('search_models', { modality: 'speech' });
+    assert.equal(badModality.error?.code, 'INVALID_ENUM');
+
+    const negSearchLimit = run<Err>('search_models', { limit: 0 });
+    assert.equal(negSearchLimit.error?.code, 'INVALID_ARGUMENT');
+
+    const unknownTool = run<Err>('does_not_exist', {});
+    assert.equal(unknownTool.error?.code, 'UNKNOWN_TOOL');
+  });
+});
+
+describe('Wave 1 MCP JSON-RPC error surface', () => {
+  it('marks tool errors isError at the result level with unified error payload', () => {
+    const chunks: string[] = [];
+    const originalWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: unknown) => {
+      chunks.push(String(chunk));
+      return true;
+    }) as typeof process.stdout.write;
+    try {
+      handleRequest({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'breakeven', arguments: {} },
+      });
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+    const captured = JSON.parse(chunks.join('')) as {
+      result: { isError?: boolean; content: { type: string; text: string }[] };
+    };
+    assert.equal(captured.result.isError, true);
+    const parsed = JSON.parse(captured.result.content[0].text) as {
+      error?: { code: string };
+    };
+    assert.equal(parsed.error?.code, 'INVALID_ARGUMENT');
   });
 });
