@@ -72,13 +72,49 @@ jobs:
             exit 0
           fi
 
-          gh pr merge "$PR_NUMBER" \
-            --repo "${{ github.repository }}" \
-            --squash \
-            --delete-branch \
-            --match-head-commit "$HEAD_SHA"
+          # PR Check 완료 직후에는 브랜치 보호 정책이 체크 결과를 아직 반영하지 않아
+          # 직접 머지가 "base branch policy prohibits the merge"로 실패할 수 있다.
+          # 짧게 재시도한 뒤에도 실패하면 --auto 로 fallback 해 정책 충족 시 GitHub 이 머지하게 한다.
+          MERGED="false"
+          for attempt in 1 2 3; do
+            if gh pr merge "$PR_NUMBER" \
+              --repo "${{ github.repository }}" \
+              --squash \
+              --delete-branch \
+              --match-head-commit "$HEAD_SHA"; then
+              MERGED="true"
+              break
+            fi
+            echo "Direct merge attempt $attempt/3 failed; retrying in 10s"
+            sleep 10
+          done
 
-          echo "merged=true" >> "$GITHUB_OUTPUT"
+          if [ "$MERGED" != "true" ]; then
+            STATE="$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json state --jq '.state')"
+            if [ "$STATE" = "MERGED" ]; then
+              MERGED="true"
+            else
+              echo "Direct merge failed; arming auto-merge as fallback"
+              gh pr merge "$PR_NUMBER" \
+                --repo "${{ github.repository }}" \
+                --squash \
+                --delete-branch \
+                --match-head-commit "$HEAD_SHA" \
+                --auto
+
+              # auto-merge 가 즉시 완료되는 경우에만 deploy dispatch 가 실행되도록 잠시 확인한다.
+              for poll in 1 2 3 4 5 6; do
+                sleep 10
+                STATE="$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json state --jq '.state')"
+                if [ "$STATE" = "MERGED" ]; then
+                  MERGED="true"
+                  break
+                fi
+              done
+            fi
+          fi
+
+          echo "merged=$MERGED" >> "$GITHUB_OUTPUT"
 
       - name: Trigger Cloudflare Pages deploy after bot merge
         if: steps.merge.outputs.merged == 'true'
