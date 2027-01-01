@@ -810,7 +810,11 @@ describe('formatUsdRate precision & UI formatting', () => {
     assert.equal(cohereSummary.staleCount, 2);
 
     const futureSummary = getFreshnessSummary(plans, models, '2027-01-15T00:00:00Z');
-    assert.equal(futureSummary.staleModelCount, models.length);
+    // getFreshnessSummary는 retired 레코드를 집계에서 제외하므로 기대치도 retired를 제외한 수와 비교
+    assert.equal(
+      futureSummary.staleModelCount,
+      models.filter((m) => m.status !== 'retired').length
+    );
     assert.equal(futureSummary.stalePlanCount, plans.length);
   });
 });

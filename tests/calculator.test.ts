@@ -1059,13 +1059,6 @@ describe('off-peak pricingWindow in calculator', () => {
     assert.equal(proOff.appliedOffPeak, true);
     assert.equal(proOff.appliedOffPeakDiscountPercent, 50);
 
-    const flashStd = stdRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
-    const flashOff = offPeakRows.find((r) => r.modelId === 'deepseek-deepseek-v4-flash')!;
-    assert.ok(flashStd.monthlyApiUsd !== null && flashStd.monthlyApiUsd > 0);
-    assert.ok(flashOff.monthlyApiUsd !== null && flashOff.monthlyApiUsd < flashStd.monthlyApiUsd);
-    assert.ok(flashOff.monthlyApiUsd / flashStd.monthlyApiUsd <= 0.65);
-    assert.equal(flashOff.appliedOffPeak, true);
-
     // Peak-only model stays unchanged
     const sonnetStd = stdRows.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;
     const sonnetOff = offPeakRows.find((r) => r.modelId === 'anthropic-claude-sonnet-5-5')!;

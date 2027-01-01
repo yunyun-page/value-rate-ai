@@ -632,7 +632,13 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
           }
         }
 
-        const expectedBatchMinCost = solveWorkload(rawModels, [], rawPresets, {
+        // batchPolicy는 batch 할인 공개 모델만 집계하므로 기대치도 동일 모델 집합에서 계산
+        const batchDomainModels = rawModels.filter(
+          (m) =>
+            m.officialPricing.batchDiscountPercent !== null &&
+            m.officialPricing.batchDiscountPercent > 0
+        );
+        const expectedBatchMinCost = solveWorkload(batchDomainModels, [], rawPresets, {
           presetId: preset.id,
           inputTokens: preset.inputTokens,
           cachedInputTokens: preset.cachedInputTokens,
@@ -655,8 +661,8 @@ describe('static JSON API endpoints (/api/v1/*.json)', () => {
         );
         assert.ok(
           (policy.batchPolicy.lowestCost.batchCostPerTaskUsd ?? Number.POSITIVE_INFINITY) <=
-            (policy.lowestCost.costPerTaskUsd ?? 0),
-          `${preset.id} batchPolicy.lowestCost must be <= standard lowestCost`
+            (policy.batchPolicy.lowestCost.costPerTaskUsd ?? 0),
+          `${preset.id} batchPolicy.lowestCost batch discount must reduce its own standard cost`
         );
 
         // Two-tier policies match evaluateTwoTierRouting in shared/optimizer.ts

@@ -426,12 +426,13 @@ describe('@value-rate/sdk snapshot loader and value-rate CLI', () => {
     assert.ok(rtJson.content.includes('model_list:'));
 
     // drift policy check against briefings.json
+    // 통과 기준 200%는 moonshotai-kimi-k3.1-pro의 정당한 1차 문서 단가 인상(+566.67%)보다 낮아 구식이 됨
     const drPass = await runSubcommand([
       'drift',
       '--briefings',
       resolve(rootDir, 'data/briefings.json'),
       '--max-price-increase-pct',
-      '200',
+      '600',
     ]);
     assert.equal(drPass.code, EXIT_OK, drPass.err);
     assert.equal((JSON.parse(drPass.out) as { ok: boolean }).ok, true);
