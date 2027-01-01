@@ -1181,7 +1181,35 @@ describe('GeminiClient fallback, retry, and rate limits', () => {
     const second = await client.generateJson('mid', 'prompt', z.object({ ok: z.boolean() }));
     assert.equal(second.ok, false);
     assert.equal(called.length, 1);
-    assert.equal(client.getUsageSummary().errors.length, 1);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 1);
+    assert.ok(summary.fatalError?.includes('API key not valid'));
+    assert.equal(summary.fatalSkippedCalls, 1);
+    assert.deepEqual(summary.errorCounts, { quota: 0, nonRetryable: 1, transient: 0 });
+    assert.equal(summary.errorsOmitted, 0);
+  });
+
+  it('keeps counting error kinds beyond the 30-entry error list cap', async () => {
+    const client = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      nowFn: () => 1_000_000,
+      maxRetries: 31,
+      retryJitterRatio: 0,
+      midModels: [{ id: 'model-a', rpm: 100, rpd: 100, tpm: 1_000_000, minIntervalMs: 0 }],
+      invokeFn: async () => {
+        throw new Error('503 Service Unavailable');
+      },
+    });
+
+    const res = await client.generateText('mid', 'prompt');
+    assert.equal(res.ok, false);
+    const summary = client.getUsageSummary();
+    assert.equal(summary.errors.length, 30);
+    assert.equal(summary.errorsOmitted, 2);
+    assert.deepEqual(summary.errorCounts, { quota: 0, nonRetryable: 0, transient: 32 });
+    assert.equal(summary.fatalError, null);
+    assert.equal(summary.fatalSkippedCalls, 0);
   });
 
   it('exhausts a 404 model for the run and falls back to the next model', async () => {

@@ -19,6 +19,7 @@ import {
 } from '../scripts/concurrency.ts';
 import { runAudit, runDocAudit, runPlanDocAudit } from '../scripts/audit.ts';
 import { GeminiClient } from '../scripts/gemini-client.ts';
+import { runSummaryEnrichment } from '../scripts/sync/briefings.ts';
 import {
   evaluateReviewGate,
   runSync,
@@ -704,6 +705,49 @@ describe('runSync concurrency, stage overlap, and summary batching regressions',
     } finally {
       if (prevAaKey !== undefined) process.env.ARTIFICIAL_ANALYSIS_API_KEY = prevAaKey;
     }
+  });
+
+  it('records a tier2 note when FL summary enrichment fails', async () => {
+    const target = clone(baseModels[0]) as Model;
+    target.id = 'summary-fail-model';
+    target.apiModelId = 'openai/summary-fail-model';
+    target.summary = 'Original verified summary.';
+    const originalSummary = target.summary;
+    const originalHighlights = [...target.highlights];
+
+    const mockGemini = new GeminiClient({
+      apiKey: 'test',
+      sleepFn: async () => {},
+      maxRetries: 0,
+      flModels: [{ id: 'model-a', rpm: 10, rpd: 500, tpm: 250_000, minIntervalMs: 0 }],
+      invokeFn: async () => {
+        throw new Error('429 RESOURCE_EXHAUSTED');
+      },
+    });
+
+    const notes: string[] = [];
+    const enrichedSummaryModelIds: string[] = [];
+    const suspiciousSummaryIssues: string[] = [];
+    await runSummaryEnrichment(
+      [target],
+      [target.id],
+      mockGemini,
+      notes,
+      '2026-12-20T00:00:00Z',
+      enrichedSummaryModelIds,
+      suspiciousSummaryIssues
+    );
+
+    assert.ok(
+      notes.some(
+        (n) =>
+          n.includes('FL급 한국어 요약·특징 보강 실패 — 기존 요약 유지') && n.includes('model-a')
+      ),
+      `Expected summary enrichment failure note, got: ${JSON.stringify(notes)}`
+    );
+    assert.equal(enrichedSummaryModelIds.length, 0);
+    assert.equal(target.summary, originalSummary);
+    assert.deepEqual(target.highlights, originalHighlights);
   });
 
   it('runs Tier 2 FL LLM extractions concurrently with bounded concurrency, resolves multi-URL conflicts deterministically, and speeds up over serial baseline', async () => {
