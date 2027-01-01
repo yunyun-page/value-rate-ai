@@ -1605,7 +1605,7 @@ export function buildOpenApiDocument(
       '/api/v1/rankings.json': jsonGetOp(
         'getRankings',
         'Get precomputed cost-per-task, supply cost per intelligence index, and ValueRate rankings',
-        `Returns precomputed valueRateBreakdownForPreset, markParetoOptimal, and standard supply metrics (supplyCost100mUsd, costPerIntelligenceUsd, supplyRank under 100M input / 98% cache / 1:100 ratio using Artificial Analysis Intelligence Index) across all ${presetCount} task presets for active models.`,
+        `Returns precomputed valueRateBreakdownForPreset, markParetoOptimal, and standard supply metrics (supplyCost100mUsd, costPerIntelligenceUsd, supplyRank under 100M input / 97% cache / 100:1 input:output ratio using Artificial Analysis Intelligence Index) across all ${presetCount} task presets for active models.`,
         '#/components/schemas/RankingsEnvelope'
       ),
       '/api/v1/changelog.json': {
@@ -1936,7 +1936,7 @@ export function buildLlmsTxt(
   return [
     '# ValueRate AI',
     '',
-    '> Primary benchmark metric: **Supply Cost per Intelligence Index Point** (`supplyCost100mUsd / aaIntelligenceIndex`, lower is better) under 100M input tokens (2M uncached + 98M cached, 98% cache hit rate) and 1M output tokens (1:100 output:input ratio).',
+    '> Primary benchmark metric: **Supply Cost per Intelligence Index Point** (`supplyCost100mUsd / aaIntelligenceIndex`, lower is better) under 100M input tokens (3M uncached + 97M cached, 97% cache hit rate) and 1M output tokens (100:1 input:output ratio).',
     '> Benchmarks: **Artificial Analysis Intelligence Index**. Pricing: **OpenRouter Public API** (+ per-provider `/endpoints` and ZDR metadata).',
     '> All machine-readable endpoints are compiled statically at build time, served with `Access-Control-Allow-Origin: *`, and preserve `null` for any undisclosed or unverified pricing/benchmark field.',
     '',
@@ -2007,7 +2007,7 @@ export function buildDatasetJsonLd(
     '@context': 'https://schema.org',
     '@type': 'Dataset',
     name: 'ValueRate AI — AI Model Pricing Provenance & Subscription Plan Ledger',
-    description: `Provenance-tracked AI model API pricing (four-tier pricingProvenance: first-party-doc, multi-catalog, single-catalog, static-seed), OpenRouter host pricing, Artificial Analysis Intelligence Index benchmarks, supply cost per intelligence point (100M input · 98% cache · 1:100) across all ${presets.length} task presets, Pareto leaders, and subscription plan catalog updated daily.`,
+    description: `Provenance-tracked AI model API pricing (four-tier pricingProvenance: first-party-doc, multi-catalog, single-catalog, static-seed), OpenRouter host pricing, Artificial Analysis Intelligence Index benchmarks, supply cost per intelligence point (100M input · 97% cache · 100:1 input:output) across all ${presets.length} task presets, Pareto leaders, and subscription plan catalog updated daily.`,
     url: SITE_URL,
     version: API_SCHEMA_VERSION,
     dateModified: latestVerifiedAt,

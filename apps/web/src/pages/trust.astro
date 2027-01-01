@@ -72,7 +72,7 @@ const openRouterPricedCount = models.filter((m) =>
         모델 <strong class="text-carbon">점수는 Artificial Analysis Intelligence Index</strong> 기준(보유 {aaScoredCount}종),
         모델 <strong class="text-carbon">가격은 OpenRouter 공개 API</strong> 기준(보유 {openRouterPricedCount}종)으로 통일하여 비교합니다.
         유료 텍스트 모델은 표준 서비스 티어 엔드포인트 중 1억 공급 워크로드 기준 최저 실효 단가(엔드포인트 할인 반영, flex/priority 제외)를 적용합니다.
-        핵심 비교 지표는 <strong class="text-carbon">지능 인덱스 당 공급 단가 = 공급 단가(1억 입력 · 캐시 98% · 입출력 1:100) ÷ Artificial Analysis 지능 인덱스</strong>입니다(미공개 값은 null/미공개 처리).
+        핵심 비교 지표는 <strong class="text-carbon">지능 인덱스 당 공급 단가 = 공급 단가(1억 입력 · 캐시 97% · 입력:출력 100:1) ÷ Artificial Analysis 지능 인덱스</strong>입니다(미공개 값은 null/미공개 처리).
       </p>
       <p class="tnum text-xs text-ink-variant">최신 검증 워터마크: {formatUtcTimestamp(latestVerified)}</p>
     </header>

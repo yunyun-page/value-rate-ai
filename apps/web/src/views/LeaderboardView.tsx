@@ -78,9 +78,9 @@ const COST_MODE_OPTIONS = [
   {
     value: 'supply-100m',
     label: '1억 공급가',
-    tooltipTitle: '1억 토큰 공급 단가 (캐시 98% · 1:100)',
+    tooltipTitle: '1억 토큰 공급 단가 (캐시 97% · 입력:출력 100:1)',
     tooltipDescription:
-      '미캐시 입력 2M + 캐시 입력 98M + 출력 1M 고정 워크로드 기준 공급 단가입니다.',
+      '미캐시 입력 3M + 캐시 입력 97M + 출력 1M 고정 워크로드 기준 공급 단가입니다.',
   },
 ] as const;
 
@@ -106,7 +106,7 @@ const PRICE_BASIS_OPTIONS = [
     label: 'OpenRouter',
     tooltipTitle: 'OpenRouter 표준 라우팅 최저 실효 단가',
     tooltipDescription:
-      'OpenRouter 표준 서비스 티어 엔드포인트 중 1억 공급 워크로드(미캐시 2M · 캐시 98M · 출력 1M) 기준 현재 최저 실효 단가(할인 반영, flex/priority 제외)를 적용합니다.',
+      'OpenRouter 표준 서비스 티어 엔드포인트 중 1억 공급 워크로드(미캐시 3M · 캐시 97M · 출력 1M) 기준 현재 최저 실효 단가(할인 반영, flex/priority 제외)를 적용합니다.',
   },
   {
     value: 'router-verified',
@@ -195,7 +195,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             <span className="tnum text-xs font-semibold uppercase tracking-wider text-primary">
               {isAaTaskMode
                 ? `AA 작업당 비용${isScore2Formula ? '' : '·소요시간'} × 최신 OpenRouter · ${isScore2Formula ? '순수 가성비' : '종합 가성비'} · ${preset.label}`
-                : `1억 입력 · 캐시 98% · 1:100 · ${isScore2Formula ? '순수 가성비' : '종합 가성비'} · ${preset.label}`}
+                : `1억 입력 · 캐시 97% · 입력:출력 100:1 · ${isScore2Formula ? '순수 가성비' : '종합 가성비'} · ${preset.label}`}
             </span>
             <h1 id="leaderboard-title" className="display-h1 text-2xl sm:text-hero text-carbon">
               {isAaTaskMode
@@ -620,7 +620,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
               <caption id="task-cost-caption" className="sr-only">
                 {isAaTaskMode
                   ? 'AA 실측 작업당 비용 최신 OpenRouter API 재산정 리더보드'
-                  : '1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준 지능 인덱스 당 공급 단가 리더보드'}
+                  : '1억 토큰 입력 · 캐시 97% · 입력:출력 100:1 기준 지능 인덱스 당 공급 단가 리더보드'}
               </caption>
               <colgroup>
                 <col style={{ width: '35%' }} />
@@ -683,7 +683,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                                   ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
                                   : ''
                               } · ${row.providerLabel}`
-                            : ` (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
+                            : ` (미캐시 3M + 캐시 97M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
                         }`
                       : isAaTaskMode
                         ? `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ (√${formatSupplyCost(row.cost, 'USD')}${
@@ -695,7 +695,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
                               ? ` (원시 ${formatTaskCostUsd(row.rawAaTaskCostUsd)} × ${row.aaPriceRatio.toFixed(2)}×)`
                               : ''
                           } · ${row.providerLabel}`
-                        : `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ √${formatSupplyCost(row.cost, 'USD')} = ${formatValueIndex(row.valueIndex)} (미캐시 2M + 캐시 98M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
+                        : `AA 지능 ${row.intelligence.toFixed(1)}³ ÷ √${formatSupplyCost(row.cost, 'USD')} = ${formatValueIndex(row.valueIndex)} (미캐시 3M + 캐시 97M + 출력 1M${row.usedFallbackCachedRate ? ' · 캐시 미지원→입력단가' : ''})`
                     : pendingReason ?? undefined;
 
                 return (
@@ -881,7 +881,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             {preset.label} · 산정 완료 {completeCount}개 / 전체 {rows.length}개 ·{' '}
             {isAaTaskMode
               ? 'AA 실측 작업당 비용(최신 OpenRouter 재산정) 기준'
-              : 'Artificial Analysis 지능 × OpenRouter 표준 라우팅 최저 실효 단가 (1억 입력 · 캐시 98% · 1:100)'}
+              : 'Artificial Analysis 지능 × OpenRouter 표준 라우팅 최저 실효 단가 (1억 입력 · 캐시 97% · 입력:출력 100:1)'}
           </span>
           {hasMoreRows && (
             <button
@@ -909,7 +909,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
         scope={
           isAaTaskMode
             ? 'AA 실측 작업당 비용 리더보드 (최신 OpenRouter API 단가 재산정)'
-            : '지능 인덱스 당 공급 단가 리더보드 (1억 입력 · 캐시 98% · 입출력 1:100)'
+            : '지능 인덱스 당 공급 단가 리더보드 (1억 입력 · 캐시 97% · 입력:출력 100:1)'
         }
         latestVerifiedAt={
           models
@@ -925,7 +925,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             ? formatPresetScenario(preset)
             : isAaTaskMode
               ? 'AA 추론 수준(Effort)별 원시 작업당 비용 × (최신 API 단가 ÷ AA 평가 시점 단가)'
-              : '미캐시 2M + 캐시 98M + 출력 1M (캐시 미지원 시 입력단가 적용)'
+              : '미캐시 3M + 캐시 97M + 출력 1M (캐시 미지원 시 입력단가 적용)'
         }
         extra={[
           {

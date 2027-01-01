@@ -45,14 +45,16 @@ describe('OpenRouter pricing helpers', () => {
     assert.equal(isStandardServiceTier('priority'), false);
   });
 
-  it('scores the 100M supply workload with cached rate fallback to input', () => {
+  it('scores the 100M supply workload with 97% cache and cached rate fallback to input', () => {
     assert.equal(
-      openRouterSupplyScore100m({
-        inputPer1M: 0.15,
-        cachedInputPer1M: 0.003,
-        outputPer1M: 0.6,
-      }),
-      1.194
+      Math.round(
+        openRouterSupplyScore100m({
+          inputPer1M: 0.15,
+          cachedInputPer1M: 0.003,
+          outputPer1M: 0.6,
+        }) * 1000
+      ) / 1000,
+      1.341
     );
     assert.equal(
       openRouterSupplyScore100m({

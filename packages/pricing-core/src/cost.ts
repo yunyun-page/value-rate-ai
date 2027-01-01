@@ -28,9 +28,9 @@ export interface CoreCostRate {
 
 export const STANDARD_SUPPLY_WORKLOAD = {
   totalInputTokens: 100_000_000,
-  cacheHitRate: 0.98,
-  inputTokens: 2_000_000,
-  cachedInputTokens: 98_000_000,
+  cacheHitRate: 0.97,
+  inputTokens: 3_000_000,
+  cachedInputTokens: 97_000_000,
   outputTokens: 1_000_000,
   outputToInputRatio: 0.01,
 } as const;
@@ -285,7 +285,7 @@ export function calcAgentLoopCost(
 }
 
 /**
- * 표준 공급 워크로드(1억 입력 · 캐시 98% · 입출력 1:100)의 공급 단가(USD)를 계산한다.
+ * 표준 공급 워크로드(1억 입력 · 캐시 97% · 입력:출력 100:1)의 공급 단가(USD)를 계산한다.
  */
 export function calcStandardSupplyCost(
   rate: CoreCostRate,
@@ -376,7 +376,7 @@ export interface RepricedEmpiricalTaskCost {
 
 /**
  * Artificial Analysis 실측 작업당 비용(taskCostUsd)에 최신 API 단가를 대입해 비례 재산정한다.
- * - 캐시 단가가 AA/최신 양쪽에 모두 있으면 (2×in + 98×cache + 1×out) 비중으로 비율 산출
+ * - 캐시 단가가 AA/최신 양쪽에 모두 있으면 (3×in + 97×cache + 1×out) 비중으로 비율 산출
  * - 그 외에는 (3×in + 1×out) 비중으로 비율 산출
  * - AA 기준 단가가 미공개이면 원시 비용을 유지하고 repriced: false 반환
  */
@@ -419,10 +419,10 @@ export function repriceEmpiricalTaskCost(
       Number.isFinite(aaCache) &&
       Number.isFinite(liveCache);
     const aaBasis = useCacheBasis
-      ? 2 * aaIn + 98 * aaCache + 1 * aaOut
+      ? 3 * aaIn + 97 * aaCache + 1 * aaOut
       : 3 * aaIn + 1 * aaOut;
     const liveBasis = useCacheBasis
-      ? 2 * liveIn + 98 * liveCache + 1 * liveOut
+      ? 3 * liveIn + 97 * liveCache + 1 * liveOut
       : 3 * liveIn + 1 * liveOut;
     if (aaBasis > 0) {
       const priceRatio = liveBasis / aaBasis;

@@ -950,13 +950,13 @@ export function compareEmpiricalAndModeled(
 
 /**
  * 표준 공급 워크로드:
- * 1억 토큰 입력(미캐시 2M + 캐시 98M, 캐시 적중률 98%), 입출력 비율 1:100(출력 1M).
+ * 1억 토큰 입력(미캐시 3M + 캐시 97M, 캐시 적중률 97%), 입력:출력 100:1(출력 1M).
  */
 export const STANDARD_SUPPLY_WORKLOAD = {
   totalInputTokens: 100_000_000,
-  cacheHitRate: 0.98,
-  inputTokens: 2_000_000,
-  cachedInputTokens: 98_000_000,
+  cacheHitRate: 0.97,
+  inputTokens: 3_000_000,
+  cachedInputTokens: 97_000_000,
   outputTokens: 1_000_000,
   outputToInputRatio: 0.01,
 } as const;
@@ -1018,7 +1018,7 @@ export function calcValueIndex(
 }
 
 /**
- * 공식 단가 기준 1억 입력 · 캐시 98% · 입출력 1:100 공급 단가(USD)를 계산한다.
+ * 공식 단가 기준 1억 입력 · 캐시 97% · 입력:출력 100:1 공급 단가(USD)를 계산한다.
  * - 누적 공급량 기준이므로 단일 턴 longContextThreshold 할증을 적용하지 않는다.
  * - 캐시 단가 미지원(null/undefined) 시 inputPer1M으로 대체한다.
  * - Off-Peak와 Batch 할인은 중복 적용하지 않는다(Off-Peak 우선).
