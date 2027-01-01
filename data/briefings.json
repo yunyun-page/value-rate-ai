@@ -1,5 +1,80 @@
 [
   {
+    "id": "brief-2027-01-01-price-qwen-qwen4-max",
+    "date": "2027-01-01",
+    "detectedAt": "2027-01-01T19:25:40Z",
+    "type": "price-increase",
+    "severity": "info",
+    "title": "Qwen4-Max API 단가 인상 감지",
+    "summary": "카탈로그/문서 동기화에서 Qwen4-Max의 입력/출력 1M 단가 인상이 감지되었습니다.",
+    "relatedPlanIds": [],
+    "relatedModelIds": [
+      "qwen-qwen4-max"
+    ],
+    "metricsDelta": {
+      "label": "Input / Output 1M 단가",
+      "before": "$1.35375 / $4.06125",
+      "after": "$1.413 / $4.24",
+      "priceChanges": [
+        {
+          "modelId": "qwen-qwen4-max",
+          "currency": "USD",
+          "unit": "per_1m_tokens",
+          "before": {
+            "inputPer1M": 1.35375,
+            "cachedInputPer1M": 0.067688,
+            "outputPer1M": 4.06125
+          },
+          "after": {
+            "inputPer1M": 1.413,
+            "cachedInputPer1M": 0.071,
+            "outputPer1M": 4.24
+          },
+          "deltaPercent": {
+            "input": 4.38,
+            "cachedInput": 4.89,
+            "output": 4.4
+          }
+        }
+      ],
+      "presetImpacts": [
+        {
+          "presetId": "coding",
+          "costDeltaPercent": 4.4,
+          "previousParetoLeader": "deepseek-v4.1-flash",
+          "newParetoLeader": "anthropic-claude-sonnet-5-5",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "summarize",
+          "costDeltaPercent": 4.4,
+          "previousParetoLeader": "anthropic-claude-sonnet-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "reasoning",
+          "costDeltaPercent": 4.4,
+          "previousParetoLeader": "anthropic-claude-opus-5-6",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        },
+        {
+          "presetId": "chat",
+          "costDeltaPercent": 4.39,
+          "previousParetoLeader": "deepseek-v4.1-flash",
+          "newParetoLeader": "meta-muse-ember-1.0",
+          "paretoLeaderChanged": true
+        }
+      ]
+    },
+    "verifiedBy": "tier1-api",
+    "sourceUrls": [
+      "https://www.alibabacloud.com/help/en/model-studio/models",
+      "https://epoch.ai/data/eci"
+    ]
+  },
+  {
     "id": "brief-2026-12-31-price-glm-5-3-flash",
     "date": "2026-12-31",
     "detectedAt": "2026-12-31T22:25:35Z",
