@@ -64,6 +64,24 @@ test('weekly-audit uploads the audit report artifact even when --fix has no find
   assert.match(step, /weekly-audit-report-\$\{\{ github\.run_number \}\}/);
 });
 
+test('sync-pricing can dispatch PR check and isolates dispatch failure from PR creation', () => {
+  const workflow = readWorkflow('sync-pricing.yml');
+  const permissionsStart = workflow.indexOf('\npermissions:\n');
+  const jobsStart = workflow.indexOf('\njobs:\n');
+  assert.ok(permissionsStart >= 0 && jobsStart > permissionsStart, 'permissions block missing');
+  const permissionsBlock = workflow.slice(permissionsStart, jobsStart);
+  assert.match(permissionsBlock, /^\s+actions:\s*write$/m);
+
+  const stepStart = workflow.indexOf('name: Dispatch PR check for pricing PR');
+  assert.ok(stepStart >= 0, 'dispatch step missing');
+  const runStart = workflow.indexOf('gh workflow run pr-check.yml', stepStart);
+  assert.ok(runStart > stepStart, 'pr-check dispatch command missing');
+  const stepBlock = workflow.slice(stepStart, runStart);
+  assert.match(stepBlock, /continue-on-error:\s*true/);
+  assert.match(stepBlock, /GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
+  assert.match(workflow.slice(runStart), /gh workflow run pr-check\.yml --ref bot\/sync-pricing -f ref=bot\/sync-pricing/);
+});
+
 test('workflow step-level if conditions do not reference secrets directly', () => {
   for (const name of ['daily-sync.yml', 'deploy-cloudflare.yml', 'pr-check.yml', 'weekly-audit.yml', 'publish-packages.yml']) {
     const workflow = readWorkflow(name);

@@ -14,6 +14,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 
 jobs:
   sync-pricing:
@@ -93,6 +94,8 @@ jobs:
       # daily-sync와 달리 체크 디스패치가 없어 PR이 검증 없이 방치되던 문제를 보완한다.
       - name: Dispatch PR check for pricing PR
         if: inputs.dry_run != true && steps.create_pr.outputs.pull-request-number != ''
+        # PR 생성은 성공한 상태이므로 체크 디스패치 실패가 전체 워크플로 실패로 번지지 않게 한다.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
