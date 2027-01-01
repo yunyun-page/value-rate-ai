@@ -96,7 +96,7 @@ const presetRows = presets.map((preset) => {
 const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetId;
 ---
 
-<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 공급 단가(1억 입력·캐시 97%·입력:출력 100:1)·AA 지능 인덱스 당 단가 비교 (${focusPreset} 기준)`} currentPath="/compare">
+<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 공급 단가(1억 입력·캐시 97%·입력:출력 100:1)·AA 지능 인덱스 당 단가 비교 (${focusPreset} 기준)`} currentPath={`/compare/${Astro.params.pair}`}>
   <div class="space-y-5">
     <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
       <a href="/compare" class="vr-touch-link">← 비교 도구</a>

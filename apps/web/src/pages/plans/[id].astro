@@ -54,7 +54,7 @@ const bindingWindowLabel = capacity.bindingWindow
   : null;
 ---
 
-<BaseLayout title={`${plan.name} 요금제 상세`} description={`${plan.vendor} ${plan.name} 월 요금, 한도, 초과 과금, 포함 모델과 쿼터 창 상세`} currentPath="/plans">
+<BaseLayout title={`${plan.name} 요금제 상세`} description={`${plan.vendor} ${plan.name} 월 요금, 한도, 초과 과금, 포함 모델과 쿼터 창 상세`} currentPath={`/plans/${Astro.params.id}`}>
   <div class="space-y-5">
     <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
       <a href="/plans" class="vr-touch-link">← 구독 플랜 디렉토리</a>

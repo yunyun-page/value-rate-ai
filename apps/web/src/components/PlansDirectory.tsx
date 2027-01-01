@@ -658,7 +658,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
                         <button
                           type="button"
                           onClick={() => fullPlan && setSelectedPlan(fullPlan)}
-                          className="vr-card-title-btn inline-flex min-h-11 sm:min-h-0 items-center font-bold text-sm text-carbon hover:text-primary text-left"
+                          className="vr-card-title-btn inline-flex min-h-11 sm:min-h-7 items-center font-bold text-sm text-carbon hover:text-primary text-left"
                         >
                           {m.plan.name}
                         </button>

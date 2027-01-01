@@ -27,7 +27,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: env -u NPM_TOKEN npm ci
 
       - name: Build packages
         run: |
@@ -40,6 +40,6 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          npm publish --workspace @value-rate/core --access public || echo "core publish skipped"
-          npm publish --workspace @value-rate/sdk --access public || echo "sdk publish skipped"
-          npm publish --workspace @value-rate/mcp --access public || echo "mcp publish skipped"
+          npm publish --workspace @value-rate/core --access public
+          npm publish --workspace @value-rate/sdk --access public
+          npm publish --workspace @value-rate/mcp --access public

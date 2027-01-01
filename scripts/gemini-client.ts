@@ -43,6 +43,7 @@ export const DEFAULT_FL_MODELS: readonly GeminiModelSpec[] = [
 
 export interface GeminiGenerateOptions {
   systemInstruction?: string;
+  maxOutputTokens?: number;
 }
 
 export interface GeminiClientOptions {
@@ -936,6 +937,7 @@ export class GeminiClient {
           config: {
             responseMimeType: 'application/json',
             ...(systemInstruction ? { systemInstruction } : {}),
+            maxOutputTokens: options?.maxOutputTokens ?? 8192,
           },
         }),
         model

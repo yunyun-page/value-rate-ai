@@ -165,8 +165,8 @@ export function calcTaskCost(
     1_000_000;
 
   let appliedDiscountPct = 0;
-  if (options.useOffPeakDiscount && rate.offPeakDiscountPercent != null && rate.offPeakDiscountPercent > 0) {
-    appliedDiscountPct = Math.min(100, rate.offPeakDiscountPercent);
+  if (options.useOffPeakDiscount) {
+    appliedDiscountPct = rate.offPeakDiscountPercent != null ? Math.min(100, rate.offPeakDiscountPercent) : 0;
   } else if (options.useBatchDiscount && rate.batchDiscountPercent != null && rate.batchDiscountPercent > 0) {
     appliedDiscountPct = Math.min(100, rate.batchDiscountPercent);
   }

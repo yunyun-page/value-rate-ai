@@ -52,17 +52,18 @@ const navItems = lang === 'en'
       { href: '/trust', label: '신뢰' },
     ];
 
+const uiEn = lang === 'en';
 const commandPaletteItems = [
   ...navItems.map((item) => ({ kind: 'page', label: item.label, href: item.href })),
-  { kind: 'page', label: '전체 모델 디렉토리', href: '/models' },
-  { kind: 'page', label: '일일 브리핑 로그', href: '/briefings' },
-  { kind: 'page', label: '공개 정정 로그', href: '/corrections' },
+  { kind: 'page', label: uiEn ? 'All models directory' : '전체 모델 디렉토리', href: '/models' },
+  { kind: 'page', label: uiEn ? 'Daily briefings log' : '일일 브리핑 로그', href: '/briefings' },
+  { kind: 'page', label: uiEn ? 'Public corrections log' : '공개 정정 로그', href: '/corrections' },
   { kind: 'page', label: 'English overview', href: '/en/' },
-  { kind: 'preset', label: '프리셋: 에이전트 코딩', href: '/?preset=coding-agent' },
-  { kind: 'preset', label: '프리셋: 문서 요약·번역', href: '/?preset=doc-summary' },
-  { kind: 'preset', label: '프리셋: 추론·분석', href: '/?preset=deep-reasoning' },
-  { kind: 'preset', label: '구독 vs API 3중 손익분기', href: '/calculator?mode=breakeven' },
-  { kind: 'preset', label: '2-티어 라우팅 & Budget Pack', href: '/calculator?mode=routing' },
+  { kind: 'preset', label: uiEn ? 'Preset: agent coding' : '프리셋: 에이전트 코딩', href: '/?preset=coding-agent' },
+  { kind: 'preset', label: uiEn ? 'Preset: doc summary & translation' : '프리셋: 문서 요약·번역', href: '/?preset=doc-summary' },
+  { kind: 'preset', label: uiEn ? 'Preset: reasoning & analysis' : '프리셋: 추론·분석', href: '/?preset=deep-reasoning' },
+  { kind: 'preset', label: uiEn ? 'Plan vs API breakeven' : '구독 vs API 3중 손익분기', href: '/calculator?mode=breakeven' },
+  { kind: 'preset', label: uiEn ? '2-tier routing & Budget Pack' : '2-티어 라우팅 & Budget Pack', href: '/calculator?mode=routing' },
   ...models
     .filter((m) => m.status === 'active')
     .slice(0, 12)
@@ -103,8 +104,13 @@ function isActive(href: string) {
     <link rel="alternate" type="application/openapi+json" href="/api/v1/openapi.json" title="ValueRate AI OpenAPI Specification" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="ValueRate AI llms.txt" />
     <link rel="canonical" href={`${SITE_URL}${currentPath}`} />
+    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}/`} />
     <link rel="alternate" hreflang="ko" href={`${SITE_URL}${lang === 'en' ? '/' : currentPath}`} />
-    <link rel="alternate" hreflang="en" href={`${SITE_URL}/en/`} />
+    {lang === 'en' ? (
+      <link rel="alternate" hreflang="en" href={`${SITE_URL}${currentPath}`} />
+    ) : currentPath === '/' ? (
+      <link rel="alternate" hreflang="en" href={`${SITE_URL}/en/`} />
+    ) : null}
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <title>{title} — ValueRate AI</title>
     <meta property="og:title" content={`${title} — ValueRate AI`} />
@@ -192,23 +198,23 @@ function isActive(href: string) {
               class="absolute left-0 top-[calc(100%+8px)] z-40 w-64 rounded-card border border-hairline bg-paper p-3 shadow-overlay text-xs text-ink-variant select-text"
               data-provenance-panel
             >
-              <p class="font-semibold text-carbon">모델 단가 출처 현황 (총 {provenance.total}종)</p>
+              <p class="font-semibold text-carbon">{uiEn ? `Model price source status (total ${provenance.total})` : `모델 단가 출처 현황 (총 ${provenance.total}종)`}</p>
               <dl class="mt-2 space-y-1.5 tnum">
                 <div class="flex items-center justify-between gap-2">
-                  <dt>1차 문서 검증</dt>
-                  <dd class="font-semibold text-carbon">{provenance['first-party-doc']}종</dd>
+                  <dt>{uiEn ? 'First-party doc' : '1차 문서 검증'}</dt>
+                  <dd class="font-semibold text-carbon">{provenance['first-party-doc']}{uiEn ? '' : '종'}</dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <dt>복수 카탈로그 교차</dt>
-                  <dd class="font-semibold text-carbon">{provenance['multi-catalog']}종</dd>
+                  <dt>{uiEn ? 'Multi-catalog cross-check' : '복수 카탈로그 교차'}</dt>
+                  <dd class="font-semibold text-carbon">{provenance['multi-catalog']}{uiEn ? '' : '종'}</dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <dt>단일 카탈로그</dt>
-                  <dd class="font-semibold text-carbon">{provenance['single-catalog']}종</dd>
+                  <dt>{uiEn ? 'Single catalog' : '단일 카탈로그'}</dt>
+                  <dd class="font-semibold text-carbon">{provenance['single-catalog']}{uiEn ? '' : '종'}</dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <dt>정적 시드</dt>
-                  <dd class="font-semibold text-carbon">{provenance['static-seed']}종</dd>
+                  <dt>{uiEn ? 'Static seed' : '정적 시드'}</dt>
+                  <dd class="font-semibold text-carbon">{provenance['static-seed']}{uiEn ? '' : '종'}</dd>
                 </div>
               </dl>
             </div>
@@ -216,7 +222,7 @@ function isActive(href: string) {
         </div>
 
         <!-- Desktop Navigation -->
-        <nav aria-label="주요 디렉토리 메뉴" class="hidden sm:flex items-center gap-1 md:gap-1.5 overflow-x-auto focus-safe-scroller">
+        <nav aria-label={uiEn ? 'Main directory menu' : '주요 디렉토리 메뉴'} class="hidden sm:flex items-center gap-1 md:gap-1.5 overflow-x-auto focus-safe-scroller">
           {
             navItems.map((item) => {
               const active = isActive(item.href);

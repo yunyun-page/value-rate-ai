@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plan } from '../shared/schema';
+import { safeFetch } from '../shared/safe-fetch';
 import { mapWithConcurrency } from './concurrency';
 
 interface CrawlEntry {
@@ -59,9 +60,9 @@ async function main() {
 
   const results = await mapWithConcurrency(urls, 6, async (url): Promise<CrawlEntry> => {
     try {
-      const res = await fetch(url, {
-        redirect: 'follow',
+      const res = await safeFetch(url, {
         signal: AbortSignal.timeout(10_000),
+        hostPolicy: (u) => u.protocol === 'https:',
         headers: {
           'User-Agent': 'Mozilla/5.0 ValueRateAI-PlanSync/1.0',
           'Accept-Language': 'en-US,en;q=0.9',
@@ -102,6 +103,7 @@ async function main() {
           for (const entry of csrTargets) {
             const page = await browser.newPage({ locale: 'en-US' });
             try {
+              if (!/^https?:\/\//.test(entry.url)) throw new Error(`non-http(s) target ${entry.url}`);
               await page.goto(entry.url, { waitUntil: 'networkidle', timeout: 15_000 });
               const renderedText = (await page.evaluate(() => document.body?.innerText ?? ''))
                 .replace(/\s+/g, ' ')
