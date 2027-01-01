@@ -115,6 +115,7 @@ npm run build:mcp           # @value-rate/mcp 빌드
 ## 가성비 계산 기준
 
 - **작업당 비용**: 작업 프리셋별 토큰 가정 × 모델 단가(입력·캐시·출력). 기본 비교 워크로드는 `1억 토큰 입력 · 캐시 97% · 입력:출력 100:1`.
+- **입력:출력 100:1 근거**: AA Coding Agents 데이터(128개 설정)의 입력:출력 비율 중앙값 약 110:1을 비교용 표준으로 반올림.
 - **지능 점수**: Artificial Analysis Intelligence Index(모델별 Effort 수준별 실측 작업당 비용·소요시간 포함).
 - **가성비 지수**: 기본 `Score³ / (√Cost · Time^0.25)`, 토글로 `Score² / √Cost`. 지능·단가가 `null`인 모델은 기본 순위에서 제외하고 토글로 노출.
 - **단가 출처 등급**: `first-party-doc`(1차 공식 문서) · `multi-catalog`(복수 카탈로그 일치) · `single-catalog`(단일 카탈로그) · `static-seed`(정적 시드). 출처가 없거나 문서에서 확인되지 않은 값은 `null`/`미공개`.
