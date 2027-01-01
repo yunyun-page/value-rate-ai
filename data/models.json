@@ -565,25 +565,25 @@
     "contextWindow": 1000000,
     "maxOutputTokens": 131072,
     "officialPricing": {
-      "inputPer1M": 0.113,
-      "outputPer1M": 0.382,
-      "cachedInputPer1M": 0.014,
-      "cacheWriteInputPer1M": 0.177,
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.47,
+      "cachedInputPer1M": 0.016,
+      "cacheWriteInputPer1M": 0.2,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
       "longContextCachedInputPer1M": null,
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)"
+      "unitNote": "OpenRouter 공개 카탈로그 기준 단가"
     },
     "pricingProvenance": {
       "tier": "single-catalog",
       "sources": [
-        "models.dev"
+        "openrouter"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-31T22:25:35Z"
+      "pricingSourceUrl": "https://openrouter.ai/api/v1/models",
+      "verifiedAt": "2027-01-01T10:30:00Z"
     },
     "highlights": [
       "다국어·TypeScript 강점",
@@ -596,7 +596,7 @@
       "https://www.alibabacloud.com/help/en/model-studio/models",
       "https://huggingface.co/Qwen"
     ],
-    "lastVerifiedAt": "2026-12-31T22:25:35Z",
+    "lastVerifiedAt": "2027-01-01T10:30:00Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
