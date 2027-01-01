@@ -147,6 +147,8 @@ export function selectBestEndpoint(
     costUsd: number;
     platformFeePct: number;
     usedFallbackCachedRate: boolean;
+    cliffTurnIndex: number | null;
+    appliedLongContext: boolean;
   } | null = null;
 
   for (const host of candidates) {
@@ -162,6 +164,8 @@ export function selectBestEndpoint(
         costUsd: res.costUsd,
         platformFeePct: options.includePlatformFee === false ? 0 : (rate.platformFeePct ?? 0),
         usedFallbackCachedRate: res.usedFallbackCachedRate,
+        cliffTurnIndex: res.cliffTurnIndex ?? null,
+        appliedLongContext: res.appliedLongContext === true,
       };
     }
   }
@@ -195,8 +199,8 @@ export function selectBestEndpoint(
     usedFallbackCachedRate: best.usedFallbackCachedRate,
     fallbackToOfficial: false,
     savingsPctVsOfficial: savingsPct,
-    cliffTurnIndex: officialRes.cliffTurnIndex,
-    appliedLongContext: officialRes.appliedLongContext,
+    cliffTurnIndex: best.cliffTurnIndex,
+    appliedLongContext: best.appliedLongContext,
   };
 }
 

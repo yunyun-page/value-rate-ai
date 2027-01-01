@@ -1994,18 +1994,20 @@ export function serializeOptimizerStateToQuery(state: OptimizerUrlState): string
   return params.toString();
 }
 
+const MAX_URL_INT = 10_000_000;
+
 function parseFiniteNonNegInt(raw: string | null, fallback: number): number {
   if (raw === null || raw.trim() === '') return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) return fallback;
-  return Math.floor(n);
+  return Math.min(Math.floor(n), MAX_URL_INT);
 }
 
 function parseOptionalPositiveNumber(raw: string | null, fallback: number | null): number | null {
   if (raw === null || raw.trim() === '') return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return fallback;
-  return n;
+  return Math.min(n, MAX_URL_INT);
 }
 
 function parseOptionalPositiveInt(raw: string | null, fallback: number | null): number | null {
@@ -2025,7 +2027,7 @@ function parseFiniteAtLeastOne(raw: string | null, fallback: number): number {
   if (raw === null || raw.trim() === '') return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 1) return fallback;
-  return roundTo(n, 2);
+  return Math.min(roundTo(n, 2), MAX_URL_INT);
 }
 
 export function parseOptimizerStateFromQuery(

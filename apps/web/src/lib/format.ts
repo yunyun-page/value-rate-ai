@@ -24,9 +24,13 @@ export function formatUsdRate(value: number | null, decimals = 2): string {
   if (value === 0) {
     return '$0.00';
   }
-  const precision =
-    value < 0.01 ? 4 : value < 0.1 ? 3 : value % 0.01 !== 0 ? 4 : decimals;
-  return `$${value.toFixed(precision).replace(/\.?0+$/, (m) => (m.includes('.') ? '.00' : ''))}`;
+  const exactCents = Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+  const precision = value < 0.01 ? 4 : value < 0.1 ? 3 : exactCents ? decimals : 4;
+  const fixed = value.toFixed(precision);
+  const keep = fixed.replace(/\.?0+$/, '');
+  const [intPart, fracPart = ''] = keep.split('.');
+  const frac = fracPart.length < 2 && precision >= 2 ? fracPart.padEnd(2, '0') : fracPart;
+  return `$${intPart}.${frac}`;
 }
 
 const MONTHLY_USD_FORMATTER = new Intl.NumberFormat('en-US', {
@@ -414,6 +418,13 @@ export const PROVENANCE_TIER_LABELS: Record<PricingProvenanceTier, string> = {
   'multi-catalog': '복수 카탈로그 교차',
   'single-catalog': '단일 카탈로그',
   'static-seed': '정적 시드',
+};
+
+export const PROVENANCE_TIER_LABELS_EN: Record<PricingProvenanceTier, string> = {
+  'first-party-doc': 'First-party doc',
+  'multi-catalog': 'Multi-catalog cross-check',
+  'single-catalog': 'Single catalog',
+  'static-seed': 'Static seed',
 };
 
 export const PROVENANCE_TIER_SHORT_LABELS: Record<PricingProvenanceTier, string> = {

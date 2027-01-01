@@ -44,7 +44,11 @@ export function pruneDominatedModels<T extends ParetoPoint>(candidates: readonly
   );
   if (valid.length === 0) return [...candidates];
 
-  return valid.filter((target) => {
+  const nullish = candidates.filter(
+    (c) => c.cost === null || c.score === null || !Number.isFinite(c.cost as number) || !Number.isFinite(c.score as number)
+  );
+
+  const frontier = valid.filter((target) => {
     for (const other of valid) {
       if (other.id === target.id) continue;
       if (
@@ -57,4 +61,5 @@ export function pruneDominatedModels<T extends ParetoPoint>(candidates: readonly
     }
     return true;
   });
+  return [...frontier, ...nullish] as T[];
 }
