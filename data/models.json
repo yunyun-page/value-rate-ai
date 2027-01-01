@@ -6929,9 +6929,9 @@
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
-      "inputPer1M": 0.66,
-      "outputPer1M": 1.98,
-      "cachedInputPer1M": 0.022,
+      "inputPer1M": 1.32,
+      "outputPer1M": 3.96,
+      "cachedInputPer1M": 0.044,
       "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -6939,13 +6939,13 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)",
+      "unitNote": "1차 공식 문서 직접 재검증 단가 (DeepSeek 공식 가격표)",
       "offPeakPricing": {
-        "inputPer1M": 0.65,
-        "outputPer1M": 1.3,
-        "cachedInputPer1M": null,
+        "inputPer1M": 0.66,
+        "outputPer1M": 1.98,
+        "cachedInputPer1M": 0.022,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": null,
+        "discountPercent": 50,
         "scheduleUtc": [
           {
             "daysOfWeek": [
@@ -6970,12 +6970,12 @@
       }
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-31T22:25:35Z"
+      "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "verifiedAt": "2027-01-01T09:58:00Z"
     },
     "highlights": [
       "추론 모델",
@@ -6988,7 +6988,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T22:25:35Z",
+    "lastVerifiedAt": "2027-01-01T09:58:00Z",
     "empiricalProfile": {
       "source": "artificial-analysis",
       "taskCostUsd": null,
@@ -8546,9 +8546,9 @@
     "contextWindow": 1048576,
     "maxOutputTokens": 393216,
     "officialPricing": {
-      "inputPer1M": 0.15,
-      "outputPer1M": 0.6,
-      "cachedInputPer1M": 0.003,
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006,
       "cacheWriteInputPer1M": 0,
       "longContextThreshold": null,
       "longContextInputPer1M": null,
@@ -8556,13 +8556,13 @@
       "longContextCacheWriteInputPer1M": null,
       "longContextOutputPer1M": null,
       "batchDiscountPercent": null,
-      "unitNote": "단일 카탈로그 동기화 단가 (models.dev)",
+      "unitNote": "1차 공식 문서 직접 재검증 단가 (DeepSeek 공식 가격표)",
       "offPeakPricing": {
-        "inputPer1M": 0.045,
-        "outputPer1M": 0.09,
-        "cachedInputPer1M": null,
+        "inputPer1M": 0.15,
+        "outputPer1M": 0.6,
+        "cachedInputPer1M": 0.003,
         "windowUtc": "UTC 10:00–01:00 (주말 전일 · peak: 평일 UTC 01:00–04:00, 06:00–10:00)",
-        "discountPercent": null,
+        "discountPercent": 50,
         "scheduleUtc": [
           {
             "daysOfWeek": [
@@ -8587,12 +8587,12 @@
       }
     },
     "pricingProvenance": {
-      "tier": "single-catalog",
+      "tier": "first-party-doc",
       "sources": [
-        "models.dev"
+        "first-party-doc"
       ],
-      "pricingSourceUrl": "https://models.dev/api.json",
-      "verifiedAt": "2026-12-31T22:25:35Z"
+      "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "verifiedAt": "2027-01-01T09:58:00Z"
     },
     "highlights": [
       "대용량 컨텍스트",
@@ -8605,7 +8605,7 @@
       "https://api-docs.deepseek.com/quick_start/pricing",
       "https://epoch.ai/data/eci"
     ],
-    "lastVerifiedAt": "2026-12-31T22:25:35Z",
+    "lastVerifiedAt": "2027-01-01T09:58:00Z",
     "hosts": [
       {
         "hostId": "openrouter",
