@@ -21,7 +21,13 @@ import {
   verifyQuotaSummaryQuote,
   verifyTierQualifierQuote,
 } from '../shared/doc-extraction';
-import { createEvidenceQuoteVerifier, verifyEvidenceQuote } from '../shared/evidence';
+import {
+  createDetailedEvidenceQuoteVerifier,
+  createEvidenceQuoteVerifier,
+  formatEvidenceQuoteFailure,
+  summarizeEvidenceSource,
+  verifyEvidenceQuote,
+} from '../shared/evidence';
 import { type Model, type Plan } from '../shared/schema';
 
 const rootDir = process.cwd();
@@ -489,5 +495,86 @@ describe('shared/doc-extraction', () => {
       ),
       false
     );
+  });
+});
+
+describe('evidence quote failure reason codes', () => {
+  const source = 'Claude Pro costs $20 per month or $17 billed annually with 500 fast requests.';
+
+  it('classifies source, quote-shape, requirement, and shingle failures into distinct codes', () => {
+    const verify = createDetailedEvidenceQuoteVerifier(source);
+
+    assert.equal(verify(null).code, 'empty_quote');
+    assert.equal(createDetailedEvidenceQuoteVerifier('')('Claude Pro costs $20 per month').code, 'empty_source');
+    assert.equal(verify('too short').code, 'quote_too_short');
+    assert.equal(verify('$20 $20 $20 $20').code, 'too_few_distinct_tokens');
+    assert.equal(verify('Claude Pro costs $20 per month', []).code, 'requirements_empty');
+    assert.equal(verify('Claude Pro costs $20 per month', {}).code, 'requirements_empty');
+
+    const missingNumbers = verify('Claude Pro costs $20 per month', [20, 17]);
+    assert.equal(missingNumbers.code, 'missing_numeric_values');
+    assert.equal(missingNumbers.detail, 'missing=17');
+    assert.equal(formatEvidenceQuoteFailure(missingNumbers), 'missing_numeric_values(missing=17)');
+
+    const missingKeyword = verify('Claude Pro costs $20 per month', {
+      requiredKeywordGroups: [['deprecated', 'retired']],
+    });
+    assert.equal(missingKeyword.code, 'missing_keyword_group');
+    assert.equal(missingKeyword.detail, 'group=0');
+
+    const ungrounded = verify('Claude Pro costs $20 per month', {
+      groundedTexts: [{ text: '500 fast requests per month with top-up credits', maxLength: 280 }],
+    });
+    assert.equal(ungrounded.code, 'ungrounded_text');
+    assert.match(ungrounded.detail ?? '', /^text=0;len=\d+;max=280$/);
+
+    const tooFewWords = verify('Claude Pro $99 monthly');
+    assert.equal(tooFewWords.code, 'quote_not_in_source');
+
+    const fabricated = verify('Completely fabricated pricing claim about many tokens');
+    assert.equal(fabricated.code, 'shingle_no_match');
+
+    const partial = verify(
+      'Claude Pro costs $20 per month and $17 is mentioned later in this fabricated sentence',
+      [17]
+    );
+    assert.equal(partial.code, 'shingle_missing_requirements');
+    assert.match(partial.detail ?? '', /^inner=missing_numeric_values;missing=17$/);
+  });
+
+  it('returns ok for verbatim and shingle-tolerated quotes and preserves boolean verifier parity', () => {
+    const verify = createDetailedEvidenceQuoteVerifier(source);
+    const exact = verify('Claude Pro costs $20 per month or $17 billed annually', [20, 17]);
+    assert.deepEqual(exact, { ok: true, code: 'ok' });
+
+    const shingle = verify(
+      'Claude Pro costs $20 per month or $17 billed annually. This model is deprecated.',
+      [20]
+    );
+    assert.equal(shingle.ok, true);
+
+    const booleanVerifier = createEvidenceQuoteVerifier(source);
+    for (const quote of [
+      null,
+      'too short',
+      'Claude Pro costs $20 per month',
+      'Completely fabricated pricing claim about many tokens',
+      'Claude Pro costs $20 per month or $17 billed annually',
+    ]) {
+      for (const expected of [undefined, [] as number[], [20] as number[]]) {
+        assert.equal(
+          booleanVerifier(quote, expected),
+          createDetailedEvidenceQuoteVerifier(source)(quote, expected).ok
+        );
+      }
+    }
+  });
+
+  it('summarizes source diagnostics with length, dollar count, and first dollar offset', () => {
+    assert.equal(
+      summarizeEvidenceSource('Plan A costs $20 per month.'),
+      'src_chars=27;src_dollars=1;first_dollar=13'
+    );
+    assert.equal(summarizeEvidenceSource('No prices here'), 'src_chars=14;src_dollars=0;first_dollar=-1');
   });
 });

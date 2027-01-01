@@ -6,9 +6,16 @@ import {
   PlanDocExtractionBatchSchema,
   buildPlanExtractionPrompt,
   collectPlanEvidenceRequirements,
-  verifyExtractedQuote,
+  verifyExtractedQuoteDetailed,
 } from '../../shared/doc-extraction';
-import { createEvidenceQuoteVerifier, type EvidenceQuoteVerifier } from '../../shared/evidence';
+import {
+  createDetailedEvidenceQuoteVerifier,
+  formatEvidenceFailureList,
+  formatEvidenceQuoteFailure,
+  summarizeEvidenceSource,
+  type DetailedEvidenceQuoteVerifier,
+  type EvidenceQuoteCheckResult,
+} from '../../shared/evidence';
 import { DEFAULT_HTTP_CONCURRENCY, mapWithConcurrency } from '../concurrency';
 import { GeminiClient } from '../gemini-client';
 export type PlanExtractionWithId = z.infer<typeof PlanDocExtractionSchema> & {
@@ -125,15 +132,17 @@ export async function runTier2Plans(
     entries: PlanExtractionWithId[];
     verifiedCount: number;
     valid: boolean;
+    failures: string[];
   };
 
   const evaluatePageResults = (
     results: z.infer<typeof PlanDocExtractionBatchSchema>['results'],
     pageUrl: string,
     targetPlans: Plan[],
-    verifyQuote: EvidenceQuoteVerifier
+    verifyQuote: DetailedEvidenceQuoteVerifier
   ): PageEvaluation => {
     const entries: PlanExtractionWithId[] = [];
+    const failures: string[] = [];
     let seen = false;
     let hasInvalid = false;
     let verifiedCount = 0;
@@ -156,10 +165,14 @@ export async function runTier2Plans(
         item.overageCreditMultiplier !== null ||
         item.isDeprecatedOrRetired;
       const expectedRequirements = collectPlanEvidenceRequirements(item, targetPlan);
-      const quoteVerified = hasAnyValue
-        ? verifyExtractedQuote(verifyQuote, item.evidenceQuote, expectedRequirements)
+      const quoteCheck: EvidenceQuoteCheckResult = hasAnyValue
+        ? verifyExtractedQuoteDetailed(verifyQuote, item.evidenceQuote, expectedRequirements)
         : verifyQuote(item.evidenceQuote);
+      const quoteVerified = quoteCheck.ok;
       if (quoteVerified) verifiedCount++;
+      if (!quoteVerified) {
+        failures.push(`${item.planId}=${formatEvidenceQuoteFailure(quoteCheck)}`);
+      }
       if (hasAnyValue && !quoteVerified) {
         hasInvalid = true;
       } else {
@@ -181,6 +194,7 @@ export async function runTier2Plans(
       entries,
       verifiedCount,
       valid: seen && !hasInvalid,
+      failures,
     };
   };
 
@@ -205,7 +219,7 @@ export async function runTier2Plans(
       includeUrlField: true,
       maxTextChars: 14000,
     });
-    const verifyQuote = createEvidenceQuoteVerifier(page.text);
+    const verifyQuote = createDetailedEvidenceQuoteVerifier(page.text);
     const flRes = await geminiClient.generateJson('fl', prompt, PlanDocExtractionBatchSchema);
     let flError: string | undefined;
     let flExhaustedSkippedMid = false;
@@ -259,7 +273,8 @@ export async function runTier2Plans(
   };
 
   const recordUnverifiedPageAttempt = (
-    page: { url: string; pendingFingerprint: SourceFingerprint }
+    page: { url: string; pendingFingerprint: SourceFingerprint },
+    failures: string[] = []
   ): void => {
     const attempts = recordUnverifiedQuoteAttempt(
       retryTracker,
@@ -271,7 +286,8 @@ export async function runTier2Plans(
       maxUnverifiedQuoteRetries > 0
         ? ` (재시도 ${attempts}/${maxUnverifiedQuoteRetries})`
         : '';
-    notes.push(`Tier2 검증된 근거 인용 없음 — 해시 저장 보류: ${page.url}${retrySuffix}`);
+    const failureSuffix = failures.length > 0 ? ` [${formatEvidenceFailureList(failures)}]` : '';
+    notes.push(`Tier2 검증된 근거 인용 없음 — 해시 저장 보류: ${page.url}${retrySuffix}${failureSuffix}`);
   };
 
   for (const outcome of pageOutcomes) {
@@ -290,7 +306,7 @@ export async function runTier2Plans(
     } else if (flEval?.valid) {
       applyPageEvaluation(page, flEval);
       if (flEval.verifiedCount === 0) {
-        recordUnverifiedPageAttempt(page);
+        recordUnverifiedPageAttempt(page, flEval.failures);
       }
       continue;
     }
@@ -304,10 +320,16 @@ export async function runTier2Plans(
       });
     } else if (midEval) {
       if (!applyPageEvaluation(page, midEval)) {
-        notes.push(`Tier2 근거 인용 미검증으로 폐기: ${page.url}`);
-        recordUnverifiedPageAttempt(page);
+        const stageDetails = [
+          ...(flEval ? [`fl=${formatEvidenceFailureList(flEval.failures)}`] : []),
+          `mid=${formatEvidenceFailureList(midEval.failures)}`,
+        ];
+        notes.push(
+          `Tier2 근거 인용 미검증으로 폐기: ${page.url} [${stageDetails.join(' | ')}] (${summarizeEvidenceSource(page.text)})`
+        );
+        recordUnverifiedPageAttempt(page, midEval.failures);
       } else if (midEval.verifiedCount === 0) {
-        recordUnverifiedPageAttempt(page);
+        recordUnverifiedPageAttempt(page, midEval.failures);
       }
     }
   }

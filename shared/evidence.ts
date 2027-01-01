@@ -87,6 +87,51 @@ export type EvidenceExpectation =
   | ReadonlyArray<number | null | undefined>
   | EvidenceRequirements;
 
+export type EvidenceQuoteFailureCode =
+  | 'empty_source'
+  | 'empty_quote'
+  | 'quote_too_short'
+  | 'too_few_distinct_tokens'
+  | 'requirements_empty'
+  | 'missing_numeric_values'
+  | 'missing_keyword_group'
+  | 'ungrounded_text'
+  | 'quote_not_in_source'
+  | 'shingle_no_match'
+  | 'shingle_missing_requirements';
+
+export interface EvidenceQuoteCheckResult {
+  ok: boolean;
+  code: EvidenceQuoteFailureCode | 'ok';
+  /** 실패 원인 진단용 요약 (예: 누락 수치 목록, 인용 길이) */
+  detail?: string;
+}
+
+export type DetailedEvidenceQuoteVerifier = (
+  quote: string | null,
+  expected?: EvidenceExpectation
+) => EvidenceQuoteCheckResult;
+
+/** 실패 사유 코드를 로그용 한 줄 문자열로 포맷한다. 예: `missing_numeric_values(missing=20,200)` */
+export function formatEvidenceQuoteFailure(result: EvidenceQuoteCheckResult): string {
+  if (result.ok) return 'ok';
+  return result.detail ? `${result.code}(${result.detail})` : result.code;
+}
+
+/** 원문 텍스트의 진단 지표(길이·가격 토큰 수·첫 `$` 위치)를 로그용으로 요약한다. */
+export function summarizeEvidenceSource(text: string): string {
+  const dollars = text.match(/\$/g)?.length ?? 0;
+  return `src_chars=${text.length};src_dollars=${dollars};first_dollar=${text.indexOf('$')}`;
+}
+
+/** 항목별 실패 코드 목록을 로그용으로 요약한다. 예: `plan-a=missing_numeric_values(missing=20) | +2` */
+export function formatEvidenceFailureList(failures: readonly string[], max = 4): string {
+  if (failures.length === 0) return 'none';
+  const shown = failures.slice(0, max);
+  const hidden = failures.length - shown.length;
+  return `${shown.join(' | ')}${hidden > 0 ? ` | +${hidden}` : ''}`;
+}
+
 export const DEFAULT_MIN_TEXT_TOKEN_OVERLAP = 0.6;
 export const DEFAULT_MAX_GROUNDED_TEXT_LENGTH = 240;
 
@@ -201,29 +246,27 @@ export function isTextGroundedInEvidence(
   return matched / tokensToCheck.length >= minTokenOverlap;
 }
 
-function containsExpectedValues(
-  normalizedText: string,
-  expectedValues: ReadonlyArray<number | null | undefined>
-): boolean {
-  const required = expectedValues.filter(
-    (v): v is number => v !== null && v !== undefined
-  );
-  if (required.length === 0) return false;
-  if (required.some((v) => !Number.isFinite(v))) return false;
-  const extracted = extractNormalizedNumericValues(normalizedText);
-  if (extracted.length === 0) return false;
-  return required.every((expected) => {
-    const tol = Math.max(1e-9, Math.abs(expected) * 1e-9);
-    return extracted.some((candidate) => Math.abs(candidate - expected) <= tol);
-  });
-}
-
-function satisfiesEvidenceRequirements(
+function evaluateEvidenceRequirements(
   normalizedText: string,
   expected: EvidenceExpectation
-): boolean {
+): EvidenceQuoteCheckResult {
   if (Array.isArray(expected)) {
-    return containsExpectedValues(normalizedText, expected);
+    const required = expected.filter(
+      (v): v is number => v !== null && v !== undefined
+    );
+    if (required.length === 0) return { ok: false, code: 'requirements_empty' };
+    if (required.some((v) => !Number.isFinite(v))) {
+      return { ok: false, code: 'requirements_empty', detail: 'non_finite_expected' };
+    }
+    const extracted = extractNormalizedNumericValues(normalizedText);
+    const missing = required.filter((expectedValue) => {
+      const tol = Math.max(1e-9, Math.abs(expectedValue) * 1e-9);
+      return !extracted.some((candidate) => Math.abs(candidate - expectedValue) <= tol);
+    });
+    if (missing.length > 0) {
+      return { ok: false, code: 'missing_numeric_values', detail: `missing=${missing.join(',')}` };
+    }
+    return { ok: true, code: 'ok' };
   }
 
   const req = expected as EvidenceRequirements;
@@ -242,31 +285,37 @@ function satisfiesEvidenceRequirements(
     requiredKeywordGroups.length === 0 &&
     groundedTexts.length === 0
   ) {
-    return false;
+    return { ok: false, code: 'requirements_empty' };
   }
 
-  if (requiredNumbers.length > 0 && !containsExpectedValues(normalizedText, requiredNumbers)) {
-    return false;
+  if (requiredNumbers.length > 0) {
+    const numericResult = evaluateEvidenceRequirements(normalizedText, requiredNumbers);
+    if (!numericResult.ok) return numericResult;
   }
 
-  for (const group of requiredKeywordGroups) {
-    if (!containsKeywordSignal(normalizedText, group)) {
-      return false;
+  for (let i = 0; i < requiredKeywordGroups.length; i++) {
+    if (!containsKeywordSignal(normalizedText, requiredKeywordGroups[i])) {
+      return { ok: false, code: 'missing_keyword_group', detail: `group=${i}` };
     }
   }
 
-  for (const item of groundedTexts) {
+  for (let i = 0; i < groundedTexts.length; i++) {
+    const item = groundedTexts[i];
     if (
       !isTextGroundedInEvidence(normalizedText, item.text, {
         minTokenOverlap: item.minTokenOverlap,
         maxLength: item.maxLength,
       })
     ) {
-      return false;
+      return {
+        ok: false,
+        code: 'ungrounded_text',
+        detail: `text=${i};len=${item.text.trim().length};max=${item.maxLength ?? DEFAULT_MAX_GROUNDED_TEXT_LENGTH}`,
+      };
     }
   }
 
-  return true;
+  return { ok: true, code: 'ok' };
 }
 
 export type EvidenceQuoteVerifier = (
@@ -282,29 +331,48 @@ export type EvidenceQuoteVerifier = (
  * - 전체 인용이 안 맞으면 5단어 연속 구간(shingle)으로 재확인하되,
  *   인용문 내 숫자 토큰이 매칭 구간 인접 범위에 있고 expected 요구 조건이 매칭된 shingle에 포함되어야 한다.
  */
-export function createEvidenceQuoteVerifier(sourceText: string): EvidenceQuoteVerifier {
+export function createDetailedEvidenceQuoteVerifier(
+  sourceText: string
+): DetailedEvidenceQuoteVerifier {
   const haystack = normalizeEvidenceText(sourceText);
   const canonHaystack = canonicalizeDecimals(haystack);
 
   return (quote, expected) => {
-    if (!quote || !haystack) return false;
+    if (!quote) return { ok: false, code: 'empty_quote' };
+    if (!haystack) return { ok: false, code: 'empty_source' };
     const needle = normalizeEvidenceText(quote);
-    if (needle.length < MIN_EVIDENCE_QUOTE_LENGTH) return false;
+    if (needle.length < MIN_EVIDENCE_QUOTE_LENGTH) {
+      return { ok: false, code: 'quote_too_short', detail: `quote_len=${needle.length}` };
+    }
 
     const needleWords = needle.split(' ').filter(Boolean);
-    if (new Set(needleWords).size < MIN_EVIDENCE_DISTINCT_TOKENS) return false;
+    const distinctTokens = new Set(needleWords).size;
+    if (distinctTokens < MIN_EVIDENCE_DISTINCT_TOKENS) {
+      return {
+        ok: false,
+        code: 'too_few_distinct_tokens',
+        detail: `distinct=${distinctTokens};quote_len=${needle.length}`,
+      };
+    }
 
-    if (expected !== undefined && !satisfiesEvidenceRequirements(needle, expected)) {
-      return false;
+    if (expected !== undefined) {
+      const requirementResult = evaluateEvidenceRequirements(needle, expected);
+      if (!requirementResult.ok) return requirementResult;
     }
 
     const canonNeedle = canonicalizeDecimals(needle);
     if (haystack.includes(needle) || canonHaystack.includes(canonNeedle)) {
-      return true;
+      return { ok: true, code: 'ok' };
     }
 
     const words = canonNeedle.split(' ').filter(Boolean);
-    if (words.length < 5) return false;
+    if (words.length < 5) {
+      return {
+        ok: false,
+        code: 'quote_not_in_source',
+        detail: `words=${words.length};quote_len=${needle.length}`,
+      };
+    }
 
     const windowCount = Math.min(5, words.length - 4);
     const quoteNums = extractNumericTokens(canonNeedle);
@@ -340,10 +408,29 @@ export function createEvidenceQuoteVerifier(sourceText: string): EvidenceQuoteVe
       }
     }
 
-    if (matchedShingles.length === 0) return false;
-    if (expected === undefined) return true;
-    return satisfiesEvidenceRequirements(matchedShingles.join(' '), expected);
+    if (matchedShingles.length === 0) {
+      return {
+        ok: false,
+        code: 'shingle_no_match',
+        detail: `shingles=${windowCount};quote_len=${needle.length}`,
+      };
+    }
+    if (expected === undefined) return { ok: true, code: 'ok' };
+    const shingleRequirements = evaluateEvidenceRequirements(matchedShingles.join(' '), expected);
+    if (!shingleRequirements.ok) {
+      return {
+        ok: false,
+        code: 'shingle_missing_requirements',
+        detail: `inner=${shingleRequirements.code}${shingleRequirements.detail ? `;${shingleRequirements.detail}` : ''}`,
+      };
+    }
+    return { ok: true, code: 'ok' };
   };
+}
+
+export function createEvidenceQuoteVerifier(sourceText: string): EvidenceQuoteVerifier {
+  const detailedVerifier = createDetailedEvidenceQuoteVerifier(sourceText);
+  return (quote, expected) => detailedVerifier(quote, expected).ok;
 }
 
 /**
