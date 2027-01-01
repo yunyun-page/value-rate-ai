@@ -863,7 +863,7 @@ function ModelsCatalogInner({
                 '--label-1': '"가성비 지수"',
                 '--label-2': '"AA 지능"',
                 '--label-3': '"컨텍스트"',
-                '--label-4': '"공식 단가"',
+                '--label-4': '"API 단가"',
                 '--label-5': '"공급 단가 (1억)"',
                 '--label-6': '"플랜"',
                 '--label-7': '"검증 일시"',
@@ -871,7 +871,7 @@ function ModelsCatalogInner({
             }
           >
             <caption id="models-ledger-caption" className="sr-only">
-              가성비 AI 모델 제조사 공식 단가 및 1억 입력 공급 단가 비교표
+              가성비 AI 모델 API 단가 및 1억 입력 공급 단가 비교표
             </caption>
             <thead>
               <tr className="border-b border-hairline text-left">

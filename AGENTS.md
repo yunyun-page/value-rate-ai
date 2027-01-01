@@ -3,7 +3,7 @@ Last updated: 2026-12-26 | Base commit: 36a130c
 # ValueRate AI — Agent Project Map
 
 ## 1. Project Overview
-ValueRate AI는 Artificial Analysis 지능 인덱스 × OpenRouter 공급 단가(1억 토큰 입력 · 캐시 98% · 입출력 1:100) 기준으로 AI 모델과 26개 벤더 구독 요금제를 비교·탐색하는 정적 웹 디렉토리입니다. 구독 요금제·스펙은 벤더 1차 공식 출처로 검증하고, 모델 API 단가는 OpenRouter 공급 단가와 4단계 출처 등급(first-party-doc·multi-catalog·single-catalog·static-seed)으로 추적합니다. 신규 모델 편입, 가격 갱신, 단종, 요금제 변동을 자동 수집·검증하고 브리핑·리뷰 PR로 격리합니다.
+ValueRate AI는 Artificial Analysis 지능 인덱스 × OpenRouter 표준 라우팅 최저 실효 단가(1억 토큰 입력 · 캐시 98% · 입출력 1:100, 엔드포인트 할인 반영 · flex/priority 제외) 기준으로 AI 모델과 26개 벤더 구독 요금제를 비교·탐색하는 정적 웹 디렉토리입니다. 구독 요금제·스펙은 벤더 1차 공식 출처로 검증하고, 모델 API 단가는 OpenRouter 표준 라우팅 최저 실효 단가와 4단계 출처 등급(first-party-doc·multi-catalog·single-catalog·static-seed)으로 추적합니다. 신규 모델 편입, 가격 갱신, 단종, 요금제 변동을 자동 수집·검증하고 브리핑·리뷰 PR로 격리합니다.
 
 핵심 스택: Astro 7(정적 사이트) + React Islands + Tailwind CSS 4, TypeScript + Zod 4, Node.js 스크립트, GitHub Actions, Cloudflare Pages. Zero-dependency 워크스페이스 `packages/sdk`가 CLI/SDK를 제공합니다.
 
