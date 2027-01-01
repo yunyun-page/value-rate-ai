@@ -79,7 +79,7 @@ const presetRows = presets.map((preset) => {
 const serviceTiers = model.officialPricing.serviceTiers ?? [];
 const cacheWriteByTtl = model.officialPricing.cacheWriteByTtl ?? [];
 const pageTitle = `${model.name} 단가 · 지능 인덱스 당 공급 단가`;
-const description = `${model.name}(${model.provider}) 공식·OpenRouter 호스트 API 단가, 지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100), Artificial Analysis 벤치마크, 출처 티어와 가격 이력.`;
+const description = `${model.name}(${model.provider}) OpenRouter 표준 라우팅 최저 실효 단가·호스트 API 단가, 지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100), Artificial Analysis 벤치마크, 출처 티어와 가격 이력.`;
 ---
 
 <BaseLayout title={pageTitle} description={description} currentPath="/models">

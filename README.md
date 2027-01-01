@@ -2,7 +2,7 @@
 Last updated: 2026-12-31
 
 AI 모델의 **지능 대비 공급 단가(가성비)**와 **구독 요금제**를 1차 공식 출처 기준으로 비교·탐색하는 정적 웹 디렉토리입니다.
-Artificial Analysis Intelligence Index와 OpenRouter 공급 단가(1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준)를 기본 축으로, 작업 유형별 모델 리더보드·구독 요금제 원장·손익분기 계산기·라우팅 최적화를 제공합니다.
+Artificial Analysis Intelligence Index와 OpenRouter 표준 라우팅 최저 실효 단가(1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준, 엔드포인트 할인 반영 · flex/priority 제외)를 기본 축으로, 작업 유형별 모델 리더보드·구독 요금제 원장·손익분기 계산기·라우팅 최적화를 제공합니다.
 모든 단가는 4단계 출처 등급(`first-party-doc`·`multi-catalog`·`single-catalog`·`static-seed`)으로 추적되고, 모델 편입·가격 갱신·단종·요금제 변동은 자동 수집·검증·격리 PR로 운영됩니다.
 
 핵심 기능:
@@ -60,7 +60,7 @@ npm run eval                # 에이전트 실패 eval 데이터셋 실행
 # 동기화·감사
 npm run sync                # 전체 1차 출처 동기화
 npm run sync:dry-run        # 네트워크 수집 dry-run
-npm run sync:openrouter     # OpenRouter 공급 단가 동기화
+npm run sync:openrouter     # OpenRouter 표준 라우팅 최저 실효 단가 동기화
 npm run sync:aa             # Artificial Analysis 지능·작업 비용 동기화
 npm run sync:plans          # 구독 요금제 수집
 npm run sync:catalogs       # 카탈로그 수집

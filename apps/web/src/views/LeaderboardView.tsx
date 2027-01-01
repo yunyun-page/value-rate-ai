@@ -104,9 +104,9 @@ const PRICE_BASIS_OPTIONS = [
   {
     value: 'router-min',
     label: 'OpenRouter',
-    tooltipTitle: 'OpenRouter 최저 공급 단가',
+    tooltipTitle: 'OpenRouter 표준 라우팅 최저 실효 단가',
     tooltipDescription:
-      'OpenRouter에 등록된 호스트 중 현재 조건에서 가장 저렴한 공급 단가를 적용합니다.',
+      'OpenRouter 표준 서비스 티어 엔드포인트 중 1억 공급 워크로드(미캐시 2M · 캐시 98M · 출력 1M) 기준 현재 최저 실효 단가(할인 반영, flex/priority 제외)를 적용합니다.',
   },
   {
     value: 'router-verified',
@@ -881,7 +881,7 @@ const leaderboardSummary = buildLeaderboardSummary(preset, tierFilter, effective
             {preset.label} · 산정 완료 {completeCount}개 / 전체 {rows.length}개 ·{' '}
             {isAaTaskMode
               ? 'AA 실측 작업당 비용(최신 OpenRouter 재산정) 기준'
-              : 'Artificial Analysis 지능 × OpenRouter 공급 단가 (1억 입력 · 캐시 98% · 1:100)'}
+              : 'Artificial Analysis 지능 × OpenRouter 표준 라우팅 최저 실효 단가 (1억 입력 · 캐시 98% · 1:100)'}
           </span>
           {hasMoreRows && (
             <button
