@@ -59,7 +59,7 @@ test('weekly-audit uploads the audit report artifact even when --fix has no find
   assert.ok(validateIdx > uploadIdx, 'upload step must follow bulk audit');
   const step = workflow.slice(uploadIdx, validateIdx);
   assert.match(step, /if: always\(\)/);
-  assert.match(step, /actions\/upload-artifact@v7/);
+  assert.match(step, /actions\/upload-artifact@[0-9a-f]{40} # v7\.0\.2/);
   assert.match(step, /path: reports\/audit-report\.json/);
   assert.match(step, /weekly-audit-report-\$\{\{ github\.run_number \}\}/);
 });
