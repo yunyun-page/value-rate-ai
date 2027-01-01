@@ -62,6 +62,8 @@ export interface GeminiClientOptions {
   sleepFn?: (ms: number) => Promise<void>;
   nowFn?: () => number;
   invokeFn?: (model: string, prompt: string, options?: GeminiGenerateOptions) => Promise<string>;
+  /** 단일 API 요청 타임아웃(ms). 0 이하 또는 비유한 값이면 타임아웃을 적용하지 않는다. */
+  requestTimeoutMs?: number;
 }
 
 export interface GeminiAttemptError {
@@ -90,6 +92,49 @@ export interface GeminiUsageSummary {
   byModel: Record<string, number>;
   exhaustedModels: string[];
   errors: GeminiAttemptError[];
+  /** RPM/TPM 일시 제한으로 재시도한 횟수 */
+  rateLimitHits: number;
+  /** 일일 한도 소진(로컬 RPD 도달 또는 daily 429)으로 모델을 비활성화한 횟수 */
+  dailyQuotaHits: number;
+  /** 클라이언트 내부에서 대기(sleep)한 누적 시간(ms) */
+  totalSleepMs: number;
+  /** 모델별 로컬 RPD 사용량 추정치 */
+  rpdUsedByModel: Record<string, number>;
+  /** 응답 usageMetadata 로 집계한 실제 토큰 사용량(제공된 경우) */
+  tokens: {
+    requests: number;
+    promptTokens: number;
+    candidateTokens: number;
+    cachedTokens: number;
+  };
+}
+
+export interface GeminiSdkResponse {
+  text?: string;
+  candidates?: Array<{ finishReason?: string }>;
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    cachedContentTokenCount?: number;
+    totalTokenCount?: number;
+  };
+}
+
+/** 단일 요청이 제한 시간 안에 끝나지 않았을 때 사용하는 오류(같은 모델 재시도 없이 다음 모델로 폴백) */
+export class GeminiRequestTimeoutError extends Error {
+  constructor(model: string, timeoutMs: number) {
+    super(`${model}: request timed out after ${timeoutMs}ms`);
+    this.name = 'GeminiRequestTimeoutError';
+  }
+}
+
+/** 응답이 비어 있거나 안전 정책 등으로 차단되었을 때 사용하는 오류(호출 성공으로 집계하지 않는다) */
+export class GeminiEmptyResponseError extends Error {
+  constructor(model: string, detail: string) {
+    super(`${model}: empty or blocked response (${detail})`);
+    this.name = 'GeminiEmptyResponseError';
+  }
 }
 
 export type GeminiTextResult =
@@ -121,8 +166,38 @@ const MAX_RETRY_DELAY_MS = 60_000;
 const MAX_ERROR_MESSAGE_CHARS = 1_500;
 const MAX_PROMPT_TOKENS = 240_000;
 const CHARS_PER_ESTIMATED_TOKEN = 3;
+const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+const RPD_INFLIGHT_POLL_MS = 250;
+const RPD_INFLIGHT_WAIT_ATTEMPTS = 40;
+const BLOCKED_FINISH_REASONS = new Set([
+  'SAFETY',
+  'RECITATION',
+  'PROHIBITED_CONTENT',
+  'SPII',
+  'BLOCKLIST',
+  'IMAGE_SAFETY',
+]);
 
-function parseModelOverride(
+/** 400/401/403/404 등 클라이언트 오류의 HTTP 상태 코드를 추출한다. */
+function extractErrorStatus(err: unknown): number | undefined {
+  if (typeof err === 'object' && err !== null) {
+    for (const key of ['status', 'code'] as const) {
+      const raw = (err as Record<string, unknown>)[key];
+      const num =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && /^\d{3}$/.test(raw.trim())
+            ? Number(raw)
+            : NaN;
+      if (Number.isInteger(num) && num >= 100 && num < 600) return num;
+    }
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  const match = /\b(400|401|403|404)\b/.exec(msg);
+  return match ? Number(match[1]) : undefined;
+}
+
+export function parseModelOverride(
   envVal: string | undefined,
   fallback: readonly GeminiModelSpec[]
 ): readonly GeminiModelSpec[] {
@@ -135,18 +210,42 @@ function parseModelOverride(
     tpm: 250_000,
     minIntervalMs: 750,
   };
-  const ids = raw
+  const entries = raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (ids.length === 0) return fallback;
-  return ids.map((id) => ({
-    id,
-    rpm: base.rpm,
-    rpd: base.rpd,
-    tpm: base.tpm,
-    ...(base.minIntervalMs !== undefined ? { minIntervalMs: base.minIntervalMs } : {}),
-  }));
+  if (entries.length === 0) return fallback;
+  const seen = new Set<string>();
+  const specs: GeminiModelSpec[] = [];
+  for (const entry of entries) {
+    const atIndex = entry.indexOf('@');
+    const id = (atIndex === -1 ? entry : entry.slice(0, atIndex)).trim();
+    const quotaRaw = atIndex === -1 ? '' : entry.slice(atIndex + 1).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const known = fallback.find((spec) => spec.id === id);
+    if (known && quotaRaw.length === 0) {
+      specs.push(known);
+      continue;
+    }
+    // 선택적으로 `id@rpm/rpd/tpm` 형식으로 실제 할당량을 지정할 수 있다.
+    const entryBase = known ?? base;
+    const quotaParts = quotaRaw.length > 0 ? quotaRaw.split('/').map((p) => Number(p.trim())) : [];
+    const rawRpm = quotaParts[0];
+    const rawRpd = quotaParts[1];
+    const rawTpm = quotaParts[2];
+    const rpm = rawRpm !== undefined && Number.isFinite(rawRpm) && rawRpm > 0 ? rawRpm : entryBase.rpm;
+    const rpd = rawRpd !== undefined && Number.isFinite(rawRpd) && rawRpd > 0 ? rawRpd : entryBase.rpd;
+    const tpm = rawTpm !== undefined && Number.isFinite(rawTpm) && rawTpm > 0 ? rawTpm : entryBase.tpm;
+    specs.push({
+      id,
+      rpm,
+      rpd,
+      tpm,
+      ...(entryBase.minIntervalMs !== undefined ? { minIntervalMs: entryBase.minIntervalMs } : {}),
+    });
+  }
+  return specs.length > 0 ? specs : fallback;
 }
 
 export function isQuotaOrRateLimitError(err: unknown): boolean {
@@ -162,6 +261,8 @@ export function isQuotaOrRateLimitError(err: unknown): boolean {
 
 export function isNonRetryableClientError(err: unknown): boolean {
   if (isQuotaOrRateLimitError(err)) return false;
+  // 빈/차단 응답과 요청 타임아웃은 같은 모델에서 재시도하지 않고 다음 모델로 넘긴다.
+  if (err instanceof GeminiEmptyResponseError || err instanceof GeminiRequestTimeoutError) return true;
   if (typeof err === 'object' && err !== null) {
     const status = Number((err as { status?: unknown }).status);
     if (status === 400 || status === 401 || status === 403 || status === 404) return true;
@@ -342,6 +443,25 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / CHARS_PER_ESTIMATED_TOKEN);
 }
 
+/**
+ * SDK 응답에서 본문 텍스트를 꺼내고, 빈 응답이나 안전 정책 차단은 성공으로 취급하지 않고 예외를 던진다.
+ */
+export function extractGeminiResponseText(model: string, response: GeminiSdkResponse): string {
+  const text = typeof response?.text === 'string' ? response.text : '';
+  const finishReason = response?.candidates?.[0]?.finishReason;
+  const blockReason = response?.promptFeedback?.blockReason;
+  const blockedByFeedback =
+    typeof blockReason === 'string' && blockReason.length > 0 && blockReason !== 'BLOCK_REASON_UNSPECIFIED';
+  const blockedByFinish = typeof finishReason === 'string' && BLOCKED_FINISH_REASONS.has(finishReason);
+  if (blockedByFeedback || blockedByFinish || text.trim().length === 0) {
+    throw new GeminiEmptyResponseError(
+      model,
+      `finishReason=${finishReason ?? 'unknown'}${blockReason ? `, blockReason=${blockReason}` : ''}`
+    );
+  }
+  return text;
+}
+
 function stripJsonFence(raw: string): string {
   const trimmed = raw.trim();
   const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -369,12 +489,18 @@ export class GeminiClient {
     options?: GeminiGenerateOptions
   ) => Promise<string>;
   private sdkClient: {
-    models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
+    models: { generateContent: (req: unknown) => Promise<GeminiSdkResponse> };
   } | null = null;
   private readonly states = new Map<string, ModelRuntimeState>();
   private readonly modelLocks = new Map<string, Promise<void>>();
   private readonly callsByModel: Record<string, number> = {};
   private readonly errors: GeminiAttemptError[] = [];
+  private readonly requestTimeoutMs: number;
+  private readonly tokenUsage = { requests: 0, promptTokens: 0, candidateTokens: 0, cachedTokens: 0 };
+  private rateLimitHits = 0;
+  private dailyQuotaHits = 0;
+  private totalSleepMs = 0;
+  private fatalError: string | null = null;
   private flCalls = 0;
   private midCalls = 0;
 
@@ -402,6 +528,39 @@ export class GeminiClient {
       options.maxConcurrentCalls ?? DEFAULT_GEMINI_CONCURRENCY
     );
     this.customInvokeFn = options.invokeFn;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    if (ms > 0) this.totalSleepMs += ms;
+    await this.sleepFn(ms);
+  }
+
+  private async withRequestTimeout<T>(promise: Promise<T>, model: string): Promise<T> {
+    const timeoutMs = this.requestTimeoutMs;
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
+    // 타임아웃 이후 원본 요청이 늦게 reject 되어도 unhandled rejection 이 되지 않도록 흡수한다.
+    promise.catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new GeminiRequestTimeoutError(model, timeoutMs)), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  private recordSdkUsage(response: GeminiSdkResponse): void {
+    const usage = response.usageMetadata;
+    if (!usage) return;
+    this.tokenUsage.requests++;
+    this.tokenUsage.promptTokens += usage.promptTokenCount ?? 0;
+    this.tokenUsage.candidateTokens += usage.candidatesTokenCount ?? 0;
+    this.tokenUsage.cachedTokens += usage.cachedContentTokenCount ?? 0;
   }
 
   private getState(modelId: string): ModelRuntimeState {
@@ -581,7 +740,7 @@ export class GeminiClient {
       if (step.status === 'exhausted') {
         return { ok: false, error: step.error };
       }
-      await this.sleepFn(step.waitMs);
+      await this.sleep(step.waitMs);
     }
 
     const finalStep = await this.withModelLock(spec.id, async () => tryAcquireLocked(true));
@@ -682,7 +841,7 @@ export class GeminiClient {
       if (!attempt.hasEligible) {
         return { selection: null, lastError, sawEligible };
       }
-      await this.sleepFn(Number.isFinite(attempt.earliestWaitMs) ? attempt.earliestWaitMs : 0);
+      await this.sleep(Number.isFinite(attempt.earliestWaitMs) ? attempt.earliestWaitMs : 0);
     }
 
     const finalAttempt = this.trySelectAndReserveReadyModel(
@@ -716,6 +875,20 @@ export class GeminiClient {
     return { selection: null, lastError, sawEligible };
   }
 
+  private async waitForRpdCapacity(
+    spec: GeminiModelSpec,
+    state: ModelRuntimeState
+  ): Promise<'available' | 'exhausted' | 'timeout'> {
+    for (let i = 0; i < RPD_INFLIGHT_WAIT_ATTEMPTS; i++) {
+      if (state.exhausted || state.rpdUsed >= spec.rpd) return 'exhausted';
+      if (state.rpdUsed + state.rpdInFlight < spec.rpd) return 'available';
+      await this.sleep(RPD_INFLIGHT_POLL_MS);
+    }
+    if (state.exhausted || state.rpdUsed >= spec.rpd) return 'exhausted';
+    if (state.rpdUsed + state.rpdInFlight < spec.rpd) return 'available';
+    return 'timeout';
+  }
+
   private async invoke(
     model: string,
     prompt: string,
@@ -723,7 +896,7 @@ export class GeminiClient {
   ): Promise<string> {
     return this.callLimiter.run(async () => {
       if (this.customInvokeFn) {
-        return this.customInvokeFn(model, prompt, options);
+        return this.withRequestTimeout(this.customInvokeFn(model, prompt, options), model);
       }
       if (!this.apiKey) {
         throw new Error('GEMINI_API_KEY is not configured');
@@ -733,22 +906,26 @@ export class GeminiClient {
         const Ctor = (
           mod as {
             GoogleGenAI: new (opts: { apiKey: string }) => {
-              models: { generateContent: (req: unknown) => Promise<{ text?: string }> };
+              models: { generateContent: (req: unknown) => Promise<GeminiSdkResponse> };
             };
           }
         ).GoogleGenAI;
         this.sdkClient = new Ctor({ apiKey: this.apiKey });
       }
       const systemInstruction = options?.systemInstruction?.trim();
-      const result = await this.sdkClient.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          ...(systemInstruction ? { systemInstruction } : {}),
-        },
-      });
-      return result.text ?? '';
+      const result = await this.withRequestTimeout(
+        this.sdkClient.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            ...(systemInstruction ? { systemInstruction } : {}),
+          },
+        }),
+        model
+      );
+      this.recordSdkUsage(result);
+      return extractGeminiResponseText(model, result);
     });
   }
 
@@ -758,8 +935,16 @@ export class GeminiClient {
     options?: GeminiGenerateOptions
   ): Promise<GeminiTextResult> {
     const models = tier === 'mid' ? this.midModels : this.flModels;
+    if (this.fatalError) {
+      return { ok: false, error: this.fatalError, exhausted: true };
+    }
     const maxChars = MAX_PROMPT_TOKENS * CHARS_PER_ESTIMATED_TOKEN;
     const safePrompt = prompt.length > maxChars ? prompt.slice(0, maxChars) : prompt;
+    if (prompt.length > maxChars && !this.customInvokeFn) {
+      console.warn(
+        `[GeminiClient] prompt truncated: ${prompt.length} -> ${maxChars} chars (MAX_PROMPT_TOKENS=${MAX_PROMPT_TOKENS})`
+      );
+    }
     const systemInstruction = options?.systemInstruction?.trim();
     const estTokens =
       estimateTokens(safePrompt) + (systemInstruction ? estimateTokens(systemInstruction) : 0);
@@ -800,12 +985,13 @@ export class GeminiClient {
       triedModelIds.add(spec.id);
 
       if (waitMs > 0) {
-        await this.sleepFn(waitMs);
+        await this.sleep(waitMs);
       }
 
       let hitQuotaOnModel = false;
       let transientExhaustedOnModel = false;
       let rateLimitExhaustedOnModel = false;
+      let fatalOnClient = false;
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         let reservation: { ok: true } | { ok: false; error: string };
         if (attempt === 0) {
@@ -815,7 +1001,21 @@ export class GeminiClient {
             reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
           } else if (state.rpdUsed + state.rpdInFlight >= spec.rpd) {
             rollback();
-            reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            // 다른 동시 호출이 RPD 슬롯을 점유 중인 경계 상황: 호출이 끝나 rpdUsed가 확정될 때까지 잠깐 대기한다.
+            const waited = await this.waitForRpdCapacity(spec, state);
+            if (waited === 'available') {
+              const reslotted = this.tryReserveWindowSlot(spec, state, estTokens, this.nowFn(), false);
+              if (reslotted.reserved) {
+                rollback = reslotted.rollback;
+                state.rpdInFlight++;
+                reservation = { ok: true };
+              } else {
+                reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+              }
+            } else {
+              if (waited === 'exhausted') state.exhausted = true;
+              reservation = { ok: false, error: `${spec.id}: RPD limit reached (${spec.rpd})` };
+            }
           } else {
             state.rpdInFlight++;
             if (tier === 'mid') this.midCalls++;
@@ -857,7 +1057,16 @@ export class GeminiClient {
         } catch (err) {
           state.rpdInFlight = Math.max(0, state.rpdInFlight - 1);
           const isQuota = isQuotaOrRateLimitError(err);
-          const quotaDetails = isQuota ? parseGeminiQuotaDetails(err) : undefined;
+          let quotaDetails = isQuota ? parseGeminiQuotaDetails(err) : undefined;
+          if (
+            quotaDetails &&
+            quotaDetails.scope === 'rate-limit' &&
+            quotaDetails.retryDelayMs !== undefined &&
+            quotaDetails.retryDelayMs > MAX_RETRY_DELAY_MS
+          ) {
+            // 분 단위 윈도우(최대 60초)보다 긴 retryDelay 는 일일 한도 소진으로 간주한다.
+            quotaDetails = { ...quotaDetails, scope: 'daily' };
+          }
           const msg = formatGeminiError(err, quotaDetails);
           const kind: GeminiAttemptError['kind'] = isQuota
             ? 'quota'
@@ -904,34 +1113,50 @@ export class GeminiClient {
           if (kind === 'quota') {
             const details = quotaDetails ?? { scope: 'rate-limit' as const };
             if (details.scope === 'daily') {
+              this.dailyQuotaHits++;
               state.rpdUsed++;
               state.exhausted = true;
               hitQuotaOnModel = true;
               break;
             }
+            this.rateLimitHits++;
             // RPM/TPM 일시 제한: 일일 소진으로 오인하지 않고 retryDelay/짧은 백오프 후 같은 모델 재시도
             if (attempt < this.maxRetries) {
               const delayMs =
                 details.retryDelayMs !== undefined
                   ? Math.min(Math.max(0, details.retryDelayMs), MAX_RETRY_DELAY_MS)
                   : Math.min(this.rateLimitDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS);
-              await this.sleepFn(delayMs);
+              await this.sleep(delayMs);
               continue;
             }
             rateLimitExhaustedOnModel = true;
             break;
           }
           if (kind === 'non-retryable') {
+            const status = extractErrorStatus(err);
+            if (status === 401 || status === 403) {
+              // 인증/권한 오류는 클라이언트 전체에 치명적이므로 이후 호출을 즉시 실패시킨다.
+              this.fatalError = lastError;
+              fatalOnClient = true;
+            } else if (status === 404) {
+              // 존재하지 않거나 단종된 모델은 이번 실행에서 비활성화한다.
+              state.exhausted = true;
+            } else if (err instanceof GeminiRequestTimeoutError || err instanceof GeminiEmptyResponseError) {
+              state.degradedUntil = this.nowFn() + 60_000;
+            }
             break;
           }
           if (attempt < this.maxRetries) {
-            await this.sleepFn(this.transientRetryDelayMs());
+            await this.sleep(this.transientRetryDelayMs());
           } else {
             transientExhaustedOnModel = true;
           }
         }
       }
 
+      if (fatalOnClient) {
+        return { ok: false, error: lastError, exhausted: true };
+      }
       if (transientExhaustedOnModel) {
         state.degradedUntil = this.nowFn() + 5 * 60_000;
       }
@@ -988,12 +1213,21 @@ export class GeminiClient {
     const exhaustedModels = [...this.states.entries()]
       .filter(([, state]) => state.exhausted)
       .map(([id]) => id);
+    const rpdUsedByModel: Record<string, number> = {};
+    for (const [id, state] of this.states.entries()) {
+      if (state.rpdUsed > 0) rpdUsedByModel[id] = state.rpdUsed;
+    }
     return {
       flCalls: this.flCalls,
       midCalls: this.midCalls,
       byModel: { ...this.callsByModel },
       exhaustedModels,
       errors: [...this.errors],
+      rateLimitHits: this.rateLimitHits,
+      dailyQuotaHits: this.dailyQuotaHits,
+      totalSleepMs: this.totalSleepMs,
+      rpdUsedByModel,
+      tokens: { ...this.tokenUsage },
     };
   }
 }
