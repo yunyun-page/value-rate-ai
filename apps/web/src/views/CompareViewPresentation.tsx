@@ -381,7 +381,7 @@ function BoolCell({ value }: { value: boolean | null }) {
     ...(showPresetValueRow && activePreset
       ? [
           {
-            label: '공급 단가 (1억 · 캐시 98% · 1:100)',
+            label: '공급 단가 (1억 · 캐시 97% · 입력:출력 100:1)',
             render: (m: CompareModel) => {
               const supply = supplyCostByModelId.get(m.id) ?? null;
               if (supply === null) return <span className="text-caution-ink">미공개</span>;

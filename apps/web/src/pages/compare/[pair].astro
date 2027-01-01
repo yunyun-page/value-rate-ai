@@ -96,7 +96,7 @@ const presetRows = presets.map((preset) => {
 const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetId;
 ---
 
-<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 공급 단가(1억 입력·캐시 98%·1:100)·AA 지능 인덱스 당 단가 비교 (${focusPreset} 기준)`} currentPath="/compare">
+<BaseLayout title={`${a.name} vs ${b.name} 비교`} description={`${a.name}와 ${b.name}의 공급 단가(1억 입력·캐시 97%·입력:출력 100:1)·AA 지능 인덱스 당 단가 비교 (${focusPreset} 기준)`} currentPath="/compare">
   <div class="space-y-5">
     <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-ink-variant">
       <a href="/compare" class="vr-touch-link">← 비교 도구</a>
@@ -109,7 +109,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
       <h1 class="display-h1 text-2xl sm:text-3xl text-carbon">
         {a.name} <span class="text-ink-variant">vs</span> {b.name}
       </h1>
-      <p class="text-xs text-ink-variant">두 모델의 공식 단가·지능 인덱스 당 공급 단가(1억 입력 · 캐시 98% · 1:100)·벤치마크를 나란히 비교합니다.</p>
+      <p class="text-xs text-ink-variant">두 모델의 공식 단가·지능 인덱스 당 공급 단가(1억 입력 · 캐시 97% · 입력:출력 100:1)·벤치마크를 나란히 비교합니다.</p>
       <div class="flex flex-wrap gap-2 pt-2">
         <a href={`/compare?type=models&ids=${encodeURIComponent(a.id)},${encodeURIComponent(b.id)}`} class="vr-btn-secondary text-xs px-3.5 py-2">전체 비교표 열기</a>
       </div>
@@ -173,7 +173,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
     </section>
 
     <section aria-labelledby="preset-title" class="surface-frame p-5 sm:p-6 space-y-3">
-      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 공급 단가 (1억 · 캐시 98% · 1:100) · 지능당 단가</h2>
+      <h2 id="preset-title" class="text-lg font-bold text-carbon">프리셋별 공급 단가 (1억 · 캐시 97% · 입력:출력 100:1) · 지능당 단가</h2>
       <div tabindex="0" role="region" aria-label="프리셋별 두 모델의 공급 단가와 지능당 단가 표" class="overflow-x-auto focus-safe-scroller">
         <table class="w-full text-xs text-left">
           <caption class="sr-only">프리셋별 두 모델의 공급 단가와 지능 인덱스 당 단가</caption>
@@ -208,7 +208,7 @@ const focusPreset = textPresets.find((p) => p.id === presetId)?.label ?? presetI
         </table>
       </div>
       <p class="text-xs text-ink-variant leading-relaxed">
-        텍스트 프리셋은 1억 토큰 입력(캐시 98%) · 출력 1M(1:100) 공급 단가를 Artificial Analysis 지능 인덱스로 나눈 $/pt 기준이며, 비텍스트 프리셋은 작업당 단가를 표시합니다.
+        텍스트 프리셋은 1억 토큰 입력(캐시 97%) · 출력 1M(입력:출력 100:1) 공급 단가를 Artificial Analysis 지능 인덱스로 나눈 $/pt 기준이며, 비텍스트 프리셋은 작업당 단가를 표시합니다.
       </p>
     </section>
   </div>

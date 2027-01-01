@@ -108,7 +108,7 @@ export function ParetoScatterChart({
           <p className="text-2xs text-ink-variant">
             {costMode === 'aa-task'
               ? 'AA 작업당 비용(최신 OpenRouter 재산정, 로그)'
-              : '공급 단가(1억 입력·캐시 98%·1:100, 로그)'}{' '}
+              : '공급 단가(1억 입력·캐시 97%·입력:출력 100:1, 로그)'}{' '}
             vs AA 지능 · 점선: 컷라인({Math.round(cutlineRatio * 100)}%, {cutlineScore.toFixed(1)}점)
           </p>
         </div>

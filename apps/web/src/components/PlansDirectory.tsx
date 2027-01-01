@@ -77,7 +77,7 @@ const WORKLOAD_PRESETS: Record<
   'coding-agent' | 'general-chat' | 'deep-reasoning',
   { label: string; input: number; cachePct: number; output: number; reasonMult: number }
 > = {
-  'coding-agent': { label: 'Coding Agent (98%·1:100)', input: 100000, cachePct: 98, output: 1000, reasonMult: 1 },
+  'coding-agent': { label: 'Coding Agent (캐시 97%·입력:출력 100:1)', input: 100000, cachePct: 97, output: 1000, reasonMult: 1 },
   'general-chat': { label: 'General Chat', input: 2000, cachePct: 25, output: 500, reasonMult: 1 },
   'deep-reasoning': { label: 'Deep Reasoning', input: 7000, cachePct: 30, output: 3000, reasonMult: 2 },
 };
@@ -118,7 +118,7 @@ function PlansDirectoryInner({ plans: initialPlans, models: modelsProp, kpis }: 
   const [cutline, setCutline] = useState<number>(0.9);
   const [presetSlug, setPresetSlug] = useState<PresetSlug>('coding-agent');
   const [totalInput, setTotalInput] = useState<number>(100000);
-  const [cachePct, setCachePct] = useState<number>(98);
+  const [cachePct, setCachePct] = useState<number>(97);
   const [outputTokens, setOutputTokens] = useState<number>(1000);
   const [reasonMult, setReasonMult] = useState<number>(1);
   const [searchQuery, setSearchQuery] = useState('');

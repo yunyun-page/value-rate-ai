@@ -201,7 +201,7 @@ export function selectBestEndpoint(
 }
 
 /**
- * 표준 공급 워크로드(1억 입력 · 캐시 98% · 입출력 1:100)에 대해
+ * 표준 공급 워크로드(1억 입력 · 캐시 97% · 입력:출력 100:1)에 대해
  * 롱컨텍스트 할증을 적용하지 않고 최적 공급 엔드포인트를 선택한다.
  */
 export function selectBestSupplyEndpoint(

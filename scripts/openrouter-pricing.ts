@@ -37,12 +37,12 @@ export function isStandardServiceTier(serviceTier: string | null | undefined): b
   return normalized === '' || normalized === 'standard' || normalized === 'default';
 }
 
-/** 1억 토큰 공급 워크로드(미캐시 2M + 캐시 98M + 출력 1M)의 상대 비용 점수. */
+/** 1억 토큰 공급 워크로드(미캐시 3M + 캐시 97M + 출력 1M)의 상대 비용 점수. */
 export function openRouterSupplyScore100m(candidate: OpenRouterRateCandidate): number {
   const { inputPer1M, cachedInputPer1M, outputPer1M } = candidate;
   if (inputPer1M === null || outputPer1M === null) return Number.POSITIVE_INFINITY;
   const cached = cachedInputPer1M ?? inputPer1M;
-  return 2 * inputPer1M + 98 * cached + outputPer1M;
+  return 3 * inputPer1M + 97 * cached + outputPer1M;
 }
 
 /** 표준 엔드포인트 후보 중 1억 공급 워크로드 비용이 가장 낮은 항목을 선택한다. */

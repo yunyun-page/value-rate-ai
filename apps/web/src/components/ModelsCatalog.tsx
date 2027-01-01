@@ -495,9 +495,9 @@ function ModelsCatalogInner({
               }}
               className="vr-select w-full rounded-btn px-3 py-1.5 text-xs focus:border-primary"
             >
-              <option value="value-desc">지능당 공급 단가 낮은순 (1억 · 캐시 98%)</option>
+              <option value="value-desc">지능당 공급 단가 낮은순 (1억 · 캐시 97%)</option>
               <option value="intelligence-desc">지능 인덱스 높은순 (Artificial Analysis)</option>
-              <option value="cost-asc">공급 단가 최저순 (1억 입력 · 캐시 98%)</option>
+              <option value="cost-asc">공급 단가 최저순 (1억 입력 · 캐시 97%)</option>
               <option value="input-asc">입력 1M 단가 최저순</option>
               <option value="context-desc">컨텍스트 길이 최대순</option>
               <option value="name-asc">모델명 알파벳순</option>

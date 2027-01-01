@@ -476,37 +476,37 @@ describe('@value-rate/pricing-core — URL state, Pareto, Stack Builder, Triple 
   });
 });
 
-describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M / 98% cache / 1:100)', () => {
-  it('defines STANDARD_SUPPLY_WORKLOAD as 100M input (2M uncached + 98M cached) and 1M output', () => {
+describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M / 97% cache / 100:1 input:output)', () => {
+  it('defines STANDARD_SUPPLY_WORKLOAD as 100M input (3M uncached + 97M cached) and 1M output', () => {
     assert.equal(STANDARD_SUPPLY_WORKLOAD.totalInputTokens, 100_000_000);
-    assert.equal(STANDARD_SUPPLY_WORKLOAD.cacheHitRate, 0.98);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.cacheHitRate, 0.97);
     assert.equal(
       STANDARD_SUPPLY_WORKLOAD.inputTokens + STANDARD_SUPPLY_WORKLOAD.cachedInputTokens,
       100_000_000
     );
-    assert.equal(STANDARD_SUPPLY_WORKLOAD.inputTokens, 2_000_000);
-    assert.equal(STANDARD_SUPPLY_WORKLOAD.cachedInputTokens, 98_000_000);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.inputTokens, 3_000_000);
+    assert.equal(STANDARD_SUPPLY_WORKLOAD.cachedInputTokens, 97_000_000);
     assert.equal(STANDARD_SUPPLY_WORKLOAD.outputTokens, 1_000_000);
   });
 
-  it('computes 2*in + 98*cache + 1*out and applies optional 5.5% fee', () => {
+  it('computes 3*in + 97*cache + 1*out and applies optional 5.5% fee', () => {
     const rate = { inputPer1M: 1, cachedInputPer1M: 0.05, outputPer1M: 5, platformFeePct: 5.5 };
     const base = calcStandardSupplyCost(rate, { includePlatformFee: false });
     const withFee = calcStandardSupplyCost(rate, { includePlatformFee: true });
-    // 2*1 + 98*0.05 + 1*5 = 2 + 4.9 + 5 = 11.9
-    assert.equal(Math.round((base.costUsd ?? 0) * 1000) / 1000, 11.9);
-    assert.equal(Math.round((withFee.costUsd ?? 0) * 1000) / 1000, Math.round(11.9 * 1.055 * 1000) / 1000);
+    // 3*1 + 97*0.05 + 1*5 = 3 + 4.85 + 5 = 12.85
+    assert.equal(Math.round((base.costUsd ?? 0) * 1000) / 1000, 12.85);
+    assert.equal(Math.round((withFee.costUsd ?? 0) * 1000) / 1000, Math.round(12.85 * 1.055 * 1000) / 1000);
   });
 
   it('does not trigger longContextThreshold on 100M cumulative supply volume', () => {
     const model = makeModel({ id: 'lc-supply' });
     const res = selectBestSupplyEndpoint(model, { priceBasis: 'official' });
-    // officialPricing: in=3, cached=0.3, out=15 => 2*3 + 98*0.3 + 1*15 = 6 + 29.4 + 15 = 50.4
+    // officialPricing: in=3, cached=0.3, out=15 => 3*3 + 97*0.3 + 1*15 = 9 + 29.1 + 15 = 53.1
     assert.equal(res.appliedLongContext, false);
-    assert.equal(Math.round((res.costUsd ?? 0) * 1000) / 1000, 50.4);
+    assert.equal(Math.round((res.costUsd ?? 0) * 1000) / 1000, 53.1);
   });
 
-  it('falls back to inputPer1M for all 98M cached tokens when cachedInputPer1M is null', () => {
+  it('falls back to inputPer1M for all 97M cached tokens when cachedInputPer1M is null', () => {
     const model = makeModel({
       id: 'no-cache-supply',
       officialPricing: {
@@ -524,7 +524,7 @@ describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M 
       },
     });
     const res = selectBestSupplyEndpoint(model, { priceBasis: 'official' });
-    // 2*2 + 98*2 + 1*10 = 200 + 10 = 210
+    // 3*2 + 97*2 + 1*10 = 200 + 10 = 210
     assert.equal(res.usedFallbackCachedRate, true);
     assert.equal(Math.round((res.costUsd ?? 0) * 1000) / 1000, 210);
   });
@@ -587,7 +587,7 @@ describe('@value-rate/pricing-core — Supply Cost per Intelligence Index (100M 
   });
 
   it('reprices AA empirical task cost using live API token rates', () => {
-    // Cache-aware ratio: AA (2*0.3 + 98*0.006 + 1.2 = 2.388) -> Live (2*0.15 + 98*0.003 + 0.6 = 1.194) => 0.5x
+    // Cache-aware ratio: AA (3*0.3 + 97*0.006 + 1.2 = 2.682) -> Live (3*0.15 + 97*0.003 + 0.6 = 1.341) => 0.5x
     const scaled = repriceEmpiricalTaskCost(
       {
         taskCostUsd: 1.0,

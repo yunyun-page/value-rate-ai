@@ -2,7 +2,7 @@
 Last updated: 2026-12-31
 
 AI 모델의 **지능 대비 공급 단가(가성비)**와 **구독 요금제**를 1차 공식 출처 기준으로 비교·탐색하는 정적 웹 디렉토리입니다.
-Artificial Analysis Intelligence Index와 OpenRouter 표준 라우팅 최저 실효 단가(1억 토큰 입력 · 캐시 98% · 입출력 1:100 기준, 엔드포인트 할인 반영 · flex/priority 제외)를 기본 축으로, 작업 유형별 모델 리더보드·구독 요금제 원장·손익분기 계산기·라우팅 최적화를 제공합니다.
+Artificial Analysis Intelligence Index와 OpenRouter 표준 라우팅 최저 실효 단가(1억 토큰 입력 · 캐시 97% · 입력:출력 100:1 기준, 엔드포인트 할인 반영 · flex/priority 제외)를 기본 축으로, 작업 유형별 모델 리더보드·구독 요금제 원장·손익분기 계산기·라우팅 최적화를 제공합니다.
 모든 단가는 4단계 출처 등급(`first-party-doc`·`multi-catalog`·`single-catalog`·`static-seed`)으로 추적되고, 모델 편입·가격 갱신·단종·요금제 변동은 자동 수집·검증·격리 PR로 운영됩니다.
 
 핵심 기능:
@@ -114,7 +114,7 @@ npm run build:mcp           # @value-rate/mcp 빌드
 
 ## 가성비 계산 기준
 
-- **작업당 비용**: 작업 프리셋별 토큰 가정 × 모델 단가(입력·캐시·출력). 기본 비교 워크로드는 `1억 토큰 입력 · 캐시 98% · 입출력 1:100`.
+- **작업당 비용**: 작업 프리셋별 토큰 가정 × 모델 단가(입력·캐시·출력). 기본 비교 워크로드는 `1억 토큰 입력 · 캐시 97% · 입력:출력 100:1`.
 - **지능 점수**: Artificial Analysis Intelligence Index(모델별 Effort 수준별 실측 작업당 비용·소요시간 포함).
 - **가성비 지수**: 기본 `Score³ / (√Cost · Time^0.25)`, 토글로 `Score² / √Cost`. 지능·단가가 `null`인 모델은 기본 순위에서 제외하고 토글로 노출.
 - **단가 출처 등급**: `first-party-doc`(1차 공식 문서) · `multi-catalog`(복수 카탈로그 일치) · `single-catalog`(단일 카탈로그) · `static-seed`(정적 시드). 출처가 없거나 문서에서 확인되지 않은 값은 `null`/`미공개`.
