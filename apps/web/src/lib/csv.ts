@@ -3,10 +3,11 @@ export type CsvCell = string | number | boolean | null | undefined;
 export function escapeCsvCell(value: CsvCell): string {
   if (value === null || value === undefined) return '';
   const text = String(value);
-  if (/[",\r\n]/.test(text)) {
-    return `"${text.replaceAll('"', '""')}"`;
+  const guarded = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
+  if (/[",\r\n]/.test(guarded)) {
+    return `"${guarded.replaceAll('"', '""')}"`;
   }
-  return text;
+  return guarded;
 }
 
 export function toCsv(header: readonly string[], rows: readonly (readonly CsvCell[])[]): string {

@@ -61,6 +61,7 @@ import {
   supplyCostUsdForModel,
   valueRateBreakdownForPreset,
 } from '../../../../shared/pricing';
+import { selectBestSupplyEndpoint } from '../../../../packages/pricing-core/src/router';
 import {
   evaluateTwoTierRouting,
   solveWorkload,
@@ -137,11 +138,11 @@ export function jsonResponse(payload: unknown): Response {
   });
 }
 
-export function xmlResponse(xml: string): Response {
+export function xmlResponse(xml: string, contentType = 'application/xml; charset=utf-8'): Response {
   return new Response(xml, {
     status: 200,
     headers: {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
+      'Content-Type': contentType,
       'Access-Control-Allow-Origin': '*',
     },
   });
@@ -1889,9 +1890,20 @@ export function buildSitemapXml(
   const seenPairs = new Set<string>();
   for (const preset of textPresets) {
     const ranked = [...activeTextModels].sort((a, b) => {
-      const va = valueRateBreakdownForPreset(a, preset).valueScore ?? -1;
-      const vb = valueRateBreakdownForPreset(b, preset).valueScore ?? -1;
-      if (vb !== va) return vb - va;
+      const primaryMetric = (preset as { primaryMetric?: string }).primaryMetric ?? 'general';
+      const score = (m: typeof a) => {
+        const supply = selectBestSupplyEndpoint(m).costUsd ?? supplyCostUsdForModel(m).supplyCostUsd;
+        const intel =
+          primaryMetric === 'coding'
+            ? (m.benchmarks.coding ?? m.benchmarks.general ?? null)
+            : primaryMetric === 'reasoning'
+              ? (m.benchmarks.reasoning ?? m.benchmarks.general ?? null)
+              : (m.benchmarks.general ?? null);
+        return calcSupplyCostPerIntelligence(supply, intel) ?? Number.POSITIVE_INFINITY;
+      };
+      const ca = score(a);
+      const cb = score(b);
+      if (ca !== cb) return ca - cb;
       return a.name.localeCompare(b.name);
     });
     const top = ranked.slice(0, 4);
