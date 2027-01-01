@@ -16,10 +16,16 @@ import {
   reconcileOffPeakPricing,
   resolveUpdatedUnitNote,
   verifyDeprecationQuote,
-  verifyExtractedQuote,
+  verifyExtractedQuoteDetailed,
   verifyTierQualifierQuote,
 } from '../../shared/doc-extraction';
-import { createEvidenceQuoteVerifier } from '../../shared/evidence';
+import {
+  createDetailedEvidenceQuoteVerifier,
+  formatEvidenceFailureList,
+  formatEvidenceQuoteFailure,
+  summarizeEvidenceSource,
+  type EvidenceQuoteVerifier,
+} from '../../shared/evidence';
 import { filterOwnedModelsForUrl } from '../../shared/ownership';
 import { getModelAuditUrlsForProvider } from '../../shared/audit-registry';
 import { expectedNativeUnitForModality } from '../../shared/pricing';
@@ -1773,7 +1779,10 @@ export async function runTier1Models(
       continue;
     }
 
-    const verifyQuote = createEvidenceQuoteVerifier(text);
+    const verifyQuoteDetailed = createDetailedEvidenceQuoteVerifier(text);
+    const verifyQuote: EvidenceQuoteVerifier = (quote, expected) =>
+      verifyQuoteDetailed(quote, expected).ok;
+    const verificationFailures: string[] = [];
     let anyVerified = false;
     for (const entry of parsed.data.results) {
       const entryKey = normalizeBenchmarkKey(entry.modelId);
@@ -1795,15 +1804,26 @@ export async function runTier1Models(
         (entry.maxOutputTokens !== null && entry.maxOutputTokens !== target.maxOutputTokens) ||
         entry.isDeprecatedOrRetired;
       if (!hasModelPayload) {
-        if (verifyQuote(entry.evidenceQuote)) {
+        const quoteCheck = verifyQuoteDetailed(entry.evidenceQuote);
+        if (quoteCheck.ok) {
           anyVerified = true;
+        } else {
+          verificationFailures.push(`${entry.modelId}=${formatEvidenceQuoteFailure(quoteCheck)}`);
         }
         continue;
       }
       const expectedRequirements = collectModelEvidenceRequirements(entry, target, {
         includeChangedSpecs: true,
       });
-      if (!verifyExtractedQuote(verifyQuote, entry.evidenceQuote, expectedRequirements)) continue;
+      const quoteCheck = verifyExtractedQuoteDetailed(
+        verifyQuoteDetailed,
+        entry.evidenceQuote,
+        expectedRequirements
+      );
+      if (!quoteCheck.ok) {
+        verificationFailures.push(`${entry.modelId}=${formatEvidenceQuoteFailure(quoteCheck)}`);
+        continue;
+      }
       anyVerified = true;
       const p = target.officialPricing;
       let changed = false;
@@ -1944,8 +1964,12 @@ export async function runTier1Models(
         attempts > 0 && maxUnverifiedQuoteRetries > 0
           ? ` (재시도 ${attempts}/${maxUnverifiedQuoteRetries})`
           : '';
+      const failureSuffix =
+        verificationFailures.length > 0
+          ? ` [${formatEvidenceFailureList(verificationFailures)}] (${summarizeEvidenceSource(text)})`
+          : '';
       notes.push(
-        `Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})${retrySuffix}`
+        `Tier1 검증된 근거 인용 없음 — 해시 저장 보류: ${url} (${parsed.model})${retrySuffix}${failureSuffix}`
       );
     }
   }

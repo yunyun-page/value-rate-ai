@@ -10,7 +10,9 @@ import {
   type Plan,
 } from './schema';
 import {
+  type DetailedEvidenceQuoteVerifier,
   type EvidenceExpectation,
+  type EvidenceQuoteCheckResult,
   type EvidenceQuoteVerifier,
   type EvidenceRequirements,
 } from './evidence';
@@ -637,6 +639,18 @@ export function verifyExtractedQuote(
   expected: EvidenceExpectation
 ): boolean {
   if (!quote) return false;
+  return verifier(quote, expected);
+}
+
+/**
+ * verifyExtractedQuote와 동일한 검증을 수행하되 실패 사유 코드와 진단 상세를 함께 반환한다.
+ */
+export function verifyExtractedQuoteDetailed(
+  verifier: DetailedEvidenceQuoteVerifier,
+  quote: string | null,
+  expected: EvidenceExpectation
+): EvidenceQuoteCheckResult {
+  if (!quote) return { ok: false, code: 'empty_quote' };
   return verifier(quote, expected);
 }
 

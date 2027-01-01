@@ -4070,8 +4070,12 @@ describe('quotaSummary overwrite guard & credit field quote verification', () =>
       assert.equal(outGrok.overagePolicy, 'unknown', tc.label);
       assert.equal(report.updatedPlanIds.includes('grok-plus'), false, tc.label);
       assert.ok(
-        report.tier2Notes.some((n) => n.includes('Tier2 근거 인용 미검증으로 폐기')),
-        tc.label
+        report.tier2Notes.some(
+          (n) =>
+            n.includes('Tier2 근거 인용 미검증으로 폐기') &&
+            n.includes('grok-plus=missing_numeric_values')
+        ),
+        `${tc.label}: expected reason code in discard note, got ${JSON.stringify(report.tier2Notes)}`
       );
     }
   });
