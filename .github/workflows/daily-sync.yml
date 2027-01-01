@@ -19,7 +19,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: daily-sync
+  group: value-rate-data-write
   cancel-in-progress: false
 
 jobs:
@@ -36,10 +36,10 @@ jobs:
       SYNC_FAILURE_ALERT_THRESHOLD: ${{ vars.SYNC_FAILURE_ALERT_THRESHOLD || '3' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -66,7 +66,7 @@ jobs:
           fi
 
       - name: Restore conditional catalog cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .sync-state/catalog-cache
           key: catalog-cache-v1-${{ github.run_id }}
@@ -101,7 +101,7 @@ jobs:
 
       - name: Upload sync report artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sync-report-${{ github.run_number }}
           path: reports/sync-report.json
@@ -118,7 +118,7 @@ jobs:
 
       - name: Save conditional catalog cache
         if: always() && steps.catalog_cache_hash.outcome == 'success'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .sync-state/catalog-cache
           key: catalog-cache-v1-${{ steps.catalog_cache_hash.outputs.hash }}
@@ -252,7 +252,7 @@ jobs:
       - name: Create review PR when anomaly gate triggers
         id: review_pr
         if: success() && steps.sync.outputs.requires_review == 'true' && inputs.dry_run != true
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           branch: bot/daily-sync-review
           # 직전 정상 커밋 단계가 동기화 브랜치를 체크아웃한 상태여도 리뷰 PR은
@@ -314,7 +314,7 @@ jobs:
             (steps.sync.outcome == 'failure' && steps.sync.outputs.requires_review != 'true') ||
             fromJSON(steps.sync.outputs.failures || '0') >= fromJSON(env.SYNC_FAILURE_ALERT_THRESHOLD)
           )
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SYNC_FAILURES: ${{ steps.sync.outputs.failures }}
           SYNC_OUTCOME: ${{ steps.sync.outcome }}

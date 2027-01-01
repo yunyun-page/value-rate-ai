@@ -41,7 +41,7 @@ jobs:
             --state open \
             --base main \
             --head "$HEAD_BRANCH" \
-            --json number,isDraft,headRefOid,headRefName,labels,isCrossRepository,mergeStateStatus \
+            --json number,isDraft,headRefOid,headRefName,labels,isCrossRepository,mergeStateStatus,author \
             --jq '.[0] // empty')"
 
           if [ -z "$PR_JSON" ]; then
@@ -61,6 +61,13 @@ jobs:
           fi
           if [ "$IS_CROSS_REPO" = "true" ]; then
             echo "PR #$PR_NUMBER is from a fork — skip"
+            exit 0
+          fi
+          PR_AUTHOR="$(jq -r '.author.login // empty' <<< "$PR_JSON")"
+          HAS_DEPENDENCY_LABEL="$(jq -r '[.labels[].name] | any(. == "dependencies")' <<< "$PR_JSON")"
+          # Wave 1 보류 정리: Dependabot 의존성 PR은 무심사 squash 병합 대상에서 제외(01 S-04-2)
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ] || [ "$HAS_DEPENDENCY_LABEL" = "true" ]; then
+            echo "PR #$PR_NUMBER is a dependency PR — manual review required, skip auto squash"
             exit 0
           fi
           if [ "$HEAD_BRANCH" = "bot/daily-sync-review" ] || [ "$HEAD_BRANCH" = "bot/weekly-audit-fixes" ] || [ "$HAS_BLOCK_LABEL" = "true" ]; then

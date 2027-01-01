@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # Wave 1 정리: 의존성 PR(dependencies 라벨)은 auto-merge 무심사 squash 병합 예외(auto-merge.yml skip 조건)이므로
+  # 수동 리뷰 대상임을 labels로 일관 유지한다.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -8,10 +10,13 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+  # github-actions 생태계: Actions를 커밋 SHA로 핀닝했으므로 버전 태그 PR은 받지 않고
+  # SHA 갱신 PR을 weekly monday 일정으로 정상 수신한다(open-pull-requests-limit npm과 정합).
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
+    open-pull-requests-limit: 5
     labels:
       - "dependencies"
