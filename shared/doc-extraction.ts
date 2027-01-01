@@ -216,7 +216,8 @@ export function buildPlanExtractionPrompt(options: BuildPlanExtractionPromptOpti
     'You extract per-plan subscription pricing facts, quota summary, overage policy, credit allowance, and retirement status from an official vendor pricing page.',
     'Return ONLY JSON matching this shape:',
     jsonTemplate,
-    'Return one entry per listed planId using ONLY the exact planId values provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated (never guess credit caps or multipliers). Include a short verbatim evidenceQuote from THAT page supporting every extracted numeric price.',
+    'Return one entry per listed planId using ONLY the exact planId values provided. Never assign paid prices to priceTier=free plans. Use null for anything not explicitly stated (never guess credit caps or multipliers). Include a short verbatim evidenceQuote from THAT page supporting every extracted numeric price AND the quota summary.',
+    'The evidenceQuote must be ONE continuous verbatim span from the page that contains every extracted number and the key quota wording (request limits, credits, reset period, model access). Prefer a longer span over paraphrasing. The quotaSummary must be a faithful summary of THAT SAME quote: reuse its exact words, copy numbers exactly as printed, keep hyphenated compounds intact, and write it in the page language. Never add numbers or limit details that the quote does not contain.',
   ];
   if (vendor) {
     lines.push(`Vendor: ${vendor}`);

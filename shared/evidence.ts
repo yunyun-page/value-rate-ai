@@ -132,6 +132,11 @@ export function formatEvidenceFailureList(failures: readonly string[], max = 4):
   return `${shown.join(' | ')}${hidden > 0 ? ` | +${hidden}` : ''}`;
 }
 
+/**
+ * 자유 텍스트 grounding 검증 버전:
+ * - v1: 정규화 구문 직접 포함 또는 정보 토큰 60% 겹침
+ * - v2: v1 + 복합어 분리(하이픈/구분자)·수치 토큰 정규화·단수/복수 어형 비교로 겹침 판정 완화
+ */
 export const DEFAULT_MIN_TEXT_TOKEN_OVERLAP = 0.6;
 export const DEFAULT_MAX_GROUNDED_TEXT_LENGTH = 240;
 
@@ -159,6 +164,90 @@ const GROUNDING_STOPWORDS = new Set([
   'that',
   'this',
   'up',
+  // 기능어·대명사·조동사·일반 동사만 추가한다.
+  // 부정어·결여어(no, not, never, without, out), 수량·한도어(all, any, only, each, every, more, most, less, maximum, minimum, total, under, above, below),
+  // 순서어(first, last), 수치 단위는 의미가 바뀌지 않도록 불용어에 넣지 않는다.
+  'if',
+  'then',
+  'than',
+  'but',
+  'can',
+  'will',
+  'may',
+  'also',
+  'into',
+  'about',
+  'after',
+  'before',
+  'between',
+  'through',
+  'during',
+  'within',
+  'upon',
+  'your',
+  'you',
+  'their',
+  'they',
+  'its',
+  'it',
+  'our',
+  'we',
+  'us',
+  'there',
+  'here',
+  'which',
+  'who',
+  'how',
+  'when',
+  'where',
+  'while',
+  'such',
+  'other',
+  'has',
+  'have',
+  'had',
+  'do',
+  'does',
+  'so',
+  'too',
+  'very',
+  'get',
+  'gets',
+  'got',
+  'use',
+  'used',
+  'uses',
+  'using',
+  'include',
+  'includes',
+  'included',
+  'including',
+  'make',
+  'made',
+  'give',
+  'gives',
+  'take',
+  'takes',
+  'see',
+  'set',
+  'sets',
+  'go',
+  'goes',
+  'need',
+  'needs',
+  'want',
+  'wants',
+  'still',
+  'even',
+  'now',
+  'yet',
+  'just',
+  'like',
+  'well',
+  'way',
+  'approximately',
+  'approx',
+  'roughly',
 ]);
 
 const HANGUL_RE = /[\uac00-\ud7a3\u3131-\u318e]/;
@@ -166,6 +255,33 @@ const HANGUL_RE = /[\uac00-\ud7a3\u3131-\u318e]/;
 function canonicalizeSingleToken(token: string): string {
   const stripped = token.replace(/^\$/, '').replace(/\.$/, '');
   return canonicalizeDecimals(stripped);
+}
+
+/** 복합어(하이픈·슬래시·구분점 결합)를 분리해 확장 토큰을 얻는다. 예: "fast-requests" → ["fast-requests","fast","requests"] */
+function expandCompoundToken(token: string): string[] {
+  const variants = new Set<string>([token]);
+  if (/[\/\-·]/.test(token)) {
+    const parts = token.split(/[\/\-·]+/).filter(Boolean);
+    for (const part of parts) variants.add(part);
+  }
+  // 숫자+단위 결합 토큰 분리: "15gb" → "15", "gb" (원문 표기 "15 GB"와 요약 표기 "15GB" 흡수)
+  const digitUnit = token.match(/^(\$?\d+(?:\.\d+)?)([a-z]{1,6})$/);
+  if (digitUnit) {
+    variants.add(digitUnit[1]);
+    variants.add(digitUnit[2]);
+  }
+  return [...variants];
+}
+
+/**
+ * 단수/복수 어형 차이를 흡수하기 위한 비교 키. 양쪽 모두에 적용되므로 한쪽만의 어형 손실은 없다.
+ * - 어미 `-es`를 통째로 떼지 않는다: `notes → not`처럼 어간이 다른 단어(부정어)로 붕괴되는 것을 막기 위해 접미 `-s`만 제거한다.
+ */
+function loosenToken(token: string): string {
+  if (token.endsWith("'s")) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  if (token.length > 2 && token.endsWith('s') && !token.endsWith('ss') && !token.endsWith('us') && !token.endsWith('is')) return token.slice(0, -1);
+  return token;
 }
 
 /**
@@ -195,6 +311,8 @@ export function containsKeywordSignal(
  * 자유 텍스트(예: nativePricingTierQualifier, quotaSummary)가 검증된 인용문에 근거하는지 판정한다.
  * - 엄격한 길이 상한을 적용한다.
  * - 정규화 구문이 인용문에 직접 포함되거나, 정보 토큰(불용어 제외)의 일정 비율 이상이 인용문과 일치해야 한다.
+ * - 복합어 분리(하이픈/슬래시/구분점)·숫자+단위 결합·단수/복수 어형 차이는 흡수하되,
+ *   부정어·수량어·핵심 수치 토큰은 제외하지 않아 의미 왜곡(예: "no rollover")을 막는다.
  */
 export function isTextGroundedInEvidence(
   normalizedQuote: string,
@@ -225,18 +343,30 @@ export function isTextGroundedInEvidence(
 
   const quoteTokens = canonQuote.split(' ').filter(Boolean);
   if (quoteTokens.length === 0) return false;
-  const quoteTokenSet = new Set(quoteTokens);
-  const canonicalQuoteTokenSet = new Set(quoteTokens.map(canonicalizeSingleToken));
+
+  // 인용문 쪽도 복합어를 분리해 확장하고 단수/복수 어형을 정규화한 비교 집합을 만든다.
+  const expandedQuoteTokens = quoteTokens.flatMap(expandCompoundToken);
+  const quoteTokenSet = new Set(expandedQuoteTokens);
+  const canonicalQuoteTokenSet = new Set(
+    expandedQuoteTokens.map((t) => loosenToken(canonicalizeSingleToken(t)))
+  );
 
   let matched = 0;
   for (const token of tokensToCheck) {
-    const canonToken = canonicalizeSingleToken(token);
-    if (quoteTokenSet.has(token) || canonicalQuoteTokenSet.has(canonToken)) {
+    const candidateVariants = expandCompoundToken(token).map((t) =>
+      loosenToken(canonicalizeSingleToken(t))
+    );
+    if (candidateVariants.some((v) => quoteTokenSet.has(v) || canonicalQuoteTokenSet.has(v))) {
       matched++;
       continue;
     }
+    // 한글 토큰은 조사 결합을 흡수하기 위해 기존과 동일하게 subword 포함 관계를 허용한다.
     if (HANGUL_RE.test(token) && token.length >= 2) {
-      if (quoteTokens.some((qt) => qt.includes(token) || (qt.length >= 2 && token.includes(qt)))) {
+      if (
+        expandedQuoteTokens.some(
+          (qt) => qt.includes(token) || (qt.length >= 2 && token.includes(qt))
+        )
+      ) {
         matched++;
       }
     }
