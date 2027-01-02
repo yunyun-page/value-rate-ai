@@ -404,15 +404,10 @@ export async function runStructuredPricingCatalogs(
       const payload = lmRes.data;
       for (const [rawKey, raw] of Object.entries(payload ?? {})) {
         if (!raw || typeof raw !== 'object') continue;
-        let prov = normalizeLiteLlmProvider(String(raw.litellm_provider ?? ''));
-        const slug = (rawKey.includes('/') ? rawKey.split('/').pop()! : rawKey).toLowerCase();
-        if (!prov || !isOwnFamilyModelSlug(prov, slug)) {
-          // 공급사 패밀리 오매핑 폴백(dashscope/deepseek-* 등): slug 기반 패밀리 재검출
-          const familyFromSlug = [...OWN_FAMILY_SLUG_PATTERNS.entries()].find(([, re]) => re.test(slug))?.[0];
-          if (familyFromSlug && isOwnFamilyModelSlug(familyFromSlug, slug)) prov = familyFromSlug;
-        }
+        const prov = normalizeLiteLlmProvider(String(raw.litellm_provider ?? ''));
         if (!prov) continue;
-        if (isDerivativeModelSlug(slug)) continue;
+        const slug = (rawKey.includes('/') ? rawKey.split('/').pop()! : rawKey).toLowerCase();
+        if (!isOwnFamilyModelSlug(prov, slug) || isDerivativeModelSlug(slug)) continue;
         const rawIn = pickNumber(raw, ['input_cost_per_token']);
         const rawOut = pickNumber(raw, ['output_cost_per_token']);
         const rawCache = pickNumber(raw, ['cache_read_input_token_cost']);
