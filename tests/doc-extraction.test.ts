@@ -621,32 +621,51 @@ describe('quotaSummary grounding tolerance', () => {
 describe('reconcileOffPeakPricing', () => {
   const cloneDeepSeekPro = (): Model => {
     const found = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
-    return JSON.parse(JSON.stringify(found)) as Model;
+    const cloned = JSON.parse(JSON.stringify(found)) as Model;
+    assert.ok(cloned.officialPricing.offPeakPricing, 'dsPro 픽스처에 offPeakPricing 필요');
+    return cloned;
   };
 
   it('leaves consistent off-peak pricing unchanged', () => {
     const model = cloneDeepSeekPro();
-    const before = JSON.parse(JSON.stringify(model.officialPricing.offPeakPricing));
+    const p = model.officialPricing;
+    // 픽스처 데이터 상태와 무관하게 항상 정합 상태를 만든다
+    p.inputPer1M = 0.66;
+    p.outputPer1M = 1.98;
+    p.offPeakPricing = {
+      ...p.offPeakPricing!,
+      inputPer1M: 0.33,
+      outputPer1M: 0.99,
+      discountPercent: 50,
+    };
+    const before = JSON.parse(JSON.stringify(p.offPeakPricing));
     const result = reconcileOffPeakPricing(model);
     assert.equal(result.changed, false);
     assert.equal(result.action, 'unchanged');
-    assert.deepEqual(model.officialPricing.offPeakPricing, before);
+    assert.deepEqual(p.offPeakPricing, before);
   });
 
   it('re-derives off-peak prices from the standing discount policy when peak prices change without fresh extracted rates', () => {
     // 2027-01-02 동기화 결함 재현: 피크 단가만 갱신되면 낡은 오프피크 단가가
     // 남아 #106 가드(offPeak = peak × 0.5)와 스키마 할인율 ±1%p 불변조건을 깨뜨린다.
     const model = cloneDeepSeekPro();
-    model.officialPricing.inputPer1M = 0.66;
-    model.officialPricing.outputPer1M = 1.98;
+    const p = model.officialPricing;
+    p.inputPer1M = 0.66;
+    p.outputPer1M = 1.98;
+    p.offPeakPricing = {
+      ...p.offPeakPricing!,
+      inputPer1M: 0.21125,
+      outputPer1M: 0.4225,
+      discountPercent: 50,
+    };
     const result = reconcileOffPeakPricing(model);
     assert.equal(result.changed, true);
     assert.equal(result.action, 'updated');
-    assert.equal(model.officialPricing.offPeakPricing?.inputPer1M, 0.66 * 0.5);
-    assert.equal(model.officialPricing.offPeakPricing?.outputPer1M, 1.98 * 0.5);
-    assert.equal(model.officialPricing.offPeakPricing?.discountPercent, 50);
+    assert.equal(p.offPeakPricing?.inputPer1M, 0.66 * 0.5);
+    assert.equal(p.offPeakPricing?.outputPer1M, 1.98 * 0.5);
+    assert.equal(p.offPeakPricing?.discountPercent, 50);
     assert.ok(
-      (model.officialPricing.offPeakPricing?.scheduleUtc?.length ?? 0) > 0,
+      (p.offPeakPricing?.scheduleUtc?.length ?? 0) > 0,
       '기존 scheduleUtc 정책은 보존해야 한다'
     );
     assert.equal(ModelSchema.safeParse(model).success, true);
@@ -654,8 +673,15 @@ describe('reconcileOffPeakPricing', () => {
 
   it('prefers freshly extracted first-party doc rates over re-derivation', () => {
     const model = cloneDeepSeekPro();
-    model.officialPricing.inputPer1M = 0.66;
-    model.officialPricing.outputPer1M = 1.98;
+    const p = model.officialPricing;
+    p.inputPer1M = 0.66;
+    p.outputPer1M = 1.98;
+    p.offPeakPricing = {
+      ...p.offPeakPricing!,
+      inputPer1M: 0.21125,
+      outputPer1M: 0.4225,
+      discountPercent: 50,
+    };
     const result = reconcileOffPeakPricing(model, {
       inputPer1M: 0.198,
       outputPer1M: 0.594,
@@ -664,19 +690,27 @@ describe('reconcileOffPeakPricing', () => {
       discountPercent: null,
     });
     assert.equal(result.changed, true);
-    assert.equal(model.officialPricing.offPeakPricing?.inputPer1M, 0.198);
-    assert.equal(model.officialPricing.offPeakPricing?.outputPer1M, 0.594);
+    assert.equal(p.offPeakPricing?.inputPer1M, 0.198);
+    assert.equal(p.offPeakPricing?.outputPer1M, 0.594);
     // 균일한 암시 할인율(70%)은 discountPercent로 유도된다
-    assert.equal(model.officialPricing.offPeakPricing?.discountPercent, 70);
+    assert.equal(p.offPeakPricing?.discountPercent, 70);
   });
 
   it('clears off-peak pricing that exceeds the new peak price', () => {
     const model = cloneDeepSeekPro();
-    model.officialPricing.inputPer1M = 0.1;
-    model.officialPricing.outputPer1M = 0.2;
+    const p = model.officialPricing;
+    p.inputPer1M = 0.1;
+    p.outputPer1M = 0.2;
+    p.offPeakPricing = {
+      ...p.offPeakPricing!,
+      inputPer1M: 0.3,
+      outputPer1M: 0.5,
+      cachedInputPer1M: 0.05,
+      discountPercent: 50,
+    };
     const result = reconcileOffPeakPricing(model);
     assert.equal(result.changed, true);
     assert.equal(result.action, 'cleared');
-    assert.equal(model.officialPricing.offPeakPricing, null);
+    assert.equal(p.offPeakPricing, null);
   });
 });
