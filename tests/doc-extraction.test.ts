@@ -29,6 +29,7 @@ import {
   summarizeEvidenceSource,
   verifyEvidenceQuote,
 } from '../shared/evidence';
+import { offPeakMislabelFactor } from '../scripts/sync/tier1';
 import { ModelSchema, type Model, type Plan } from '../shared/schema';
 
 const rootDir = process.cwd();
@@ -712,5 +713,37 @@ describe('reconcileOffPeakPricing', () => {
     assert.equal(result.changed, true);
     assert.equal(result.action, 'cleared');
     assert.equal(p.offPeakPricing, null);
+  });
+});
+
+describe('offPeakMislabelFactor', () => {
+  const mk = (i: number | null, o: number | null) => ({ inputPer1M: i, outputPer1M: o });
+  const modelWithOffPeak50 = {
+    officialPricing: { offPeakPricing: { discountPercent: 50 } },
+  } as unknown as Model;
+  const modelWithoutOffPeak = {
+    officialPricing: { offPeakPricing: null },
+  } as unknown as Model;
+
+  it('flags standing 50% off-peak exact halving as mislabel (DeepSeek V4 2x case)', () => {
+    // models.dev 0.66/1.98 vs litellm 1.32/3.96: 정확히 50% 균일 → mislabel
+    assert.equal(offPeakMislabelFactor(modelWithOffPeak50, mk(0.66, 1.98), mk(1.32, 3.96), []), 0.5);
+    assert.equal(offPeakMislabelFactor(modelWithOffPeak50, mk(0.15, 0.6), mk(0.3, 1.2), []), 0.5);
+  });
+
+  it('requires corroboration when no standing discount policy exists', () => {
+    // deepseek-v4.1-flash: models.dev 0.15/0.6 vs litellm 0.30/1.20, vercel 합의 → mislabel
+    assert.equal(offPeakMislabelFactor(modelWithoutOffPeak, mk(0.15, 0.6), mk(0.3, 1.2), [mk(0.3, 1.2)]), 0.5);
+    // 합의 출처 없음 → 안전하게 null
+    assert.equal(offPeakMislabelFactor(modelWithoutOffPeak, mk(0.15, 0.6), mk(0.3, 1.2), []), null);
+  });
+
+  it('rejects non-uniform ratios and discount mismatches', () => {
+    // qwen3.8-flash: 0.113/0.382 vs 0.15/0.47 비균일 → null
+    assert.equal(offPeakMislabelFactor(modelWithoutOffPeak, mk(0.113, 0.382), mk(0.15, 0.47), []), null);
+    // standing 50%인데 실제 비율 25% → null
+    assert.equal(offPeakMislabelFactor(modelWithOffPeak50, mk(0.33, 0.99), mk(1.32, 3.96), []), null);
+    // factor 1.0 (동일) → null (할인 아님)
+    assert.equal(offPeakMislabelFactor(modelWithOffPeak50, mk(1.32, 3.96), mk(1.32, 3.96), []), null);
   });
 });

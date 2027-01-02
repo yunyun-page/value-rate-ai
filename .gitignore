@@ -28,3 +28,6 @@ reports/*.json
 Thumbs.db
 .vscode/
 .idea/
+
+# local audit artifacts (screenshots from agent audit runs)
+.freepi/
