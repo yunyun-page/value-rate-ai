@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Briefing, Model, ModelAliasEntry, Plan } from '../shared/schema.ts';
-import { isFreeApiModelId } from '../shared/schema.ts';
+import { isFreeApiModelId, ModelSchema } from '../shared/schema.ts';
 import {
   OPENROUTER_MODELS_URL,
   OPENROUTER_ZDR_URL,
@@ -230,6 +230,45 @@ describe('OpenRouter pricing integration', () => {
     assert.equal(model.officialPricing.outputPer1M, 2);
     assert.equal(model.hosts?.length, 1);
     assert.equal(model.hosts?.[0]?.hostId, 'openrouter');
+  });
+
+  it('keeps off-peak prices exactly at peak × (1 - discountPercent/100) without 6-decimal rounding', async () => {
+    // 2027-01-02 sync-pricing 결함 재현: peak 0.105625의 절반은 0.0528125인데
+    // 6자리 반올림이 0.052813을 저장해 #106 가드를 깨뜨렸다.
+    const model = clone(
+      modelsFixture.find((m) => m.id === 'deepseek-deepseek-v4-flash')!
+    );
+    assert.ok(model.officialPricing.offPeakPricing, 'fixture에 offPeakPricing 필요');
+    assert.equal(model.officialPricing.offPeakPricing.discountPercent, 50);
+
+    const summary = await applyOpenRouterPricing({
+      models: [model],
+      aliases: [],
+      catalog: {
+        data: [
+          {
+            id: model.apiModelId,
+            pricing: {
+              prompt: '0.000000105625',
+              completion: '0.00000021125',
+              input_cache_read: '0.000000018',
+            },
+          },
+        ],
+      },
+      nowIso: '2027-01-02T00:00:00Z',
+      fetchFn: async (url: string) => {
+        throw new Error(`unexpected fetch: ${url}`);
+      },
+      skipEndpoints: true,
+    });
+
+    assert.equal(summary.updatedBasePrices, 1);
+    assert.equal(model.officialPricing.inputPer1M, 0.105625);
+    assert.equal(model.officialPricing.outputPer1M, 0.21125);
+    assert.equal(model.officialPricing.offPeakPricing?.inputPer1M, 0.105625 * 0.5);
+    assert.equal(model.officialPricing.offPeakPricing?.outputPer1M, 0.21125 * 0.5);
+    assert.equal(ModelSchema.safeParse(model).success, true);
   });
 
   it('runSync reuses the prefetched OpenRouter catalog once and persists aligned models', async () => {
