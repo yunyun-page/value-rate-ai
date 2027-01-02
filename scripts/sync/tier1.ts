@@ -606,7 +606,8 @@ export async function runStructuredPricingCatalogs(
   const findEntry = (
     byId: Map<string, CatalogPricingEntry>,
     byKey: Map<string, CatalogPricingEntry>,
-    model: Pick<Model, 'apiModelId' | 'name'>
+    model: Pick<Model, 'apiModelId' | 'name'>,
+    allowDatedFallback = false
   ): CatalogPricingEntry | null => {
     const cleanApi = model.apiModelId.toLowerCase().replace(/:free$/i, '');
     if (byId.has(cleanApi)) return byId.get(cleanApi)!;
@@ -618,6 +619,17 @@ export async function runStructuredPricingCatalogs(
     if (alias && byKey.has(alias)) return byKey.get(alias)!;
     const slugKey = normalizeBenchmarkKey(cleanApi.split('/').pop() ?? cleanApi);
     if (slugKey && byKey.has(slugKey)) return byKey.get(slugKey)!;
+    if (allowDatedFallback) {
+      // dated 접미사 폴백(vercel-gateway 조회만): deepseek-v4.1-flash-1214 → deepseek v4 1 flash
+      const datedStripped = slugKey ? slugKey.replace(/\s+\d{4,}$/, '') : null;
+      if (datedStripped && datedStripped !== slugKey && byKey.has(datedStripped)) {
+        return byKey.get(datedStripped)!;
+      }
+      const nameStripped = nameKey ? nameKey.replace(/\s+\d{4,}$/, '') : null;
+      if (nameStripped && nameStripped !== nameKey && byKey.has(nameStripped)) {
+        return byKey.get(nameStripped)!;
+      }
+    }
     return null;
   };
 
@@ -632,8 +644,16 @@ export async function runStructuredPricingCatalogs(
     if (byId.has(altDash)) return byId.get(altDash)!;
     const slugKey = normalizeBenchmarkKey(cleanApi.split('/').pop() ?? cleanApi);
     if (slugKey && byKey.has(slugKey)) return byKey.get(slugKey)!;
+    const datedStripped = slugKey ? slugKey.replace(/\s+\d{4,}$/, '') : null;
+    if (datedStripped && datedStripped !== slugKey && byKey.has(datedStripped)) {
+      return byKey.get(datedStripped)!;
+    }
     const nameKey = normalizeBenchmarkKey(model.name);
     if (nameKey && byKey.has(nameKey)) return byKey.get(nameKey)!;
+    const nameStripped = nameKey ? nameKey.replace(/\s+\d{4,}$/, '') : null;
+    if (nameStripped && nameStripped !== nameKey && byKey.has(nameStripped)) {
+      return byKey.get(nameStripped)!;
+    }
     return null;
   };
 
@@ -656,7 +676,7 @@ export async function runStructuredPricingCatalogs(
 
   for (const model of models) {
     const mdHit = findEntry(mdEntries, mdByKey, model);
-    const vgHit = findEntry(vgEntries, vgByKey, model);
+    const vgHit = findEntry(vgEntries, vgByKey, model, true);
     const orHit = findEntry(orEntries, orByKey, model);
     const lmHit = findGeneric(lmById, lmByKey, model);
     const gpHit = findGeneric(gpById, gpByKey, model);
