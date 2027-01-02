@@ -13,6 +13,7 @@ import {
   isNativeRateEqual,
   MAX_QUOTA_SUMMARY_LENGTH,
   MAX_TIER_QUALIFIER_LENGTH,
+  reconcileOffPeakPricing,
   resolveFieldAcrossUrls,
   resolveUpdatedUnitNote,
   verifyDeprecationQuote,
@@ -28,7 +29,7 @@ import {
   summarizeEvidenceSource,
   verifyEvidenceQuote,
 } from '../shared/evidence';
-import { type Model, type Plan } from '../shared/schema';
+import { ModelSchema, type Model, type Plan } from '../shared/schema';
 
 const rootDir = process.cwd();
 const models: Model[] = JSON.parse(readFileSync(resolve(rootDir, 'data/models.json'), 'utf-8'));
@@ -614,5 +615,68 @@ describe('quotaSummary grounding tolerance', () => {
     const verifier = createEvidenceQuoteVerifier(source);
     assert.equal(verifyQuotaSummaryQuote(verifier, source, 'not apply'), false);
     assert.equal(verifyQuotaSummaryQuote(verifier, source, 'plan notes apply'), true);
+  });
+});
+
+describe('reconcileOffPeakPricing', () => {
+  const cloneDeepSeekPro = (): Model => {
+    const found = models.find((m) => m.id === 'deepseek-deepseek-v4-pro')!;
+    return JSON.parse(JSON.stringify(found)) as Model;
+  };
+
+  it('leaves consistent off-peak pricing unchanged', () => {
+    const model = cloneDeepSeekPro();
+    const before = JSON.parse(JSON.stringify(model.officialPricing.offPeakPricing));
+    const result = reconcileOffPeakPricing(model);
+    assert.equal(result.changed, false);
+    assert.equal(result.action, 'unchanged');
+    assert.deepEqual(model.officialPricing.offPeakPricing, before);
+  });
+
+  it('re-derives off-peak prices from the standing discount policy when peak prices change without fresh extracted rates', () => {
+    // 2027-01-02 동기화 결함 재현: 피크 단가만 갱신되면 낡은 오프피크 단가가
+    // 남아 #106 가드(offPeak = peak × 0.5)와 스키마 할인율 ±1%p 불변조건을 깨뜨린다.
+    const model = cloneDeepSeekPro();
+    model.officialPricing.inputPer1M = 0.66;
+    model.officialPricing.outputPer1M = 1.98;
+    const result = reconcileOffPeakPricing(model);
+    assert.equal(result.changed, true);
+    assert.equal(result.action, 'updated');
+    assert.equal(model.officialPricing.offPeakPricing?.inputPer1M, 0.66 * 0.5);
+    assert.equal(model.officialPricing.offPeakPricing?.outputPer1M, 1.98 * 0.5);
+    assert.equal(model.officialPricing.offPeakPricing?.discountPercent, 50);
+    assert.ok(
+      (model.officialPricing.offPeakPricing?.scheduleUtc?.length ?? 0) > 0,
+      '기존 scheduleUtc 정책은 보존해야 한다'
+    );
+    assert.equal(ModelSchema.safeParse(model).success, true);
+  });
+
+  it('prefers freshly extracted first-party doc rates over re-derivation', () => {
+    const model = cloneDeepSeekPro();
+    model.officialPricing.inputPer1M = 0.66;
+    model.officialPricing.outputPer1M = 1.98;
+    const result = reconcileOffPeakPricing(model, {
+      inputPer1M: 0.198,
+      outputPer1M: 0.594,
+      cachedInputPer1M: null,
+      windowUtc: 'UTC 10:00–01:00',
+      discountPercent: null,
+    });
+    assert.equal(result.changed, true);
+    assert.equal(model.officialPricing.offPeakPricing?.inputPer1M, 0.198);
+    assert.equal(model.officialPricing.offPeakPricing?.outputPer1M, 0.594);
+    // 균일한 암시 할인율(70%)은 discountPercent로 유도된다
+    assert.equal(model.officialPricing.offPeakPricing?.discountPercent, 70);
+  });
+
+  it('clears off-peak pricing that exceeds the new peak price', () => {
+    const model = cloneDeepSeekPro();
+    model.officialPricing.inputPer1M = 0.1;
+    model.officialPricing.outputPer1M = 0.2;
+    const result = reconcileOffPeakPricing(model);
+    assert.equal(result.changed, true);
+    assert.equal(result.action, 'cleared');
+    assert.equal(model.officialPricing.offPeakPricing, null);
   });
 });

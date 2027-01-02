@@ -793,18 +793,27 @@ export function reconcileOffPeakPricing(
       (ratio) => Math.abs(existing.discountPercent! - ratio) > 1
     );
     if (inconsistent) {
-      const uniform =
-        impliedRatios.length > 0 &&
-        impliedRatios.every((r) => Math.abs(r - impliedRatios[0]) <= 1);
-      const nextDiscount = uniform ? Math.round(impliedRatios[0]) : null;
+      // 피크 단가가 변동했는데 문서 추출값이 없으면, 기존 할인정책(discountPercent)으로
+      // 오프피크 단가를 재산출해 스키마 불변조건(할인율 ±1%p 일치)을 유지한다.
+      // 낡은 단가를 그대로 두고 discountPercent만 null로 바꾸면
+      // offPeak = peak × (1 - discountPercent/100) 가드(#106)가 깨진다.
+      const factor = 1 - existing.discountPercent / 100;
+      const nextIn = p.inputPer1M !== null ? p.inputPer1M * factor : existing.inputPer1M;
+      const nextOut = p.outputPer1M !== null ? p.outputPer1M * factor : existing.outputPer1M;
+      const nextCached =
+        existing.cachedInputPer1M !== null && p.cachedInputPer1M !== null
+          ? Math.min(existing.cachedInputPer1M, p.cachedInputPer1M)
+          : existing.cachedInputPer1M;
       p.offPeakPricing = {
         ...existing,
-        discountPercent: nextDiscount,
+        inputPer1M: nextIn,
+        outputPer1M: nextOut,
+        cachedInputPer1M: nextCached,
       };
       return {
         changed: true,
         action: 'updated',
-        warning: `[offPeakPricing 할인율 정합화] ${model.id}: 피크 단가 변동에 따라 discountPercent를 ${existing.discountPercent}% → ${nextDiscount === null ? 'null' : `${nextDiscount}%`}로 갱신했습니다.`,
+        warning: `[offPeakPricing 재산출] ${model.id}: 피크 단가 변동에 따라 기존 할인정책(${existing.discountPercent}%) 기준으로 오프피크 단가를 재산출했습니다. (input ${existing.inputPer1M}→${nextIn}, output ${existing.outputPer1M}→${nextOut})`,
       };
     }
   }
