@@ -140,13 +140,13 @@ function reconcileOffPeakForNewBase(model: Model): void {
   const pct = off.discountPercent;
   if (pct !== null && pct > 0 && pct <= 100) {
     const factor = 1 - pct / 100;
-    off.inputPer1M = Math.round(baseIn * factor * 1e6) / 1e6;
-    off.outputPer1M = Math.round(baseOut * factor * 1e6) / 1e6;
+    // 반올림 금지: offPeak = peak × (1 - discountPercent/100) 불변조건(#106 가드)과
+    // 비트 수준까지 일치해야 한다. 6자리 반올림은 0.105625×0.5=0.0528125를
+    // 0.052813로 왜곡해 가드를 깨뜨린다.
+    off.inputPer1M = baseIn * factor;
+    off.outputPer1M = baseOut * factor;
     if (off.cachedInputPer1M !== null) {
-      off.cachedInputPer1M =
-        baseCached === null
-          ? null
-          : Math.min(off.cachedInputPer1M, Math.round(baseCached * 1e6) / 1e6);
+      off.cachedInputPer1M = baseCached === null ? null : Math.min(off.cachedInputPer1M, baseCached);
     }
     return;
   }
