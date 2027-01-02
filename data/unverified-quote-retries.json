@@ -1,53 +1,43 @@
 {
   "https://learn.chatgpt.com/docs/pricing": {
     "contentHash": "1c627a0169f2e2e6f1962b360a9d8e2ec58c013b708e27c4ed1bb987c6afbd21",
-    "attempts": 3,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://cohere.com/pricing": {
     "contentHash": "3056dc25990b55face7318b2abcd4ad4143d52591968d5167ab79f8628aa7a50",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T19:25:40Z"
+    "attempts": 2,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://huggingface.co/Qwen": {
-    "contentHash": "1fefe01894c05335754d4b9bd2b9a8bacc43cb7b5a37885c24ee52b54c545971",
+    "contentHash": "5ed56c13f99d65f9a4322ba79bafb5a31eb14ed2999cca30049ced99552b0f7c",
     "attempts": 1,
-    "lastAttemptAt": "2027-01-01T19:25:40Z"
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://www.anthropic.com/claude/opus": {
     "contentHash": "ecb3f605436b90fe03e6e27c09c957428c564920d92119480fa9948960377125",
-    "attempts": 2,
-    "lastAttemptAt": "2027-01-01T19:25:40Z"
+    "attempts": 3,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://www.llama.com/models/": {
-    "contentHash": "a6566c71dd77e81bf884f37f31386b47b923f722cd317f49c88d76063cd764d0",
-    "attempts": 2,
-    "lastAttemptAt": "2027-01-01T19:25:40Z"
+    "contentHash": "8f9711a7cf343397552d3447642d5b1e3d87b574a175fb8ea69896feeed2d499",
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://cloud.tencent.com/document/product/1729/97731": {
     "contentHash": "bab8da05656be1eb8831baed3d0bfc5300b9e3d21594f51bfabf07cc875b01bf",
-    "attempts": 3,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://one.google.com/about/google-ai-plans/": {
     "contentHash": "85bee4c95a8f0b0dadeead9a667a4a29559e890246dec6883918056cd42e621a",
     "attempts": 3,
     "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
-  "https://devin.ai/pricing": {
-    "contentHash": "0ddd844d5da89f69e11db031b18efe6790199e41af88aa49d8be5288f3d7ddc4",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
-  },
-  "https://lovable.dev/pricing": {
-    "contentHash": "7a406a62f965f040e96b579e01e8a1f9203971cb3ae6939f4b21f00c189e1893",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
-  },
   "https://mistral.ai/pricing/": {
     "contentHash": "63e46a0085c70ad67a0ede8947099fb4e27ded26c31c934707e76d4dfab89c6d",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://www.trae.ai/pricing": {
     "contentHash": "cdd60f66eac4e7d3963b5206ad4d258cf3b24743cefd91bb6c34f1c358632a9c",
@@ -61,8 +51,8 @@
   },
   "https://ampcode.com/pricing": {
     "contentHash": "6abf18be8c552789a996dd5248ac962259c5dd65e67470fd406e657c2a8d5833",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://www.jetbrains.com/store/ai/": {
     "contentHash": "851e7df9de3b187d47fa5389e6fc3a60dbb808392dbb71f15f94b9453bc3996d",
@@ -81,8 +71,8 @@
   },
   "https://z.ai/subscribe": {
     "contentHash": "d166c4e8f762c0eca462b29f19a984650662f21029d296773c036bbdcbebf2c1",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   },
   "https://docs.z.ai/devpack/overview": {
     "contentHash": "0c94bf7a35365f9b5fc8d94b22f1a211c57b47b4630a9ab194e27aed0cd836d8",
@@ -108,5 +98,10 @@
     "contentHash": "573dd0b58a318c4e785664ffffbbf2d2033fb4b1b16078e027f976a5ec5cdd53",
     "attempts": 1,
     "lastAttemptAt": "2027-01-01T08:01:55Z"
+  },
+  "https://gemini.google/subscriptions/": {
+    "contentHash": "4e572d994f30ef9c3660af536f902ff78682eb39f2a9f0b2ba02f96617aac791",
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T13:03:23Z"
   }
 }
