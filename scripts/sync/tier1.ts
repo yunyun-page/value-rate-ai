@@ -162,6 +162,66 @@ export function isWithinTolerance(a: number, b: number, pct = 0.1): boolean {
   return Math.abs(a - b) / max <= pct;
 }
 
+interface MislabelCandidate {
+  inputPer1M: number | null;
+  outputPer1M: number | null;
+}
+
+/**
+ * off-peak mislabel 서명 검출: models.dev(md)가 standing off-peak 할인 단가를
+ * base로 노출했는지 판정한다. alt가 md의 정확한 할인율 배수로 균일 일치하면
+ * (input/output 같은 factor, 1% rel tol) mislabel로 본다.
+ * - standing offPeakPricing.discountPercent(D)가 있으면 factor = 1 - D/100 우선
+ * - 없으면 균일 factor가 0.25/0.5/0.75에 해당하고 다른 alt 출처 하나가
+ *   alt와 15% 내로 합의하면 mislabel로 본다 (단일 카탈로그 오탐 방지).
+ */
+export function offPeakMislabelFactor(
+  model: Model,
+  md: MislabelCandidate | null,
+  alt: MislabelCandidate | null,
+  corroborators: Array<MislabelCandidate | null> = []
+): number | null {
+  if (
+    !md ||
+    !alt ||
+    md.inputPer1M === null ||
+    md.outputPer1M === null ||
+    alt.inputPer1M === null ||
+    alt.outputPer1M === null ||
+    md.inputPer1M <= 0 ||
+    md.outputPer1M <= 0 ||
+    alt.inputPer1M <= 0 ||
+    alt.outputPer1M <= 0
+  ) {
+    return null;
+  }
+  const fIn = md.inputPer1M / alt.inputPer1M;
+  const fOut = md.outputPer1M / alt.outputPer1M;
+  const uniform =
+    Math.abs(fIn - fOut) / Math.max(fIn, fOut) <= 0.01 && fIn > 0 && fIn < 1;
+  if (!uniform) return null;
+  const off = model.officialPricing.offPeakPricing;
+  const D = off?.discountPercent;
+  if (D !== null && D !== undefined && D > 0 && D < 100) {
+    const expected = 1 - D / 100;
+    if (Math.abs(fIn - expected) / expected <= 0.01) return fIn;
+    return null;
+  }
+  const clean = [0.25, 0.5, 0.75].find((c) => Math.abs(fIn - c) / c <= 0.01);
+  if (clean === undefined) return null;
+  const corroborated = corroborators.some(
+    (c) =>
+      c &&
+      c.inputPer1M !== null &&
+      c.outputPer1M !== null &&
+      c.inputPer1M > 0 &&
+      c.outputPer1M > 0 &&
+      isWithinTolerance(alt.inputPer1M!, c.inputPer1M, 0.15) &&
+      isWithinTolerance(alt.outputPer1M!, c.outputPer1M, 0.15)
+  );
+  return corroborated ? fIn : null;
+}
+
 
 export function inferTier(general: number | null, inputPer1M: number | null): Model['performanceTier'] {
   if ((general !== null && general >= 85) || (inputPer1M !== null && inputPer1M >= 3)) {
@@ -610,6 +670,17 @@ export async function runStructuredPricingCatalogs(
     const mdHasPaid = mdHit !== null && mdHit.inputPer1M !== null && mdHit.outputPer1M !== null && (mdHit.inputPer1M > 0 || mdHit.outputPer1M > 0);
     const orHasPaid = orHit !== null && orHit.inputPer1M !== null && orHit.outputPer1M !== null && (orHit.inputPer1M > 0 || orHit.outputPer1M > 0);
     const vgHasPaid = vgHit !== null && vgHit.inputPer1M !== null && vgHit.outputPer1M !== null && (vgHit.inputPer1M > 0 || vgHit.outputPer1M > 0);
+    // models.dev off-peak mislabel: 어느 대체 출처와 균일 할인율 서명이면 채택 보류
+    const mdMislabeled =
+      mdHit !== null &&
+      [lmHit, vgHit, gpHit].some((alt) =>
+        offPeakMislabelFactor(
+          model,
+          mdHit,
+          alt,
+          [lmHit, vgHit, gpHit].filter((a) => a !== alt)
+        ) !== null
+      );
 
     // :free 변형 모델 및 단가가 null인 모델은 잔존 카탈로그 출처(multi-catalog/single-catalog)를 정리한다
     if (
@@ -655,7 +726,7 @@ export async function runStructuredPricingCatalogs(
 
       // Stage 1: 누락 기본 단가(inputPer1M/outputPer1M) 보강
       if (p.inputPer1M === null || p.outputPer1M === null) {
-        if (mdHasPaid && mdHit) {
+        if (mdHasPaid && mdHit && !mdMislabeled) {
           p.inputPer1M = mdHit.inputPer1M;
           p.outputPer1M = mdHit.outputPer1M;
           if (p.cachedInputPer1M === null) {
@@ -721,6 +792,7 @@ export async function runStructuredPricingCatalogs(
         p.outputPer1M !== null &&
         mdHasPaid &&
         mdHit &&
+        !mdMislabeled &&
         model.status === 'active' &&
         model.modality === 'text' &&
         model.pricingProvenance.tier !== 'first-party-doc'
@@ -746,6 +818,7 @@ export async function runStructuredPricingCatalogs(
         if (
           mdHasPaid &&
           mdHit &&
+          !mdMislabeled &&
           mdHit.cachedInputPer1M !== null &&
           model.status === 'active' &&
           model.pricingProvenance.tier !== 'first-party-doc'
@@ -759,13 +832,19 @@ export async function runStructuredPricingCatalogs(
             if (!basePriceChanged) updatedPricingCount++;
           }
         } else if (p.cachedInputPer1M === null) {
-          const nextCache =
-            mdHit?.cachedInputPer1M ??
-            vgHit?.cachedInputPer1M ??
-            orHit?.cachedInputPer1M ??
-            lmHit?.cachedInputPer1M ??
-            gpHit?.cachedInputPer1M ??
-            null;
+          const nextCache = mdMislabeled
+            ? vgHit?.cachedInputPer1M ??
+              orHit?.cachedInputPer1M ??
+              lmHit?.cachedInputPer1M ??
+              gpHit?.cachedInputPer1M ??
+              mdHit?.cachedInputPer1M ??
+              null
+            : mdHit?.cachedInputPer1M ??
+              vgHit?.cachedInputPer1M ??
+              orHit?.cachedInputPer1M ??
+              lmHit?.cachedInputPer1M ??
+              gpHit?.cachedInputPer1M ??
+              null;
           if (nextCache !== null) {
             p.cachedInputPer1M = nextCache;
             changed = true;
@@ -790,13 +869,19 @@ export async function runStructuredPricingCatalogs(
             if (!basePriceChanged) updatedPricingCount++;
           }
         } else if (p.cacheWriteInputPer1M === null) {
-          const nextCacheWrite =
-            mdHit?.cacheWriteInputPer1M ??
-            vgHit?.cacheWriteInputPer1M ??
-            orHit?.cacheWriteInputPer1M ??
-            lmHit?.cacheWriteInputPer1M ??
-            gpHit?.cacheWriteInputPer1M ??
-            null;
+          const nextCacheWrite = mdMislabeled
+            ? vgHit?.cacheWriteInputPer1M ??
+              orHit?.cacheWriteInputPer1M ??
+              lmHit?.cacheWriteInputPer1M ??
+              gpHit?.cacheWriteInputPer1M ??
+              mdHit?.cacheWriteInputPer1M ??
+              null
+            : mdHit?.cacheWriteInputPer1M ??
+              vgHit?.cacheWriteInputPer1M ??
+              orHit?.cacheWriteInputPer1M ??
+              lmHit?.cacheWriteInputPer1M ??
+              gpHit?.cacheWriteInputPer1M ??
+              null;
           if (nextCacheWrite !== null) {
             p.cacheWriteInputPer1M = nextCacheWrite;
             changed = true;
@@ -887,11 +972,27 @@ export async function runStructuredPricingCatalogs(
         ['genai-prices', gpHit],
       ];
       const mismatchedAlts: Array<[string, { inputPer1M: number; outputPer1M: number }]> = [];
+      const offPeakMislabels: string[] = [];
       for (const [altSource, alt] of alts) {
         if (!alt || alt.inputPer1M === null || alt.outputPer1M === null || alt.inputPer1M <= 0 || alt.outputPer1M <= 0) continue;
+        // off-peak mislabel 서명: alt가 models.dev의 정확한 할인율 배수(균일)로 일치하면
+        // models.dev가 off-peak 단가를 base로 노출한 외부 오류 → 충돌 격리에서 제외하고
+        // models.dev 채택을 막는다 (DeepSeek V4 2배 거짓 양성 재발 방지).
+        const corroborators = alts
+          .filter(([src]) => src !== altSource)
+          .map(([, a]) => a);
+        if (offPeakMislabelFactor(model, mdHit, alt, corroborators) !== null) {
+          offPeakMislabels.push(altSource);
+          continue;
+        }
         if (!isWithinTolerance(mdHit.inputPer1M!, alt.inputPer1M, 0.15) || !isWithinTolerance(mdHit.outputPer1M!, alt.outputPer1M, 0.15)) {
           mismatchedAlts.push([altSource, { inputPer1M: alt.inputPer1M, outputPer1M: alt.outputPer1M }]);
         }
+      }
+      if (offPeakMislabels.length > 0) {
+        notes.push(
+          `[offPeakMislabel] ${model.id}: models.dev 단가가 off-peak 할인 단가로 식별됨(출처 ${offPeakMislabels.join(',')} 대비 균일 할인율 일치) — 채택 보류`
+        );
       }
       if (mismatchedAlts.length > 0) {
         const [altSource, altPrice] = mismatchedAlts[0];
