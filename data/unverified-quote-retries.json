@@ -5,49 +5,29 @@
     "lastAttemptAt": "2027-01-01T08:01:55Z"
   },
   "https://cohere.com/pricing": {
-    "contentHash": "ae735ee218bd69527f4171c4a0fdc45b6790560d4c991960204ccac0a41a53ce",
+    "contentHash": "3056dc25990b55face7318b2abcd4ad4143d52591968d5167ab79f8628aa7a50",
     "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://huggingface.co/Qwen": {
-    "contentHash": "a824f30e12c1980a9fb9803e5fb7c8f938ad299af23c59e90947a429668c784b",
+    "contentHash": "a332b6154af9c7517c244f78aa9350fc266e8d328e5391b5a5e42d14fe902ce5",
     "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://www.anthropic.com/claude/opus": {
     "contentHash": "ecb3f605436b90fe03e6e27c09c957428c564920d92119480fa9948960377125",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "attempts": 2,
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://www.llama.com/models/": {
-    "contentHash": "a6566c71dd77e81bf884f37f31386b47b923f722cd317f49c88d76063cd764d0",
+    "contentHash": "8f9711a7cf343397552d3447642d5b1e3d87b574a175fb8ea69896feeed2d499",
     "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://cloud.tencent.com/document/product/1729/97731": {
     "contentHash": "bab8da05656be1eb8831baed3d0bfc5300b9e3d21594f51bfabf07cc875b01bf",
     "attempts": 3,
     "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://github.com/features/copilot/plans": {
-    "contentHash": "87a5f3192be1b1db15ee690be0734fa0084a5dfc4735e1b803de87faf3289088",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://gemini.google/subscriptions/": {
-    "contentHash": "4e572d994f30ef9c3660af536f902ff78682eb39f2a9f0b2ba02f96617aac791",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://one.google.com/about/google-ai-plans/": {
-    "contentHash": "85bee4c95a8f0b0dadeead9a667a4a29559e890246dec6883918056cd42e621a",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
-  },
-  "https://devin.ai/pricing": {
-    "contentHash": "0ddd844d5da89f69e11db031b18efe6790199e41af88aa49d8be5288f3d7ddc4",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
   "https://lovable.dev/pricing": {
     "contentHash": "7a406a62f965f040e96b579e01e8a1f9203971cb3ae6939f4b21f00c189e1893",
@@ -61,11 +41,6 @@
   },
   "https://www.trae.ai/pricing": {
     "contentHash": "cdd60f66eac4e7d3963b5206ad4d258cf3b24743cefd91bb6c34f1c358632a9c",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
-  },
-  "https://factory.com/pricing": {
-    "contentHash": "2c9cc5733a39e61bc3ba33bd44f670f23623dd9335f09ae45a624a8a250f0bca",
     "attempts": 3,
     "lastAttemptAt": "2026-12-31T22:25:35Z"
   },
@@ -111,33 +86,13 @@
   },
   "https://www.kimi.com/membership/pricing": {
     "contentHash": "94053e5087b7673b84a33c647ec361b648d596903fa32dcfcced579de546cad2",
-    "attempts": 3,
-    "lastAttemptAt": "2026-12-31T22:25:35Z"
+    "attempts": 1,
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://docs.x.ai/docs/models": {
     "contentHash": "dc8012595f530a3b8d303f47e4af31f05f5ddd749a7ed36f28e4c56286b9c4a4",
-    "attempts": 2,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://docs.mistral.ai": {
-    "contentHash": "24abebe83a05ab341dd00564ea70d78da00a33824ec1c2e1e03411b1afe655d7",
-    "attempts": 2,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers": {
-    "contentHash": "05d639727ced618023d060f86e1aa6089b05e7964e78e61a07be3169cb4c7270",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://replit.com/pricing": {
-    "contentHash": "05b95b82edb53bf9f466efffde21a84876ec90e77a5784779d38b064f6687098",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
-  },
-  "https://kilo.ai/pricing": {
-    "contentHash": "7907299102f6e4baced2332d4604acf28fecf529c22dd1d0206b82a8da028d8c",
-    "attempts": 1,
-    "lastAttemptAt": "2027-01-01T08:01:55Z"
+    "attempts": 3,
+    "lastAttemptAt": "2027-01-02T07:31:03Z"
   },
   "https://platform.minimax.io/docs/m-plan/intro": {
     "contentHash": "573dd0b58a318c4e785664ffffbbf2d2033fb4b1b16078e027f976a5ec5cdd53",
